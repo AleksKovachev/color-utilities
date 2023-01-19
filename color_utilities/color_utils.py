@@ -260,7 +260,7 @@ def get_gradient(
     return [ih.return_rgb(i, normalized_input=True, depth=depth, output=output) for i in gradient]
 
 
-def get_gradient2(
+def get_gradient_alt(
     color1: str | tuple | list,
     color2: str | tuple | list,
     depth: int = 8,
@@ -622,8 +622,8 @@ def monochrome_scheme(
     return [ih.return_rgb(rgb_colors[i], depth=depth, output=output) for i in range(new_colors)]
 
 
-def mono_scheme(*color: int | float | str | tuple | list, depth: int = 8, output: str = "hex"):
-    """### Return 4 colors in the same hue with varying saturation/lightness.
+def monochrome_scheme_alt(*color: int | float | str | tuple | list, depth: int = 8, output: str = "hex"):
+    """### Return 4 colors with the same Hue and varying Saturation and Lightness.
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
@@ -644,7 +644,7 @@ def mono_scheme(*color: int | float | str | tuple | list, depth: int = 8, output
         >>>   "decade" | "#facade" | (222, 202, 222) | (0.9803921, 0.7921568, 0.8705882)
     """
     def wrap(x: float, _min: float, thres: float, plus: float) -> float:
-        """Internal function to calculate the change in saturation and lightness
+        """Internal function to calculate the change in Saturation and Lightness
 
         Args:
             x (float): The value to be changed. Either Saturation or Lightness
@@ -770,3 +770,61 @@ def convert_bit_depth(
     """
     color = ih.check_color(color, depth=base_depth)
     return ih.return_rgb([round((2 ** target_depth - 1) / (2 ** base_depth - 1) * i) for i in color], depth=target_depth, output=output)
+
+
+def alpha_blend(color1, color2, color1_alpha, color2_alpha):
+    '''Alpha-blend this color on the other one.
+    Args:
+        :other:
+            The grapefruit.Color to alpha-blend with this one.
+    Returns:
+        A grapefruit.Color instance which is the result of alpha-blending
+        this color on the other one.
+    >>> c1 = Color.NewFromRgb(1, 0.5, 0, 0.2)
+    >>> c2 = Color.NewFromRgb(1, 1, 1, 0.8)
+    >>> c3 = c1.AlphaBlend(c2)
+    >>> str(c3)
+    '(1, 0.875, 0.75, 0.84)'
+    '''
+    color1 = ih.check_color(color1)
+    color2 = ih.check_color(color2)
+
+    # get final alpha channel
+    fa = color1_alpha + color2_alpha - (color1_alpha * color2_alpha)
+
+    # get percentage of source alpha compared to final alpha
+    if fa == 0:
+        sa = 0
+    else:
+        sa = min(1.0, color1_alpha/color2_alpha)
+
+    # destination percentage is just the additive inverse
+    da = 1 - sa
+
+    sr, sg, sb = [v * sa for v in color1]
+    dr, dg, db = [v * da for v in color2]
+
+    return (sr + dr, sg + dg, sb + db)
+
+
+def blend(color1, color2, color1_alpha=100, color2_alpha=100, percent=0.5):
+    '''Blend this color with the other one.
+    Args:
+        :other:
+            the grapefruit.Color to blend with this one.
+    Returns:
+        A grapefruit.Color instance which is the result of blending
+        this color on the other one.
+    >>> c1 = Color.NewFromRgb(1, 0.5, 0, 0.2)
+    >>> c2 = Color.NewFromRgb(1, 1, 1, 0.6)
+    >>> c3 = c1.Blend(c2)
+    >>> str(c3)
+    '(1, 0.75, 0.5, 0.4)'
+    '''
+    color1 = ih.check_color(color1)
+    color2 = ih.check_color(color2)
+
+    dest = 1.0 - percent
+    rgb = tuple(((u * percent) + (v * dest) for u, v in zip(color1, color2)))
+    a = (color1_alpha * percent) + (color2_alpha * dest)
+    return rgb, a

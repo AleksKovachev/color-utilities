@@ -1,7 +1,6 @@
 """A collection of useful reusable internal functions"""
 # pylint: disable=invalid-name
 from . import converters as co
-from . import xyz
 
 
 def check_color(
@@ -250,53 +249,3 @@ def return_hsw(HSW: tuple | list, output, normalized_input: bool = False):
             return (H * 360, S, W) if normalized_input else (H, S / 100, W / 100)
         case _:
             return (H * 360, S * 100, W * 100) if normalized_input else (H, S, W)
-
-
-def convert_to_linear(RGB: tuple | list, color_space: str, normalized: bool = False):
-    """Takes R, G, B values and converts them to Linear R, G, B values based on their color space
-
-    Args:
-        RGB (tuple | list): The R, G, B values to be converted
-        color_space (str): The color space that the R, G, B values are in
-        normalized (bool, optional): Returns the output in range 0-1 instead of 0-100
-
-    Returns:
-        tuple[R, G, B]
-    """
-    if color_space == "SRGB":
-        R, G, B = (((i + 0.055) / 1.055) ** 2.4 if i > 0.04045 else i / 12.92 for i in RGB)
-    elif color_space == "PROPHOTO":
-        R, G, B = (i ** 1.8 if i > 16 * (1/512) else i / 16 for i in RGB)
-    elif color_space == "REC 2020":
-        R, G, B = (i / 4.5 if abs(i) < xyz.BETA * 4.5 else ((abs(i) + xyz.ALPHA - 1) / xyz.ALPHA) ** 1 / 0.45 for i in RGB)
-    elif xyz.color_space_props[color_space]["gamma"] == "L*":
-        R, G, B = (((i + 0.16) / 1.16) ** 3 if i < 0.08 else (100 * i) / xyz.CIE_K for i in RGB)
-    else:
-        R, G, B = (i **  xyz.color_space_props[color_space]["gamma"] if i > 0 else 0 for i in RGB)
-
-    return (R, G, B) if normalized else (R * 100, G * 100, B * 100)
-
-
-def convert_linear(RGB, color_space):
-    """Takes linear R, G, B values and applies gamma to them based on the desired color space
-
-    Args:
-        RGB (tuple | list): The R, G, B values to be converted
-        color_space (str): The color space that the R, G, B will be converted to
-
-    Returns:
-        tuple[R, G, B]
-    """
-    # Apply gamma
-    if color_space == "SRGB":
-        R, G, B = (1.055 * (i ** (1 / 2.4)) - 0.055 if i > 0.0031308 else i * 12.92 for i in RGB)
-    elif color_space == "PROPHOTO":
-        R, G, B = (i ** (1/1.8) if i > (1/512) else 16 * i for i in RGB)
-    elif color_space == "REC 2020":
-        R, G, B = (4.5 * i if i < xyz.BETA else xyz.ALPHA * i ** 0.45 - (xyz.ALPHA - 1) for i in RGB)
-    elif xyz.color_space_props[color_space]["gamma"] == "L*":
-        R, G, B = (1.16 * i ** (1/3) if i > xyz.CIE_E else (i * xyz.CIE_K) / 100 for i in RGB)
-    else:
-        R, G, B = (i **  (1 / xyz.color_space_props[color_space]["gamma"]) if i > 0 else 0 for i in RGB)
-
-    return R, G, B

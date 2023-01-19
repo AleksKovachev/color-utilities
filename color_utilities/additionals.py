@@ -1,5 +1,5 @@
 """
-This module contains all kinds of alternatives to the values used in the xyz.py module.
+This module contains all kinds of alternatives to the values used throughout the package.
 
 These alternatives exist because the different references used for this package use different
     constants and different methods for calculating a given value
@@ -23,6 +23,11 @@ from . import converters as co
     # Rec 709  (sRGB):       Yr = 0.2126, Yg = 0.7152, Yb = 0.0722
     # Rec 601  (SDTV, NTSC): Yr = 0.2989  Yg = 0.5870, Yb = 0.1140
     # Rec 240  (sRGB):       Yr = 0.212,  Yg = 0.701,  Yb = 0.087
+
+#! This Luma is the Y value in xyY and in primaries
+Rec601Luma = '0.298839R  + 0.586811G  + 0.114350B'
+Rec709Luma = '0.212656R  + 0.715158G  + 0.072186B'
+
 
 """ #! According to Wikipedia, the D65 matrix for sRGB to XYZ
 #* The matrix has infinite precision, any change in its values or adding not zeroes is not allowed:
@@ -789,10 +794,6 @@ color_space_props = {
     },
 }
 
-#! This Luma is the Y value in xyY and in primaries
-Rec601Luma = '0.298839R  + 0.586811G  + 0.114350B'
-Rec709Luma = '0.212656R  + 0.715158G  + 0.072186B'
-
 
 def get_hue(*color, round_: bool = False) -> int | float:
     """### Takes a color and returns its Hue
@@ -889,15 +890,16 @@ def darker_color(*color, level, mode: str = "hsv", normalized: bool = False):
     ### Returns:
         tuple[r, g, b]
     '''
+    normalized = "normalized" if normalized else "round"
     R, G, B = ih.check_color(color)
     if mode.lower() == "hsl":
-        H, S, L = co.get_hsl(R, G, B)
+        H, S, L = co.rgb_to_hsl(R, G, B)
         L = max(L - level, 0)
-        return co.hsl_to_rgb(H, S, L, normalized=normalized)
+        return co.hsl_to_rgb(H, S, L, output=normalized)
 
-    H, S, V = co.get_hsv(R, G, B)
+    H, S, V = co.rgb_to_hsv(R, G, B)
     V = max(V - level, 0)
-    return co.hsv_to_rgb(H, S, V, normalized=normalized)
+    return co.hsv_to_rgb(H, S, V, output=normalized)
 
 
 def brighter_color(*color, level, mode: str = "hsv", normalized: bool = False):
@@ -918,15 +920,16 @@ def brighter_color(*color, level, mode: str = "hsv", normalized: bool = False):
     ### Returns:
         tuple[r, g, b]
     '''
+    normalized = "normalized" if normalized else "round"
     R, G, B = ih.check_color(color)
     if mode.lower() == "hsl":
-        H, S, L = co.get_hsl(R, G, B)
+        H, S, L = co.rgb_to_hsl(R, G, B)
         L = min(L + level, 100)
-        return co.hsl_to_rgb(H, S, L, normalized=normalized)
+        return co.hsl_to_rgb(H, S, L, output=normalized)
 
-    H, S, V = co.get_hsv(R, G, B)
+    H, S, V = co.rgb_to_hsv(R, G, B)
     V = min(V + level, 100)
-    return co.hsv_to_rgb(H, S, V, normalized=normalized)
+    return co.hsv_to_rgb(H, S, V, output=normalized)
 
 
 def interpolate_hsl(color1, color2, factor=50, output: str = "hex"):
@@ -952,8 +955,8 @@ def interpolate_hsl(color1, color2, factor=50, output: str = "hex"):
         >>>   "AABBCC" | "#AABBCC" | (170, 187, 204) | (0.66, 0.73, 0.8)
     """
     factor /= 100
-    color1 = list(co.get_hsl(color1, output="normalized"))
-    color2 = co.get_hsl(color2, output="normalized")
+    color1 = list(co.rgb_to_hsl(color1, output="normalized"))
+    color2 = co.rgb_to_hsl(color2, output="normalized")
     for i in range(3):
         color1[i] += factor * (color2[i] - color1[i])
 

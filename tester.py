@@ -108,9 +108,9 @@ def xyz_():
     print(f"xyz_to_rgb: {xyz_to_rgb(71.57919445658126, 74.30465989427253, 37.35442174882148)}")
     print(f"xyz_to_lab: {xyz_to_lab(71.57919445658126, 74.30465989427253, 37.35442174882148, illuminant='D65')}")
 
-a = "xyz_to_lab", co.xyz_to_lab(.21, .12, .64, xyz_illuminant="d65", lab_illuminant="d65", big_float=0)
+# a = "xyz_to_lab", co.xyz_to_lab(.21, .12, .64, xyz_illuminant="d65", lab_illuminant="d65", big_float=0)
 # print(a)
-print("lab_to_xyz", co.lab_to_xyz(*a[1], lab_illuminant="D50", xyz_illuminant="D50"))
+# print("lab_to_xyz", co.lab_to_xyz(*a[1], lab_illuminant="D50", xyz_illuminant="D50"))
 
 # print(co.hsl_to_rgb(215, 43, 52))
 # for i in list(COLORS.keys())[:4]:
@@ -164,3 +164,5 @@ import colour
 # XYZ = colour.sRGB_to_XYZ(RGB, illuminant=D50)
 # print(co.xyz_to_rgb(8, 8, 2))
 # pprint(dir(colour))
+
+print(co.rgb_to_hsp(153, 47, 213))
