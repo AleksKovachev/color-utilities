@@ -3,12 +3,14 @@ color representation, bit depth, color spaces, etc."""
 # pylint: disable=invalid-name, unpacking-non-sequence, pointless-string-statement, too-many-lines
 
 from . import internal_helpers as ih
+from . import transfer_functions as tf
 from . import color_utils as cu
 from . import xyz
+from .color_spaces import color_spaces as cs
 
 
 def rgb_to_web_safe(*color, output: str = "round"):
-    """### Converts an R, G, B color to its web safe version
+    """### Converts an 8-bit RGB color to its web safe version
 
     ### Args:
         `color` (int | float | str | tuple | list): String "c0ffee", "#decaff", consecutive values either
@@ -22,7 +24,7 @@ def rgb_to_web_safe(*color, output: str = "round"):
         *     In any invalid case the "direct" approach will be used
 
     ### Returns:
-        
+        str | tuple[int, int, int] | tuple[float, float, float]: Red, Green, Blue
     """
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True)
@@ -32,69 +34,18 @@ def rgb_to_web_safe(*color, output: str = "round"):
     return ih.return_rgb((R, G, B), output=output)
 
 
-def convert_to_linear(RGB: tuple | list, color_space: str, normalized: bool = False) -> tuple:
-    """### Takes R, G, B values and converts them to Linear R, G, B values based on their color space
-
-    ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
-        `color_space` (str): The color space that the R, G, B values are in
-        `normalized` (bool, optional): Returns the output in range 0-1 instead of 0-100
-
-    ### Returns:
-        tuple[R, G, B]
-    """
-    if color_space == "SRGB":
-        R, G, B = (((i + 0.055) / 1.055) ** 2.4 if i > 0.04045 else i / 12.92 for i in RGB)
-        print(R, G, B)
-    elif color_space == "PROPHOTO":
-        R, G, B = (i ** 1.8 if i > 16 * (1/512) else i / 16 for i in RGB)
-    elif color_space == "REC 2020":
-        R, G, B = (i / 4.5 if abs(i) < xyz.BETA * 4.5 else ((abs(i) + xyz.ALPHA - 1) / xyz.ALPHA) ** 1 / 0.45 for i in RGB)
-    elif xyz.color_space_props[color_space]["gamma"] == "L*":
-        R, G, B = (((i + 0.16) / 1.16) ** 3 if i < 0.08 else (100 * i) / xyz.CIE_K for i in RGB)
-    else:
-        R, G, B = (i **  xyz.color_space_props[color_space]["gamma"] if i > 0 else 0 for i in RGB)
-
-    return (R, G, B) if normalized else (R * 100, G * 100, B * 100)
-
-
-def convert_linear_to(RGB, color_space) -> tuple:
-    """### Takes linear R, G, B values and applies gamma to them based on the desired color space
-
-    ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
-        `color_space` (str): The color space that the R, G, B will be converted to
-
-    ### Returns:
-        tuple[R, G, B]
-    """
-    # Apply gamma
-    if color_space == "SRGB":
-        R, G, B = (1.055 * (i ** (1 / 2.4)) - 0.055 if i > 0.0031308 else i * 12.92 for i in RGB)
-    elif color_space == "PROPHOTO":
-        R, G, B = (i ** (1/1.8) if i > (1/512) else 16 * i for i in RGB)
-    elif color_space == "REC 2020":
-        R, G, B = (4.5 * i if i < xyz.BETA else xyz.ALPHA * i ** 0.45 - (xyz.ALPHA - 1) for i in RGB)
-    elif xyz.color_space_props[color_space]["gamma"] == "L*":
-        R, G, B = (1.16 * i ** (1/3) if i > xyz.CIE_E else (i * xyz.CIE_K) / 100 for i in RGB)
-    else:
-        R, G, B = (i **  (1 / xyz.color_space_props[color_space]["gamma"]) if i > 0 else 0 for i in RGB)
-
-    return R, G, B
-
-
 def hex_to_rgb(color: str, *, depth: int | float = 8, normalized: bool = False) -> list:
     """### Converts a hex color to RGB values
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (str): A hex color in the form "c0ffee" or "#decaff"
+        `color` (str): A hex color in the form "dec0de" or "#0ff1ce"
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `normalized` (bool, optional): True will return values in range 0-1. Defaults to False.
 
     ### Returns:
-        list: (R, G, B) either in range 0-1 or 0-255
+        list[int, int, int] | list[float, float, float]: Red, Green, Blue
     """
     max_value = (2 ** depth) - 1   # The number of possible values per channel for the given bit depth
     # Length of the stringified hexadecimal representation of the max possible value for an RGB element
@@ -115,14 +66,14 @@ def rgb_to_hex(*color: int | float | tuple | list | str, depth: int | float = 8,
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (int | float | str | tuple | list): String "dec0de", "#0ff1ce", consecutive values either
+        `color` (int | float | str | tuple | list): String "decade", "#facade", consecutive values either
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
             N/B: If a color is passed as a hex in a string form, the result will be the same string
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `pound` (bool): Wether to return the result with a pound sign prefix "#decade" instead of just "facade"
+        `pound` (bool): Wether to return the result with a pound sign prefix "#c0ffed" instead of just "dec1de"
 
     ### Returns:
-        str: Hex string in either `c0ffed` | `#dec1de` form
+        str: Hex string in either `add1c7` | `#effec7` form
     """
     # Check color integrity
     R, G, B = ih.check_color(color, depth=depth)
@@ -146,7 +97,7 @@ def rgb_to_hsl(*color: int | float | str | tuple | list, depth: int = 8, output:
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (int | float | str | tuple | list): String "add1c7", "#effec7", consecutive values either
+        `color` (int | float | str | tuple | list): String "c0ffee", "#decaff", consecutive values either
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `output` (str, optional): Either "normalized", "half-normalized", "round" or "direct"
@@ -159,7 +110,7 @@ def rgb_to_hsl(*color: int | float | str | tuple | list, depth: int = 8, output:
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
     ### Returns:
-        tuple: (H, S, L)
+        tuple[int, int, int] | tuple[float, float, float] | tuple[int, float, float]: Hue, Saturation, Lightness
     """
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True, depth=depth)
@@ -196,13 +147,13 @@ def rgb_to_hsl(*color: int | float | str | tuple | list, depth: int = 8, output:
             return H * 360, S * 100, L * 100
 
 
-def rgb_to_hls(*color: int | float | str | tuple | list, depth: int = 8, output: str = "round") -> tuple:
+def rgb_to_hls(*color: int | float | str | tuple | list, depth: int = 8, output: str = "round"):
     """### Takes an RGB color and returns its HLS (Hue, Luminance, Saturation) representation
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (int | float | str | tuple | list): String "c0ffee", "#decaff", consecutive values either
+        `color` (int | float | str | tuple | list): String "dec0de", "#0ff1ce", consecutive values either
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
 
@@ -216,7 +167,7 @@ def rgb_to_hls(*color: int | float | str | tuple | list, depth: int = 8, output:
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
     ### Returns:
-        tuple: (H, L, S)
+        tuple[int, int, int] | tuple[float, float, float] | tuple[int, float, float]: Hue, Lightness,  Saturation
     """
     RGB = ih.check_color(color, normalized=True, depth=depth)
 
@@ -286,7 +237,7 @@ def hls_to_rgb(*HLS: int | float | tuple | list, depth: int = 8, output="round")
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Returns:
-        str | tuple[int, int, int] | tuple[float, float, float]: RGB
+        str | tuple[int, int, int] | tuple[float, float, float]: Red, Green, Blue
     """
     if depth % 1 != 0:
         raise ValueError("Depth value must be an integer number passed either as int or float")
@@ -315,7 +266,7 @@ def hls_to_rgb(*HLS: int | float | tuple | list, depth: int = 8, output="round")
     return ih.return_rgb((res), normalized_input=True, depth=depth, output=output)
 
 
-def hsl_to_rgb(*HSL: int | float | tuple | list, depth: int = 8, output: str = "round") -> tuple[int, int, int]:
+def hsl_to_rgb(*HSL: int | float | tuple | list, depth: int = 8, output: str = "round"):
     """### Converts HSL values to RGB
     #### Reference: https://en.wikipedia.org/wiki/HSL_and_HSV
 
@@ -327,8 +278,8 @@ def hsl_to_rgb(*HSL: int | float | tuple | list, depth: int = 8, output: str = "
                                     or float range 0-1 or a tuple/list with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `output` (str, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
+        *     hex returns a hex string color in the form of c0ffed
+        *     hexp returns a hex string color in the form of #dec1de
         *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
         *     round returns a tuple(R, G, B) where the values are integers in range 0-255
         *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
@@ -337,7 +288,7 @@ def hsl_to_rgb(*HSL: int | float | tuple | list, depth: int = 8, output: str = "
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Returns:
-        str | tuple[int, int, int] | tuple[float, float, float]: RGB
+        str | tuple[int, int, int] | tuple[float, float, float]: Red, Green, Blue
     """
     if depth % 1 != 0:
         raise ValueError("Depth value must be an integer number passed either as int or float")
@@ -393,7 +344,7 @@ def rgb_to_hsv(
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
     Returns:
-        tuple: Hue, Saturation, Value
+        tuple[int, int, int] | tuple[float, float, float] | tuple[int, float, float]: Hue, Saturation, Value
     """
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True, depth=depth)
@@ -434,8 +385,8 @@ def hsv_to_rgb(*HSV: int | float | tuple | list, depth: int = 8, output: str = "
             float range 0-1 or H in int range 0-359, SV in float range 0-1 or a tuple/list with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `output` (str, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
+        *     hex returns a hex string color in the form of c0ffee
+        *     hexp returns a hex string color in the form of #decaff
         *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
         *     round returns a tuple(R, G, B) where the values are integers in range 0-255
         *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
@@ -444,7 +395,7 @@ def hsv_to_rgb(*HSV: int | float | tuple | list, depth: int = 8, output: str = "
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Returns:
-        str | tuple[int, int, int] | tuple[float, float, float]: RGB
+        str | tuple[int, int, int] | tuple[float, float, float]: Red, Green, Blue
     """
     if depth % 1 != 0:
         raise ValueError("Depth value must be an integer number passed either as int or float")
@@ -498,7 +449,7 @@ def hsv_to_hsl(*HSV: int | float | tuple | list, output: str = "round"):
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
     ### Returns:
-        tuple: Hue Saturation Lightness
+        tuple[int, int, int] | tuple[float, float, float] | tuple[int, float, float]: Hue, Saturation, Lightness
     """
     # Check values integrity
     H, S, V = ih.check_hsw(HSV, output="normalized")
@@ -529,7 +480,7 @@ def hsl_to_hsv(*HSL: int | float | tuple | list, output: str = "round"):
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
     Returns:
-        tuple: Hue Saturation Value
+        tuple[int, int, int] | tuple[float, float, float] | tuple[int, float, float]: Hue, Saturation, Value
     """
     # Check values integrity
     H, S, L = ih.check_hsw(HSL, output="normalized")
@@ -548,7 +499,7 @@ def rgb_to_hsi(*color: int | float | str | tuple | list, depth: int = 8, output:
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (int | float| str | tuple | list): String "add1c7", "#effec7", consecutive values either
+        `color` (int | float| str | tuple | list): String "dec0de", "#0ff1ce", consecutive values either
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `output` (str, optional): Either "normalized", "round" or "direct"
@@ -561,7 +512,7 @@ def rgb_to_hsi(*color: int | float | str | tuple | list, depth: int = 8, output:
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
     Returns:
-        tuple: Hue, Saturation, Intensity
+        tuple[int, int, int] | tuple[float, float, float] | tuple[int, float, float]: Hue, Saturation, Intensity
     """
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True, depth=depth)
@@ -596,7 +547,7 @@ def hsi_to_rgb(*HSI, depth: int = 8, output: str = "round"):
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Returns:
-        str | tuple[int, int, int] | tuple[float, float, float]: RGB
+        str | tuple[int, int, int] | tuple[float, float, float]: Red, Green, Blue
     """
     if depth % 1 != 0:
         raise ValueError("Depth value must be an integer number passed either as int or float")
@@ -629,7 +580,7 @@ def hsi_to_rgb(*HSI, depth: int = 8, output: str = "round"):
     return ih.return_rgb((R, G, B), normalized_input=True, depth=depth, output=output)
 
 
-def rgb_to_hsp(*color, depth: int = 8, apply_gamma=True, output="round"):
+def rgb_to_hsp(*color, depth: int = 8, output="round"):
     """### Takes an sRGB color and returns its HSP (Hue, Saturation, Perceived brightness) representation.
     #### This is not an actual color representation! The Hue and Saturation are being calculated the same  \
             way as in HSV. The perceived brightness is being calculated using the Weighted Euclidean Norm of the R, G, B
@@ -638,10 +589,9 @@ def rgb_to_hsp(*color, depth: int = 8, apply_gamma=True, output="round"):
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (int | float | str | tuple | list): String "add1c7", "#effec7", consecutive values either
+        `color` (int | float | str | tuple | list): String "c0ffed", "#dec1de", consecutive values either
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `apply_gamma` (bool): Linearizes the input R, G, B color before calculating the values. Defaults to True.
         `output` (str, optional): Either "normalized", "half-normalized", "round" or "direct"
         *     normalized returns a tuple(H, S, P) where the values are floats in range 0-1
         *     half-normalized returns a tuple(H, S, P) where the values are H in range 0-359, SP in range 0-1
@@ -654,20 +604,17 @@ def rgb_to_hsp(*color, depth: int = 8, apply_gamma=True, output="round"):
     Reference: http://alienryderflex.com/hsp.html
 
     ### Returns:
-        tuple[int, int, int] | tuple[float, float, float]: (H, S, P)
+        tuple[int, int, int] | tuple[float, float, float] | tuple[int, float, float]: Hue, Saturation, Perceived brightness
     """
     # Check color integrity
     R, G, B = ih.check_color(color, depth=depth, normalized=True)
-    # Linearize
-    if apply_gamma:
-        R, G, B = convert_to_linear((R, G, B), "SRGB", normalized=True)
 
     # Calculate Weighted Euclidean Norm of the R, G, B Vector (Perceived brightness)
     P = (0.299 * R * R + 0.587 * G * G + 0.114 * B * B) ** 0.5
 
     # Check if color is in grayscale
     if R == G == B:
-        return 0, 0, P
+        return ih.return_hsw((0, 0, P), normalized_input=True, output=output)
 
     # Get Hue and Saturation
     H = cu.get_hue(R, G, B, depth=depth, output="normalized")
@@ -676,8 +623,8 @@ def rgb_to_hsp(*color, depth: int = 8, apply_gamma=True, output="round"):
     return ih.return_hsw((H, S, P), normalized_input=True, output=output)
 
 
-def hsp_to_rgb(*HSP, depth: int = 8, apply_gamma=True, output="round"):
-    """### Takes an HSP color and returns R, G, B values.
+def hsp_to_rgb(*HSP, depth: int = 8, output="round"):
+    """### Takes an HSP color and returns RGB values.
 
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -686,10 +633,9 @@ def hsp_to_rgb(*HSP, depth: int = 8, apply_gamma=True, output="round"):
         `color` (int | float | str | tuple | list): String "add1c7", "#effec7", consecutive values either
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `apply_gamma` (bool): Applies gamma to the R, G, B color upon output. Defaults to True.
         `output` (str, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
+        *     hex returns a hex string color in the form of c0ffee
+        *     hexp returns a hex string color in the form of #decaff
         *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
         *     round returns a tuple(R, G, B) where the values are integers in range 0-255
         *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
@@ -701,7 +647,7 @@ def hsp_to_rgb(*HSP, depth: int = 8, apply_gamma=True, output="round"):
     ITU BT.601 / Rec. 601
 
     ### Returns:
-        tuple[int, int, int] | tuple[float, float, float]: (H, S, P)
+        str | tuple[int, int, int] | tuple[float, float, float]: Red, Green, Blue
     """
     if depth % 1 != 0:
         raise ValueError("Depth value must be an integer number passed either as int or float")
@@ -709,81 +655,55 @@ def hsp_to_rgb(*HSP, depth: int = 8, apply_gamma=True, output="round"):
     # Check values integrity
     H, S, P = ih.check_hsw(HSP, output="normalized")
 
-    min_over_max = 1 - S
-    Pr, Pg, Pb = 0.299, 0.587, 0.114 # Get constant weights
+    def wrap(HSP: tuple | list, c1: float, c2: float, c3: float, S1: bool):
+        """### This is an internal helper function for the hsp_to_rgb function to lift off some of the calculations.
+        c1, c2, c3 - Pr, Pg, Pb in different order
+
+        ### Args:
+            `HSP` (tuple | list): Hue, Saturation, Perceived brightness in range 0-1
+            `c1` (float): Constant. Either 0.299, 0.587 or 0.114
+            `c2` (float): Constant. Either 0.299, 0.587 or 0.114
+            `c3` (float): Constant. Either 0.299, 0.587 or 0.114
+            `S1` (bool): Whether S (Saturation) is 1 (100%). Defaults to False
+
+        ### Returns:
+            tuple[float, float, float]: R, G, B values in different order depending on the constants.
+        """
+        if S1:
+            ch1 = (HSP[2] ** 2 / (c1 + c2 * HSP[0] ** 2)) ** 0.5
+            ch2 = ch1 * HSP[0]
+            ch3 = 0
+            return ch3, ch1, ch2
+
+        min_over_max = 1 - HSP[1]
+        part = 1 + HSP[0] * (1 / min_over_max - 1)
+        ch1 = HSP[2] / (c1 / min_over_max ** 2 + c2 * part ** 2 + c3) ** 0.5
+        ch2 = ch1 / min_over_max
+        ch3 = ch1 + HSP[0] * (ch2 - ch1)
+        return ch1, ch2, ch3
+
+    # Get weights constants
+    Pr, Pg, Pb = 0.299, 0.587, 0.114
 
     # Calculate R, G, B based on the Hue
-    if S < 1:
-        if H < 1 / 6:  # R > G > B
-            H = 6 * H
-            part = 1 + H * (1 / min_over_max - 1)
-            B = P / (Pr / min_over_max ** 2 + Pg * part ** 2 + Pb) ** 0.5
-            R = B / min_over_max
-            G = B + H * (R - B)
-        elif H < 2 / 6:  # G > R > B
-            H = 6 * (-H + 2 / 6)
-            part = 1 + H * (1 / min_over_max - 1)
-            B = P / (Pg / min_over_max **2 + Pr * part **2 + Pb) ** 0.5
-            G = B / min_over_max
-            R = B + H * (G - B)
-        elif H < 3 / 6:  # G > B > R
-            H = 6 * (H - 2 / 6)
-            part = 1 + H * (1 / min_over_max - 1)
-            R = P / (Pg / min_over_max **2 + Pb * part ** 2 + Pr) ** 0.5
-            G = R / min_over_max
-            B = R + H * (G - R)
-        elif H < 4 / 6:  # B > G > R
-            H = 6 * (-H + 4 / 6)
-            part = 1 + H * (1 / min_over_max - 1)
-            R = P / (Pb / min_over_max ** 2 + Pg * part ** 2 + Pr) ** 0.5
-            B = R / min_over_max
-            G = R + H * (B - R)
-        elif H < 5 / 6:  # B > R > G
-            H = 6 * ( H - 4 / 6)
-            part = 1 + H * (1 / min_over_max - 1)
-            G = P / (Pb / min_over_max ** 2 + Pr * part ** 2 + Pg) ** 0.5
-            B = G / min_over_max
-            R = G + H * (B - G)
-        else:              # R > B > G
-            H = 6 * (-H + 1)
-            part = 1 + H * (1 / min_over_max - 1)
-            G = P / (Pr / min_over_max ** 2 + Pb * part ** 2 + Pg) ** 0.5
-            R = G / min_over_max
-            B = G + H * (R - G)
-    elif H < 1 / 6:  # R > G > B
+    if H < 1 / 6:  # R > G > B
         H = 6 * H
-        R = (P ** 2 / (Pr + Pg * H ** 2)) ** 0.5
-        G = R * H
-        B = 0
+        B, R, G = wrap((H, S, P), Pr, Pg, Pb, S >= 1)
     elif H < 2 / 6:  # G > R > B
         H = 6 * (-H + 2 / 6)
-        G = (P ** 2 / (Pg + Pr * H ** 2)) ** 0.5
-        R = G * H
-        B = 0
+        B, G, R = wrap((H, S, P), Pg, Pr, Pb, S >= 1)
     elif H < 3 / 6:  # G > B > R
-        H = 6 * ( H - 2 / 6)
-        G = (P ** 2 / (Pg + Pb * H ** 2)) ** 0.5
-        B = G * H
-        R = 0
+        H = 6 * (H - 2 / 6)
+        R, G, B = wrap((H, S, P), Pg, Pb, Pr, S >= 1)
     elif H < 4 / 6:  # B > G > R
         H = 6 * (-H + 4 / 6)
-        B = (P ** 2 / (Pb + Pg * H ** 2)) ** 0.5
-        G = B * H
-        R = 0
+        R, B, G = wrap((H, S, P), Pb, Pg, Pr, S >= 1)
     elif H < 5 / 6:  # B > R > G
-        H = 6 * ( H - 4 / 6)
-        B = (P ** 2 / (Pb + Pr * H ** 2)) ** 0.5
-        R = B * H
-        G = 0
-    else:  # R > B > G
+        H = 6 * (H - 4 / 6)
+        G, B, R = wrap((H, S, P), Pb, Pr, Pg, S >= 1)
+    else:            # R > B > G
         H = 6 * (-H + 1)
-        R = (P ** 2 / (Pr + Pb * H ** 2)) ** 0.5
-        B = R * H
-        G = 0
-
-    # Apply gamma
-    if apply_gamma:
-        R, G, B = (1.055 * (i ** (1 / 2.4)) - 0.055 if i > 0.0031308 else i * 12.92 for i in (R, G, B))
+        G, R, B = wrap((H, S, P), Pr, Pb, Pg, S >= 1)
 
     return ih.return_rgb((R, G, B), depth=depth, normalized_input=True, output=output)
 
@@ -793,11 +713,11 @@ def rgb_to_xyz(
     illuminant: str = "D65",
     observer: int | float | str = "2",
     adaptation: str = "bradford",
-    output: str = "direct"):
+    output: str = "direct") -> tuple[int, int, int] | tuple[float, float, float]:
     """### Takes an 8-bit sRGB color and returns its XYZ values (where Y is Luminance)
 
     ### Args:
-        `color` (str | tuple | list): String "add1c7", "#effec7", consecutive values either
+        `color` (str | tuple | list): String "dec0de", "#0ff1ce", consecutive values either
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
         `illuminant` (str): The illuminant for the output XYZ values. Defaults to "D65"
         `observer` (str | int | float): The observer angle for the illuminant of the XYZ values. Defaults to "2"
@@ -858,10 +778,10 @@ def rgb_to_xyz(
     illuminant, observer, adaptation = xyz.refine_args(illuminant=illuminant, observer=observer, adaptation=adaptation)
 
     # Convert sRGB to Linear RGB
-    R, G, B = convert_to_linear((R, G, B), "SRGB")
+    R, G, B = tf.srgb((R, G, B), decode=True, output="normalized")
 
     # Get the conversion matrix for sRGB, D65 illuminant, 2 degrees observer angle
-    matrix = xyz.color_space_props["SRGB"]["override_matrix"]["D65"]["to_xyz"]
+    matrix = cs["SRGB"]["override_matrix"]["to_xyz"]
 
     # Get the dot product of the matrix and the RGB colors
     X, Y, Z = ((R * matrix[i][0]) + (G * matrix[i][1]) + (B * matrix[i][2]) for i in range(3))
@@ -872,11 +792,11 @@ def rgb_to_xyz(
 
     match output:
         case "round":
-            return round(X), round(Y), round(Z)
+            return round(X*100), round(Y*100), round(Z*100)
         case "normalized":
-            return X / 100, Y / 100, Z / 100
-        case _:
             return X, Y, Z
+        case _:
+            return X*100, Y*100, Z*100
 
 
 def rgb_to_xyz_alt(
@@ -885,7 +805,8 @@ def rgb_to_xyz_alt(
     observer: str | int | int = "2",
     adaptation: str = "bradford",
     color_space: str = "sRGB",
-    output: str = "direct"):
+    output: str = "direct",
+    **kwargs) -> tuple[int, int, int] | tuple[float, float, float]:
     """### Takes an 8-bit sRGB color and returns its XYZ values (where Y is Luminance)
 
     #### This is an alternative way to convert from sRGB to XYZ color. The output of both methods \
@@ -893,7 +814,7 @@ def rgb_to_xyz_alt(
             input color is in sRGB space. This one allows for specifying a different input color space.
 
     ### Args:
-        `color` (str | tuple | list): String "add1c7", "#effec7", consecutive values either
+        `color` (str | tuple | list): String "decade", "#facade", consecutive values either
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
         `illuminant` (str): The illuminant for the output XYZ values. Defaults to "D65"
         `observer` (str | int | float): The observer angle for the illuminant of the XYZ values. Defaults to "2"
@@ -904,6 +825,9 @@ def rgb_to_xyz_alt(
         * round returns a tuple(X, Y, Z) where the values are integers in range 0-100
         * direct returns a tuple(X, Y, Z) where the values are floats in range 0-100
         * In any invalid case the "direct" approach will be returned
+
+        `kwargs`: Additional arguments to pass to the transfer function of the given color space. Refer to
+            the transfer_functions module to get the needed arguments for the specific color space
 
     ### Illuminants | Lighting type:
 
@@ -956,12 +880,11 @@ def rgb_to_xyz_alt(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
 
     # Convert to Linear RGB
-    R, G, B = convert_to_linear((R, G, B), color_space)
+    R, G, B = cs[color_space]["transfer function"]((R, G, B), decode=True, output="normalized", **kwargs)
 
     # Check if requested color space has an override matrix
-    override_matrix = xyz.color_space_props[color_space].get("override_matrix")
-    if override_matrix and override_matrix.get(illuminant):
-        matrix = override_matrix[illuminant]["to_xyz"]
+    if override_matrix := cs[color_space].get("override_matrix") and illuminant == "D65":
+        matrix = override_matrix["to_xyz"]
     else:
         # Generate a conversion matrix if no override matrix exists
         matrix = xyz.working_space_matrix(color_space, illuminant, observer, adaptation)
@@ -970,11 +893,11 @@ def rgb_to_xyz_alt(
 
     match output:
         case "round":
-            return round(X), round(Y), round(Z)
+            return round(X*100), round(Y*100), round(Z*100)
         case "normalized":
-            return X / 100, Y / 100, Z / 100
-        case _:
             return X, Y, Z
+        case _:
+            return X*100, Y*100, Z*100
 
 
 def xyz_to_rgb(
@@ -983,7 +906,8 @@ def xyz_to_rgb(
     illuminant: str = "D65",
     observer: str | int | float = "2",
     adaptation: str = "bradford",
-    output: str = "round") -> tuple:
+    color_space: str = "sRGB",
+    output: str = "round"):
     """### Takes XYZ color and returns its sRGB values
 
     ### Args:
@@ -993,9 +917,10 @@ def xyz_to_rgb(
         `illuminant` (str, optional): The iluminant of the input XYZ color. Defaults to 'D65'
         `observer` (int[2 | 10] | str, optional): The observer viewing angle - 2° (CIE 1931) or 10° (CIE 1964). Defaults to None (2).
         `adaptation` (str): The adaptation method to be used for illuminant conversions. Defaults to "bradford"
+        `color_space` (str, optional): The target color space in which the XYZ color will be converted. Defaults to sRGB.
         `output` (str, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
+        *     hex returns a hex string color in the form of c0ffed
+        *     hexp returns a hex string color in the form of #dec1de
         *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
         *     round returns a tuple(R, G, B) where the values are integers in range 0-255
         *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
@@ -1043,27 +968,28 @@ def xyz_to_rgb(
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Returns:
-        str | tuple[int, int, int] | tuple[float, float, float]: RGB
+        str | tuple[int, int, int] | tuple[float, float, float]: Red, Green, Blue
     """
     # Refine arguments to be the correct type and form
-    illuminant, observer, adaptation = xyz.refine_args(
-        illuminant=illuminant, observer=observer, adaptation=adaptation)
+    illuminant, observer, color_space, adaptation, _ = xyz.refine_args(
+        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
 
     # Check values integrity
     X, Y, Z = ih.check_xyz(XYZ, normalized=True, big_float=big_float)
 
     # Check if requested color space has an override matrix
-    override_matrix = xyz.color_space_props["SRGB"]["override_matrix"].get(illuminant)
-
-    # Generate a conversion matrix if no override matrix exists
-    matrix = override_matrix["to_rgb"] if override_matrix \
-        else xyz.working_space_matrix("SRGB", illuminant, observer, adaptation, to_xyz=False)
+    override_matrix = cs[color_space].get("override_matrix")
+    if override_matrix and illuminant == "D65":
+        matrix = override_matrix["to_rgb"]
+    else:
+        # Generate a conversion matrix if no override matrix exists
+        matrix = xyz.working_space_matrix(color_space, illuminant, observer, adaptation, to_xyz=False)
 
     # Get the conversion matrix
     R, G, B = ((X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3))
 
     # Apply gamma
-    R, G, B = convert_linear_to((R, G, B), "SRGB")
+    R, G, B = tf.srgb((R, G, B), output="normalized")
 
     return ih.return_rgb((R, G, B), normalized_input=True, output=output)
 
@@ -1074,7 +1000,6 @@ def xyz_to_rgb_alt(
     illuminant: str = "D65",
     observer: int | float | str = "2",
     adaptation="bradford",
-    color_space: str = "sRGB",
     output: str = "round") -> tuple:
     """### Takes XYZ color and returns its RGB values in the requested color space
 
@@ -1089,10 +1014,9 @@ def xyz_to_rgb_alt(
         `illuminant` (str, optional): The iluminant of the input XYZ color. Defaults to 'D65'
         `observer` (int[2 | 10] | str, optional): The observer viewing angle - 2° (CIE 1931) or 10° (CIE 1964). Defaults to None (2).
         `adaptation` (str): The adaptation method to be used for illuminant conversions. Defaults to "bradford"
-        `color_space` (str, optional): The target color space in which the XYZ color will be converted. Defaults to sRGB.
         `output` (str, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
+        *     hex returns a hex string color in the form of add1c7
+        *     hexp returns a hex string color in the form of #effec7
         *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
         *     round returns a tuple(R, G, B) where the values are integers in range 0-255
         *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
@@ -1163,27 +1087,27 @@ def xyz_to_rgb_alt(
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Returns:
-        str | tuple[int, int, int] | tuple[float, float, float]: RGB
+        str | tuple[int, int, int] | tuple[float, float, float]: Red, Green, Blue
     """
     # Refine arguments to be the correct type and form
-    illuminant, observer, color_space, adaptation, rgb_illum = xyz.refine_args(
-        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    illuminant, observer, adaptation = xyz.refine_args(
+        illuminant=illuminant, observer=observer, adaptation=adaptation)
 
     # Check values integrity
     X, Y, Z = ih.check_xyz(XYZ, normalized=True, big_float=big_float)
 
     # Do chromatic adaptation if the input illuminant or observer aren't the same as the ones of the color space's
-    if rgb_illum != illuminant or observer != "2":
-        X, Y, Z = xyz.apply_chromatic_adaptation((X, Y, Z), illuminant, rgb_illum, observer=observer, adaptation=adaptation)
+    if illuminant != "D65" or observer != "2":
+        X, Y, Z = xyz.apply_chromatic_adaptation((X, Y, Z), illuminant, "D65", observer=observer, adaptation=adaptation)
 
     # Get the conversion matrix
-    matrix = xyz.color_space_props["SRGB"]["override_matrix"]["D65"]["to_rgb"]
+    matrix = cs["SRGB"]["override_matrix"]["to_rgb"]
 
     # Apply matrix to the X, Y, Z values
     R, G, B = ((X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3))
 
     # Apply gamma
-    R, G, B = convert_linear_to((R, G, B), color_space)
+    R, G, B = tf.srgb((R, G, B), output="normalized")
 
     return ih.return_rgb((R, G, B), normalized_input=True, output=output)
 
@@ -1195,8 +1119,8 @@ def xyz_to_lab(
     lab_illuminant: str = "D65",
     observer: str | int | float = "2",
     adaptation: str = "bradford",
-    round_: bool = False):
-    """### Takes XYZ color and returns its L*ab values
+    round_: bool = False) -> tuple[int, int, int] | tuple[float, float, float]:
+    """### Takes XYZ color and returns its CIE L*ab values
 
     ### Args:
         `XYZ` (int, float, tuple, list): XYZ color in 3 consecutive int(0, 100), float(0, 100) or float(0, 1) or
@@ -1273,9 +1197,9 @@ def lab_to_xyz(
     xyz_illuminant="D65",
     observer="2",
     adaptation: str = "bradford",
-    output="direct"):
-    """### Converts L*ab color ato XYZ.
-    L* in range(0, 100), a in range(-128, 128)
+    output="direct") -> tuple[int, int, int] | tuple[float, float, float]:
+    """### Converts CIE L*ab color ato XYZ.
+    L* in range(0, 100), ab in range(-128, 128)
 
     ### Args:
         `LAB` (int, float, tuple, list): L*ab color in 3 consecutive int or float values in range
@@ -1335,7 +1259,10 @@ def lab_to_xyz(
             return X*100, Y*100, Z*100
 
 
-def xyz_to_yxy(*XYZ: int | float  | tuple | list, big_float: bool = True, output: str = "direct") -> tuple:
+def xyz_to_yxy(
+    *XYZ: int | float  | tuple | list,
+    big_float: bool = True,
+    output: str = "direct") -> tuple[int, int, int] | tuple[float, float, float]:
     """### Converts XYZ color to Yxy
 
     ### Args:
@@ -1366,7 +1293,10 @@ def xyz_to_yxy(*XYZ: int | float  | tuple | list, big_float: bool = True, output
             return Y*100, x*100, y*100
 
 
-def yxy_to_xyz(*Yxy: int | float | tuple | list, big_float: bool = True, output: str = "direct") -> tuple:
+def yxy_to_xyz(
+    *Yxy: int | float | tuple | list,
+    big_float: bool = True,
+    output: str = "direct") -> tuple[int, int, int] | tuple[float, float, float]:
     """### Converts Yxy color to XYZ
 
     ### Args:
@@ -1395,7 +1325,7 @@ def yxy_to_xyz(*Yxy: int | float | tuple | list, big_float: bool = True, output:
             return X*100, Y*100, Z*100
 
 
-def rgb_to_cmyk(*color: int| float | str | tuple | list, normalized: bool = False) -> tuple:
+def rgb_to_cmyk(*color: int| float | str | tuple | list, normalized: bool = False) -> tuple[int, int, int] | tuple[float, float, float]:
     """### Takes a color and returns its CMYK (Cyan, Magenta, Yellow, Key) representation
 
     #### This function only calculates the CMYK in D65 illuminant. The result doesn't match Photoshop's
@@ -1407,7 +1337,7 @@ def rgb_to_cmyk(*color: int| float | str | tuple | list, normalized: bool = Fals
         `normalized` (bool, optional): Returns the values in float range 0-1 instead of the default int range 0-100
 
     ### Returns:
-        tuple: CMYK
+        tuple[int, int, int] | tuple[float, float, float]: Cyan, Magenta, Yellow, Key
     """
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True)
@@ -1437,15 +1367,15 @@ def cmyk_to_rgb(*CMYK: int | float | tuple | list, output: str = "round"):
         `CMYK` (int | float | tuple | list): Consecutive values either int in range 0-100 or float in range 0-1 or
         a CMYK list/tuple(C, M, Y, K) with the same values.
         `output` (str, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
+        *     hex returns a hex string color in the form of dec0de
+        *     hexp returns a hex string color in the form of #0ff1ce
         *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
         *     round returns a tuple(R, G, B) where the values are integers in range 0-255
         *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
         *     In any invalid case the "direct" approach will be used
 
     ### Returns:
-        tuple: CMYK
+        str | tuple[int, int, int] | tuple[float, float, float]: Red, Green, Blue
     """
     # Check values integrity
     if len(CMYK) == 1:
@@ -1472,19 +1402,19 @@ def srgb_to_adobe_rgb(*color: int | float | str | tuple | list, output: str = "r
     """### Takes an sRGB color and returns its Adobe RGB representation
 
     ### Args:
-        `color` (int | float | str | tuple | list): String "c0ffee", "#decaff", consecutive values either
+        `color` (int | float | str | tuple | list): String "decade", "#facade", consecutive values either
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `illuminant` (str, optional): The iluminant of the output Adobe R, G, B color. Defaults to 'D65'
         `output` (str, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
+        *     hex returns a hex string color in the form of c0ffed
+        *     hexp returns a hex string color in the form of #dec1de
         *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
         *     round returns a tuple(R, G, B) where the values are integers in range 0-255
         *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
         *     In any invalid case the "direct" approach will be used
 
     ### Returns:
-        tuple: R, G, B
+        str | tuple[int, int, int] | tuple[float, float, float]: Red, Green, Blue
     """
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True)
@@ -1502,9 +1432,31 @@ def srgb_to_adobe_rgb(*color: int | float | str | tuple | list, output: str = "r
     R, G, B = ((X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3))
 
     # Apply gamma to get Adobe RGB
-    R, G, B = (i **  (1 / xyz.color_space_props["ADOBE RGB"]["gamma"]) if i > 0 else 0 for i in (R, G, B))
+    R, G, B = (i **  (1 / (563/256)) if i > 0 else 0 for i in (R, G, B))
 
     return ih.return_rgb((R, G, B), normalized_input=True, output=output)
+
+
+def adobe_rgb_to_srgb(*color: int | float | str | tuple | list, output: str = "hex"):
+    """### Takes an Adobe RGB color and returns its sRGB representation
+
+    ### Args:
+        `color` (int | float | str | tuple | list): String "add1c7", "#effec7", consecutive values either
+                int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `output` (str, optional): Either "hex", "hexp", "normalized", "round" or "direct"
+        *     hex returns a hex string color in the form of c0ffee
+        *     hexp returns a hex string color in the form of #decaff
+        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
+        *     round returns a tuple(R, G, B) where the values are integers in range 0-255
+        *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
+        *     In any invalid case the "direct" approach will be used
+
+    ### Returns:
+        str | tuple[int, int, int] | tuple[float, float, float]: Red, Green, Blue
+    """
+    # Convert to X, Y, Z and then to sRGB
+    X, Y, Z = adobe_rgb_to_xyz(*color, illuminant="D65", observer="2", adaptation="bradford", output="normalized")
+    return xyz_to_rgb(X, Y, Z, output=output)
 
 
 def adobe_rgb_to_xyz(
@@ -1512,11 +1464,11 @@ def adobe_rgb_to_xyz(
     illuminant: str = "D65",
     observer: str | int | float = "2",
     adaptation: str = "bradford",
-    output: str = "direct"):
+    output: str = "direct") -> tuple | str:
     """### Takes an Adobe RGB color and returns its XYZ representation
 
     ### Args:
-        `color` (int | float | str | tuple | list): String "c0ffee", "#decaff", consecutive values either
+        `color` (int | float | str | tuple | list): String "dec0de", "#0ff1ce", consecutive values either
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `illuminant` (str, optional): The iluminant of the output XYZ color. Defaults to 'D65'
         `observer` (str | int | float): The observer angle for the illuminant of the XYZ values. Defaults to "2"
@@ -1534,7 +1486,7 @@ def adobe_rgb_to_xyz(
     R, G, B = ih.check_color(color, normalized=True)
 
     # Convert Adobe RGB to Linear RGB
-    R, G, B = (i  ** xyz.color_space_props["ADOBE RGB"]["gamma"] for i in (R, G, B))
+    R, G, B = (i  ** (563/256) for i in (R, G, B))
     # Multiply by 100 to get actual XYZ values
     R, G, B = (i * 100 for i in (R, G, B))
 
@@ -1555,27 +1507,3 @@ def adobe_rgb_to_xyz(
             return X / 100, Y / 100, Z / 100
         case _:
             return X, Y, Z
-
-
-def adobe_rgb_to_srgb(
-    *color: int | float | str | tuple | list,
-    output: str = "hex")-> str | tuple :
-    """### Takes an Adobe RGB color and returns its sRGB representation
-
-    ### Args:
-        `color` (int | float | str | tuple | list): String "c0ffee", "#decaff", consecutive values either
-                int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `output` (str, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-255
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
-        *     In any invalid case the "direct" approach will be used
-
-    ### Returns:
-        str | tuple: R, G, B
-    """
-    # Convert to X, Y, Z and then to sRGB
-    X, Y, Z = adobe_rgb_to_xyz(*color, illuminant="D65", observer="2", adaptation="bradford", output="normalized")
-    return xyz_to_rgb(X, Y, Z, output=output)
