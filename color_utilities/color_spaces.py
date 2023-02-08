@@ -30,7 +30,7 @@ color_spaces = {
             "to_rgb": ((1.04981102, 0.0, -0.00009748), (-0.49590302, 1.37331305, 0.09824004), (0.0, 0.0, 0.99125202)),
             "to_xyz": ((0.9525524, 0.0,  0.00009368), (0.34396645, 0.7281661, -0.07213255), (0.0, 0.0, 1.00882518))
         }, #+ Calculation should be the same as override
-        "gamma": lambda x: x},  # http://j.mp/TB-2014-004
+        "transfer function": lambda x: x},  # http://j.mp/TB-2014-004
 
     "ACEScc": {
         "illuminant": "ACES",
@@ -72,7 +72,7 @@ color_spaces = {
             "to_rgb": ((1.64102338, -0.32480329, -0.2364247), (-0.66366286, 1.61533159, 0.01675635), (0.01172189, -0.00828444, 0.98839486)),
             "to_xyz": ((0.66245418, 0.13400421, 0.15618769), (0.27222872, 0.67408177, 0.05368952), (-0.00557465, 0.00406073, 1.0103391))
         }, #+ Calculation should be the same as override
-        "gamma": lambda x: x},  # http://j.mp/S-2014-004
+        "transfer function": lambda x: x},  # http://j.mp/S-2014-004
 
     "ACESproxy": {
         "illuminant": "ACES",
@@ -242,7 +242,7 @@ color_spaces = {
             "to_rgb": ((1.48981827, -0.2608959, -0.14242652), (-0.45816657, 1.26162778, 0.15962363), (-0.07034967, 0.22155767, 0.7761816)),
             "to_xyz": ((0.71604965, 0.12968348, 0.1047228), (0.26126136, 0.86964215, -0.1309035), (-0.00967635, -0.23648164, 1.33521573))
         }, #+ Calculation should be the same as override
-        "gamma": lambda x: x},
+        "transfer function": lambda x: x},
 
     "COLORMATCH RGB": {  # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
         "illuminant": "D50",
@@ -398,7 +398,7 @@ color_spaces = {
             "to_rgb": ((3.05350675, -1.38890786, -0.47429309), (-0.97013781, 1.87769818, 0.04159339), (0.06792306, -0.22900835, 1.07006656)),
             "to_xyz": ((0.43194331, 0.341235, 0.17818948), (0.22272077, 0.70600344, 0.07127579), (0.02024734, 0.12943396, 0.93846459))
         }, #+ Calculation should be the same as override
-        "gamma": lambda x: x},
+        "transfer function": lambda x: x},
 
     "ECI RGB": {  # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
         "illuminant": "D50",
@@ -484,7 +484,7 @@ color_spaces = {
             "to_rgb": ((3.13288278, -1.44707454, -0.48720324), (-1.08850877, 2.01538781, 0.01762239), (0.05941301, -0.20297883, 1.05275352)),
             "to_xyz": ((0.42942013, 0.3277917, 0.1932441), (0.23175055, 0.67225077, 0.09599868), (0.02044858, 0.11111583, 0.95749334))
         }, #+ Calculation should be the same as override
-        "gamma": lambda x: x},
+        "transfer function": lambda x: x},
 
     "ITU-T H.273 - GENERIC FILM": {
         "illuminant": "C",
@@ -498,7 +498,7 @@ color_spaces = {
             "to_rgb": ((2.19248548, -0.73706449, -0.34962064), (-0.82433417, 1.75978548, 0.04131385), (0.04690337, -0.10012914, 0.89064375)),
             "to_xyz": ((0.54135308, 0.23820172, 0.20145785), (0.25358536, 0.67833578, 0.06807886), (-0, 0.06371651, 1.11982779))
         }, #+ Calculation should be the same as override
-        "gamma": lambda x: x},
+        "transfer function": lambda x: x},
 
     "M.A.C": {  # Source: https://en.wikipedia.org/wiki/RGB_color_spaces | https://en.wikipedia.org/wiki/Multiplexed_Analogue_Components
         "illuminant": "D65",
@@ -844,7 +844,7 @@ color_spaces = {
             "to_rgb": ((1.26941888, -0.09883024, -0.17058864), (-0.83638581, 1.80071706, 0.03566876), (0.02973006, -0.03147126, 1.0017412)),
             "to_xyz": ((0.8156226, 0.0471626, 0.1372148), (0.37907887, 0.57690884, 0.04401229), (-0.01229701, 0.01672478, 0.99557223))
         }, #+ Calculation should be the same as override
-        "gamma": lambda x: x},
+        "transfer function": lambda x: x},
 
     "SMPTE 240M": {
         "illuminant": "D65",
@@ -934,8 +934,8 @@ color_spaces = {
 #! https://stackoverflow.com/questions/2974022/is-it-possible-to-assign-the-same-value-to-multiple-keys-in-a-dict-object-at-onc
 color_spaces.update(
     {
-        "__ACES": color_spaces["ACES2065-1"],
-        "__ALEXA WIDE GAMUT": color_spaces["ARRI WIDE GAMUT 3"],
+        "ACES": color_spaces["ACES2065-1"],
+        "ALEXA WIDE GAMUT": color_spaces["ARRI WIDE GAMUT 3"],
         "ADOBE": color_spaces["ADOBE RGB"],
         "ADOBE 1998": color_spaces["ADOBE RGB"],
         "ADOBE1998": color_spaces["ADOBE RGB"],
@@ -962,6 +962,8 @@ color_spaces.update(
         "ITU-R BT.470-6": color_spaces["PAL"],
         "ITU-R BT.470 - 625": color_spaces["PAL"],
         "PROPHOTO RGB": color_spaces["PROPHOTO"],
+        "ROMM": color_spaces["PROPHOTO"],
+        "ROMM RGB": color_spaces["PROPHOTO"],
         "REC.601 - 525": color_spaces["REC. 601 - 525"],
         "BT.601 - 525": color_spaces["REC. 601 - 525"],
         "BT. 601 - 525": color_spaces["REC. 601 - 525"],
@@ -979,6 +981,5 @@ color_spaces.update(
         "ITU-R BT.2020": color_spaces["REC. 2020"],
         "__BT.2100": color_spaces["__REC. 2100"],
         "__ITU-R BT.2100": color_spaces["__REC. 2100"],
-        "ROMM": color_spaces["PROPHOTO"],
     }
 )
