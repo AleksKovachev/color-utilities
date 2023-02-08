@@ -4,12 +4,6 @@ from time import perf_counter
 from pprint import pprint
 
 from color_utilities import *
-import color_utilities.color_utils as cu
-import color_utilities.converters as co
-import color_utilities.internal_helpers as ih
-from color_utilities import xyz
-from color_utilities import transfer_functions as tf
-
 
 # Lightness Test
 # Test colors:
@@ -130,20 +124,16 @@ def xyz_():
 # print(co.yxy_to_xyz(1, 0.3127, 0.329))
 
 import colour
-
-# print(colour.models.rgb.datasets.RGB_COLOURSPACES)
-
 color = (50/255, 194/255, 117/255)
-# print(xyz_to_rgb((23.81806483950845, 40.54603708067993, 23.400448792099176)))
-# color = (5, 194, 117)
-
-# qz = colour.models.rgb.transfer_functions.sony.log_encoding_SLog3(color[0])
-# print(f"{qz    = :.70f}")
-qz = colour.models.rgb.transfer_functions.dji_d_log.log_decoding_DJIDLog(color[0],
-)#in_normalised_code_value=0, out_reflection=1)
-
+# qz = colour.models.rgb.transfer_functions.dji_d_log.log_decoding_DJIDLog(color[0])
 # print("----------------------------")
-az = tf.djidlog(color, decode=1)
+# az = djidlog(color, decode=1)
 # print("--------------------------------")
-print(f"{qz    = :.65f}")
-print(f"{az[0] = :.65f}")
+# print(f"{qz    = :.65f}")
+# print(f"{az[0] = :.65f}")
+
+# print(rgb_to_lab(color))
+
+az = rgb_to_lab(color)
+print(az)
+print(lab_to_rgb(az))
