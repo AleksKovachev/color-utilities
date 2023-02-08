@@ -8,6 +8,7 @@ import color_utilities.color_utils as cu
 import color_utilities.converters as co
 import color_utilities.internal_helpers as ih
 from color_utilities import xyz
+from color_utilities import transfer_functions as tf
 
 
 # Lightness Test
@@ -108,16 +109,9 @@ def xyz_():
     print(f"xyz_to_rgb: {xyz_to_rgb(71.57919445658126, 74.30465989427253, 37.35442174882148)}")
     print(f"xyz_to_lab: {xyz_to_lab(71.57919445658126, 74.30465989427253, 37.35442174882148, illuminant='D65')}")
 
-# a = "xyz_to_lab", co.xyz_to_lab(.21, .12, .64, xyz_illuminant="d65", lab_illuminant="d65", big_float=0)
-# print(a)
-# print("lab_to_xyz", co.lab_to_xyz(*a[1], lab_illuminant="D50", xyz_illuminant="D50"))
-
-# print(co.hsl_to_rgb(215, 43, 52))
 # for i in list(COLORS.keys())[:4]:
 #     print(i, cu.desaturate(COLORS[i][3]))
 #     print("-" * 10)
-
-
 
 # test_color_brightness()
 # hex_tests()
@@ -127,42 +121,29 @@ def xyz_():
 # xyz_()
 
 
-vals = (
-    # (166, 0, 108), (166, 108, 0), (0, 166, 108),
-    # (0, 108, 166), (108, 0, 166), (108, 166, 0),
-    # (79, 123, 234), (79, 234, 123), (123, 79, 234),
-    (123, 234, 79), (234, 79, 123), (234, 123, 79),)
-
-# for k in vals:
-#     print("vals: ", k)
-    # print(cu.get_color_brightness(k, method=8))
-    # print(cu.get_color_brightness(k, apply_gamma=1, method=8))
-
 # print(xyz.working_space_matrix("ADOBE RGB", "D65")[1])
 # print(xyz.get_adaptation_matrix(xyz.ILLUMINANTS["2"]["D50"], xyz.ILLUMINANTS["2"]["D65"], "bradford"))
 # print(cu.get_color_brightness(234, 139, 79))
 
-# print(cu.convert_bit_depth(1021, 2, 216, base_depth=10, target_depth=8))
-
-
-#!##### HEX WORDS #######
-# c0ffee, decaff
-# dec0de, 0ff1ce
-# decade, facade
-# c0ffed, dec1de
-# add1c7, effec7
 
 
 # print(co.yxy_to_xyz(1, 0.3127, 0.329))
 
-
 import colour
 
-# import numpy as np
-# RGB = np.array([100, 80, 20]) / 255
-# D50 = colour.CCS_ILLUMINANTS['cie_2_1931']['D50']
-# XYZ = colour.sRGB_to_XYZ(RGB, illuminant=D50)
-# print(co.xyz_to_rgb(8, 8, 2))
-# pprint(dir(colour))
+# print(colour.models.rgb.datasets.RGB_COLOURSPACES)
 
-print(co.rgb_to_hsp(153, 47, 213))
+color = (50/255, 194/255, 117/255)
+# print(xyz_to_rgb((23.81806483950845, 40.54603708067993, 23.400448792099176)))
+# color = (5, 194, 117)
+
+# qz = colour.models.rgb.transfer_functions.sony.log_encoding_SLog3(color[0])
+# print(f"{qz    = :.70f}")
+qz = colour.models.rgb.transfer_functions.dji_d_log.log_decoding_DJIDLog(color[0],
+)#in_normalised_code_value=0, out_reflection=1)
+
+# print("----------------------------")
+az = tf.djidlog(color, decode=1)
+# print("--------------------------------")
+print(f"{qz    = :.65f}")
+print(f"{az[0] = :.65f}")
