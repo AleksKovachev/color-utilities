@@ -1,8 +1,8 @@
 """This is a collection of useful functions for working with colors"""
 from functools import partial
 
-# from color_utilities.transfer_functions import *
 from color_utilities.internal_helpers import *
+from color_utilities.transfer_functions import *
 from color_utilities.color_spaces import color_spaces
 from color_utilities.color_utils import *
 from color_utilities.additionals import (ILLUMINANT_WHITEPOINTS, T4200K, T6800K, wp_4200K, wp_6800K,
