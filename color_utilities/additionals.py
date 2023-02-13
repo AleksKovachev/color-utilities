@@ -13,6 +13,7 @@ from . import color_spaces as cs
 # pylint: disable=invalid-name, unpacking-non-sequence, unsubscriptable-object
 
 #= Reading material and references
+# More info: https://www.ryanjuckett.com/rgb-color-space-conversion/
 # More info: https://blender.stackexchange.com/questions/173981/integrating-cg-imagery-with-footage-from-cameras-using-aces
 # More info: https://stackoverflow.com/questions/2612361/convert-rgb-values-to-equivalent-hsv-values-using-python
 # Luma: https://en.wikipedia.org/wiki/Luma_(video)

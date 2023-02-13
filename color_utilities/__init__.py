@@ -1,6 +1,4 @@
 """This is a collection of useful functions for working with colors"""
-from functools import partial
-
 from color_utilities.internal_helpers import *
 from color_utilities.transfer_functions import *
 from color_utilities.color_spaces import color_spaces
@@ -9,6 +7,18 @@ from color_utilities.additionals import (ILLUMINANT_WHITEPOINTS, T4200K, T6800K,
                                         COLOR_SPACE_MATRICES, color_space_props, LIGHT_SOURCES)
 from color_utilities.converters import *
 from color_utilities.xyz import *
+
+# TODOs:
+# Add IHLS<->RGB - Improved HLS
+# Add RGB <-> Yxy
+
+# TODOs:
+# Include all illuminants from additionals.py in the code.
+# Make xyz_to_rgb and rgb_to_xyz functions work with any color depth
+# When reading strings (especially color_space_props), in refine_rgb()
+    # make it delete empty space chars inside strings as well
+# Make the CMYK calculations more accurate by going through XYZ values
+
 
 #* Combo functions
 def hsv_to_hsi(*HSV, depth: int = 8, output: str = "round"):
@@ -23,7 +33,7 @@ def hsv_to_hsi(*HSV, depth: int = 8, output: str = "round"):
         *     normalized returns a tuple(H, S, I) where the values are floats in range 0-1
         *     half-normalized returns a tuple(H, S, I) where the values are H in range 0-359, SI in range 0-1
         *     round returns a tuple(H, S, I) where the values are integers. H in range 0-359, SI in range 0-100
-        *     direct returns a tuple(H, S, I) where the values are floats in range 0-100
+        *     direct returns a tuple(H, S, I) where the values are floats. H in range 0-359, SI in range 0-100
         *     In any invalid case the "direct" approach will be used
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
@@ -46,7 +56,7 @@ def hsv_to_hsp(*HSV, depth: int = 8, output: str = "round"):
         *     normalized returns a tuple(H, S, P) where the values are floats in range 0-1
         *     half-normalized returns a tuple(H, S, P) where the values are H in range 0-359, SP in range 0-1
         *     round returns a tuple(H, S, P) where the values are integers. H in range 0-359, SP in range 0-100
-        *     direct returns a tuple(H, S, P) where the values are floats in range 0-100
+        *     direct returns a tuple(H, S, P) where the values are floats. H in range 0-359, SP in range 0-100
         *     In any invalid case the "direct" approach will be used
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
@@ -69,7 +79,7 @@ def hsl_to_hsi(*HSL, depth: int = 8, output: str = "round"):
         *     normalized returns a tuple(H, S, I) where the values are floats in range 0-1
         *     half-normalized returns a tuple(H, S, I) where the values are H in range 0-359, SI in range 0-1
         *     round returns a tuple(H, S, I) where the values are integers. H in range 0-359, SI in range 0-100
-        *     direct returns a tuple(H, S, I) where the values are floats in range 0-100
+        *     direct returns a tuple(H, S, I) where the values are floats. H in range 0-359, SI in range 0-100
         *     In any invalid case the "direct" approach will be used
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
@@ -92,7 +102,7 @@ def hsl_to_hsp(*HSL, depth: int = 8, output: str = "round"):
         *     normalized returns a tuple(H, S, P) where the values are floats in range 0-1
         *     half-normalized returns a tuple(H, S, P) where the values are H in range 0-359, SP in range 0-1
         *     round returns a tuple(H, S, P) where the values are integers. H in range 0-359, SP in range 0-100
-        *     direct returns a tuple(H, S, P) where the values are floats in range 0-100
+        *     direct returns a tuple(H, S, P) where the values are floats. H in range 0-359, SP in range 0-100
         *     In any invalid case the "direct" approach will be used
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
@@ -115,7 +125,7 @@ def hsi_to_hsv(*HSI, depth: int = 8, output: str = "round"):
         *     normalized returns a tuple(H, S, V) where the values are floats in range 0-1
         *     half-normalized returns a tuple(H, S, V) where the values are H in range 0-359, SV in range 0-1
         *     round returns a tuple(H, S, V) where the values are integers. H in range 0-359, SV in range 0-100
-        *     direct returns a tuple(H, S, V) where the values are floats in range 0-100
+        *     direct returns a tuple(H, S, V) where the values are floats. H in range 0-359, SV in range 0-100
         *     In any invalid case the "direct" approach will be used
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
@@ -138,7 +148,7 @@ def hsi_to_hsl(*HSI, depth: int = 8, output: str = "round"):
         *     normalized returns a tuple(H, S, L) where the values are floats in range 0-1
         *     half-normalized returns a tuple(H, S, L) where the values are H in range 0-359, SL in range 0-1
         *     round returns a tuple(H, S, L) where the values are integers. H in range 0-359, SL in range 0-100
-        *     direct returns a tuple(H, S, L) where the values are floats in range 0-100
+        *     direct returns a tuple(H, S, L) where the values are floats. H in range 0-359, SL in range 0-100
         *     In any invalid case the "direct" approach will be used
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
@@ -161,7 +171,7 @@ def hsi_to_hsp(*HSI, depth: int = 8, output: str = "round"):
         *     normalized returns a tuple(H, S, P) where the values are floats in range 0-1
         *     half-normalized returns a tuple(H, S, P) where the values are H in range 0-359, SP in range 0-1
         *     round returns a tuple(H, S, P) where the values are integers. H in range 0-359, SP in range 0-100
-        *     direct returns a tuple(H, S, P) where the values are floats in range 0-100
+        *     direct returns a tuple(H, S, P) where the values are floats. H in range 0-359, SP in range 0-100
         *     In any invalid case the "direct" approach will be used
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
@@ -184,7 +194,7 @@ def hsp_to_hsv(*HSP, depth: int = 8, output: str = "round"):
         *     normalized returns a tuple(H, S, V) where the values are floats in range 0-1
         *     half-normalized returns a tuple(H, S, V) where the values are H in range 0-359, SV in range 0-1
         *     round returns a tuple(H, S, V) where the values are integers. H in range 0-359, SV in range 0-100
-        *     direct returns a tuple(H, S, V) where the values are floats in range 0-100
+        *     direct returns a tuple(H, S, V) where the values are floats. H in range 0-359, SV in range 0-100
         *     In any invalid case the "direct" approach will be used
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
@@ -207,7 +217,7 @@ def hsp_to_hsl(*HSP, depth: int = 8, output: str = "round"):
         *     normalized returns a tuple(H, S, L) where the values are floats in range 0-1
         *     half-normalized returns a tuple(H, S, L) where the values are H in range 0-359, SL in range 0-1
         *     round returns a tuple(H, S, L) where the values are integers. H in range 0-359, SL in range 0-100
-        *     direct returns a tuple(H, S, L) where the values are floats in range 0-100
+        *     direct returns a tuple(H, S, L) where the values are floats. H in range 0-359, SL in range 0-100
         *     In any invalid case the "direct" approach will be used
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
@@ -230,7 +240,7 @@ def hsp_to_hsi(*HSP, depth: int = 8, output: str = "round"):
         *     normalized returns a tuple(H, S, I) where the values are floats in range 0-1
         *     half-normalized returns a tuple(H, S, I) where the values are H in range 0-359, SI in range 0-1
         *     round returns a tuple(H, S, I) where the values are integers. H in range 0-359, SI in range 0-100
-        *     direct returns a tuple(H, S, I) where the values are floats in range 0-100
+        *     direct returns a tuple(H, S, I) where the values are floats. H in range 0-359, SI in range 0-100
         *     In any invalid case the "direct" approach will be used
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
@@ -343,16 +353,3 @@ def lab_to_rgb(
         str | tuple[int, int, int] | tuple[float, float, float]: Red, Green, Blue
     """
     return xyz_to_rgb(lab_to_xyz(*LAB), illuminant=illuminant, observer=observer, adaptation=adaptation, output=output)
-
-
-# TODOs:
-# Add HCL<->RGB - Hue, Chroma, Luminance
-# Add IHLS<->RGB - Improved HLS
-
-
-# TODOs:
-# Include all illuminants from additionals.py in the code.
-# Make xyz_to_rgb and rgb_to_xyz functions work with any color depth
-# When reading strings (especially color_space_props), in refine_rgb()
-    # make it delete empty space chars inside strings as well
-# Make the CMYK calculations more accurate by going through XYZ values

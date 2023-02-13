@@ -1,5 +1,7 @@
 """A collection of useful reusable internal functions"""
 # pylint: disable=invalid-name
+from math import radians
+
 from . import converters as co
 
 
@@ -8,19 +10,19 @@ def check_color(
     depth: int | float = 8,
     normalized: bool = False,
     clamp: bool = True) -> tuple[int, int, int] | tuple[float, float, float]:
-    """### Checks the type of the color input and returns r, g, b values
+    """### Checks the type of the color input and returns R, G, B values
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (str | tuple | list): String "c0ffee", "#decaff" or a list/tuple (r, g, b)
+        `color` (str | tuple | list): String "c0ffee", "#decaff" or a list/tuple (R, G, B)
                 where the values should be either int in range 0-255 or float in range 0-1.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255).
-        `normalized` (bool, optional): Return r, g, b as floats in range 0-1. Defaults to False.
+        `normalized` (bool, optional): Return R, G, B as floats in range 0-1. Defaults to False.
         `clamp` (bool, optional): Clamps the values in a given range.
 
     ### Returns:
-        tuple(r, g, b): r, g, b int in range 0-255 or r, g, b float in range 0-1
+        tuple(R, G, B): R, G, B int in range 0-255 or R, G, B float in range 0-1
     """
     if depth % 1 != 0:
         raise ValueError("Depth value must be an integer number passed either as int or float")
@@ -69,7 +71,7 @@ def check_hsw(vals: tuple | list, output: str = "round") -> tuple[int, int, int]
         * "round" returns Hue in range 0-360, Saturation and Wildcard in range 0-100
 
     ### Returns:
-        tuple[h, s, w]
+        tuple[H, S, W]
     """
     # If there's only one element in vals, assume it's a tuple and make vals the first element of vals
     if len(vals) == 1:
@@ -125,6 +127,44 @@ def check_hsw(vals: tuple | list, output: str = "round") -> tuple[int, int, int]
 
     raise TypeError("All elements must be the same type (int | float) \
         or Hue - int, the rest - float")
+
+
+def check_hcl(HCL, big_float):
+    """### Checks if an HCL color is valid and outputs the values in a specific H range(0-360), CL range(0-255)
+
+    ### Args:
+        `HCL` (tuple | list): Tuple/list of 3 values (Hue, Chroma, Luminosity)
+        `big_float` (bool, optional): Wether the input HCL values are floats in range 0-100
+
+    ### Returns:
+        tuple[H, C, L]
+    """
+    # If there's only one element in vals, assume it's a tuple and make vals the first element of vals
+    if len(HCL) == 1:
+        HCL = HCL[0]
+    # The tuple can't contain other than 3 elements
+    if len(HCL) != 3:
+        raise ValueError("Invalid input format!")
+    H, C, L = HCL
+    if isinstance(H, int) and isinstance(C, int) and isinstance(L, int):
+        C /= 255
+        L /= 255
+    elif isinstance(H, int) and isinstance(C, float) and isinstance(L, float):
+        if big_float:
+            C /= 255
+            L /= 255
+    elif isinstance(H, float) and isinstance(C, float) and isinstance(L, float):
+        if big_float:
+            C /= 255
+            L /= 255
+        else:
+            H *= 360
+    else:
+        raise ValueError("Invalid input format!")
+    # Chroma range - 255 with defauts.#! Test with different gamma and Y0
+    # Luminance range - 255 with defauts.#! Test with different gamma and Y0
+    H = radians(co.convert_range(H, (0, 360), (-180, 180)))
+    return H, C, L
 
 
 def integers_floats(ints_floats: list, element: int | float):
@@ -203,14 +243,14 @@ def return_rgb(
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `RGB` (tuple[r, g, b] | list[r, g, b]): The input color
+        `RGB` (tuple[R, G, B] | list[R, G, B]): The input color
         `output` (str): The desired type of output in: "hex", "hexp", "normalized", "direct" (Any)
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `clamp` (bool, optional): Clamps the values in valid range. Ex. -1 to 0, 262 to 255 for range 0-255. Defaults to Ture.
         `normalized_input` (bool): Whether the R, G, B values are in range 0-1 or the default range 0-255
 
     ### Returns:
-        tuple[r, g, b]
+        tuple[R, G, B]
     """
     if depth % 1 != 0:
         raise ValueError("Depth value must be an integer number passed either as int or float")
@@ -252,7 +292,7 @@ def return_hsw(
         `normalized_input` (bool): Whether the H, S, W values are in range 0-1 or the default range 0-100
 
     ### Returns:
-        tuple[h, s, w]
+        tuple[H, S, W]
     """
     H, S, W = HSW
     match output.lower():
@@ -275,14 +315,16 @@ def return_scale(
     """### Determines what to return based on input parameters
 
     ### Args:
-        `HSW` (tuple | list): Hue, Saturation, Wildcard (Either Value, Lightness or Intensity)
+        `vals` (tuple | list): The values to be returned as the requested type
         `output` (str): The desired type of output
-        `normalized_input` (bool): Whether the H, S, W values are in range 0-1 or the default range 0-100
+        `min_max` (tuple | list, optional): The minimum and maximum allowed values before clamping. Defaults to (0, 100).
+        `clamp` (bool, optional): Clamps the values in the specified in `min_max` range. Defaults to False.
+        `normalized_input` (bool): Whether the input values are in range 0-1 or the default range 0-100
 
     ### Returns:
-        tuple[h, s, w]
+        tuple: Three values in the requested range and type.
     """
-    clamp = min_max if clamp else (-9999999999999, 9999999999999)
+    clamp = min_max if clamp else (float('-inf'), float('inf'))
 
     match output.lower():
         case "round":

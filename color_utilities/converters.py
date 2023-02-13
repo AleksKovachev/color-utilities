@@ -1,6 +1,7 @@
 """A collection of useful functions for converting colors between different types,
 color representation, bit depth, color spaces, etc."""
 # pylint: disable=invalid-name, unpacking-non-sequence, pointless-string-statement, too-many-lines
+from math import exp, tan, atan, pi, degrees, radians
 
 from . import internal_helpers as ih
 from . import transfer_functions as tf
@@ -8,8 +9,10 @@ from . import color_utils as cu
 from . import xyz
 from .color_spaces import color_spaces as cs
 
+Color = str | int | float | tuple[int, int, int] | tuple[float, float, float] | list[int, int, int] | list[float, float, float]
 
-def rgb_to_web_safe(*color, output: str = "round"):
+
+def rgb_to_web_safe(*color: Color, output: str = "round"):
     """### Converts an 8-bit RGB color to its web safe version
 
     ### Args:
@@ -104,7 +107,7 @@ def rgb_to_hsl(*color: int | float | str | tuple | list, depth: int = 8, output:
         *     normalized returns a tuple(H, S, L) where the values are floats in range 0-1
         *     half-normalized returns a tuple(H, S, L) where the values are H in range 0-359, SL in range 0-1
         *     round returns a tuple(H, S, L) where the values are integers. H in range 0-359, SL in range 0-100
-        *     direct returns a tuple(H, S, L) where the values are floats in range 0-100
+        *     direct returns a tuple(H, S, L) where the values are floats. H in range 0-359, SL in range 0-100
         *     In any invalid case the "direct" approach will be used
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
@@ -161,7 +164,7 @@ def rgb_to_hls(*color: int | float | str | tuple | list, depth: int = 8, output:
         *     normalized returns a tuple(H, L, S) where the values are floats in range 0-1
         *     half-normalized returns a tuple(H, S, L) where the values are H in range 0-359, SL in range 0-1
         *     round returns a tuple(H, L, S) where the values are integers. H in range 0-359, LS in range 0-100
-        *     direct returns a tuple(H, L, S) where the values are floats in range 0-100
+        *     direct returns a tuple(H, L, S) where the values are floats. H in range 0-359, LS in range 0-100
         *     In any invalid case the "direct" approach will be used
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
@@ -338,7 +341,7 @@ def rgb_to_hsv(
         *     normalized returns a tuple(H, S, V) where the values are floats in range 0-1
         *     half-normalized returns a tuple(H, S, V) where the values are H in range 0-359, SV in range 0-1
         *     round returns a tuple(H, S, V) where the values are integers. H in range 0-359, SV in range 0-100
-        *     direct returns a tuple(H, S, V) where the values are floats in range 0-100
+        *     direct returns a tuple(H, S, V) where the values are floats. H in range 0-359, SV in range 0-100
         *     In any invalid case the "direct" approach will be returned
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
@@ -443,7 +446,7 @@ def hsv_to_hsl(*HSV: int | float | tuple | list, output: str = "round"):
         *     normalized returns a tuple(H, S, L) where the values are floats in range 0-1
         *     half-normalized returns a tuple(H, S, L) where the values are H in range 0-359, SL in range 0-1
         *     round returns a tuple(H, S, L) where the values are integers. H in range 0-359, SL in range 0-100
-        *     direct returns a tuple(H, S, L) where the values are floats in range 0-100
+        *     direct returns a tuple(H, S, L) where the values are floats. H in range 0-359, SL in range 0-100
         *     In any invalid case the "direct" approach will be used
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
@@ -474,7 +477,7 @@ def hsl_to_hsv(*HSL: int | float | tuple | list, output: str = "round"):
         *     normalized returns a tuple(H, S, V) where the values are floats in range 0-1
         *     half-normalized returns a tuple(H, S, V) where the values are H in range 0-359, SV in range 0-1
         *     round returns a tuple(H, S, V) where the values are integers. H in range 0-359, SV in range 0-100
-        *     direct returns a tuple(H, S, V) where the values are floats in range 0-100
+        *     direct returns a tuple(H, S, V) where the values are floats. H in range 0-359, SV in range 0-100
         *     In any invalid case the "direct" approach will be returned
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
@@ -506,7 +509,7 @@ def rgb_to_hsi(*color: int | float | str | tuple | list, depth: int = 8, output:
         *     normalized returns a tuple(H, S, I) where the values are floats in range 0-1
         *     half-normalized returns a tuple(H, S, I) where the values are H in range 0-359, SI in range 0-1
         *     round returns a tuple(H, S, I) where the values are integers. H in range 0-359, SI in range 0-100
-        *     direct returns a tuple(H, S, I) where the values are floats in range 0-100
+        *     direct returns a tuple(H, S, I) where the values are floats. H in range 0-359, SI in range 0-100
         *     In any invalid case the "direct" approach will be returned
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
@@ -525,7 +528,7 @@ def rgb_to_hsi(*color: int | float | str | tuple | list, depth: int = 8, output:
     return ih.return_hsw((H, S, I), normalized_input=True, output=output)
 
 
-def hsi_to_rgb(*HSI, depth: int = 8, output: str = "round"):
+def hsi_to_rgb(*HSI: int | float | tuple | list, depth: int = 8, output: str = "round"):
     """### Converts HSI values to RGB
     #### Reference: https://en.wikipedia.org/wiki/HSL_and_HSV#HSI_to_RGB
 
@@ -580,7 +583,7 @@ def hsi_to_rgb(*HSI, depth: int = 8, output: str = "round"):
     return ih.return_rgb((R, G, B), normalized_input=True, depth=depth, output=output)
 
 
-def rgb_to_hsp(*color, depth: int = 8, output="round"):
+def rgb_to_hsp(*color: int | float | str | tuple | list, depth: int = 8, output: str = "round"):
     """### Takes an sRGB color and returns its HSP (Hue, Saturation, Perceived brightness) representation.
     #### This is not an actual color representation! The Hue and Saturation are being calculated the same  \
             way as in HSV. The perceived brightness is being calculated using the Weighted Euclidean Norm of the R, G, B
@@ -596,7 +599,7 @@ def rgb_to_hsp(*color, depth: int = 8, output="round"):
         *     normalized returns a tuple(H, S, P) where the values are floats in range 0-1
         *     half-normalized returns a tuple(H, S, P) where the values are H in range 0-359, SP in range 0-1
         *     round returns a tuple(H, S, P) where the values are integers. H in range 0-359, SP in range 0-100
-        *     direct returns a tuple(H, S, P) where the values are floats in range 0-100
+        *     direct returns a tuple(H, S, P) where the values are floats. H in range 0-359, SP in range 0-100
         *     In any invalid case the "direct" approach will be used
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
@@ -623,7 +626,7 @@ def rgb_to_hsp(*color, depth: int = 8, output="round"):
     return ih.return_hsw((H, S, P), normalized_input=True, output=output)
 
 
-def hsp_to_rgb(*HSP, depth: int = 8, output="round"):
+def hsp_to_rgb(*HSP: int | float | tuple | list, depth: int = 8, output: str = "round"):
     """### Takes an HSP color and returns RGB values.
 
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
@@ -706,6 +709,146 @@ def hsp_to_rgb(*HSP, depth: int = 8, output="round"):
         G, R, B = wrap((H, S, P), Pr, Pb, Pg, S >= 1)
 
     return ih.return_rgb((R, G, B), depth=depth, normalized_input=True, output=output)
+
+
+def rgb_to_hcl(
+    *color: int | float | str | tuple | list,
+    gamma: int | float = 3,
+    Y0: int | float = 100,
+    depth: int = 8,
+    output: str = "direct"):
+    """### Takes an RGB color and returns its HCL (Hue, Chroma, Luminance) representation according to \
+    Sarifuddin and Missaoui (2005) method.
+    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
+        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
+
+    ### Args:
+        `color` (int | float | str | tuple | list): String "c0ffee", "#decaff", consecutive values either
+                int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `gamma` (int, optional): Non-linear lightness exponent matching Lightness. Defaults to 3.
+        `Y0` (int, optional): White reference luminance. Defaults to 100.
+        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `output` (str, optional): Either "normalized", "half-normalized", "round" or "direct"
+        *     normalized returns a tuple(H, C, L) where the values are floats in range 0-1
+        *     half-normalized returns a tuple(H, C, L) where the values are H in range 0-359, CL in range 0-1
+        *     round returns a tuple(H, C, L) where the values are integers. H in range 0-359, CL depend on gamma and Y0
+        *     direct returns a tuple(H, C, L) where the values are floats. H in range 0-359, CL depend on gamma and Y0
+        *     In any invalid case the "direct" approach will be used
+
+    Reference https://en.wikipedia.org/wiki/HCL_color_space
+    Reference https://web.archive.org/web/20190220074017/http://pdfs.semanticscholar.org/206c/a4c4bb4a5b6c7b614b8a8f4461c0c6b87710.pdf
+
+    ### Returns:
+        tuple(Hue (degrees), Chroma, Luminance)
+
+    #### N/B : Don't compare the results with the colour science library! While the formula is the same, their return \
+        value for Hue is in radians ~[-pi, pi] while this one is in degrees [0, 359]
+    """
+    # Check color integrity
+    R, G, B = ih.check_color(color, depth=depth, normalized=output in {"normalized", "half-normalized"})
+
+    min_ = min(R, G, B)
+    max_ = max(R, G, B)
+    alpha = 0 if min_ == max_ else (min_ / max_) / Y0
+    Q = exp(alpha * gamma)
+
+    H = 0 if R == G else atan((G - B) / (R - G)) # For angles between -90 and 90 degrees
+
+    # To allow hue values to vary in a larger interval going from −180 to 180 degrees:
+    if R < G:
+        H = 2/3 * H - pi if G < B else pi + 4/3 * H
+    else:
+        H = 4/3 * H if G < B else 2/3 * H
+    H = convert_range(degrees(H), (-180, 180), (0, 360))
+
+    C = Q/3 * (abs(R - G) + abs(G - B) + abs(B - R))
+    L = (Q * max_ + (Q - 1) * min_) / 2
+
+    # if min_ == 0 and 0 < max_ < 256:
+        # 0 < L <= 128
+    # if max_ == 255 and 0 < min_  < 255:
+        # if gamma == 1:
+            # 128 < L <= 130
+        # elif gamma == 10:
+            # 128 < L <= 154.5
+        # elif gamma == 30:
+            # 128 < L <= 216.5
+
+    match output:
+        case "round":
+            return round(H), round(C), round(L)
+        case "normalized":
+            return H/360, C, L
+        case "half-normalized":
+            return H, C, L
+        case _:
+            return H, C, L
+
+
+def hcl_to_rgb(
+    *HCL: int | float | tuple | list,
+    gamma: int | float = 3,
+    Y0: int | float = 100,
+    depth: int = 8,
+    big_float: bool = True,
+    output: str = "round"):
+    """### Takes an HCL color (Sarifuddin and Missaoui (2005) method) and returns its RGB representation.
+    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
+        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
+
+    ### Args:
+        `HCL` (int | float | tuple | list): Hue, Chroma, Luminance either H in int range 0-359, CL range 0-255,
+                H in int range 0-359, CL float in range 0-1 or floats range 0-1 or a tuple/list with the same values.
+        `gamma` (int, optional): Non-linear lightness exponent matching Lightness. Defaults to 3.
+        `Y0` (int, optional): White reference luminance. Defaults to 100.
+        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `output` (str, optional): Either "hex", "hexp", "normalized", "round" or "direct"
+        *     hex returns a hex string color in the form of decade
+        *     hexp returns a hex string color in the form of #facade
+        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
+        *     round returns a tuple(R, G, B) where the values are integers in range 0-255
+        *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
+        *     In any invalid case the "direct" approach will be used
+
+    Reference https://en.wikipedia.org/wiki/HCL_color_space
+    Reference https://web.archive.org/web/20190220074017/http://pdfs.semanticscholar.org/206c/a4c4bb4a5b6c7b614b8a8f4461c0c6b87710.pdf
+
+    ### Returns:
+        tuple(Hue, Chroma, Luminance)
+    """
+    H, C, L = ih.check_hcl(*HCL, big_float=big_float)
+
+    Q = exp((1 - (3*C) / (4*L)) * gamma/Y0)
+    min_ = (4*L - 3*C) / (4*Q - 2)
+    max_ = min_ + (3*C) / (2*Q)
+
+    if 0 <= H <= radians(60):
+        R = max_
+        G = (max_ * (tan(3/2 * H)) + min_) / (1 + tan(3/2 * H))
+        B = min_
+    elif radians(60) < H <= radians(120):
+        R = (max_ * (1 + tan(3/4 * (H - 180))) - min_) / tan(3/4 * (H - 180))
+        G = max_
+        B = min_
+    elif 120 < H <= 180:
+        R = min_
+        G = max_
+        B = max_ * (1 + tan(3/4 * (H - 180))) - min_ * tan(3/4 * (H - 180))
+    elif radians(-60) <= H < 0:
+        R = max_
+        G = min_
+        B = min_ * (1 + tan(3/4 * H)) - max_ * tan(3/4 * H)
+    elif radians(-120) <= H < radians(-60):
+        a, b = (min_ * (1 + tan(3/4 * H)) - max_), tan(3/4 * H)
+        R = 0 if b == 0 else a / b
+        G = min_
+        B = max_
+    elif radians(-180) < H < radians(120):
+        R = min_
+        G = (min_ * (tan(3/2 * (H + 180))) + B) / (1 + tan(3/2 * (H + 180)))
+        B = max_
+
+    return ih.return_rgb((R, G, B), normalized_input=True, depth=depth, output=output)
 
 
 def rgb_to_xyz(
@@ -1510,3 +1653,30 @@ def adobe_rgb_to_xyz(
             return X / 100, Y / 100, Z / 100
         case _:
             return X, Y, Z
+
+
+def convert_range(value: int | float, old_range: tuple | list, new_range: tuple | list) -> int | float:
+    """### This function converts a number that's in a given range to one in a new range
+
+    ### Args:
+        `value` (int | float): The number to be converted from one range to another
+        `old_range` (tuple | list): A tuple of 2 elements. The first element is the minimum and the
+            second one - the maximum value of the range you want to convert from.
+        `new_range` (tuple | list): A tuple of 2 elements. The first element is the minimum and the
+            second one - the maximum value of the range you want to convert to.
+
+    ### Returns:
+        int | float: The number in the new range
+
+    ### Example:
+        >>> convert_range(10000, (-16000, 16000), (0, 100))
+        81.25
+    """
+    old_min, old_max = min(old_range), max(old_range)
+    new_min, new_max = min(new_range), max(new_range)
+    old_delta = (old_max - old_min)
+    new_delta = (new_max - new_min)
+    if old_delta == 0 or new_delta == 0:
+        raise ValueError("Neither range can be 0!")
+
+    return (((value - old_min) * new_delta) / old_delta) + new_min
