@@ -1,9 +1,16 @@
 """A collection of useful reusable internal functions"""
 # pylint: disable=invalid-name
-from math import radians
+from math import radians, sqrt
+from numpy import array
+from numpy.linalg import inv
 
 from . import converters as co
 
+MATRIX_RGB_TO_YC_1_C_2 = array((
+    (0.2126, 0.7152, 0.0722),
+    (1, -0.5, -0.5),
+    (0, -sqrt(3) / 2, sqrt(3) / 2)))
+MATRIX_YC_1_C_2_TO_RGB = inv(MATRIX_RGB_TO_YC_1_C_2)
 
 def check_color(
     color: str | tuple | list,
@@ -98,8 +105,8 @@ def check_hsw(vals: tuple | list, output: str = "round") -> tuple[int, int, int]
                 return vals
 
     if isinstance(H, float) and isinstance(S, float) and isinstance(W, float):
-        if not 0 <= H <= 359 / 360:
-            raise ValueError("Hue must be in range 0-0.9972!")
+        if not 0 <= H <= 1:
+            raise ValueError("Hue must be in range 0-1!")
         if not (0 <= S <= 1 and 0 <= W <= 1):
             raise ValueError("The value must be in range 0-1!")
 
