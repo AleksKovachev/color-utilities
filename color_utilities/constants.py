@@ -42,27 +42,18 @@ CIE_K: Final[float] = 24389 / 27
 # The ROMM RGB specification (ISO 22028-2:2013) gives 0.001953, which is 1/512.
 KODAK_E: Final[float] = 1 / 512
 
-# Y'CbCr luma weights (Kr, Kb); Kg = 1 - Kr - Kb
-#   ITU-R BT.601-7, 2.5.1: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
-#   ITU-R BT.709-6, item 3.2: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.709-6-201506-I!!PDF-E.pdf
-#   ITU-R BT.2020-2, Table 4: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
-#   ITU-R BT.470-6, Table 2, item 2.4: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.470-6-199811-S!!PDF-E.pdf
-#   SMPTE-240M: SMPTE ST 240 is paywalled. These are its values as listed by ITU-T H.273, Table 4 (value 7),
-#       which also lists BT.470-6 System B, G with the BT.601 weights (value 5). FFmpeg uses the same.
-#       https://www.itu.int/rec/T-REC-H.273
-YCBCR_WEIGHTS: Final[dict[str, tuple[float, float]]] = {
-    "ITU-R BT.601": (0.299, 0.114),
-    "ITU-R BT.709": (0.2126, 0.0722),
-    "ITU-R BT.2020": (0.2627, 0.0593),
-    "ITU BT.470-6": (0.299, 0.114),
-    "SMPTE-240M": (0.212, 0.087)
-}
+# RED log black offsets: the linear value of black, which makes linear 0 encode to the black code value.
+# REDlog (1023 + 511 * log10): black is code 0 of 1023.
+# REDlogFilm (Cineon, 685 + 300 * log10): black is code 95 of 1023.
+# Reference: https://github.com/imageworks/OpenColorIO-Configs/blob/master/nuke-default/make.py
+REDLOG_BLACK_OFFSET: Final[float] = 10 ** ((0 - 1023) / 511)
+REDLOGFILM_BLACK_OFFSET: Final[float] = 10 ** ((95 - 685) / 300)
 
 
 class Adaptation(Enum):
     """Chromatic adaptation transforms (CATs) for converting XYZ values between illuminants
 
-    The matrices are in `xyz.ADAPTATION_MATRICES`. `BRADFORD` (the default) is the one the ICC recommends.
+    The matrices are in `xyz_data.ADAPTATION_MATRICES`. `BRADFORD` (the default) is the one the ICC recommends.
     """
     XYZ_SCALING = 0
     BRADFORD = 1
@@ -151,18 +142,197 @@ class ColorModel(Enum):
     HSI = 4
 
 
+class ColorSpace(Enum):
+    """RGB color spaces. Their primaries, white points, matrices and transfer functions are in
+    `color_spaces.color_spaces`, keyed by these members.
+
+    Aliases are other names of the same color space: `ColorSpace.BT_709 is ColorSpace.REC_709`.
+
+    `REC_2100` uses the PQ transfer function, whose linear 1.0 is 10000 cd/m^2, so a 100 cd/m^2 white
+    gives Y = 0.01 (Y = 1 in the 0-100 range).
+    """
+    ACES2065_1                = "ACES2065-1"
+    ACES                      = "ACES2065-1" # Alias
+    ACESCC                    = "ACEScc"
+    ACESCCT                   = "ACEScct"
+    ACESCG                    = "ACEScg"
+    ACESPROXY                 = "ACESproxy"
+    ARRI_WIDE_GAMUT_3         = "ARRI WIDE GAMUT 3"
+    ALEXA_WIDE_GAMUT          = "ARRI WIDE GAMUT 3" # Alias
+    ARRI_WIDE_GAMUT_4         = "ARRI WIDE GAMUT 4"
+    ADOBE_RGB                 = "ADOBE RGB"
+    ADOBE_WIDE_GAMUT_RGB      = "ADOBE WIDE GAMUT RGB"
+    APPLE_RGB                 = "APPLE RGB"
+    BEST_RGB                  = "BEST RGB"
+    BETA_RGB                  = "BETA RGB"
+    BLACKMAGIC_WIDE_GAMUT     = "BLACKMAGIC WIDE GAMUT"
+    BRUCE_RGB                 = "BRUCE RGB"
+    CIE_RGB                   = "CIE RGB"
+    CINEMA_GAMUT              = "CINEMA GAMUT"
+    COLORMATCH_RGB            = "COLORMATCH RGB"
+    DAVINCI_WIDE_GAMUT        = "DAVINCI WIDE GAMUT"
+    DCI_P3                    = "DCI-P3"
+    DCI_P3_P                  = "DCI-P3-P"
+    DJI_D_GAMUT               = "DJI D-GAMUT"
+    DISPLAY_P3                = "DISPLAY P3"
+    DON_RGB                   = "DON RGB"
+    DON_RGB_4                 = "DON RGB" # Alias
+    DRAGONCOLOR               = "DRAGONCOLOR"
+    DRAGONCOLOR2              = "DRAGONCOLOR2"
+    EBU_TECH_3213_E           = "EBU TECH. 3213-E"
+    ECI_RGB                   = "ECI RGB"
+    ECI_RGB_V2                = "ECI RGB" # Alias
+    EKTA_SPACE_PS_5           = "EKTA SPACE PS 5"
+    ERIMM                     = "ERIMM"
+    F_GAMUT                   = "F-GAMUT"
+    FILMLIGHT_E_GAMUT         = "FILMLIGHT E-GAMUT"
+    ITU_T_H273_22_UNSPECIFIED = "ITU-T H.273 - 22 Unspecified"
+    ITU_T_H273_GENERIC_FILM   = "ITU-T H.273 - GENERIC FILM"
+    MAC                       = "M.A.C"
+    BO_650_2                  = "M.A.C" # Alias
+    MAX_RGB                   = "MAX RGB"
+    N_GAMUT                   = "N-GAMUT"
+    NTSC_1953                 = "NTSC (1953)"
+    BT_470_525                = "NTSC (1953)" # Alias
+    NTSC_1987                 = "NTSC (1987)"
+    SMPTE_C                   = "NTSC (1987)" # Alias
+    MUSE                      = "NTSC (1987)" # Alias
+    HI_VISION                 = "NTSC (1987)" # Alias
+    BO_786                    = "NTSC (1987)" # Alias
+    P3_D65                    = "P3-D65"
+    PAL                       = "PAL"
+    SECAM                     = "PAL" # Alias
+    BT_470_625                = "PAL" # Alias
+    REC_601_625               = "PAL" # Alias
+    BT_601_625                = "PAL" # Alias
+    PROPHOTO                  = "PROPHOTO"
+    ROMM_RGB                  = "PROPHOTO" # Alias
+    PROTUNE_NATIVE            = "PROTUNE NATIVE"
+    REC_601_525               = "REC. 601 - 525"
+    BT_601_525                = "REC. 601 - 525" # Alias
+    REC_709                   = "REC. 709"
+    BT_709                    = "REC. 709" # Alias
+    REC_2020                  = "REC. 2020"
+    BT_2020                   = "REC. 2020" # Alias
+    REC_2100                  = "REC. 2100"
+    BT_2100                   = "REC. 2100" # Alias
+    REDCOLOR                  = "REDCOLOR"
+    REDCOLOR2                 = "REDCOLOR2"
+    REDCOLOR3                 = "REDCOLOR3"
+    REDCOLOR4                 = "REDCOLOR4"
+    REDWIDEGAMUTRGB           = "REDWIDEGAMUTRGB"
+    RIMM                      = "RIMM"
+    RUSSELL_RGB               = "RUSSELL RGB"
+    S_GAMUT                   = "S-GAMUT"
+    S_GAMUT3                  = "S-GAMUT3"
+    S_GAMUT3_CINE             = "S-GAMUT3.CINE"
+    SHARP_RGB                 = "SHARP RGB"
+    SMPTE_240M                = "SMPTE 240M"
+    SRGB                      = "SRGB"
+    V_GAMUT                   = "V-GAMUT"
+    VENICE_S_GAMUT3           = "VENICE S-GAMUT3"
+    VENICE_S_GAMUT3_CINE      = "VENICE S-GAMUT3.CINE"
+    XTREME_RGB                = "XTREME RGB"
+
+
+class Illuminant(Enum):
+    """CIE illuminants and other reference whites. Their tristimulus values are in
+    `xyz_data.ILLUMINANTS`, per observer, keyed by these members.
+
+    * `A`  : Incandescent/tungsten
+    * `B`  : Old direct sunlight at noon (deprecated by CIE 015:2018)
+    * `C`  : Old daylight
+    * `D50`: Horizon daylight. The ICC profile connection space white, used for printing and by Photoshop.
+    * `D55`: Mid-morning daylight
+    * `D65`: Noon daylight, with a correlated color temperature of about 6504 K. sRGB, Adobe RGB.
+    * `D75`: North sky daylight
+    * `E`  : Equal energy
+    * `FL1` : Daylight Fluorescent
+    * `FL2` : Cool fluorescent
+    * `FL3` : White Fluorescent
+    * `FL4` : Warm White Fluorescent
+    * `FL5` : Daylight Fluorescent
+    * `FL6` : Lite White Fluorescent
+    * `FL7` : Daylight fluorescent, D65 simulator
+    * `FL8` : Sylvania F40, D50 simulator
+    * `FL9` : Cool White Fluorescent
+    * `FL10`: Ultralume 50, Philips TL85
+    * `FL11`: Ultralume 40, Philips TL84
+    * `FL12`: Ultralume 30, Philips TL83
+    * `CIE_D65`: D65 exactly as printed by CIE 015:2018
+    * `ICC_D50`: D50 exactly as printed by ICC.1:2022 (2° only)
+    * `CSS_D50`: D50 as CSS Color 4 defines it (2° only)
+    * `ACES`, `DCI_P3`, `BLACKMAGIC_WIDE_GAMUT`: the white points of those color spaces (2° only)
+
+    `F1`-`F12` are aliases of `FL1`-`FL12`, their names before CIE 015:2018.
+
+    With the 10° observer, `ICC_D50` and `CSS_D50` use the 10° values of `D50`: they are D50,
+    rounded for the 2° observer. `ACES`, `DCI_P3` and `BLACKMAGIC_WIDE_GAMUT` are chromaticities
+    defined for 2° only, with no 10° values, so they raise.
+    """
+    A = "A"
+    B = "B"
+    C = "C"
+    D50 = "D50"
+    D55 = "D55"
+    D65 = "D65"
+    D75 = "D75"
+    E = "E"
+    FL1 = "FL1"
+    FL2 = "FL2"
+    FL3 = "FL3"
+    FL4 = "FL4"
+    FL5 = "FL5"
+    FL6 = "FL6"
+    FL7 = "FL7"
+    FL8 = "FL8"
+    FL9 = "FL9"
+    FL10 = "FL10"
+    FL11 = "FL11"
+    FL12 = "FL12"
+    CIE_D65 = "CIE D65"
+    ICC_D50 = "ICC D50"
+    CSS_D50 = "CSS D50"
+    ACES = "ACES"
+    DCI_P3 = "DCI-P3"
+    BLACKMAGIC_WIDE_GAMUT = "BLACKMAGIC WIDE GAMUT"
+    # Aliases
+    F1 = "FL1"
+    F2 = "FL2"
+    F3 = "FL3"
+    F4 = "FL4"
+    F5 = "FL5"
+    F6 = "FL6"
+    F7 = "FL7"
+    F8 = "FL8"
+    F9 = "FL9"
+    F10 = "FL10"
+    F11 = "FL11"
+    F12 = "FL12"
+
+
 class MixSpace(Enum):
     """Color spaces for averaging or mixing sRGB colors. Each gives different results, CSS Color 4, 13.3:
-        https://www.w3.org/TR/css-color-4/#interpolation-space
+        https://www.w3.org/TR/css-color-4/#interpolation-space \
 
-    * `SRGB`       : the gamma-encoded sRGB values as they are. CSS keeps it for compatibility, even
-                     though it gives "overly dark or greyish mixes".
+    * `SRGB`       : the gamma-encoded sRGB values as they are.
     * `SRGB_LINEAR`: linear-light sRGB, which mixes colors as colored lights physically mix
     * `LAB`        : CIE L*a*b* with the CSS D50 white, as in CSS, for mixes that look evenly spaced
     """
     SRGB = 0
     SRGB_LINEAR = 1
     LAB = 2
+
+
+class Observer(Enum):
+    """The CIE standard colorimetric observers, CIE 015:2018, 3.1 and 3.2
+
+    * `DEG_2` : the CIE 1931 standard colorimetric observer (2°), for fields of about 1° to 4°.
+                RGB color spaces define their colors with it.
+    * `DEG_10`: the CIE 1964 standard colorimetric observer (10°), for fields larger than 4°
+    """
+    DEG_2 = 2
+    DEG_10 = 10
 
 
 class RGBOut(Enum):
@@ -206,3 +376,37 @@ class ScaleOut(Enum):
     ROUND = 0
     NORMALIZED = 1
     DIRECT = 2
+
+
+class YCbCrStandard(Enum):
+    """Standards for converting between R'G'B' and Y'CbCr. They differ in their luma weights (Kr, Kb),
+    which are in `YCBCR_WEIGHTS`, keyed by these members.
+
+    * `BT_601`    : ITU-R BT.601, standard definition TV. With full range codes at 8 bits, JPEG.
+    * `BT_709`    : ITU-R BT.709, HDTV
+    * `BT_2020`   : ITU-R BT.2020, UHDTV (non-constant luminance)
+    * `BT_470_6`  : ITU-R BT.470-6, analogue TV. The same weights as BT.601.
+    * `SMPTE_240M`: SMPTE 240M, early HDTV
+    """
+    BT_601 = "ITU-R BT.601"
+    BT_709 = "ITU-R BT.709"
+    BT_2020 = "ITU-R BT.2020"
+    BT_470_6 = "ITU-R BT.470-6"
+    SMPTE_240M = "SMPTE 240M"
+
+
+# Y'CbCr luma weights (Kr, Kb); Kg = 1 - Kr - Kb
+#   ITU-R BT.601-7, 2.5.1: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
+#   ITU-R BT.709-6, item 3.2: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.709-6-201506-I!!PDF-E.pdf
+#   ITU-R BT.2020-2, Table 4: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
+#   ITU-R BT.470-6, Table 2, item 2.4: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.470-6-199811-S!!PDF-E.pdf
+#   SMPTE-240M: SMPTE ST 240 is paywalled. These are its values as listed by ITU-T H.273, Table 4 (value 7),
+#       which also lists BT.470-6 System B, G with the BT.601 weights (value 5). FFmpeg uses the same.
+#       https://www.itu.int/rec/T-REC-H.273
+YCBCR_WEIGHTS: Final[dict[YCbCrStandard, tuple[float, float]]] = {
+    YCbCrStandard.BT_601: (0.299, 0.114),
+    YCbCrStandard.BT_709: (0.2126, 0.0722),
+    YCbCrStandard.BT_2020: (0.2627, 0.0593),
+    YCbCrStandard.BT_470_6: (0.299, 0.114),
+    YCbCrStandard.SMPTE_240M: (0.212, 0.087)
+}

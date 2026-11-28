@@ -5,10 +5,10 @@ from math import log, log2, log10, log1p, copysign, exp, e, sqrt
 from . import internal_helpers as ih
 from . import alexa_transfer_function_helpers as atfh
 from .constants import (RGBOut, SRGB_SLOPE, SRGB_LINEAR_THRESHOLD, SRGB_ENCODED_THRESHOLD, CIE_E, CIE_K,
-                        KODAK_E)
+                        KODAK_E, REDLOG_BLACK_OFFSET, REDLOGFILM_BLACK_OFFSET)
 
 
-def srgb(RGB: tuple | list, depth: int = 8, decode: bool = False, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+def srgb(RGB: tuple | list, depth: int = 8, decode: bool = False, output = RGBOut.NORMALIZED, **kwargs):
     """### Converts between Linear and Gamma-corrected sRGB values. \
         This is the sRGB electro-optical transfer function (EOTF) and its inverse.
 
@@ -43,7 +43,7 @@ def srgb(RGB: tuple | list, depth: int = 8, decode: bool = False, output: RGBOut
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def rec709(RGB: tuple | list, decode: bool = False, depth: int = 8, output: RGBOut = RGBOut.NORMALIZED, **kwargs) -> str | tuple:
+def rec709(RGB: tuple | list, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs) -> str | tuple:
     """### Converts between Linear and Gamma-corrected Rec. 709 / Rec. 601 values \
         This is the Rec. 709 opto-electronic transfer function (OETF) and its inverse. \
         Rec. 601 defines the same OETF (BT.601-7 item 2.6.4), so this function covers both.
@@ -86,7 +86,7 @@ def rec709(RGB: tuple | list, decode: bool = False, depth: int = 8, output: RGBO
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def rec2020(RGB: tuple | list, decode: bool = False, depth: int = 10, output: RGBOut = RGBOut.NORMALIZED, **kwargs) -> str | tuple:
+def rec2020(RGB: tuple | list, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs) -> str | tuple:
     """### Converts between Linear and Gamma-corrected Rec.2020 SDR values \
         This is the Rec. 2020 opto-electronic transfer function (OETF) and its inverse. \
         For HDR, use PQ (SMPTE ST 2084) or HLG (BT.2100).
@@ -134,7 +134,7 @@ def rec2020(RGB: tuple | list, decode: bool = False, depth: int = 10, output: RG
 
 
 def pq(
-    RGB: tuple | list, decode: bool = False, depth: int = 10, output: RGBOut = RGBOut.NORMALIZED, **kwargs) -> str | tuple:
+    RGB: tuple | list, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs) -> str | tuple:
     """### Converts between linear and PQ-encoded SMPTE ST 2084 values \
         This is the SMPTE ST 2084 electro-optical transfer function (EOTF) and its inverse, \
         using PQ (Perceptual Quantizer). Absolute / display-referred (fixed luminance up to 10000 cd/m^2).
@@ -187,7 +187,7 @@ def pq(
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def hlg(RGB: tuple | list, decode: bool = False, depth: int = 10, output: RGBOut = RGBOut.NORMALIZED, **kwargs) -> str | tuple:
+def hlg(RGB: tuple | list, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs) -> str | tuple:
     """### Converts between linear and HLG-encoded values \
         This is the BT.2100 HLG (Hybrid Log-Gamma, ARIB STD-B67) opto-electronic transfer function (OETF) \
         and its inverse. Relative / scene-referred (scales to the display's brightness).
@@ -235,7 +235,7 @@ def hlg(RGB: tuple | list, decode: bool = False, depth: int = 10, output: RGBOut
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def romm(RGB: tuple | list, decode: bool = False, depth: int = 8, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+def romm(RGB: tuple | list, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs):
     """### Converts between Linear and Gamma-corrected ROMM (ProPhoto) values \
         This is the ROMM color component transfer function (CCTF).
 
@@ -272,7 +272,7 @@ def romm(RGB: tuple | list, decode: bool = False, depth: int = 8, output: RGBOut
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def eci(RGB: tuple | list, decode: bool = False, depth: int = 8, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+def eci(RGB: tuple | list, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs):
     """### Converts between Linear and Gamma-corrected eciRGB v2 values \
         This is the eciRGB v2 color component transfer function (CCTF): the CIE L* lightness curve, scaled to 0-1.
 
@@ -311,7 +311,7 @@ def eci(RGB: tuple | list, decode: bool = False, depth: int = 8, output: RGBOut 
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def rimm(RGB: tuple | list, decode: bool = False, exposure: int = 2, depth: int = 8, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+def rimm(RGB: tuple | list, decode: bool = False, exposure: int = 2, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs):
     """### Converts between Linear and Gamma-corrected RIMM values \
         This is the RIMM color component transfer function (CCTF).
 
@@ -360,7 +360,7 @@ def erimm(
     exp_min: float = 0.001,
     exp_max: float = 316.2,
     depth: int = 8,
-    output: RGBOut = RGBOut.NORMALIZED,
+    output = RGBOut.NORMALIZED,
     **kwargs):
     """### Converts between Linear and log-encoded ERIMM values \
         This is the ERIMM color component transfer function (CCTF).
@@ -425,7 +425,7 @@ def erimm(
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def blackmagic_film_gen5(RGB: tuple | list, decode: bool = False, depth: int = 12, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+def blackmagic_film_gen5(RGB: tuple | list, decode: bool = False, depth: int = 12, output = RGBOut.NORMALIZED, **kwargs):
     """### Converts between Linear and log-encoded Blackmagic Film Gen 5 values \
         This is the Blackmagic Film Gen 5 opto-electronic transfer function (OETF) and its inverse.
 
@@ -468,7 +468,7 @@ def blackmagic_film_gen5(RGB: tuple | list, decode: bool = False, depth: int = 1
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def davinci_intermediate(RGB: tuple | list, decode: bool = False, depth: int = 10, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+def davinci_intermediate(RGB: tuple | list, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs):
     """### Converts between Linear and log-encoded DaVinci Intermediate values \
         This is the DaVinci Intermediate opto-electronic transfer function (OETF) and its inverse.
 
@@ -506,7 +506,7 @@ def davinci_intermediate(RGB: tuple | list, decode: bool = False, depth: int = 1
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def dcdm(XYZ: tuple | list, decode: bool = False, depth: int = 12, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+def dcdm(XYZ: tuple | list, decode: bool = False, depth: int = 12, output = RGBOut.NORMALIZED, **kwargs):
     """### Converts between linear and encoded DCDM X, Y, Z tristimulus values \
         This is the DCDM (Digital Cinema Distribution Master) electro-optical transfer function (EOTF) and its inverse.
 
@@ -548,7 +548,7 @@ def slog(
     decode: bool = False,
     depth: int = 10,
     norm_range: bool = True,
-    output: RGBOut = RGBOut.NORMALIZED,
+    output = RGBOut.NORMALIZED,
     **kwargs):
     """### Converts between Linear and log-encoded S-Log values \
         This is the Sony S-Log opto-electronic transfer function (OETF) and its inverse.
@@ -605,7 +605,7 @@ def slog2(
     decode: bool = False,
     depth: int = 10,
     norm_range: bool = True,
-    output: RGBOut = RGBOut.NORMALIZED,
+    output = RGBOut.NORMALIZED,
     **kwargs):
     """### Converts between Linear and log-encoded S-Log2 values \
         This is the Sony S-Log2 opto-electronic transfer function (OETF) and its inverse.
@@ -650,7 +650,7 @@ def slog3(
     decode: bool = False,
     depth: int = 10,
     norm_range: bool = True,
-    output: RGBOut = RGBOut.NORMALIZED,
+    output = RGBOut.NORMALIZED,
     **kwargs):
     """### Converts between Linear and log-encoded S-Log3 values \
         This is the Sony S-Log3 opto-electronic transfer function (OETF) and its inverse.
@@ -707,7 +707,7 @@ def vlog(
     decode: bool = False,
     depth: int = 10,
     norm_range: bool = True,
-    output: RGBOut = RGBOut.NORMALIZED,
+    output = RGBOut.NORMALIZED,
     **kwargs):
     """### Converts between Linear and log-encoded V-Log values \
         This is the Panasonic V-Log opto-electronic transfer function (OETF) and its inverse.
@@ -764,7 +764,7 @@ def flog(
     decode: bool = False,
     depth: int = 10,
     norm_range: bool = True,
-    output: RGBOut = RGBOut.NORMALIZED,
+    output = RGBOut.NORMALIZED,
     **kwargs):
     """### Converts between Linear and log-encoded F-Log values \
         This is the Fujifilm F-Log opto-electronic transfer function (OETF) and its inverse.
@@ -820,7 +820,7 @@ def nlog(
     decode: bool = False,
     depth: int = 10,
     norm_range: bool = True,
-    output: RGBOut = RGBOut.NORMALIZED,
+    output = RGBOut.NORMALIZED,
     **kwargs):
     """### Converts between Linear and log-encoded N-Log values \
         This is the Nikon N-Log opto-electronic transfer function (OETF) and its inverse.
@@ -869,7 +869,7 @@ def nlog(
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def dji_dlog(RGB: tuple | list, decode: bool = False, depth: int = 10, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+def dji_dlog(RGB: tuple | list, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs):
     """### Converts between Linear and log-encoded DJI D-Log values \
         This is the DJI D-Log opto-electronic transfer function (OETF) and its inverse.
 
@@ -910,7 +910,7 @@ def filmlight_tlog(
     o: float = 0.075,
     decode: bool = False,
     depth: int = 10,
-    output: RGBOut = RGBOut.NORMALIZED,
+    output = RGBOut.NORMALIZED,
     **kwargs):
     """### Converts between Linear and log-encoded FilmLight T-Log values \
         This is the FilmLight T-Log logarithmic encoding of a working color space and its inverse.
@@ -971,7 +971,7 @@ def arri_log_c3(
     linear: bool = True,
     EI: int = 800,
     decode: bool = False,
-    output: RGBOut = RGBOut.NORMALIZED,
+    output = RGBOut.NORMALIZED,
     **kwargs):
     """### Converts between Linear and ARRI LogC3 values \
         This is the ARRI LogC3 opto-electronic transfer function (OETF) and its inverse.
@@ -1019,7 +1019,7 @@ def arri_log_c3(
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def arri_log_c4(RGB: tuple | list, depth: int = 12, decode: bool = False, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+def arri_log_c4(RGB: tuple | list, depth: int = 12, decode: bool = False, output = RGBOut.NORMALIZED, **kwargs):
     """### Converts between Linear and ARRI LogC4 values \
         This is the ARRI LogC4 opto-electronic transfer function (OETF) and its inverse.
 
@@ -1063,10 +1063,10 @@ def arri_log_c4(RGB: tuple | list, depth: int = 12, decode: bool = False, output
 
 def red_log(
     RGB: tuple | list,
-    black_offset: float = 10 ** ((0 - 1023) / 511),
+    black_offset: float = REDLOG_BLACK_OFFSET,
     decode: bool = False,
     depth: int = 10,
-    output: RGBOut = RGBOut.NORMALIZED,
+    output = RGBOut.NORMALIZED,
     **kwargs):
     """### Converts between Linear and Red Log values \
         This is the REDlog opto-electronic transfer function (OETF) and its inverse.
@@ -1107,10 +1107,10 @@ def red_log(
 
 def red_log_film(
     RGB: tuple | list,
-    black_offset: float = 10 ** ((95 - 685) / 300),
+    black_offset: float = REDLOGFILM_BLACK_OFFSET,
     decode: bool = False,
     depth: int = 10,
-    output: RGBOut = RGBOut.NORMALIZED,
+    output = RGBOut.NORMALIZED,
     **kwargs):
     """### Converts between Linear and Red Log Film values \
         This is the REDlogFilm opto-electronic transfer function (OETF) and its inverse.
@@ -1150,7 +1150,7 @@ def red_log_film(
 
 
 def log3_g10(
-    RGB: tuple | list, method: int = 3, decode: bool = False, depth: int = 10, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+    RGB: tuple | list, method: int = 3, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs):
     """### Converts between Linear and Log3G10 values \
         This is the RED Log3G10 opto-electronic transfer function (OETF) and its inverse.
 
@@ -1216,7 +1216,7 @@ def log3_g10(
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def log3_g12(RGB: tuple | list, decode: bool = False, depth: int = 10, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+def log3_g12(RGB: tuple | list, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs):
     """### Converts between Linear and Log3G12 values \
         This is the RED Log3G12 opto-electronic transfer function (OETF) and its inverse.
 
@@ -1251,7 +1251,7 @@ def log3_g12(RGB: tuple | list, decode: bool = False, depth: int = 10, output: R
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def acescc(RGB: tuple | list, decode: bool = False, depth: int = 10, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+def acescc(RGB: tuple | list, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs):
     """### Converts between Linear and ACEScc values \
         This is the ACEScc logarithmic encoding of ACES data, for use in color grading.
 
@@ -1288,7 +1288,7 @@ def acescc(RGB: tuple | list, decode: bool = False, depth: int = 10, output: RGB
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def acescct(RGB: tuple | list, decode: bool = False, depth: int = 10, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+def acescct(RGB: tuple | list, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs):
     """### Converts between Linear and ACEScct values \
         This is the ACEScct logarithmic encoding of ACES data, for use in color grading.
 
@@ -1326,7 +1326,7 @@ def acescct(RGB: tuple | list, decode: bool = False, depth: int = 10, output: RG
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def acesproxy(RGB: tuple | list, depth: int = 10, decode: bool = False, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+def acesproxy(RGB: tuple | list, depth: int = 10, decode: bool = False, output = RGBOut.NORMALIZED, **kwargs):
     """### Converts between Linear and ACESproxy values \
         This is the ACESproxy integer logarithmic encoding of ACES data, for on-set preview.
 
@@ -1374,7 +1374,7 @@ def acesproxy(RGB: tuple | list, depth: int = 10, decode: bool = False, output: 
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def protune(RGB: tuple | list, depth: int = 10, decode: bool = False, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+def protune(RGB: tuple | list, depth: int = 10, decode: bool = False, output = RGBOut.NORMALIZED, **kwargs):
     """### Converts between Linear and Protune values \
         This is the GoPro Protune opto-electronic transfer function (OETF) and its inverse.
 
@@ -1409,7 +1409,7 @@ def protune(RGB: tuple | list, depth: int = 10, decode: bool = False, output: RG
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def smpte240m(RGB: tuple | list, decode: bool = False, depth: int = 8, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+def smpte240m(RGB: tuple | list, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs):
     """### Converts between Linear and SMPTE240M values \
         This is the SMPTE 240M opto-electronic transfer function (OETF) and its inverse.
 
@@ -1445,7 +1445,7 @@ def smpte240m(RGB: tuple | list, decode: bool = False, depth: int = 8, output: R
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def linear(RGB: tuple | list, decode: bool = False, depth: int = 8, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+def linear(RGB: tuple | list, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs):
     """### Identity transfer function for color spaces with linear encoding (no transfer function)
 
     ### Args:
@@ -1475,7 +1475,7 @@ def linear(RGB: tuple | list, decode: bool = False, depth: int = 8, output: RGBO
 
 
 def gamma_function(
-    RGB: tuple | list, gamma: int | float, decode: bool = False, depth: int = 8, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+    RGB: tuple | list, gamma: int | float, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs):
     """### Converts between Linear and Gamma-corrected RGB values. \
         This is a pure power-law transfer function. Decoding applies `V ** gamma`, which is the \
         electro-optical transfer function (EOTF) of spaces like Adobe RGB, and encoding applies its inverse.

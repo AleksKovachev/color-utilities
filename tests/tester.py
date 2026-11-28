@@ -5,7 +5,7 @@ import unittest
 
 from .constants import *
 from color_utilities import *
-from color_utilities.color_spaces import color_spaces
+from color_utilities.color_spaces import color_spaces, unchecked_color_spaces
 
 
 def logg(*args, level=0):
@@ -249,7 +249,7 @@ class TestRGBConverters(unittest.TestCase):
 
 
 
-#!!!!!!!!!!!!!!!!!!! Change "check_..." to "validate..." function names. Check how to use Pydantic for the checks
+# TODO: Change "check_..." to "validate..." function names. Check how to use Pydantic for the checks
 
 
 
@@ -282,32 +282,92 @@ class TestXYZConverters(unittest.TestCase):
     """Tests for the RGB<->XYZ and XYZ->L*ab conversions
 
     The expected values are calculated independently of the library: sRGB decoding/encoding and the
-    4-decimal RGB<->XYZ matrices of IEC 61966-2-1, and Bradford adaptation to D50 (from xyz.ILLUMINANTS)
+    4-decimal RGB<->XYZ matrices of IEC 61966-2-1, and Bradford adaptation to D50 (from xyz_data.ILLUMINANTS)
     starting from the white of the 4-decimal matrix itself (its row sums: 0.9505, 1, 1.089)"""
 
     def test_rgb_to_xyz(self):
-        """Test RGB->XYZ conversion"""
-        res = rgb_to_xyz('7838d5', illuminant='D50')
+        """Test RGB->XYZ conversion, with srgb_to_xyz and with rgb_to_xyz for sRGB"""
+        res = srgb_to_xyz('7838d5', illuminant=Illuminant.D50)
         expected = (19.23500868928713, 11.047476515482826, 48.16743592110229)
         self.assertTrue(all_close(res, expected, 1e-9), res)
+        self.assertEqual(rgb_to_xyz('7838d5', illuminant=Illuminant.D50, color_space=ColorSpace.SRGB), res)
 
-        res = rgb_to_xyz(254/255, 220/255, 145/255, output=ScaleOut.DIRECT)
+        res = srgb_to_xyz(254/255, 220/255, 145/255, output=ScaleOut.DIRECT)
         expected = (71.57708482784744, 74.30156364676806, 37.35718135133769)
         self.assertTrue(all_close(res, expected, 1e-9), res)
 
     def test_xyz_to_rgb(self):
-        """Test XYZ->RGB conversion"""
-        self.assertEqual(xyz_to_rgb(21, 12, 64), (117, 62, 213))
+        """Test XYZ->RGB conversion, with xyz_to_srgb and with xyz_to_rgb for sRGB"""
+        self.assertEqual(xyz_to_srgb(21, 12, 64), (117, 62, 213))
+        self.assertEqual(xyz_to_rgb(21, 12, 64, color_space=ColorSpace.SRGB), (117, 62, 213))
 
-        res = xyz_to_rgb(71.57919445658126, 74.30465989427253, 37.35442174882148)
+        res = xyz_to_srgb(71.57919445658126, 74.30465989427253, 37.35442174882148)
         self.assertEqual(res, (254, 220, 145))
+
+    def test_custom_white(self):
+        """Test the custom white functions against the illuminant ones and their round trip"""
+        d50 = ILLUMINANTS[Observer.DEG_2][Illuminant.D50]
+        res = rgb_to_xyz_custom('7838d5', white=d50)
+        self.assertEqual(res, rgb_to_xyz('7838d5', illuminant=Illuminant.D50))
+        # Any scale of the white is the same white
+        self.assertTrue(all_close(rgb_to_xyz_custom('7838d5', white=[i * 100 for i in d50]), res, 1e-12))
+        self.assertEqual(xyz_to_rgb_custom(res, white=d50), (120, 56, 213))
+
+        d65_10 = ILLUMINANTS[Observer.DEG_10][Illuminant.D65]
+        res = rgb_to_xyz_custom('7838d5', white=d65_10, observer=Observer.DEG_10, color_space=ColorSpace.ADOBE_RGB)
+        expected = rgb_to_xyz(
+            '7838d5', illuminant=Illuminant.D65, observer=Observer.DEG_10, color_space=ColorSpace.ADOBE_RGB)
+        self.assertEqual(res, expected)
+
+        # RGB white gives exactly the custom white
+        res = rgb_to_xyz_custom(255, 255, 255, white=(0.9, 1.0, 0.8), output=ScaleOut.NORMALIZED)
+        self.assertTrue(all_close(res, (0.9, 1.0, 0.8), 1e-12), res)
+
+        for white in ((0.9, 1.0), (0.9, 0, 0.8), (0.9, float("nan"), 0.8), Illuminant.D50, "D50"):
+            with self.subTest(white=white), self.assertRaises((TypeError, ValueError)):
+                rgb_to_xyz_custom('7838d5', white=white)
 
     def test_xyz_to_lab(self):
         """Test XYZ->L*ab conversion"""
         xyz_ = (71.57919445658126, 74.30465989427253, 37.35442174882148)
-        res = xyz_to_lab(*xyz_, xyz_illuminant='D65', lab_illuminant='D65')
+        res = xyz_to_lab(*xyz_, xyz_illuminant=Illuminant.D65, lab_illuminant=Illuminant.D65)
         expected = (89.06627604445214, 2.031819905858656, 41.13931492256056)
         self.assertTrue(all_close(res, expected, 1e-9), res)
+
+    def test_enum_arguments(self):
+        """Test that illuminants, observers and color spaces take only their enum members, and the aliases"""
+        self.assertIs(Illuminant.F2, Illuminant.FL2)
+        self.assertIs(ColorSpace.BT_709, ColorSpace.REC_709)
+        self.assertIs(color_spaces[ColorSpace.ROMM_RGB], color_spaces[ColorSpace.PROPHOTO])
+        with self.assertRaises(TypeError):
+            rgb_to_xyz('7838d5', illuminant="D50")
+        with self.assertRaises(TypeError):
+            rgb_to_xyz('7838d5', observer=2)
+        with self.assertRaises(TypeError):
+            rgb_to_xyz('7838d5', color_space="SRGB")
+        with self.assertRaises(TypeError):
+            rgb_to_ycbcr('7838d5', standard="ITU-R BT.601")
+        # BT.470-6 has the weights of BT.601, but it's a member of its own, not an alias
+        self.assertIsNot(YCbCrStandard.BT_470_6, YCbCrStandard.BT_601)
+        self.assertEqual(rgb_to_ycbcr('7838d5', standard=YCbCrStandard.BT_470_6),
+                         rgb_to_ycbcr('7838d5', standard=YCbCrStandard.BT_601))
+
+    def test_10_degree_whites(self):
+        """Test the 10° observer: ICC D50 and CSS D50 use the 10° D50, the 2°-only whites raise"""
+        res = rgb_to_xyz('7838d5', illuminant=Illuminant.D50, observer=Observer.DEG_10)
+        for white in (Illuminant.ICC_D50, Illuminant.CSS_D50):
+            with self.subTest(illuminant=white):
+                self.assertEqual(rgb_to_xyz('7838d5', illuminant=white, observer=Observer.DEG_10), res)
+        for white in (Illuminant.ACES, Illuminant.DCI_P3, Illuminant.BLACKMAGIC_WIDE_GAMUT):
+            with self.subTest(illuminant=white), self.assertRaises(ValueError):
+                rgb_to_xyz('7838d5', illuminant=white, observer=Observer.DEG_10)
+
+    def test_rec_2100(self):
+        """Test that Rec. 2100 has the primaries, white and matrix of Rec. 2020, with PQ"""
+        rec_2020, rec_2100 = color_spaces[ColorSpace.REC_2020], color_spaces[ColorSpace.REC_2100]
+        for key in ("illuminant", "primaries", "whitepoint", "override_matrix"):
+            self.assertEqual(rec_2100[key], rec_2020[key])
+        self.assertIs(rec_2100["transfer function"], pq)
 
 
 class TestTransferFunctions(unittest.TestCase):
@@ -359,7 +419,8 @@ class TestTransferFunctions(unittest.TestCase):
     def test_round_trip(self):
         """Test encoding and decoding with every transfer function in the color space table, \
             including values on the linear segments near black"""
-        functions = {id(i["transfer function"]): i["transfer function"] for i in color_spaces.values()}
+        spaces = list(color_spaces.values()) + list(unchecked_color_spaces.values())
+        functions = {id(i["transfer function"]): i["transfer function"] for i in spaces}
         functions[id(hlg)] = hlg
         for func in functions.values():
             if func is acesproxy:  # Quantized to integer code values
@@ -463,9 +524,9 @@ class TestMeanColor(unittest.TestCase):
 
     def test_css_d50(self):
         """Test the CSS D50 white: X = x / y and Z = (1 - x - y) / y from x = 0.3457, y = 0.3585, 2° only"""
-        self.assertTrue(all_close(ILLUMINANTS["2"]["CSS D50"], (0.9642956764, 1.0, 0.8251046025), 1e-10))
-        with self.assertRaises(ValueError):
-            xyz_to_lab((0.5, 0.5, 0.5), xyz_illuminant="CSS D50", lab_illuminant="CSS D50", observer="10")
+        css_d50 = ILLUMINANTS[Observer.DEG_2][Illuminant.CSS_D50]
+        self.assertTrue(all_close(css_d50, (0.9642956764, 1.0, 0.8251046025), 1e-10))
+        self.assertNotIn(Illuminant.CSS_D50, ILLUMINANTS[Observer.DEG_10])
 
     def test_single_color_and_depth(self):
         """Test that one color is its own mean in every space, and a 10-bit input"""
@@ -697,61 +758,6 @@ class TestComboConverters(unittest.TestCase):
 
         res = hsi_to_hsv(*COLORS['yellow']['hsi_h-norm'], output=HueOut.HALF_NORMALIZED)
         self.assertTrue(all_close(res, (69, 0.4440457501681992, 0.6387216216216216), 1e-9), res)
-
-
-# print(xyz.working_space_matrix("ADOBE RGB", "D65")[1])
-# print(xyz.get_adaptation_matrix(xyz.ILLUMINANTS["2"]["D50"], xyz.ILLUMINANTS["2"]["D65"], "bradford"))
-# print(cu.get_color_brightness(234, 139, 79))
-
-# print(co.yxy_to_xyz(1, 0.3127, 0.329))
-
-
-# import colour
-# color = (116/255, 8/255, 10/255)
-# color = (116, 8, 10)
-
-# qz = colour.RGB_to_IHLS(color)
-# az = rgb_to_ihls(color, output="normalized")
-# print(f"{qz = }")
-# print(f"{az = }")
-
-# qz = colour.IHLS_to_RGB(qz)
-# az = ihls_to_rgb(az, output="direct")
-
-# print("--------------------------------")
-# print(f"{qz = }")
-# print(f"{az = }")
-# WEIGHTS = {
-#     "ITU-R BT.601": (0.299, 0.114),
-#     "ITU-R BT.709": (0.2126, 0.0722),
-#     "ITU-R BT.2020": (0.2627, 0.0593),
-#     "ITU BT.470-6": (0.2220, 0.0713),
-#     "SMPTE-240M": (0.2122, 0.0865)}
-
-# color = (116/255, 8/255, 10/255)
-# print(colour.models.rgb.ycbcr.RGB_to_YCbCr(
-#     color,
-#     K=WEIGHTS["ITU-R BT.709"],
-#     in_bits = 10,
-#     in_legal = 0,
-#     in_int = False,
-
-#     out_bits = 8,
-#     out_legal = 0,
-#     out_int = True,
-#     clamp_int = False))
-# a = check_color("#4E8653", normalized=True)
-
-
-# import numpy as np
-
-# R, G, B = (0/255, 2/255, 140/255)
-
-# print(rgb_to_xyz(255, 0, 129))
-
-# print(xyz_to_rgb(45, 23, 23))
-# print(yxy_to_xyz((1.00000, 0.95047, 1.08883)))
-# print(xyz_to_yxy(0.64, 0.33, 0.03))
 
 
 if __name__ == "__main__":

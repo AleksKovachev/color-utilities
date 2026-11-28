@@ -48,18 +48,22 @@ Converts RGB color to CIE L*ab and vice-versa.
 
 
 ### **color_space**
-This module contains data for various color spaces in the form of a dictionary.
-It contains the following color spaces:
+This module contains data for various color spaces in the form of a dictionary, keyed by the members of the
+`ColorSpace` enum (in `constants`). The enum's aliases (other names of a color space, in parentheses below) find the
+same entries. It contains the following color spaces:
 ACES2065-1 (ACES), ACEScc, ACEScct, ACEScg, ACESproxy, ARRI Wide Gamut 3 (ALEXA Wide Gamut), ARRI Wide Gamut 4,
-Adobe RGB (adobe1998), Adobe Wide Gamut, Apple RGB, Best RGB, Beta RGB, Blackmagic Wide Gamut, Bruce RGB, CIE RGB,
-Cinema Gamut, Colormatch RGB, DaVinci Wide Gamut, DCDM (in development), DCI-P3, DCI-P3-P, DJI D-Gamut, Display P3,
-DON RGB v4, Dragoncolor, Dragoncolor 2, EBU TECH. 3213-E, ECI RGB v2, EKTA Space PS 5, ERIMM, FUJI F-Gamut,
-Filmlight E-Gamut, ITU-T H.273 - 22 Unspecified, ITU-T H.273 - Generic Film, M.A.C (MAC), MAX RGB, Nikon N-Gamut,
-NTSC 1953, NTSC 1987 (SMPTE-C, ITU-R BT 470-7, ITU-R BO.786, MUSE, HI VISION), P3-D65, PAL (SECAM), ProPhoto (ROMM),
-Protune Native, Rec. 601, Rec. 709 (ITU-R BT.709), Rec. 2020 (ITU-R BT.2020), Rec.2100 (in development),
-REDCOLOR, REDCOLOR2, REDCOLOR3, REDCOLOR4, Red Wide Gamut RGB, RIMM, Russell RGB, Sony S-Gamut, Sony S-Gamut 3,
-Sony S-Gamut 3 Cine, scRGB (in development), SHARP RGB, SMPTE 240M, sRGB, Panasonic V-Gamut, Venice S-Gamut 3,
-Venice S-Gamut 3 Cine, XTREME RGB
+Adobe RGB, Adobe Wide Gamut, Apple RGB, Best RGB, Beta RGB, Blackmagic Wide Gamut, Bruce RGB, CIE RGB,
+Cinema Gamut, Colormatch RGB, DaVinci Wide Gamut, DCI-P3, DCI-P3-P, DJI D-Gamut, Display P3,
+DON RGB (DON RGB 4), Dragoncolor, Dragoncolor 2, EBU TECH. 3213-E, ECI RGB (ECI RGB v2), EKTA Space PS 5, ERIMM,
+FUJI F-Gamut, Filmlight E-Gamut, ITU-T H.273 - 22 Unspecified, ITU-T H.273 - Generic Film, M.A.C (BO.650-2),
+MAX RGB, Nikon N-Gamut, NTSC 1953 (BT.470 525 lines), NTSC 1987 (SMPTE-C, BO.786, MUSE, Hi-Vision), P3-D65,
+PAL (SECAM, BT.470 625 lines, Rec. 601 625 lines), ProPhoto (ROMM RGB), Protune Native, Rec. 601 525 lines (BT.601),
+Rec. 709 (BT.709), Rec. 2020 (BT.2020), Rec. 2100 (BT.2100, with PQ), REDCOLOR, REDCOLOR2, REDCOLOR3, REDCOLOR4,
+Red Wide Gamut RGB, RIMM, Russell RGB, Sony S-Gamut, Sony S-Gamut 3, Sony S-Gamut 3 Cine, SHARP RGB, SMPTE 240M,
+sRGB, Panasonic V-Gamut, Venice S-Gamut 3, Venice S-Gamut 3 Cine, XTREME RGB
+
+DCDM and scRGB are kept in `unchecked_color_spaces`, without a `ColorSpace` member: they don't work as RGB color
+spaces in this library yet (DCDM decodes to absolute luminance, and scRGB needs values outside 0-1).
 
 
 ### **transfer_functions**
@@ -110,13 +114,25 @@ Although HSP isn't an actual standard, one could find it useful. Here, the Hue a
 calculated the same way as the ones in HSV (as opposed to the other actual standards where the Saturation is
 different despite sharing the name)
 
-#### *rgb_to_xyz, rgb_to_xyz_alt & xyz_to_rgb, xyz_to_rgb_alt*
-Converts an RGB color to its XYZ representation and vice-versa.
-The `alt` versions calculate the color in a different way and using slightly different inputs.
-This one is the hardest one to implement. Many references contradict one-another and there's no really one
-single official way to do it, which is why converting an RGB color to XYZ using different converters
-gives various results (They mostly vary after the 3rd / 4th digit after the decimal point).
-More info on that can be found in the `additionals` module
+#### *rgb_to_xyz & xyz_to_rgb*
+Converts an RGB color in any color space (a `ColorSpace` member, sRGB by default) to its XYZ representation and
+vice-versa, for any illuminant and observer.
+Many references contradict one-another and there's no really one single official way to do it, which is why
+converting an RGB color to XYZ using different converters gives various results (They mostly vary after the
+3rd / 4th digit after the decimal point). More info on that can be found in the `additionals` module
+
+#### *srgb_to_xyz & xyz_to_srgb*
+The same as `rgb_to_xyz` and `xyz_to_rgb`, for sRGB only. They give the same results.
+
+#### *rgb_to_xyz_custom & xyz_to_rgb_custom*
+The same as `rgb_to_xyz` and `xyz_to_rgb`, with a white given as X, Y, Z values (`white`) instead of an
+`Illuminant` member, such as a measured white. Any scale works: (95.047, 100, 108.883) and (0.95047, 1, 1.08883)
+are the same white. RGB white always converts to exactly that white, even when it's the color space's own white.
+
+#### *rgb_to_ycbcr & ycbcr_to_rgb*
+Converts an R'G'B' color to Y'CbCr (luma and color differences) and vice-versa, for any bit depth, with legal
+(video) or full range codes. The standard (a `YCbCrStandard` member, BT.601 by default) sets the luma weights.
+BT.601 with full range codes at 8 bits is JPEG's Y'CbCr.
 
 #### *xyz_to_lab & lab_to_xyz*
 Converts an XYZ color to its CIE L*ab representation and vice-versa.
@@ -136,7 +152,7 @@ code isn't refined yet.
 
 #### *adobe_rgb_to_xyz*
 Converts an RGB color in Adobe RGB color space to its XYZ representation
-This one might be deleted (or at least moved to the `additionals` module) since the `rgb_to_xyz_alt`
+This one might be deleted (or at least moved to the `additionals` module) since the `rgb_to_xyz`
 function allows input from any supported color space (which includes Adobe RGB)!
 
 
@@ -307,19 +323,25 @@ Returns its values in the desired type.
 Takes a set of 3 color values in a given range. Returns the values in the desired type.
 
 
-###  **xyz**
-Contains functions and constants for working with XYZ colors. It also contains a lot of
-information in the form of comments.
-It contains the following functions and constants:
-
-#### *CIE_E, CIE_K, KODAK_E*
-Various constants for calculating values for different color spaces.
+###  **xyz_data**
+Contains the data for working with XYZ colors, with the sources in comments. It imports nothing else from the
+package, so every module can use it.
 
 #### *ILLUMINANTS*
-A dictionary containing tristimulus values for various illuminants in both observer angles.
+A dictionary containing tristimulus values for various illuminants in both observer angles, keyed by `Observer`
+and `Illuminant` members (in `constants`). Not every illuminant has 10° values: with the 10° observer, `ICC_D50`
+and `CSS_D50` use the 10° values of `D50`, and `ACES`, `DCI_P3` and `BLACKMAGIC_WIDE_GAMUT` raise.
 
 #### *ADAPTATION_MATRICES*
-A dictionary with various CATs (Chromatic Adaptation Tables).
+A dictionary with various CATs (Chromatic Adaptation Transforms), keyed by `Adaptation` members.
+
+#### *MAT_D65_10_TO_D50_2*
+The ICC White Paper 55 transform from D65/10° to D50/2°, used to estimate 10° values for RGB colors.
+
+
+###  **xyz_helpers**
+Contains the functions for working with XYZ colors: chromatic adaptation and the RGB <-> XYZ matrices.
+It contains the following functions:
 
 #### *get_adaptation_matrix*
 Takes the tristimulus values of the source and target whitepoints and the desired adaptation method
@@ -329,11 +351,61 @@ and returns an adaptation matrix to be used with X, Y, Z values.
 Takes an X, Y, Z color and uses `get_adaptation_matrix()` to apply chromatic adaptation to it.
 
 #### *refine_args*
-Takes any of (illuminant, observer, color space, adaptation), checks and converts to correct type
-and form. Also returns the illuminant of the input color space.
+Takes any of (illuminant, observer, color space, adaptation) and checks that each is a member of its enum and
+that the illuminant has values for the observer. Also returns the illuminant of the input color space.
 
-#### *working_space_matrix*
-Creates a matrix for converting between R, G, B and X, Y, Z colors in various color spaces and illuminants.
+#### *check_white*
+Checks a white given as X, Y, Z values (3 numbers greater than 0) and returns it scaled to Y = 1, the form of
+`ILLUMINANTS`.
+
+#### *estimate_10_degrees*
+Turns an RGB -> XYZ matrix for the 2° observer into an estimate for the 10° observer (ICC White Paper 55),
+for a given 10° white.
+
+#### *working_space_matrix & working_space_matrix_custom*
+Create a matrix for converting between R, G, B and X, Y, Z colors in various color spaces, for an `Illuminant`
+member or, in the custom version, for a white given as X, Y, Z values.
+
+
+### **constants**
+Contains the constants and the enums used throughout the library. The options of the functions are enum members,
+not strings (except the old versions kept in `additionals`).
+
+#### *Constants*
+* `SRGB_SLOPE`, `SRGB_ENCODED_THRESHOLD` and `SRGB_LINEAR_THRESHOLD`: the linear segment of the sRGB transfer
+  function (IEC 61966-2-1)
+* `CIE_E` and `CIE_K`: epsilon and kappa of CIELAB, as exact fractions (CIE 015:2018, 8.2.1)
+* `KODAK_E`: the end of the linear segment of the ROMM RGB encoding
+* `REDLOG_BLACK_OFFSET` and `REDLOGFILM_BLACK_OFFSET`: the default black offsets of `red_log` and `red_log_film`
+* `YCBCR_WEIGHTS`: the luma weights (Kr, Kb) of each `YCbCrStandard` member
+
+#### *Enums*
+* `Adaptation`: chromatic adaptation transforms (Bradford, CAT02, CAT16, ...)
+* `BrightnessChange`: darken or brighten, for `half_color` and `color_change`
+* `BrightnessMethod`: the 13 brightness methods of `get_color_brightness`
+* `CMYKFormula`: the multiplicative or the PostScript/PDF formula for RGB <-> CMYK
+* `ColorModel`: RGB, HSL, HSV, HSP or HSI, for the functions that work in a color model
+* `ColorSpace`: the RGB color spaces of the `color_spaces` module, with their other names as aliases
+* `Illuminant`: the illuminants and other reference whites of `ILLUMINANTS`
+* `MixSpace`: the spaces colors are averaged or mixed in (encoded sRGB, linear sRGB or CIE Lab)
+* `Observer`: the CIE 1931 (2°) and CIE 1964 (10°) standard observers
+* `RGBOut`, `HueOut` and `ScaleOut`: the output forms of RGB colors, of colors with a hue, and of other values
+  (XYZ, Yxy, Y'CbCr): hex, rounded, normalized or direct
+* `YCbCrStandard`: the Y'CbCr standards (BT.601, BT.709, BT.2020, BT.470-6, SMPTE 240M)
+
+Each enum's docstring describes its members.
+
+
+### **types**
+Contains the type aliases of the function signatures:
+
+* `Color`: an RGB color as a function takes it: a hex string, 3 separate values, or a tuple/list of 3 values,
+  either ints in range 0-(2^depth - 1) or floats in range 0-1
+* `Color_geo`: a color without a hex form (HSL, HSV, XYZ, L*ab, ...): 3 separate values or a tuple/list of them
+* `Color_seq`: an RGB color as one argument: a hex string or a tuple/list of 3 values
+* `Color_out1`: an RGB output, a hex string or a tuple of 3 ints or 3 floats
+* `Color_out_seq`: a tuple of 3 ints or 3 floats
+* `Color_out_hsw`: a color with a hue, a tuple of 3 ints, 3 floats, or an int hue with 2 floats
 
 
 ### **additionals**

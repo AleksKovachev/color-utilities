@@ -4,6 +4,7 @@
 
 from functools import partial
 from . import transfer_functions as tf
+from .constants import ColorSpace, Illuminant
 
 
 #! The primaries only have x and y values because z = 1 - x - y
@@ -11,17 +12,17 @@ from . import transfer_functions as tf
     #! the desired color space and using the second row of the output res[1]
 #! For reference and more infor use additionals.py
 
-#+ The ones that start with "__" aren't checked yet. Their gamma should be checked and
-#!  the matrix calculation should be checked if it calculates the same as override (so the override could be removed)
+#+ The color spaces in unchecked_color_spaces (at the end) don't work as RGB color spaces yet, so they have no
+#!  ColorSpace member. The keys are ColorSpace members; its aliases find the same entries.
 #! Note that 525-line and 625-line encodings were previously designated NTSC and PAL respectively in ITU-R BT.1700.
 #! An override matrix is one rounded by the color space inventor. It's different of the one calculated by any formula.
 #! Only its "to_xyz" is used. "to_rgb" is kept to complete the published data, but is calculated as
-#!  the inverse of "to_xyz" at full precision (see xyz.working_space_matrix): the published one is
+#!  the inverse of "to_xyz" at full precision (see xyz_helpers.working_space_matrix): the published one is
 #!  rounded, so RGB -> XYZ -> RGB round trips with it don't return the starting color exactly.
 #! Display gamma = EOTF
 color_spaces = {
-    "ACES2065-1": {
-        "illuminant": "ACES",
+    ColorSpace.ACES2065_1: {
+        "illuminant": Illuminant.ACES,
         "primaries": {
             "xr": 0.7347, "yr":  0.2653,
             "xg": 0,      "yg":  1,
@@ -34,8 +35,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.linear},  # http://j.mp/TB-2014-004
 
-    "ACEScc": {
-        "illuminant": "ACES",
+    ColorSpace.ACESCC: {
+        "illuminant": Illuminant.ACES,
         "primaries": {
             "xr": 0.713, "yr": 0.293,
             "xg": 0.165, "yg": 0.83,
@@ -48,8 +49,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.acescc},
 
-    "ACEScct": {
-        "illuminant": "ACES",
+    ColorSpace.ACESCCT: {
+        "illuminant": Illuminant.ACES,
         "primaries": {
             "xr": 0.713, "yr": 0.293,
             "xg": 0.165, "yg": 0.83,
@@ -62,8 +63,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.acescct},
 
-    "ACEScg": {
-        "illuminant": "ACES",
+    ColorSpace.ACESCG: {
+        "illuminant": Illuminant.ACES,
         "primaries": {
             "xr": 0.713, "yr": 0.293,
             "xg": 0.165, "yg": 0.83,
@@ -76,8 +77,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.linear},  # http://j.mp/S-2014-004
 
-    "ACESproxy": {
-        "illuminant": "ACES",
+    ColorSpace.ACESPROXY: {
+        "illuminant": Illuminant.ACES,
         "primaries": {
             "xr": 0.713, "yr": 0.293,
             "xg": 0.165, "yg": 0.83,
@@ -90,8 +91,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.acesproxy},
 
-    "ARRI WIDE GAMUT 3": {
-        "illuminant": "D65",
+    ColorSpace.ARRI_WIDE_GAMUT_3: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.684,  "yr":  0.313,
             "xg": 0.221,  "yg":  0.848,
@@ -105,8 +106,8 @@ color_spaces = {
         }, #+ Actual override matrix
         "transfer function": tf.arri_log_c3},
 
-    "ARRI WIDE GAMUT 4": {
-        "illuminant": "D65",
+    ColorSpace.ARRI_WIDE_GAMUT_4: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.7347, "yr":  0.2653,
             "xg": 0.1424, "yg":  0.8576,
@@ -125,8 +126,8 @@ color_spaces = {
         "transfer function": tf.arri_log_c4},
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-    "ADOBE RGB": {
-        "illuminant": "D65",
+    ColorSpace.ADOBE_RGB: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.64, "yr": 0.33,
             "xg": 0.21, "yg": 0.71,
@@ -140,8 +141,8 @@ color_spaces = {
         "transfer function": partial(tf.gamma_function, gamma=563/256)},  # gamma = 563/256 = 2.19921875 rounded to 2.2
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-    "ADOBE WIDE GAMUT RGB": {
-        "illuminant": "D50",
+    ColorSpace.ADOBE_WIDE_GAMUT_RGB: {
+        "illuminant": Illuminant.D50,
         "primaries": {
             "xr": 0.7347, "yr": 0.2653,
             "xg": 0.1152, "yg": 0.8264,
@@ -155,8 +156,8 @@ color_spaces = {
         "transfer function": partial(tf.gamma_function, gamma=563/256)},  # gamma = 563/256 = 2.19921875 rounded to 2.2
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-    "APPLE RGB": {
-        "illuminant": "D65",
+    ColorSpace.APPLE_RGB: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.625, "yr": 0.34,
             "xg": 0.28,  "yg": 0.595,
@@ -171,8 +172,8 @@ color_spaces = {
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
     # Source: https://colour.readthedocs.io/en/v0.3.16_b/generated/colour.models.RGB_COLOURSPACE_BEST_RGB.html
-    "BEST RGB": {
-        "illuminant": "D50",
+    ColorSpace.BEST_RGB: {
+        "illuminant": Illuminant.D50,
         "primaries": {
             "xr": 0.7347, "yr": 0.2653,  # "xr": 0.73519164, "yr": 0.26480836,
             "xg": 0.215,  "yg": 0.775,   # "xg": 0.21533613, "yg": 0.77415966,
@@ -187,8 +188,8 @@ color_spaces = {
         "transfer function": partial(tf.gamma_function, gamma=2.2)},
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-    "BETA RGB": {
-        "illuminant": "D50",
+    ColorSpace.BETA_RGB: {
+        "illuminant": Illuminant.D50,
         "primaries": {
             "xr": 0.6888, "yr": 0.3112,
             "xg": 0.1986, "yg": 0.7551,
@@ -201,8 +202,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": partial(tf.gamma_function, gamma=2.2)},
 
-    "BLACKMAGIC WIDE GAMUT": {
-        "illuminant": "Blackmagic Wide Gamut",
+    ColorSpace.BLACKMAGIC_WIDE_GAMUT: {
+        "illuminant": Illuminant.BLACKMAGIC_WIDE_GAMUT,
         "primaries": {
             "xr": 0.7177215, "yr":  0.3171181,
             "xg": 0.228041,  "yg":  0.861569,
@@ -216,8 +217,8 @@ color_spaces = {
         "transfer function": tf.blackmagic_film_gen5},
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-    "BRUCE RGB": {
-        "illuminant": "D65",
+    ColorSpace.BRUCE_RGB: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.64, "yr": 0.33,
             "xg": 0.28, "yg": 0.65,
@@ -228,8 +229,8 @@ color_spaces = {
 
     # Source: CIE 015:2018, Annex B, equation (B.5): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     # (B.5) divided by 5.6508 so that Y = 1 for white E. The primaries follow from the matrix columns.
-    "CIE RGB": {
-        "illuminant": "E",
+    ColorSpace.CIE_RGB: {
+        "illuminant": Illuminant.E,
         "primaries": {
             "xr": 0.73467003, "yr": 0.26532997,
             "xg": 0.27375528, "yg": 0.71741390,
@@ -242,8 +243,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.linear},  # CIE RGB is a linear colorimetric system with no transfer curve
 
-    "CINEMA GAMUT": {
-        "illuminant": "D65",
+    ColorSpace.CINEMA_GAMUT: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.74, "yr":  0.27,
             "xg": 0.17, "yg":  1.14,
@@ -257,8 +258,8 @@ color_spaces = {
         "transfer function": tf.linear},
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-    "COLORMATCH RGB": {
-        "illuminant": "D50",
+    ColorSpace.COLORMATCH_RGB: {
+        "illuminant": Illuminant.D50,
         "primaries": {
             "xr": 0.63,  "yr": 0.34,
             "xg": 0.295, "yg": 0.605,
@@ -271,8 +272,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": partial(tf.gamma_function, gamma=1.8)},
 
-    "DAVINCI WIDE GAMUT": {
-        "illuminant": "D65",
+    ColorSpace.DAVINCI_WIDE_GAMUT: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.8,    "yr":  0.313,
             "xg": 0.1682, "yg":  0.9877,
@@ -285,22 +286,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.davinci_intermediate},
 
-    "__DCDM": {
-        "illuminant": "E",
-        "primaries": {
-            "xr": 1,   "yr": 0,
-            "xg": 0,   "yg": 1,
-            "xb": 0,   "yb": 0
-        },
-        "whitepoint": (1/3, 1/3),
-        "override_matrix": {
-            "to_rgb": ((1, 0, 0), (0, 1, 0), (0, 0, 1)),
-            "to_xyz": ((1, 0, 0), (0, 1, 0), (0, 0, 1))
-        }, #+ Calculation should be the same as override
-        "transfer function": tf.dcdm},  #TODO Implement in XYZ functions that this works with tristimulus rathar than RGB values
-
-    "DCI-P3": {
-        "illuminant": "DCI-P3", # or D65: https://www.color.org/chardata/rgb/DCIP3.xalter (changes the white point too)
+    ColorSpace.DCI_P3: {
+        "illuminant": Illuminant.DCI_P3, # or D65: https://www.color.org/chardata/rgb/DCIP3.xalter (changes the white point too)
         "primaries": {
             "xr": 0.68,  "yr": 0.32,
             "xg": 0.265, "yg": 0.69,
@@ -313,8 +300,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": partial(tf.gamma_function, gamma=2.6)},
 
-    "DCI-P3-P": {
-        "illuminant": "DCI-P3",
+    ColorSpace.DCI_P3_P: {
+        "illuminant": Illuminant.DCI_P3,
         "primaries": {
             "xr": 0.74, "yr":  0.27,
             "xg": 0.22, "yg":  0.78,
@@ -330,8 +317,8 @@ color_spaces = {
     # Source: https://dl.djicdn.com/downloads/zenmuse+x7/20171010/D-Log_D-Gamut_Whitepaper.pdf
     # The matrices are as printed there. Both are exactly reproduced (at 4 decimals) from these
     # primaries and the D65 white (0.95047, 1, 1.08883), with no adaptation.
-    "DJI D-GAMUT": {
-        "illuminant": "D65",
+    ColorSpace.DJI_D_GAMUT: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.71, "yr":  0.31,
             "xg": 0.21, "yg":  0.88,
@@ -347,8 +334,8 @@ color_spaces = {
         "transfer function": tf.dji_dlog},
 
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
-    "DISPLAY P3": {
-        "illuminant": "D65",
+    ColorSpace.DISPLAY_P3: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.68,  "yr": 0.32,
             "xg": 0.265, "yg": 0.69,
@@ -362,8 +349,8 @@ color_spaces = {
         "transfer function": tf.srgb},  # gamma = 2.2 | decoding gamma = 2.4
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-    "DON RGB": {
-        "illuminant": "D50",
+    ColorSpace.DON_RGB: {
+        "illuminant": Illuminant.D50,
         "primaries": {
             "xr": 0.69612069, "yr": 0.29956897,
             "xg": 0.21468298, "yg": 0.76529477,
@@ -378,8 +365,8 @@ color_spaces = {
 
     # Source: https://github.com/colour-science/colour/blob/develop/colour/models/rgb/datasets/red.py
     # Sourc: https://www.colour-science.org/api/0.3.5/html/colour.models.dataset.red.html
-    "DRAGONCOLOR": {
-        "illuminant": "D65",
+    ColorSpace.DRAGONCOLOR: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.75865589, "yr":  0.33035535,
             "xg": 0.29492362, "yg":  0.70805324,
@@ -394,8 +381,8 @@ color_spaces = {
 
     # Source: https://github.com/colour-science/colour/blob/develop/colour/models/rgb/datasets/red.py
     # Source: https://www.colour-science.org/api/0.3.5/html/colour.models.dataset.red.html
-    "DRAGONCOLOR2": {
-        "illuminant": "D65",
+    ColorSpace.DRAGONCOLOR2: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.75865621, "yr": 0.33035584,
             "xg": 0.29492389, "yg": 0.70805336,
@@ -408,8 +395,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.red_log_film},
 
-    "EBU TECH. 3213-E": {
-        "illuminant": "D65",
+    ColorSpace.EBU_TECH_3213_E: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.64, "yr": 0.33,
             "xg": 0.29, "yg": 0.6,
@@ -426,8 +413,8 @@ color_spaces = {
     # Source: https://eci.org/
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
     # Source: https://www.russellcottrell.com/photo/matrixCalculator.htm
-    "ECI RGB": {
-        "illuminant": "D50",
+    ColorSpace.ECI_RGB: {
+        "illuminant": Illuminant.D50,
         "primaries": {
             "xr": 0.67, "yr": 0.33, # 0.670103092783505, 0.329896907216495,
             "xg": 0.21, "yg": 0.71, # 0.209905660377358, 0.709905660377358,
@@ -448,8 +435,8 @@ color_spaces = {
     # exactly the matrix from these primaries and white point, Bradford-adapted to the profile's
     # white (0.964203, 1, 0.824905), the ICC D50 white as stored in the profile.
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-    "EKTA SPACE PS 5": {
-        "illuminant": "D50",
+    ColorSpace.EKTA_SPACE_PS_5: {
+        "illuminant": Illuminant.D50,
         "primaries": {
             "xr": 0.695, "yr": 0.305,
             "xg": 0.26,  "yg": 0.7,
@@ -464,8 +451,8 @@ color_spaces = {
 
     # Source: https://registry.color.org/rgb-registry/erimmrgb
     # Same primaries as ROMM: https://color.org/chardata/rgb/ROMMRGB.pdf
-    "ERIMM": {
-        "illuminant": "D50",
+    ColorSpace.ERIMM: {
+        "illuminant": Illuminant.D50,
         "primaries": {
             "xr": 0.7347, "yr": 0.2653,
             "xg": 0.1596, "yg": 0.8404,
@@ -478,8 +465,8 @@ color_spaces = {
         }, #+ Actual override matrix
         "transfer function": tf.erimm},
 
-    "F-GAMUT": {  #~ FUJI
-        "illuminant": "D65",
+    ColorSpace.F_GAMUT: {  #~ FUJI
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.708, "yr": 0.292,
             "xg": 0.17,  "yg": 0.797,
@@ -492,8 +479,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.flog},
 
-    "FILMLIGHT E-GAMUT": {
-        "illuminant": "D65",
+    ColorSpace.FILMLIGHT_E_GAMUT: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.8,   "yr":  0.3177,
             "xg": 0.18,  "yg":  0.9,
@@ -506,8 +493,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.filmlight_tlog},
 
-    "ITU-T H.273 - 22 Unspecified": {
-        "illuminant": "D65",
+    ColorSpace.ITU_T_H273_22_UNSPECIFIED: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.63,  "yr": 0.34,
             "xg": 0.295, "yg": 0.605,
@@ -520,8 +507,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.linear},
 
-    "ITU-T H.273 - GENERIC FILM": {
-        "illuminant": "C",
+    ColorSpace.ITU_T_H273_GENERIC_FILM: {
+        "illuminant": Illuminant.C,
         "primaries": {
             "xr": 0.681, "yr": 0.319,
             "xg": 0.243, "yg": 0.692,
@@ -536,8 +523,8 @@ color_spaces = {
 
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
     # Source: https://en.wikipedia.org/wiki/Multiplexed_Analogue_Components
-    "M.A.C": {
-        "illuminant": "D65",
+    ColorSpace.MAC: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.67, "yr": 0.33,
             "xg": 0.21, "yg": 0.71,
@@ -546,8 +533,8 @@ color_spaces = {
         "whitepoint": (0.313, 0.329),
         "transfer function": tf.rec709},  # gamma = 2.8
 
-    "MAX RGB": {
-        "illuminant": "D50",
+    ColorSpace.MAX_RGB: {
+        "illuminant": Illuminant.D50,
         "primaries": {
             "xr": 0.73413379, "yr": 0.26586621,
             "xg": 0.10039113, "yg": 0.89960887,
@@ -560,8 +547,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": partial(tf.gamma_function, gamma=2.2)},
 
-    "N-GAMUT": {  #~ NIKON
-        "illuminant": "D65",
+    ColorSpace.N_GAMUT: {  #~ NIKON
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.708, "yr": 0.292,
             "xg": 0.17,  "yg": 0.797,
@@ -577,8 +564,8 @@ color_spaces = {
     # Source: ITU-R BT.470-6, Table 2 (M/NTSC) and Annex 2: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.470-6-199811-S!!PDF-E.pdf
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
-    "NTSC (1953)": {
-        "illuminant": "C",
+    ColorSpace.NTSC_1953: {
+        "illuminant": Illuminant.C,
         "primaries": {
             "xr": 0.67, "yr": 0.33,
             "xg": 0.21, "yg": 0.71,
@@ -595,8 +582,8 @@ color_spaces = {
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html | SMPTE C
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
-    "NTSC (1987)": {
-        "illuminant": "D65",
+    ColorSpace.NTSC_1987: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.63,  "yr": 0.34,
             "xg": 0.31,  "yg": 0.595,
@@ -610,8 +597,8 @@ color_spaces = {
         "transfer function": partial(tf.gamma_function, gamma=2.2)},
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-    "P3-D65": {
-        "illuminant": "D65",
+    ColorSpace.P3_D65: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.68,  "yr": 0.32,
             "xg": 0.265, "yg": 0.69,
@@ -627,8 +614,8 @@ color_spaces = {
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
     # Source: https://www.color.org/chardata/rgb/bt601.xalter
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
-    "PAL": {
-        "illuminant": "D65",
+    ColorSpace.PAL: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.64, "yr": 0.33,
             "xg": 0.29, "yg": 0.6,
@@ -642,8 +629,8 @@ color_spaces = {
         "transfer function": partial(tf.gamma_function, gamma=2.8)},  # gamma = 2.4 tf | 2.8 wiki | 2.2 bruce
 
     # Source: https://color.org/chardata/rgb/ROMMRGB.pdf (ISO 22028-2)
-    "PROPHOTO": {
-        "illuminant": "D50",
+    ColorSpace.PROPHOTO: {
+        "illuminant": Illuminant.D50,
         "primaries": {
             "xr": 0.7347, "yr": 0.2653,
             "xg": 0.1596, "yg": 0.8404,
@@ -656,8 +643,8 @@ color_spaces = {
         }, #+ Actual override matrix
         "transfer function": tf.romm},  # gamma = 1.8
 
-    "PROTUNE NATIVE": {  #~ GoPro
-        "illuminant": "D65",
+    ColorSpace.PROTUNE_NATIVE: {  #~ GoPro
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.69848046, "yr":  0.19302645,
             "xg": 0.32955538, "yg":  1.02459662,
@@ -672,8 +659,8 @@ color_spaces = {
 
     # Source: https://www.color.org/chardata/rgb/bt601.xalter
     # Source: https://en.wikipedia.org/wiki/Rec._601
-    "REC. 601 - 525": {
-        "illuminant": "D65",
+    ColorSpace.REC_601_525: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.63,  "yr": 0.34,
             "xg": 0.31,  "yg": 0.595,
@@ -684,8 +671,8 @@ color_spaces = {
         "transfer function": tf.rec709},  # gamma = 2.4
 
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
-    "REC. 709": {
-        "illuminant": "D65",
+    ColorSpace.REC_709: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.64, "yr": 0.33,
             "xg": 0.3,  "yg": 0.6,
@@ -700,8 +687,8 @@ color_spaces = {
 
     # Source: http://www.russellcottrell.com/photo/matrixCalculator.htm
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces (UHDTV)
-    "REC. 2020": {
-        "illuminant": "D65",
+    ColorSpace.REC_2020: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.708, "yr": 0.292, # "xr": 0.708499, "yr": 0.293541,
             "xg": 0.17,  "yg": 0.797, # "xg": 0.190188, "yg": 0.775391,
@@ -716,8 +703,8 @@ color_spaces = {
 
     # Source: https://en.wikipedia.org/wiki/Rec._2100
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces (UHDTV)
-    "__REC. 2100": {
-        "illuminant": "D65",
+    ColorSpace.REC_2100: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.708, "yr": 0.292,
             "xg": 0.17,  "yg": 0.797,
@@ -733,8 +720,8 @@ color_spaces = {
         # (system gamma 1.2 at 1000 cd/m^2), so PQ is used here.
         "transfer function": tf.pq},
 
-    "REDCOLOR": {
-        "illuminant": "D65",
+    ColorSpace.REDCOLOR: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.70105856, "yr": 0.33018098,
             "xg": 0.29881132, "yg": 0.62516925,
@@ -747,8 +734,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.red_log_film},
 
-    "REDCOLOR2": {
-        "illuminant": "D65",
+    ColorSpace.REDCOLOR2: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.89740722, "yr":  0.33077623,
             "xg": 0.29602209, "yg":  0.68463555,
@@ -763,8 +750,8 @@ color_spaces = {
 
     # Source: https://github.com/colour-science/colour/blob/develop/colour/models/rgb/datasets/red.py
     # Source: https://www.colour-science.org/api/0.3.5/html/colour.models.dataset.red.html
-    "REDCOLOR3": {
-        "illuminant": "D65",
+    ColorSpace.REDCOLOR3: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.70259866, "yr":  0.33018559,
             "xg": 0.29578224, "yg":  0.68974826,
@@ -778,8 +765,8 @@ color_spaces = {
         "transfer function": tf.red_log_film},
 
     # Source: https://github.com/colour-science/colour/blob/develop/colour/models/rgb/datasets/red.py
-    "REDCOLOR4": {
-        "illuminant": "D65",
+    ColorSpace.REDCOLOR4: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.70259815, "yr": 0.3301851,
             "xg": 0.29578233, "yg": 0.68974825,
@@ -792,8 +779,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.red_log_film},
 
-    "REDWIDEGAMUTRGB": {
-        "illuminant": "D65",
+    ColorSpace.REDWIDEGAMUTRGB: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.780308, "yr":  0.304253,
             "xg": 0.121595, "yg":  1.493994,
@@ -813,8 +800,8 @@ color_spaces = {
         "transfer function": tf.log3_g10},
 
     # Source: https://registry.color.org/rgb-registry/rimmrgb
-    "RIMM": {
-        "illuminant": "D50",
+    ColorSpace.RIMM: {
+        "illuminant": Illuminant.D50,
         "primaries": {
             "xr": 0.7347, "yr": 0.2653,
             "xg": 0.1596, "yg": 0.8404,
@@ -827,8 +814,8 @@ color_spaces = {
         },  #+ Actual override matrix
         "transfer function": tf.rimm},  # gamma =  2.222 | 20/9
 
-    "RUSSELL RGB": {
-        "illuminant": "D55",
+    ColorSpace.RUSSELL_RGB: {
+        "illuminant": Illuminant.D55,
         "primaries": {
             "xr": 0.69, "yr": 0.31,
             "xg": 0.18, "yg": 0.77,
@@ -841,8 +828,8 @@ color_spaces = {
         },  #+ Actual override matrix
         "transfer function": partial(tf.gamma_function, gamma=2.2)},
 
-    "S-GAMUT": {  #~ SONY
-        "illuminant": "D65",
+    ColorSpace.S_GAMUT: {  #~ SONY
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.73, "yr":  0.28,
             "xg": 0.14, "yg":  0.855,
@@ -855,8 +842,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.slog2},
 
-    "S-GAMUT3": {  #~ SONY
-        "illuminant": "D65",
+    ColorSpace.S_GAMUT3: {  #~ SONY
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.73, "yr":  0.28,
             "xg": 0.14, "yg":  0.855,
@@ -871,8 +858,8 @@ color_spaces = {
 
     # Source: https://github.com/aces-aswf/aces-core/blob/710ecbe52c87ce9f4a1e02c8ddf7ea0d6b611cc8/transforms/ctl/idt/vendorSupplied/sony/IDT.Sony.SLog3_SGamut3Cine.ctl
     # Source: https://colour.readthedocs.io/en/v0.3.11/generated/colour.models.S_GAMUT3_CINE_COLOURSPACE.html
-    "S-GAMUT3.CINE": { # SONY
-        "illuminant": "D65",
+    ColorSpace.S_GAMUT3_CINE: { # SONY
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.766, "yr":  0.275,
             "xg": 0.225, "yg":  0.8,
@@ -885,20 +872,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.slog3},
 
-     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
-     # Source: https://en.wikipedia.org/wiki/ScRGB
-    "__SCRGB": {
-        "illuminant": "D65",
-        "primaries": {
-            "xr": 0.64, "yr": 0.33, # Either 16bits linear or 12bits non-linear
-            "xg": 0.30, "yg": 0.60, # 64bit = 16 bit + alpha, 48bit = 12bit + alpha
-            "xb": 0.15, "yb": 0.06, # scRGB range(-0.5, 7.4999). 16bit scRGB  encoding is linear RGB by 8192x + 4096
-        },                          # 5x + 1024 sRGB color = 12bit scRGB color, 12bit uses sRGB OETF for positive and
-        "whitepoint": (0.3127, 0.329),    # -f(-x), then converted by 1280x + 1024 for negative values
-        "transfer function": tf.linear},
-
-    "SHARP RGB": {
-        "illuminant": "E",
+    ColorSpace.SHARP_RGB: {
+        "illuminant": Illuminant.E,
         "primaries": {
             "xr": 0.6898, "yr": 0.3206,
             "xg": 0.0736, "yg": 0.9003,
@@ -911,8 +886,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.linear},
 
-    "SMPTE 240M": {
-        "illuminant": "D65",
+    ColorSpace.SMPTE_240M: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.63,  "yr": 0.34,
             "xg": 0.31,  "yg": 0.595,
@@ -929,8 +904,8 @@ color_spaces = {
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
     # to_xyz: IEC 61966-2-1:1999/AMD1:2003, F.7. to_rgb: the inverse of F.7 to 7 decimals, which the amendment
     # recommends above 8 bits and the ICC prints: https://registry.color.org/rgb-registry/files/sRGB.pdf
-    "SRGB": {
-        "illuminant": "D65",
+    ColorSpace.SRGB: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.64, "yr": 0.33,
             "xg": 0.30, "yg": 0.60,
@@ -943,8 +918,8 @@ color_spaces = {
         },  #+ Actual override matrix
         "transfer function": tf.srgb},  # The gamma is ~2.2 but the calculations are made using 2.4 due to old standards
 
-    "V-GAMUT": {  #~ PANASONIC
-        "illuminant": "D65",
+    ColorSpace.V_GAMUT: {  #~ PANASONIC
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.73,  "yr":  0.28,
             "xg": 0.165, "yg":  0.84,
@@ -957,8 +932,8 @@ color_spaces = {
         },  #+ Actual override matrix
         "transfer function": tf.vlog},
 
-    "VENICE S-GAMUT3": {
-        "illuminant": "D65",
+    ColorSpace.VENICE_S_GAMUT3: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.74046426, "yr":  0.27936437,
             "xg": 0.08924115, "yg":  0.89380953,
@@ -971,8 +946,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.slog3},
 
-    "VENICE S-GAMUT3.CINE": {
-        "illuminant": "D65",
+    ColorSpace.VENICE_S_GAMUT3_CINE: {
+        "illuminant": Illuminant.D65,
         "primaries": {
             "xr": 0.77590187, "yr":  0.27450239,
             "xg": 0.1886829,  "yg":  0.82868494,
@@ -985,8 +960,8 @@ color_spaces = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.slog3},
 
-    "XTREME RGB": {
-        "illuminant": "D50",
+    ColorSpace.XTREME_RGB: {
+        "illuminant": Illuminant.D50,
         "primaries": {
             "xr": 1, "yr": 0,
             "xg": 0, "yg": 1,
@@ -1000,54 +975,35 @@ color_spaces = {
         "transfer function": partial(tf.gamma_function, gamma=2.2)},
 }
 
-#! https://stackoverflow.com/questions/2974022/is-it-possible-to-assign-the-same-value-to-multiple-keys-in-a-dict-object-at-onc
-color_spaces.update(
-    {
-        "ACES":               color_spaces["ACES2065-1"],
-        "ALEXA WIDE GAMUT":   color_spaces["ARRI WIDE GAMUT 3"],
-        "ADOBE":              color_spaces["ADOBE RGB"],
-        "ADOBE 1998":         color_spaces["ADOBE RGB"],
-        "ADOBE1998":          color_spaces["ADOBE RGB"],
-        "DON RGB 4":          color_spaces["DON RGB"],
-        "ECI RGB V2":         color_spaces["ECI RGB"],
-        "ECI RGB 2":          color_spaces["ECI RGB"],
-        "MAC":                color_spaces["M.A.C"],
-        "ITU-R BO.650-2":     color_spaces["M.A.C"],
-        "NTSC 1953":          color_spaces["NTSC (1953)"],
-        "NTSC 1987":          color_spaces["NTSC (1987)"],
-        "SMPTE C":            color_spaces["NTSC (1987)"],
-        "SMPTE-C":            color_spaces["NTSC (1987)"],
-        "SMPTE C RGB":        color_spaces["NTSC (1987)"],
-        "SMPTE-C RGB":        color_spaces["NTSC (1987)"],
-        "ITU-R BT 470":       color_spaces["NTSC (1953)"],
-        "ITU-R BT 470-7":     color_spaces["NTSC (1953)"],
-        "ITU-R BT 470 - 525": color_spaces["NTSC (1953)"],
-        "MUSE":               color_spaces["NTSC (1987)"],
-        "HI-VISION":          color_spaces["NTSC (1987)"],
-        "HI VISION":          color_spaces["NTSC (1987)"],
-        "ITU-R BO.786":       color_spaces["NTSC (1987)"],
-        "SECAM":              color_spaces["PAL"],
-        "PAL/SECAM":          color_spaces["PAL"],
-        "ITU-R BT.470 - 625": color_spaces["PAL"],
-        "PROPHOTO RGB":       color_spaces["PROPHOTO"],
-        "ROMM":               color_spaces["PROPHOTO"],
-        "ROMM RGB":           color_spaces["PROPHOTO"],
-        "REC.601 - 525":      color_spaces["REC. 601 - 525"],
-        "BT.601 - 525":       color_spaces["REC. 601 - 525"],
-        "BT. 601 - 525":      color_spaces["REC. 601 - 525"],
-        "ITU 601 - 525":      color_spaces["REC. 601 - 525"],
-        "REC. 601 - 625":     color_spaces["PAL"],
-        "REC.601 - 625":      color_spaces["PAL"],
-        "BT.601 - 625":       color_spaces["PAL"],
-        "BT. 601 - 625":      color_spaces["PAL"],
-        "ITU 601 - 625":      color_spaces["PAL"],
-        "REC.709":            color_spaces["REC. 709"],
-        "ITU-R BT.709":       color_spaces["REC. 709"],
-        "BT.709":             color_spaces["REC. 709"],
-        "ITU 709":            color_spaces["REC. 709"],
-        "BT.2020":            color_spaces["REC. 2020"],
-        "ITU-R BT.2020":      color_spaces["REC. 2020"],
-        "__BT.2100":          color_spaces["__REC. 2100"],
-        "__ITU-R BT.2100":    color_spaces["__REC. 2100"],
-    }
-)
+# Color spaces that don't work as RGB color spaces in this library yet, kept for reference:
+# * DCDM: X'Y'Z', not RGB. Its transfer function gives absolute luminance (cd/m^2), so white decodes to
+#   X = Y = Z = 52.37 instead of 1.
+# * scRGB: linear sRGB that goes outside 0-1 (-0.5 to 7.4999), which the RGB checks of this library reject.
+#   Its matrix (IEC 61966-2-2) is not confirmed: this one is calculated from the primaries.
+unchecked_color_spaces = {
+    "DCDM": {
+        "illuminant": Illuminant.E,
+        "primaries": {
+            "xr": 1,   "yr": 0,
+            "xg": 0,   "yg": 1,
+            "xb": 0,   "yb": 0
+        },
+        "whitepoint": (1/3, 1/3),
+        "override_matrix": {
+            "to_rgb": ((1, 0, 0), (0, 1, 0), (0, 0, 1)),
+            "to_xyz": ((1, 0, 0), (0, 1, 0), (0, 0, 1))
+        }, #+ Calculation should be the same as override
+        "transfer function": tf.dcdm},  #TODO Implement in XYZ functions that this works with tristimulus rathar than RGB values
+
+     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
+     # Source: https://en.wikipedia.org/wiki/ScRGB
+    "SCRGB": {
+        "illuminant": Illuminant.D65,
+        "primaries": {
+            "xr": 0.64, "yr": 0.33, # Either 16bits linear or 12bits non-linear
+            "xg": 0.30, "yg": 0.60, # 64bit = 16 bit + alpha, 48bit = 12bit + alpha
+            "xb": 0.15, "yb": 0.06, # scRGB range(-0.5, 7.4999). 16bit scRGB  encoding is linear RGB by 8192x + 4096
+        },                          # 5x + 1024 sRGB color = 12bit scRGB color, 12bit uses sRGB OETF for positive and
+        "whitepoint": (0.3127, 0.329),    # -f(-x), then converted by 1280x + 1024 for negative values
+        "transfer function": tf.linear},
+}

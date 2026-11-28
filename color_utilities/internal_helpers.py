@@ -8,7 +8,8 @@ from numpy.linalg import inv
 
 from . import converters as co
 from . import transfer_functions as tf
-from .constants import RGBOut, HueOut, ScaleOut, ColorModel, MixSpace, Adaptation, YCBCR_WEIGHTS
+from .constants import (RGBOut, HueOut, ScaleOut, ColorModel, MixSpace, Adaptation, Illuminant, Observer,
+                        YCbCrStandard, YCBCR_WEIGHTS)
 from .types import Color_seq, Color_out_seq, Color_out_hsw, Color_out1
 
 MATRIX_RGB_TO_YC1C2 = array((
@@ -108,9 +109,10 @@ def srgb_to_space(RGB: tuple, space: MixSpace, depth: int = 8) -> tuple:
     normalized = tuple(float(i / max_value) for i in RGB)
     if space == MixSpace.SRGB_LINEAR:
         return tf.srgb(normalized, depth=depth, decode=True)
-    white = {"observer": "2", "adaptation": Adaptation.BRADFORD}
-    XYZ = co.rgb_to_xyz(normalized, illuminant="CSS D50", output=ScaleOut.DIRECT, **white)
-    return tuple(float(i) for i in co.xyz_to_lab(XYZ, xyz_illuminant="CSS D50", lab_illuminant="CSS D50", **white))
+    white = {"observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
+    XYZ = co.srgb_to_xyz(normalized, illuminant=Illuminant.CSS_D50, output=ScaleOut.DIRECT, **white)
+    LAB = co.xyz_to_lab(XYZ, xyz_illuminant=Illuminant.CSS_D50, lab_illuminant=Illuminant.CSS_D50, **white)
+    return tuple(float(i) for i in LAB)
 
 
 def space_to_srgb(values: tuple, space: MixSpace, depth: int = 8) -> tuple:
@@ -127,7 +129,7 @@ def space_to_srgb(values: tuple, space: MixSpace, depth: int = 8) -> tuple:
     ### Returns:
         tuple(R, G, B): floats in range 0-(2^depth - 1), unrounded, the same form `srgb_to_space` takes. \
             Encoded sRGB values come back as they are, so exact halves stay exact for `return_rgb`. \
-            Lab values outside the sRGB gamut are clamped (`xyz_to_rgb` clamps them).
+            Lab values outside the sRGB gamut are clamped (`xyz_to_srgb` clamps them).
     """
     match space:
         case MixSpace.SRGB:
@@ -135,17 +137,18 @@ def space_to_srgb(values: tuple, space: MixSpace, depth: int = 8) -> tuple:
         case MixSpace.SRGB_LINEAR:
             RGB = tf.srgb(tuple(values), depth=depth, output=RGBOut.NORMALIZED)
         case MixSpace.LAB:
-            white = {"observer": "2", "adaptation": Adaptation.BRADFORD}
-            XYZ = co.lab_to_xyz(tuple(values), lab_illuminant="CSS D50", xyz_illuminant="CSS D50", **white)
-            RGB = co.xyz_to_rgb(XYZ, illuminant="CSS D50", output=RGBOut.NORMALIZED, **white)
+            white = {"observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
+            css_d50 = Illuminant.CSS_D50
+            XYZ = co.lab_to_xyz(tuple(values), lab_illuminant=css_d50, xyz_illuminant=css_d50, **white)
+            RGB = co.xyz_to_srgb(XYZ, illuminant=css_d50, output=RGBOut.NORMALIZED, **white)
         case _:
             raise TypeError("space must be a MixSpace member!")
     max_value = 2 ** depth - 1
-    # float(): xyz_to_rgb gives numpy floats
+    # float(): xyz_to_srgb gives numpy floats
     return tuple(float(i) * max_value for i in RGB)
 
 
-def check_hsw(vals: tuple | list, output: HueOut = HueOut.ROUND) -> Color_out_hsw:
+def check_hsw(vals: tuple | list, output = HueOut.ROUND) -> Color_out_hsw:
     """### Checks if 3-element values HSW (W-wildcard, could be Lightness, Value, etc.) have correct type of elements
 
     ### Args:
@@ -646,25 +649,25 @@ def check_yxy(Yxy, big_float: bool = True) -> tuple[float, float, float]:
     return Y, x, y
 
 
-def check_ycbcr_standard(standard: str) -> tuple[float, float]:
+def check_ycbcr_standard(standard: YCbCrStandard) -> tuple[float, float]:
     """### Returns the luma weights (Kr, Kb) of a Y'CbCr standard from constants.YCBCR_WEIGHTS
 
     ### Raises:
-        ValueError: If the standard isn't in constants.YCBCR_WEIGHTS
+        TypeError: If the standard isn't a YCbCrStandard member
     """
-    if standard not in YCBCR_WEIGHTS:
-        raise ValueError(f'The "{standard}" standard is not supported! Please choose from: {tuple(YCBCR_WEIGHTS)}')
+    if not isinstance(standard, YCbCrStandard):
+        raise TypeError(f"Standard must be a YCbCrStandard member, one of: {[i.name for i in YCbCrStandard]}")
     return YCBCR_WEIGHTS[standard]
 
 
 @cache
-def ycbcr_integer_weights(standard: str) -> tuple[int, int, int]:
+def ycbcr_integer_weights(standard: YCbCrStandard) -> tuple[int, int, int]:
     """### Returns the luma weights of a Y'CbCr standard as integers kr, kb over a common denominator
 
     The weights are read as the decimals the standards print (0.2126 = 1063/5000), not as binary floats.
 
     ### Raises:
-        ValueError: If the standard isn't in constants.YCBCR_WEIGHTS
+        TypeError: If the standard isn't a YCbCrStandard member
 
     ### Returns:
         tuple[int, int, int]: kr, kb and the denominator, with Kr = kr / denominator and Kb = kb / denominator

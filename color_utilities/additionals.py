@@ -9,8 +9,8 @@ This module also contains information and constants NOT used in the package
 from . import internal_helpers as ih
 from . import converters as co
 from .color_spaces import color_spaces as cs
-from .constants import RGBOut, HueOut
-from .xyz import refine_args
+from .constants import RGBOut, HueOut, ColorSpace
+from .xyz_helpers import refine_args
 
 # pylint: disable=invalid-name, unpacking-non-sequence, unsubscriptable-object
 
@@ -405,7 +405,8 @@ wp_6800K = (0.4793, 1.0000, 0.7312)
 # default illuminant TO50 and FROM50 are matrices to convert to/from given color space
 # in illuminant D50 without it being the default one
 COLOR_SPACE_MATRICES = {
-    #! These are not included in the actual code because the working_space_matrix function in the xyz.py module generates these and more
+    #! These are not included in the actual code because the working_space_matrix
+    #! function in the xyz_helpers module generates them and more
     "TO": {
         "ADOBE RGB":      ((2.041369,  -0.5649464, -0.3446944), (-0.969266,  1.8760108,  0.041556 ), (0.0134474, -0.1183897, 1.0154096)),   # D65
         "APPLE RGB":      ((2.9515373, -1.2894116, -0.4738445), (-1.0851093, 1.9908566,  0.0372026), (0.0854934, -0.2694964, 1.0912975)),   # D65
@@ -1048,7 +1049,7 @@ def brighter_color(*color, level, mode: str = "hsv", normalized: bool = False):
     return co.hsv_to_rgb(H, S, V, output=normalized)
 
 
-def interpolate_hsl(color1, color2, factor=50, output: RGBOut = RGBOut.HEX):
+def interpolate_hsl(color1, color2, factor=50, output = RGBOut.HEX):
     """### Creates a median color between color1 and color2 based on the factor using HSL
 
     ### Args:
@@ -1097,14 +1098,14 @@ def hsl2rgb(h,s,l):
     return func_n(0) * 255, func_n(8) * 255, func_n(4) * 255
 
 
-def convert_to_linear(RGB: tuple | list, color_space: str, **kwargs) -> tuple:
+def convert_to_linear(RGB: tuple | list, color_space: ColorSpace, **kwargs) -> tuple:
     """### Takes R, G, B values and converts them to Linear R, G, B values based on their color space
 
     #### A shortcut for decoding with the color space's transfer function from the transfer_functions module
 
     ### Args:
         `RGB` (tuple | list): The R, G, B values to be converted
-        `color_space` (str): The color space that the R, G, B values are in
+        `color_space` (ColorSpace): The color space that the R, G, B values are in
         `kwargs`: Additional arguments for the color space's transfer function, like `depth`
 
     ### Returns:
@@ -1114,14 +1115,14 @@ def convert_to_linear(RGB: tuple | list, color_space: str, **kwargs) -> tuple:
     return cs[color_space]["transfer function"](RGB, decode=True, **kwargs)
 
 
-def convert_linear_to(RGB: tuple | list, color_space: str, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+def convert_linear_to(RGB: tuple | list, color_space: ColorSpace, output = RGBOut.NORMALIZED, **kwargs):
     """### Takes linear R, G, B values and encodes them with the transfer function of the desired color space
 
     #### A shortcut for encoding with the color space's transfer function from the transfer_functions module
 
     ### Args:
         `RGB` (tuple | list): The linear R, G, B values to be converted
-        `color_space` (str): The color space that the R, G, B will be converted to
+        `color_space` (ColorSpace): The color space that the R, G, B will be converted to
         `output` (RGBOut, optional): The output type of the encoded values. Defaults to RGBOut.NORMALIZED.
         `kwargs`: Additional arguments for the color space's transfer function, like `depth`
 

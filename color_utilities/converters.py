@@ -6,13 +6,15 @@ from math import acos, atan, copysign, cos, degrees, exp, floor, pi, radians, si
 from . import internal_helpers as ih
 from . import transfer_functions as tf
 from . import color_utils as cu
-from . import xyz
+from . import xyz_helpers as xh
 from .color_spaces import color_spaces as cs
-from .constants import RGBOut, HueOut, ScaleOut, Adaptation, CMYKFormula, CIE_E, CIE_K
+from .constants import (RGBOut, HueOut, ScaleOut, Adaptation, CMYKFormula, ColorSpace, Illuminant, Observer,
+                        YCbCrStandard, CIE_E, CIE_K)
+from .xyz_data import ILLUMINANTS
 from .types import Color, Color_out1, Color_out_hsw, Color_geo, Color_out_seq
 
 
-def rgb_to_web_safe(*color: Color, output: RGBOut = RGBOut.ROUND) -> Color_out1:
+def rgb_to_web_safe(*color: Color, output = RGBOut.ROUND) -> Color_out1:
     """### Converts an 8-bit RGB color to its web safe version
 
     #### Args:
@@ -89,7 +91,7 @@ def rgb_to_hex(*color: Color, depth: int | float = 8, pound: bool = True) -> str
     return f"{pound_sign}{hexed}"
 
 
-def rgb_to_hsl(*color: Color, depth: int = 8, output: HueOut = HueOut.ROUND) -> Color_out_hsw:
+def rgb_to_hsl(*color: Color, depth: int = 8, output = HueOut.ROUND) -> Color_out_hsw:
     """### Takes an RGB color and returns its HSL (Hue, Saturation, Luminance) representation
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -130,7 +132,7 @@ def rgb_to_hsl(*color: Color, depth: int = 8, output: HueOut = HueOut.ROUND) -> 
     return ih.return_hsw((H, S, L), normalized_input=True, output=output)
 
 
-def rgb_to_hls(*color: Color, depth: int = 8, output: HueOut = HueOut.ROUND) -> Color_out_hsw:
+def rgb_to_hls(*color: Color, depth: int = 8, output = HueOut.ROUND) -> Color_out_hsw:
     """### Takes an RGB color and returns its HLS (Hue, Luminance, Saturation) representation
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -181,7 +183,7 @@ def rgb_to_hls(*color: Color, depth: int = 8, output: HueOut = HueOut.ROUND) -> 
     return ih.return_hsw((H, L, S), normalized_input=True, output=output)
 
 
-def hls_to_rgb(*HLS: Color_geo, depth: int = 8, output: RGBOut = RGBOut.ROUND) -> Color_out1:
+def hls_to_rgb(*HLS: Color_geo, depth: int = 8, output = RGBOut.ROUND) -> Color_out1:
     """### Converts HLS values to RGB
     Reference: https://en.wikipedia.org/wiki/HSL_and_HSV#HSL_to_RGB
 
@@ -226,7 +228,7 @@ def hls_to_rgb(*HLS: Color_geo, depth: int = 8, output: RGBOut = RGBOut.ROUND) -
     return ih.return_rgb((res), normalized_input=True, depth=depth, output=output)
 
 
-def hsl_to_rgb(*HSL: int | float | tuple | list, depth: int = 8, output: RGBOut = RGBOut.ROUND):
+def hsl_to_rgb(*HSL: Color_geo, depth: int = 8, output = RGBOut.ROUND):
     """### Converts HSL values to RGB
     #### Reference: https://en.wikipedia.org/wiki/HSL_and_HSV
 
@@ -273,7 +275,7 @@ def hsl_to_rgb(*HSL: int | float | tuple | list, depth: int = 8, output: RGBOut 
         R, G, B = 0, X, C
     elif 240 <= H < 300:
         R, G, B = X, 0, C
-    elif 300 <= H < 360:
+    else:  # 300 <= H < 360, check_hsw allows no other hue
         R, G, B = C, 0, X
 
     # Match lightness
@@ -282,7 +284,7 @@ def hsl_to_rgb(*HSL: int | float | tuple | list, depth: int = 8, output: RGBOut 
     return ih.return_rgb((R, G, B), normalized_input=True, depth=depth, output=output)
 
 
-def rgb_to_hsv(*color: Color, depth: int = 8, output: HueOut = HueOut.ROUND) -> Color_out_hsw:
+def rgb_to_hsv(*color: Color, depth: int = 8, output = HueOut.ROUND) -> Color_out_hsw:
     """### Takes an RGB color and returns its HSV (Travis) representation
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -326,7 +328,7 @@ def rgb_to_hsv(*color: Color, depth: int = 8, output: HueOut = HueOut.ROUND) -> 
     return ih.return_hsw((H, S, V), output=output)
 
 
-def hsv_to_rgb(*HSV: int | float | tuple | list, depth: int = 8, output: RGBOut = RGBOut.ROUND):
+def hsv_to_rgb(*HSV: Color_geo, depth: int = 8, output = RGBOut.ROUND):
     """### Converts HSV values to RGB
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -378,13 +380,13 @@ def hsv_to_rgb(*HSV: int | float | tuple | list, depth: int = 8, output: RGBOut 
         R, G, B = a, b, V
     elif primary_color == 4:  # Blue
         R, G, B = c, a, V
-    elif primary_color == 5:  # Magenta
+    else:  # Magenta, primary_color == 5 (% 6 allows no other value)
         R, G, B = V, a, b
 
     return ih.return_rgb((R, G, B), normalized_input=True, output=output, depth=depth)
 
 
-def hsv_to_hsl(*HSV: int | float | tuple | list, output: HueOut = HueOut.ROUND):
+def hsv_to_hsl(*HSV: Color_geo, output = HueOut.ROUND):
     """### Convert HSV values to HSL
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -417,7 +419,7 @@ def hsv_to_hsl(*HSV: int | float | tuple | list, output: HueOut = HueOut.ROUND):
     return ih.return_hsw((H, S, L), normalized_input=True, output=output)
 
 
-def hsl_to_hsv(*HSL: int | float | tuple | list, output: HueOut = HueOut.ROUND):
+def hsl_to_hsv(*HSL: Color_geo, output = HueOut.ROUND):
     """### Convert HSL to HSV values
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -449,7 +451,7 @@ def hsl_to_hsv(*HSL: int | float | tuple | list, output: HueOut = HueOut.ROUND):
     return ih.return_hsw((H, S, V), normalized_input=True, output=output)
 
 
-def rgb_to_hsi(*color: int | float | str | tuple | list, depth: int = 8, output: HueOut = HueOut.ROUND):
+def rgb_to_hsi(*color: Color, depth: int = 8, output = HueOut.ROUND):
     """### Takes an RGB color and returns its HSI (Hue Saturation Intensity) representation
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -481,7 +483,7 @@ def rgb_to_hsi(*color: int | float | str | tuple | list, depth: int = 8, output:
     return ih.return_hsw((H, S, I), normalized_input=True, output=output)
 
 
-def hsi_to_rgb(*HSI: int | float | tuple | list, depth: int = 8, output: RGBOut = RGBOut.ROUND):
+def hsi_to_rgb(*HSI: Color_geo, depth: int = 8, output = RGBOut.ROUND):
     """### Converts HSI values to RGB
     #### Reference: https://en.wikipedia.org/wiki/HSL_and_HSV#HSI_to_RGB
 
@@ -538,7 +540,7 @@ def hsi_to_rgb(*HSI: int | float | tuple | list, depth: int = 8, output: RGBOut 
     return ih.return_rgb((R, G, B), normalized_input=True, depth=depth, output=output)
 
 
-def rgb_to_hsp(*color: int | float | str | tuple | list, depth: int = 8, output: HueOut = HueOut.ROUND):
+def rgb_to_hsp(*color: Color, depth: int = 8, output = HueOut.ROUND):
     """### Takes an sRGB color and returns its HSP (Hue, Saturation, Perceived brightness) representation.
     #### This is not an actual color representation! The Hue and Saturation are being calculated the same  \
             way as in HSV. The perceived brightness is being calculated using the Weighted Euclidean Norm of the R, G, B
@@ -581,7 +583,7 @@ def rgb_to_hsp(*color: int | float | str | tuple | list, depth: int = 8, output:
     return ih.return_hsw((H, S, P), normalized_input=True, output=output)
 
 
-def hsp_to_rgb(*HSP: int | float | tuple | list, depth: int = 8, output: RGBOut = RGBOut.ROUND):
+def hsp_to_rgb(*HSP: Color_geo, depth: int = 8, output = RGBOut.ROUND):
     """### Takes an HSP color and returns RGB values.
 
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
@@ -666,7 +668,7 @@ def hsp_to_rgb(*HSP: int | float | tuple | list, depth: int = 8, output: RGBOut 
     return ih.return_rgb((R, G, B), depth=depth, normalized_input=True, output=output)
 
 
-def rgb_to_hcl( *color: Color, gamma: int | float = 3, Y0: int | float = 100, depth: int = 8, output: HueOut = HueOut.DIRECT):
+def rgb_to_hcl(*color: Color, gamma: int | float = 3, Y0: int | float = 100, depth: int = 8, output = HueOut.DIRECT):
     """### Takes an RGB color and returns its HCL (Hue, Chroma, Luminance) representation \
     according to Sarifuddin and Missaoui (2005) method.
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
@@ -759,13 +761,13 @@ def rgb_to_hcl( *color: Color, gamma: int | float = 3, Y0: int | float = 100, de
 
 
 def hcl_to_rgb(
-    *HCL: int | float | tuple | list,
+    *HCL: Color_geo,
     gamma: int | float = 3,
     Y0: int | float = 100,
     exact: bool = True,
     depth: int = 8,
     big_float: bool = True,
-    output: RGBOut = RGBOut.ROUND):
+    output = RGBOut.ROUND):
     """### Takes an HCL color (Sarifuddin and Missaoui (2005) method) and returns its RGB representation.
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -848,7 +850,7 @@ def hcl_to_rgb(
     return ih.return_rgb((R, G, B), normalized_input=True, depth=depth, output=output)
 
 
-def rgb_to_ihls(*color: Color, depth: int = 8, output: HueOut = HueOut.ROUND):
+def rgb_to_ihls(*color: Color, depth: int = 8, output = HueOut.ROUND):
     """### Takes an RGB color and returns its IHLS (Improved Hue, Luminance, Saturation) representation
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -897,7 +899,7 @@ def rgb_to_ihls(*color: Color, depth: int = 8, output: HueOut = HueOut.ROUND):
     return ih.return_hsw((degrees(H), Y*100, S*100), output=output)
 
 
-def ihls_to_rgb(*HYS: int | float | tuple | list, depth: int = 8, output: RGBOut = RGBOut.ROUND):
+def ihls_to_rgb(*HYS: Color_geo, depth: int = 8, output = RGBOut.ROUND):
     """### Converts IHLS (Improved Hue, Luminance, Saturation) values to RGB
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -936,19 +938,21 @@ def ihls_to_rgb(*HYS: int | float | tuple | list, depth: int = 8, output: RGBOut
     return ih.return_rgb(RGB, normalized_input=True, depth=depth, output=output)
 
 
-def rgb_to_xyz(
-    *color: str | tuple | list, # TODO: Check if it works with int, int, int (direct, no list/tuple)
-    illuminant: str = "D65",
-    observer: int | float | str = "2",
-    adaptation: Adaptation = Adaptation.BRADFORD,
-    output: ScaleOut = ScaleOut.DIRECT) -> tuple[int, int, int] | tuple[float, float, float]:
+def srgb_to_xyz(
+    *color: Color,
+    illuminant = Illuminant.D65,
+    observer = Observer.DEG_2,
+    adaptation = Adaptation.BRADFORD,
+    output = ScaleOut.DIRECT) -> Color_out_seq:
     """### Takes an 8-bit sRGB color and returns its XYZ values (where Y is Luminance)
 
+    #### `rgb_to_xyz` does the same for any color space.
+
     ### Args:
-        `color` (str | tuple | list): String "dec0de", "#0ff1ce", consecutive values either \
+        `color` (Color): String "dec0de", "#0ff1ce", consecutive values either \
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
-        `illuminant` (str): The illuminant for the output XYZ values. Defaults to "D65"
-        `observer` (str | int | float): The observer angle for the illuminant of the XYZ values. Defaults to "2"
+        `illuminant` (Illuminant): The illuminant for the output XYZ values. Defaults to D65.
+        `observer` (Observer): The observer of the output XYZ values. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
         `output` (ScaleOut, optional): Either "normalized", "round" or "direct"
         * normalized returns a tuple(X, Y, Z) where the values are floats in range 0-1
@@ -956,35 +960,9 @@ def rgb_to_xyz(
         * direct returns a tuple(X, Y, Z) where the values are floats in range 0-100
         * In any invalid case the "direct" approach will be returned
 
-    ### Illuminants | Lighting type:
-
-        `A`   : Incandescent/tungsten
-        `B`   : Old direct sunlight at noon
-        `C`   : Old daylight
-        `D50` : ICC profile PCS. Used for printing and used by Photoshop.
-        `D55` : Mid-morning daylight
-        `D65` : Daylight, sRGB, Adobe RGB. Simulates noon daylight with correlated color temperature of 6504 K.
-        `D75` : North sky daylight
-        `E`   : Equal energy
-        `FL1` : Daylight Fluorescent
-        `FL2` : Cool fluorescent
-        `FL3` : White Fluorescent
-        `FL4` : Warm White Fluorescent
-        `FL5` : Daylight Fluorescent
-        `FL6` : Lite White Fluorescent
-        `FL7` : Daylight fluorescent, D65 simulator
-        `FL8` : Sylvania F40, D50 simulator
-        `FL9` : Cool White Fluorescent
-        `FL10`: Ultralume 50, Philips TL85
-        `FL11`: Ultralume 40, Philips TL84
-        `FL12`: Ultralume 30, Philips TL83
-        `CIE D65`, `ICC D50`: D65 and D50 exactly as printed by CIE 015:2018 and ICC.1:2022
-        `CSS D50`: D50 as CSS Color 4 defines it (2° only)
-        `ACES`, `DCI-P3`, `BLACKMAGIC WIDE GAMUT`: White points of those color spaces (2° only)
-
-    ### Observers can either be `2`° or `10`°
+    The illuminants and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see
-    `xyz.estimate_10_degrees`).
+    `xyz_helpers.estimate_10_degrees`).
 
     ### Available adaptation matrices (Adaptation members):
         * XYZ_SCALING
@@ -1008,15 +986,15 @@ def rgb_to_xyz(
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True)
     # Refine arguments to be the correct type and form
-    illuminant, observer, _, adaptation, _ = xyz.refine_args(
+    illuminant, observer, _, adaptation, _ = xh.refine_args(
         illuminant=illuminant, observer=observer, adaptation=adaptation)
 
     # Convert sRGB to Linear RGB
     R, G, B = tf.srgb((R, G, B), decode=True)
 
     # The sRGB matrix (D65, 2°), adapted to the illuminant and observer. The same matrix (inverted)
-    # is used by xyz_to_rgb and xyz_to_rgb_alt, so the round trips are exact (see xyz.working_space_matrix).
-    matrix = xyz.working_space_matrix("SRGB", illuminant, observer, adaptation)
+    # is used by xyz_to_rgb and xyz_to_srgb, so the round trips are exact (see xyz_helpers.working_space_matrix).
+    matrix = xh.working_space_matrix(ColorSpace.SRGB, illuminant, observer, adaptation)
 
     # Get the dot product of the matrix and the RGB colors
     X, Y, Z = ((R * matrix[i][0]) + (G * matrix[i][1]) + (B * matrix[i][2]) for i in range(3))
@@ -1032,27 +1010,26 @@ def rgb_to_xyz(
             raise TypeError("Wrong output type!")
 
 
-def rgb_to_xyz_alt(
-    *color: str | tuple | list, # TODO: Check if it works with int, int, int (direct, no list/tuple)
-    illuminant: str = "D65",
-    observer: str | int | int = "2",
-    adaptation: Adaptation = Adaptation.BRADFORD,
-    color_space: str = "sRGB",
-    output: ScaleOut = ScaleOut.DIRECT,
-    **kwargs) -> tuple[int, int, int] | tuple[float, float, float]:
-    """### Takes an 8-bit sRGB color and returns its XYZ values (where Y is Luminance)
+def rgb_to_xyz(
+    *color: Color,
+    illuminant = Illuminant.D65,
+    observer = Observer.DEG_2,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    output = ScaleOut.DIRECT,
+    **kwargs) -> Color_out_seq:
+    """### Takes an 8-bit RGB color in any color space and returns its XYZ values (where Y is Luminance)
 
-    #### This is an alternative way to convert from sRGB to XYZ color. The output of both methods \
-        is roughly the same. It's the input that's different. The original function assumes the \
-            input color is in sRGB space. This one allows for specifying a different input color space.
+    #### `srgb_to_xyz` does the same for sRGB only, and `rgb_to_xyz_custom` takes a white given as \
+        X, Y, Z values instead of an illuminant.
 
     ### Args:
-        `color` (str | tuple | list): String "decade", "#facade", consecutive values either \
+        `color` (Color): String "decade", "#facade", consecutive values either \
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
-        `illuminant` (str): The illuminant for the output XYZ values. Defaults to "D65"
-        `observer` (str | int | float): The observer angle for the illuminant of the XYZ values. Defaults to "2"
+        `illuminant` (Illuminant): The illuminant for the output XYZ values. Defaults to D65.
+        `observer` (Observer): The observer of the output XYZ values. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
-        `color_space` (str): The color space of the input R, G, B values.
+        `color_space` (ColorSpace): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (ScaleOut, optional): Either "normalized", "round" or "direct"
         * normalized returns a tuple(X, Y, Z) where the values are floats in range 0-1
         * round returns a tuple(X, Y, Z) where the values are integers in range 0-100
@@ -1062,35 +1039,9 @@ def rgb_to_xyz_alt(
         `kwargs`: Additional arguments to pass to the transfer function of the given color space. Refer to
             the transfer_functions module to get the needed arguments for the specific color space
 
-    ### Illuminants | Lighting type:
-
-        `A`   : Incandescent/tungsten
-        `B`   : Old direct sunlight at noon
-        `C`   : Old daylight
-        `D50` : ICC profile PCS. Used for printing and used by Photoshop.
-        `D55` : Mid-morning daylight
-        `D65` : Daylight, sRGB, Adobe RGB. Simulates noon daylight with correlated color temperature of 6504 K.
-        `D75` : North sky daylight
-        `E`   : Equal energy
-        `FL1` : Daylight Fluorescent
-        `FL2` : Cool fluorescent
-        `FL3` : White Fluorescent
-        `FL4` : Warm White Fluorescent
-        `FL5` : Daylight Fluorescent
-        `FL6` : Lite White Fluorescent
-        `FL7` : Daylight fluorescent, D65 simulator
-        `FL8` : Sylvania F40, D50 simulator
-        `FL9` : Cool White Fluorescent
-        `FL10`: Ultralume 50, Philips TL85
-        `FL11`: Ultralume 40, Philips TL84
-        `FL12`: Ultralume 30, Philips TL83
-        `CIE D65`, `ICC D50`: D65 and D50 exactly as printed by CIE 015:2018 and ICC.1:2022
-        `CSS D50`: D50 as CSS Color 4 defines it (2° only)
-        `ACES`, `DCI-P3`, `BLACKMAGIC WIDE GAMUT`: White points of those color spaces (2° only)
-
-    ### Observers can either be `2`° or `10`°
+    The illuminants and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see
-    `xyz.estimate_10_degrees`).
+    `xyz_helpers.estimate_10_degrees`).
 
     ### Available adaptation matrices (Adaptation members):
         * XYZ_SCALING
@@ -1114,14 +1065,75 @@ def rgb_to_xyz_alt(
 
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True)
-    illuminant, observer, color_space, adaptation, _ = xyz.refine_args(
+    illuminant, observer, color_space, adaptation, _ = xh.refine_args(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
 
     # Convert to Linear RGB
     R, G, B = cs[color_space]["transfer function"]((R, G, B), decode=True, output=RGBOut.NORMALIZED, **kwargs)
 
     # Published matrix of the color space, adapted to the illuminant when needed
-    matrix = xyz.working_space_matrix(color_space, illuminant, observer, adaptation)
+    matrix = xh.working_space_matrix(color_space, illuminant, observer, adaptation)
+
+    X, Y, Z = ((R * matrix[i][0]) + (G * matrix[i][1]) + (B * matrix[i][2]) for i in range(3))
+
+    match output:
+        case ScaleOut.ROUND:
+            return round(X*100), round(Y*100), round(Z*100)
+        case ScaleOut.NORMALIZED:
+            return X, Y, Z
+        case ScaleOut.DIRECT:
+            return X*100, Y*100, Z*100
+        case _:
+            raise TypeError("Wrong output type!")
+
+
+def rgb_to_xyz_custom(
+    *color: Color,
+    white: tuple | list,
+    observer = Observer.DEG_2,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    output = ScaleOut.DIRECT,
+    **kwargs) -> Color_out_seq:
+    """### Takes an 8-bit RGB color in any color space and returns its XYZ values for a white given as X, Y, Z
+
+    #### For a white that isn't an Illuminant member, such as a measured one. RGB white always gives exactly \
+        `white`, so even the color space's own white is adapted to (see `xyz_helpers.working_space_matrix_custom`).
+
+    ### Args:
+        `color` (Color): String "decade", "#facade", consecutive values either \
+                in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
+        `white` (tuple | list): Keyword only. The X, Y, Z values of the output white, in any scale: \
+            (95.047, 100, 108.883) and (0.95047, 1, 1.08883) are the same white.
+        `observer` (Observer): The observer of `white`. Defaults to DEG_2.
+        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `color_space` (ColorSpace): The color space of the input R, G, B values. Defaults to SRGB.
+        `output` (ScaleOut, optional): Either "normalized", "round" or "direct"
+        * normalized returns a tuple(X, Y, Z) where the values are floats in range 0-1
+        * round returns a tuple(X, Y, Z) where the values are integers in range 0-100
+        * direct returns a tuple(X, Y, Z) where the values are floats in range 0-100
+
+        `kwargs`: Additional arguments to pass to the transfer function of the given color space. Refer to
+            the transfer_functions module to get the needed arguments for the specific color space
+
+    RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see
+    `xyz_helpers.estimate_10_degrees`). The adaptation methods are described in the Adaptation enum.
+
+    #### N/B: Don't use round if the output color is going to be used to further conversion!
+
+    ### Returns:
+        tuple[float, float, float] | tuple[int, int, int]: XYZ
+    """
+    # Check color integrity
+    R, G, B = ih.check_color(color, normalized=True)
+    _, observer, color_space, adaptation, _ = xh.refine_args(
+        observer=observer, color_space=color_space, adaptation=adaptation)
+
+    # Convert to Linear RGB
+    R, G, B = cs[color_space]["transfer function"]((R, G, B), decode=True, output=RGBOut.NORMALIZED, **kwargs)
+
+    # Published matrix of the color space, adapted to the white
+    matrix = xh.working_space_matrix_custom(color_space, white, observer, adaptation)
 
     X, Y, Z = ((R * matrix[i][0]) + (G * matrix[i][1]) + (B * matrix[i][2]) for i in range(3))
 
@@ -1137,23 +1149,26 @@ def rgb_to_xyz_alt(
 
 
 def xyz_to_rgb(
-    *XYZ: int | float | tuple | list,
+    *XYZ: Color_geo,
     big_float: bool = True,
-    illuminant: str = "D65",
-    observer: str | int | float = "2",
-    adaptation: Adaptation = Adaptation.BRADFORD,
-    color_space: str = "sRGB",
-    output: RGBOut = RGBOut.ROUND):
-    """### Takes XYZ color and returns its sRGB values
+    illuminant = Illuminant.D65,
+    observer = Observer.DEG_2,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    output = RGBOut.ROUND):
+    """### Takes XYZ color and returns its RGB values in any color space
+
+    #### `xyz_to_srgb` does the same for sRGB only, and `xyz_to_rgb_custom` takes a white given as \
+        X, Y, Z values instead of an illuminant.
 
     ### Args:
         `XYZ` (int, float, tuple, list): XYZ value in 3 consecutive int(0, 100), float(0, 100) or float(0, 1)  \
             or list/tuple containing the same
         `big_float` (bool, optional): Wether the input XYZ values are floats in range 0-100. Defaults to True.
-        `illuminant` (str, optional): The illuminant of the input XYZ color. Defaults to 'D65'
-        `observer` (int[2 | 10] | str, optional): The observer viewing angle - 2° (CIE 1931) or 10° (CIE 1964). Defaults to "2".
+        `illuminant` (Illuminant, optional): The illuminant of the input XYZ color. Defaults to D65.
+        `observer` (Observer, optional): The observer of the input XYZ color. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
-        `color_space` (str, optional): The target color space in which the XYZ color will be converted. Defaults to sRGB.
+        `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
         `output` (RGBOut, optional): Either "hex", "hexp", "normalized", "round" or "direct"
         *     hex returns a hex string color in the form of c0ffed
         *     hexp returns a hex string color in the form of #dec1de
@@ -1162,35 +1177,9 @@ def xyz_to_rgb(
         *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
         *     In any invalid case the "direct" approach will be used
 
-    ### Illuminants | Lighting type:
-
-        `A`   : Incandescent/tungsten
-        `B`   : Old direct sunlight at noon
-        `C`   : Old daylight
-        `D50` : ICC profile PCS `used for printing`
-        `D55` : Mid-morning daylight
-        `D65` : Daylight, sRGB, Adobe RGB. Simulates noon daylight with correlated color temperature of 6504 K.
-        `D75` : North sky daylight
-        `E`   : Equal energy
-        `FL1` : Daylight Fluorescent
-        `FL2` : Cool fluorescent
-        `FL3` : White Fluorescent
-        `FL4` : Warm White Fluorescent
-        `FL5` : Daylight Fluorescent
-        `FL6` : Lite White Fluorescent
-        `FL7` : Daylight fluorescent, D65 simulator
-        `FL8` : Sylvania F40, D50 simulator
-        `FL9` : Cool White Fluorescent
-        `FL10`: Ultralume 50, Philips TL85
-        `FL11`: Ultralume 40, Philips TL84
-        `FL12`: Ultralume 30, Philips TL83
-        `CIE D65`, `ICC D50`: D65 and D50 exactly as printed by CIE 015:2018 and ICC.1:2022
-        `CSS D50`: D50 as CSS Color 4 defines it (2° only)
-        `ACES`, `DCI-P3`, `BLACKMAGIC WIDE GAMUT`: White points of those color spaces (2° only)
-
-    ### Observers can either be `2`° or `10`°
+    The illuminants and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see
-    `xyz.estimate_10_degrees`).
+    `xyz_helpers.estimate_10_degrees`).
 
     ### Available adaptation matrices (Adaptation members):
         * XYZ_SCALING
@@ -1212,14 +1201,14 @@ def xyz_to_rgb(
         str | tuple[int, int, int] | tuple[float, float, float]: Red, Green, Blue
     """
     # Refine arguments to be the correct type and form
-    illuminant, observer, color_space, adaptation, _ = xyz.refine_args(
+    illuminant, observer, color_space, adaptation, _ = xh.refine_args(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
 
     # Check values integrity
     X, Y, Z = ih.check_xyz(XYZ, normalized=True, big_float=big_float)
 
     # Published matrix of the color space, adapted to the illuminant when needed
-    matrix = xyz.working_space_matrix(color_space, illuminant, observer, adaptation, to_xyz=False)
+    matrix = xh.working_space_matrix(color_space, illuminant, observer, adaptation, to_xyz=False)
 
     # Get the conversion matrix
     R, G, B = ((X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3))
@@ -1233,25 +1222,80 @@ def xyz_to_rgb(
     return ih.return_rgb((R, G, B), normalized_input=True, output=output)
 
 
-def xyz_to_rgb_alt(
-    *XYZ: int | float | tuple | list,
+def xyz_to_rgb_custom(
+    *XYZ: Color_geo,
+    white: tuple | list,
     big_float: bool = True,
-    illuminant: str = "D65",
-    observer: int | float | str = "2",
-    adaptation: Adaptation = Adaptation.BRADFORD,
-    output: RGBOut = RGBOut.ROUND) -> tuple:
-    """### Takes XYZ color and returns its RGB values in the requested color space
+    observer = Observer.DEG_2,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    output = RGBOut.ROUND):
+    """### Takes XYZ color for a white given as X, Y, Z values and returns its RGB values in any color space
 
-    #### This is an alternative way to convert from XYZ to RGB color. The output of both methods \
-        is roughly the same. It's the input that's different. The original function assumes the \
-            output color is in sRGB space. This one allows for specifying a different input color space.
+    #### For a white that isn't an Illuminant member, such as a measured one. `white` always gives exactly \
+        RGB white, so even the color space's own white is adapted from (see `xyz_helpers.working_space_matrix_custom`).
+
+    ### Args:
+        `XYZ` (int, float, tuple, list): XYZ value in 3 consecutive int(0, 100), float(0, 100) or float(0, 1)  \
+            or list/tuple containing the same
+        `white` (tuple | list): Keyword only. The X, Y, Z values of the input white, in any scale: \
+            (95.047, 100, 108.883) and (0.95047, 1, 1.08883) are the same white.
+        `big_float` (bool, optional): Wether the input XYZ values are floats in range 0-100. Defaults to True.
+        `observer` (Observer, optional): The observer of `white`. Defaults to DEG_2.
+        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
+        `output` (RGBOut, optional): Either "hex", "hexp", "normalized", "round" or "direct"
+        *     hex returns a hex string color in the form of c0ffed
+        *     hexp returns a hex string color in the form of #dec1de
+        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
+        *     round returns a tuple(R, G, B) where the values are integers in range 0-255
+        *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
+
+    RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see
+    `xyz_helpers.estimate_10_degrees`). The adaptation methods are described in the Adaptation enum.
+
+    #### N/B: Don't use round if the output color is going to be used to further conversion!
+
+    ### Returns:
+        str | tuple[int, int, int] | tuple[float, float, float]: Red, Green, Blue
+    """
+    # Refine arguments to be the correct type and form
+    _, observer, color_space, adaptation, _ = xh.refine_args(
+        observer=observer, color_space=color_space, adaptation=adaptation)
+
+    # Check values integrity
+    X, Y, Z = ih.check_xyz(XYZ, normalized=True, big_float=big_float)
+
+    # Published matrix of the color space, adapted to the white
+    matrix = xh.working_space_matrix_custom(color_space, white, observer, adaptation, to_xyz=False)
+
+    R, G, B = ((X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3))
+    # Clip out-of-gamut values (and float noise like 1.0000000000000009) to 0-1.
+    R, G, B = [min(max(c, 0.0), 1.0) for c in (R, G, B)]
+
+    # Apply gamma
+    R, G, B = cs[color_space]["transfer function"]((R, G, B), output=RGBOut.NORMALIZED)
+
+    return ih.return_rgb((R, G, B), normalized_input=True, output=output)
+
+
+def xyz_to_srgb(
+    *XYZ: Color_geo,
+    big_float: bool = True,
+    illuminant = Illuminant.D65,
+    observer = Observer.DEG_2,
+    adaptation = Adaptation.BRADFORD,
+    output = RGBOut.ROUND) -> tuple:
+    """### Takes XYZ color and returns its sRGB values
+
+    #### `xyz_to_rgb` does the same for any color space.
 
     ### Args:
         `XYZ` (int, float, tuple, list): XYZ value in 3 consecutive int(0, 100), float(0, 100) or float(0, 1) or \
             list/tuple containing the same
         `big_float` (bool, optional): Wether the input XYZ values are floats in range 0-100. Defaults to True.
-        `illuminant` (str, optional): The iluminant of the input XYZ color. Defaults to 'D65'
-        `observer` (int[2 | 10] | str, optional): The observer viewing angle - 2° (CIE 1931) or 10° (CIE 1964). Defaults to None (2).
+        `illuminant` (Illuminant, optional): The illuminant of the input XYZ color. Defaults to D65.
+        `observer` (Observer, optional): The observer of the input XYZ color. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
         `output` (RGBOut, optional): Either "hex", "hexp", "normalized", "round" or "direct"
         *     hex returns a hex string color in the form of add1c7
@@ -1261,58 +1305,9 @@ def xyz_to_rgb_alt(
         *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
         *     In any invalid case the "direct" approach will be used
 
-    ### Illuminants | Lighting type:
-
-        `A`   : Incandescent/tungsten
-        `B`   : Old direct sunlight at noon
-        `C`   : Old daylight
-        `D50` : ICC profile PCS `used for printing`
-        `D55` : Mid-morning daylight
-        `D65` : Daylight, sRGB, Adobe RGB. Simulates noon daylight with correlated color temperature of 6504 K.
-        `D75` : North sky daylight
-        `E`   : Equal energy
-        `FL1` : Daylight Fluorescent
-        `FL2` : Cool fluorescent
-        `FL3` : White Fluorescent
-        `FL4` : Warm White Fluorescent
-        `FL5` : Daylight Fluorescent
-        `FL6` : Lite White Fluorescent
-        `FL7` : Daylight fluorescent, D65 simulator
-        `FL8` : Sylvania F40, D50 simulator
-        `FL9` : Cool White Fluorescent
-        `FL10`: Ultralume 50, Philips TL85
-        `FL11`: Ultralume 40, Philips TL84
-        `FL12`: Ultralume 30, Philips TL83
-        `CIE D65`, `ICC D50`: D65 and D50 exactly as printed by CIE 015:2018 and ICC.1:2022
-        `CSS D50`: D50 as CSS Color 4 defines it (2° only)
-        `ACES`, `DCI-P3`, `BLACKMAGIC WIDE GAMUT`: White points of those color spaces (2° only)
-
-    ### Color spaces:
-
-        - NTSC-J
-        - NTSC, MUSE
-        - Apple RGB
-        - PAL / SECAM
-        - sRGB
-        - scRGB
-        - HDTV
-        - Adobe RGB
-        - M.A.C
-        - NTSC-FCC
-        - PAL-M
-        - eciRGB
-        - DCI-P3
-        - Display P3
-        - UHDTV
-        - Wide Gamut
-        - RIMM
-        - ProPhoto (ROMM)
-        - CIE RGB
-        - CIE XYZ
-
-    ### Observers can either be `2`° or `10`°
+    The illuminants and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see
-    `xyz.estimate_10_degrees`).
+    `xyz_helpers.estimate_10_degrees`).
 
     ### Available adaptation matrices (Adaptation members):
         * XYZ_SCALING
@@ -1334,15 +1329,15 @@ def xyz_to_rgb_alt(
         str | tuple[int, int, int] | tuple[float, float, float]: Red, Green, Blue
     """
     # Refine arguments to be the correct type and form
-    illuminant, observer, _, adaptation, _ = xyz.refine_args(
+    illuminant, observer, _, adaptation, _ = xh.refine_args(
         illuminant=illuminant, observer=observer, adaptation=adaptation)
 
     # Check values integrity
     X, Y, Z = ih.check_xyz(XYZ, normalized=True, big_float=big_float)
 
     # The inverse of the sRGB matrix (D65, 2°), adapted to the illuminant and observer. The same
-    # matrix is used by rgb_to_xyz and rgb_to_xyz_alt, so the round trips are exact.
-    matrix = xyz.working_space_matrix("SRGB", illuminant, observer, adaptation, to_xyz=False)
+    # matrix is used by srgb_to_xyz and rgb_to_xyz, so the round trips are exact.
+    matrix = xh.working_space_matrix(ColorSpace.SRGB, illuminant, observer, adaptation, to_xyz=False)
 
     # Apply matrix to the X, Y, Z values
     R, G, B = ((X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3))
@@ -1356,53 +1351,27 @@ def xyz_to_rgb_alt(
 
 
 def xyz_to_lab(
-    *XYZ: int | float | tuple | list,
+    *XYZ: Color_geo,
     big_float : bool = True,
-    xyz_illuminant: str = "D65",
-    lab_illuminant: str = "ICC D50",
-    observer: str | int | float = "2",
-    adaptation: Adaptation = Adaptation.BRADFORD,
-    round_: bool = False) -> tuple[int, int, int] | tuple[float, float, float]:
+    xyz_illuminant = Illuminant.D65,
+    lab_illuminant = Illuminant.ICC_D50,
+    observer = Observer.DEG_2,
+    adaptation = Adaptation.BRADFORD,
+    round_: bool = False) -> Color_out_seq:
     """### Takes XYZ color and returns its CIE L*ab values
 
     ### Args:
         `XYZ` (int, float, tuple, list): XYZ color in 3 consecutive int(0, 100), float(0, 100) or float(0, 1) or \
             list/tuple containing the same
         `big_float` (bool, optional): Wether the input XYZ values are floats in range 0-100. Defaults to True.
-        `xyz_illuminant` (str, optional): The iluminant of the input XYZ color. Defaults to 'D65'
-        `lab_illuminant` (str, optional): The iluminant of the output L*ab color. Defaults to 'ICC D50', \
+        `xyz_illuminant` (Illuminant, optional): The illuminant of the input XYZ color. Defaults to D65.
+        `lab_illuminant` (Illuminant, optional): The illuminant of the output L*ab color. Defaults to ICC_D50, \
             the ICC PCS white used by Photoshop and other ICC applications.
-        `observer` (int[2 | 10] | str, optional): The observer viewing angle - 2° (CIE 1931) or 10° (CIE 1964). Defaults to "2".
+        `observer` (Observer, optional): The observer of the XYZ and L*ab colors. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
         `round_` (bool, optional): Returns rounded values as integers. Defaults to False.
 
-    ### Illuminants | Lighting type:
-
-        `A`   : Incandescent/tungsten
-        `B`   : Old direct sunlight at noon
-        `C`   : Old daylight
-        `D50` : ICC profile PCS. Used for printing and used by Photoshop.
-        `D55` : Mid-morning daylight
-        `D65` : Daylight, sRGB, Adobe RGB. Simulates noon daylight with correlated color temperature of 6504 K.
-        `D75` : North sky daylight
-        `E`   : Equal energy
-        `FL1` : Daylight Fluorescent
-        `FL2` : Cool fluorescent
-        `FL3` : White Fluorescent
-        `FL4` : Warm White Fluorescent
-        `FL5` : Daylight Fluorescent
-        `FL6` : Lite White Fluorescent
-        `FL7` : Daylight fluorescent, D65 simulator
-        `FL8` : Sylvania F40, D50 simulator
-        `FL9` : Cool White Fluorescent
-        `FL10`: Ultralume 50, Philips TL85
-        `FL11`: Ultralume 40, Philips TL84
-        `FL12`: Ultralume 30, Philips TL83
-        `CIE D65`, `ICC D50`: D65 and D50 exactly as printed by CIE 015:2018 and ICC.1:2022
-        `CSS D50`: D50 as CSS Color 4 defines it (2° only)
-        `ACES`, `DCI-P3`, `BLACKMAGIC WIDE GAMUT`: White points of those color spaces (2° only)
-
-    ### Observers can either be `2`° or `10`°
+    The illuminants and observers are described in the Illuminant and Observer enums.
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
@@ -1410,18 +1379,18 @@ def xyz_to_lab(
         tuple[int, int, int] | tuple[float, float, float]: L in range(0, 100), a* and b* with no fixed range
     """
     # Refine arguments to be the correct type and form
-    xyz_illuminant, observer, *_ = xyz.refine_args(illuminant=xyz_illuminant, observer=observer)
-    lab_illuminant = xyz.refine_args(illuminant=lab_illuminant, observer=observer)[0]
+    xyz_illuminant, observer, *_ = xh.refine_args(illuminant=xyz_illuminant, observer=observer)
+    lab_illuminant = xh.refine_args(illuminant=lab_illuminant, observer=observer)[0]
 
     # Check values integrity
     X, Y, Z = ih.check_xyz(XYZ, normalized=True, big_float=big_float)
 
     # Do chromatic adaptation if the output illuminant or observer aren't the same as the ones of the matrix
     if xyz_illuminant != lab_illuminant:
-        X, Y, Z = xyz.apply_chromatic_adaptation((X, Y, Z), xyz_illuminant, lab_illuminant, observer, adaptation)
+        X, Y, Z = xh.apply_chromatic_adaptation((X, Y, Z), xyz_illuminant, lab_illuminant, observer, adaptation)
 
     # Calculate reference white
-    X, Y, Z = (val / xyz.ILLUMINANTS[observer][lab_illuminant][i] for i, val in enumerate((X, Y, Z)))
+    X, Y, Z = (val / ILLUMINANTS[observer][lab_illuminant][i] for i, val in enumerate((X, Y, Z)))
 
     # Calculate function of X, Y, Z. That's f(x), f(y), f(z)
     X, Y, Z = (i ** (1/3) if i > CIE_E else ((CIE_K * i) + 16) / 116 for i in (X, Y, Z))
@@ -1439,22 +1408,22 @@ def xyz_to_lab(
 
 
 def lab_to_xyz(
-    *LAB: tuple | list,
-    lab_illuminant: str = "ICC D50",
-    xyz_illuminant: str = "D65",
-    observer: int | float | str = "2",
-    adaptation: Adaptation = Adaptation.BRADFORD,
-    output: ScaleOut = ScaleOut.DIRECT) -> tuple[int, int, int] | tuple[float, float, float]:
+    *LAB: Color_geo,
+    lab_illuminant = Illuminant.ICC_D50,
+    xyz_illuminant = Illuminant.D65,
+    observer = Observer.DEG_2,
+    adaptation = Adaptation.BRADFORD,
+    output = ScaleOut.DIRECT) -> Color_out_seq:
     """### Converts CIE L*ab color ato XYZ.
     L* in range(0, 100), a* and b* with no fixed range
 
     ### Args:
         `LAB` (int, float, tuple, list): L*ab color in 3 consecutive int or float values in range
             L* (0, 100), a* and b* (no fixed range) or list/tuple containing the same values
-        `lab_illuminant` (str, optional): The iluminant of the input L*ab color. Defaults to 'ICC D50', \
+        `lab_illuminant` (Illuminant, optional): The illuminant of the input L*ab color. Defaults to ICC_D50, \
             the ICC PCS white used by Photoshop and other ICC applications.
-        `xyz_illuminant` (str, optional): The iluminant of the output XYZ color. Defaults to 'D65'
-        `observer` (int[2 | 10] | str, optional): The observer viewing angle - 2° (CIE 1931) or 10° (CIE 1964). Defaults to "2".
+        `xyz_illuminant` (Illuminant, optional): The illuminant of the output XYZ color. Defaults to D65.
+        `observer` (Observer, optional): The observer of the L*ab and XYZ colors. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
         `output` (ScaleOut, optional): Either "normalized", "round" or "direct"
         * normalized returns a tuple(X, Y, Z) where the values are floats in range 0-1
@@ -1472,8 +1441,8 @@ def lab_to_xyz(
         raise ValueError("L* must be in range(0, 100)")
 
     # Refine arguments to be the correct type and form
-    xyz_illuminant, observer, *_ = xyz.refine_args(illuminant=xyz_illuminant, observer=observer)
-    lab_illuminant = xyz.refine_args(illuminant=lab_illuminant, observer=observer)[0]
+    xyz_illuminant, observer, *_ = xh.refine_args(illuminant=xyz_illuminant, observer=observer)
+    lab_illuminant = xh.refine_args(illuminant=lab_illuminant, observer=observer)[0]
 
     # Calculate function of X, Y, Z. That's f(x), f(y), f(z)
     Y = (LAB[0] + 16) / 116
@@ -1492,11 +1461,11 @@ def lab_to_xyz(
     # X, Y, Z = [i**3 if i > 6/29 else 3 * (6/29)**2 * (i - 4/29) for i in (X, Fy, Z)]
 
     # Calculate reference white
-    X, Y, Z = (val * xyz.ILLUMINANTS[observer][lab_illuminant][i] for i, val in enumerate((X, Y, Z)))
+    X, Y, Z = (val * ILLUMINANTS[observer][lab_illuminant][i] for i, val in enumerate((X, Y, Z)))
 
     # Do chromatic adaptation if the output illuminant or observer aren't the same as the ones of the matrix
     if xyz_illuminant != lab_illuminant:
-        X, Y, Z = xyz.apply_chromatic_adaptation((X, Y, Z), lab_illuminant, xyz_illuminant, observer, adaptation)
+        X, Y, Z = xh.apply_chromatic_adaptation((X, Y, Z), lab_illuminant, xyz_illuminant, observer, adaptation)
 
     match output:
         case ScaleOut.ROUND:
@@ -1510,11 +1479,11 @@ def lab_to_xyz(
 
 
 def xyz_to_yxy(
-    *XYZ: int | float | tuple | list,
+    *XYZ: Color_geo,
     big_float: bool = True,
-    illuminant: str = "D65",
-    observer: str | int | float = "2",
-    output: ScaleOut = ScaleOut.DIRECT) -> tuple[int, float, float] | tuple[float, float, float]:
+    illuminant = Illuminant.D65,
+    observer = Observer.DEG_2,
+    output = ScaleOut.DIRECT) -> Color_out_seq:
     """### Converts XYZ color to Yxy
 
     #### x and y are chromaticity coordinates (fractions in range 0-1) in every output. Only Y follows \
@@ -1524,9 +1493,9 @@ def xyz_to_yxy(
         `XYZ` (int, float, tuple, list): XYZ values in 3 consecutive int(0, 100), float(0, 100) or float(0, 1) or \
             list/tuple containing the same
         `big_float` (bool, optional): Wether the input XYZ values are floats in range 0-100. Defaults to True.
-        `illuminant` (str, optional): The illuminant of the XYZ values. Only used for black (X = Y = Z = 0), \
-            which has no chromaticity of its own and gets the x, y of this illuminant's white. Defaults to "D65".
-        `observer` (str | int | float, optional): The observer for the illuminant's white. Defaults to "2".
+        `illuminant` (Illuminant, optional): The illuminant of the XYZ values. Only used for black (X = Y = Z = 0), \
+            which has no chromaticity of its own and gets the x, y of this illuminant's white. Defaults to D65.
+        `observer` (Observer, optional): The observer for the illuminant's white. Defaults to DEG_2.
         `output` (ScaleOut, optional): Either "normalized", "round" or "direct"
         * normalized returns a tuple(Y, x, y) where Y is a float in range 0-1
         * round returns a tuple(Y, x, y) where Y is an integer in range 0-100 and x, y aren't rounded
@@ -1536,13 +1505,13 @@ def xyz_to_yxy(
         tuple[int, float, float] | tuple[float, float, float] : Yxy
     """
     X, Y, Z = ih.check_xyz(XYZ, big_float=big_float, normalized=True)
-    illuminant, observer, *_ = xyz.refine_args(illuminant=illuminant, observer=observer)
+    illuminant, observer, *_ = xh.refine_args(illuminant=illuminant, observer=observer)
 
     # x = X / (X + Y + Z) is undefined for black, so it gets the chromaticity of the reference white.
     # Xc, Yc, Zc are only for the chromaticity: Y stays as it is, since it's part of the output.
     Xc, Yc, Zc = X, Y, Z
     if X + Y + Z == 0:
-        Xc, Yc, Zc = xyz.ILLUMINANTS[observer][illuminant]
+        Xc, Yc, Zc = ILLUMINANTS[observer][illuminant]
     x, y = Xc / (Xc + Yc + Zc), Yc / (Xc + Yc + Zc)
 
     match output:
@@ -1556,10 +1525,7 @@ def xyz_to_yxy(
             raise TypeError("Wrong output type!")
 
 
-def yxy_to_xyz(
-    *Yxy: int | float | tuple | list,
-    big_float: bool = True,
-    output: ScaleOut = ScaleOut.DIRECT) -> tuple[int, int, int] | tuple[float, float, float]:
+def yxy_to_xyz(*Yxy: Color_geo, big_float: bool = True, output = ScaleOut.DIRECT) -> Color_out_seq:
     """### Converts Yxy color to XYZ
 
     ### Args:
@@ -1590,7 +1556,7 @@ def yxy_to_xyz(
             raise TypeError("Wrong output type!")
 
 
-def rgb_to_cmyk(*color: Color, depth: int = 8, formula: CMYKFormula = CMYKFormula.MULTIPLICATIVE,
+def rgb_to_cmyk(*color: Color, depth: int = 8, formula = CMYKFormula.MULTIPLICATIVE,
                 normalized: bool = False) -> Color_out_seq:
     """### Takes a color and returns its CMYK (Cyan, Magenta, Yellow, Key) representation
 
@@ -1641,7 +1607,7 @@ def rgb_to_cmyk(*color: Color, depth: int = 8, formula: CMYKFormula = CMYKFormul
     return (C, M, Y, K) if normalized else [round(i * 100) for i in (C, M, Y, K)]
 
 
-def cmyk_to_rgb(*CMYK: Color_geo, formula: CMYKFormula = CMYKFormula.MULTIPLICATIVE, output: RGBOut = RGBOut.ROUND):
+def cmyk_to_rgb(*CMYK: Color_geo, formula = CMYKFormula.MULTIPLICATIVE, output = RGBOut.ROUND):
     """### Converts CMYK to RGB values
 
     #### N/B: This is a device CMYK formula without color management. It works on the CMYK values \
@@ -1702,7 +1668,7 @@ def cmyk_to_rgb(*CMYK: Color_geo, formula: CMYKFormula = CMYKFormula.MULTIPLICAT
     return ih.return_rgb((R, G, B), normalized_input=True, output=output)
 
 
-def srgb_to_adobe_rgb(*color: Color, output: RGBOut = RGBOut.ROUND):
+def srgb_to_adobe_rgb(*color: Color, output = RGBOut.ROUND):
     """### Takes an sRGB color and returns its Adobe RGB representation
 
     ### Args:
@@ -1722,11 +1688,13 @@ def srgb_to_adobe_rgb(*color: Color, output: RGBOut = RGBOut.ROUND):
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True)
     # Convert RGB color to XYZ
-    X, Y, Z = rgb_to_xyz(
-        R, G, B, illuminant="D65", observer="2", adaptation=Adaptation.BRADFORD, output=ScaleOut.NORMALIZED)
+    X, Y, Z = srgb_to_xyz(
+        R, G, B, illuminant=Illuminant.D65, observer=Observer.DEG_2, adaptation=Adaptation.BRADFORD,
+        output=ScaleOut.NORMALIZED)
 
     # Generate a conversion matrix for Adobe RGB
-    matrix = xyz.working_space_matrix("ADOBE RGB", "D65", "2", Adaptation.BRADFORD, to_xyz=False)
+    matrix = xh.working_space_matrix(
+        ColorSpace.ADOBE_RGB, Illuminant.D65, Observer.DEG_2, Adaptation.BRADFORD, to_xyz=False)
     """matrix = (   # Wikipedia                         # Lindbloom
         ( 2.04159, -0.56501, -0.34473),  #  2.0413690 -0.5649464 -0.3446944
         (-0.96924,  1.87597,  0.04156),  # -0.9692660  1.8760108  0.0415560
@@ -1741,7 +1709,7 @@ def srgb_to_adobe_rgb(*color: Color, output: RGBOut = RGBOut.ROUND):
     return ih.return_rgb((R, G, B), normalized_input=True, output=output)
 
 
-def adobe_rgb_to_srgb(*color: Color, output: RGBOut = RGBOut.ROUND):
+def adobe_rgb_to_srgb(*color: Color, output = RGBOut.ROUND):
     """### Takes an Adobe RGB color and returns its sRGB representation
 
     ### Args:
@@ -1759,23 +1727,25 @@ def adobe_rgb_to_srgb(*color: Color, output: RGBOut = RGBOut.ROUND):
         str | tuple[int, int, int] | tuple[float, float, float]: Red, Green, Blue
     """
     # Convert to X, Y, Z and then to sRGB.
-    X, Y, Z = adobe_rgb_to_xyz(*color, illuminant="D65", observer="2", adaptation=Adaptation.BRADFORD, output=ScaleOut.NORMALIZED)
-    return xyz_to_rgb(X, Y, Z, illuminant="D65", observer="2", adaptation=Adaptation.BRADFORD, big_float=False, output=output)
+    X, Y, Z = adobe_rgb_to_xyz(*color, illuminant=Illuminant.D65, observer=Observer.DEG_2,
+                               adaptation=Adaptation.BRADFORD, output=ScaleOut.NORMALIZED)
+    return xyz_to_rgb(X, Y, Z, illuminant=Illuminant.D65, observer=Observer.DEG_2, adaptation=Adaptation.BRADFORD,
+                      color_space=ColorSpace.SRGB, big_float=False, output=output)
 
 
 def adobe_rgb_to_xyz(
-    *color: str | tuple | list, # TODO: Check if it works with int, int, int (direct, no list/tuple)
-    illuminant: str = "D65",
-    observer: str | int | float = "2",
-    adaptation: Adaptation = Adaptation.BRADFORD,
-    output: ScaleOut = ScaleOut.DIRECT) -> tuple | str:
+    *color: Color,
+    illuminant = Illuminant.D65,
+    observer = Observer.DEG_2,
+    adaptation = Adaptation.BRADFORD,
+    output = ScaleOut.DIRECT) -> Color_out_seq:
     """### Takes an Adobe RGB color and returns its XYZ representation
 
     ### Args:
-        `color` (int | float | str | tuple | list): String "dec0de", "#0ff1ce", consecutive values either \
+        `color` (Color): String "dec0de", "#0ff1ce", consecutive values either \
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `illuminant` (str, optional): The iluminant of the output XYZ color. Defaults to 'D65'
-        `observer` (str | int | float): The observer angle for the illuminant of the XYZ values. Defaults to "2"
+        `illuminant` (Illuminant, optional): The illuminant of the output XYZ color. Defaults to D65.
+        `observer` (Observer, optional): The observer of the XYZ values. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
         `output` (ScaleOut, optional): Either "normalized", "round" or "direct"
         * normalized returns a tuple(X, Y, Z) where the values are floats in range 0-1
@@ -1795,7 +1765,7 @@ def adobe_rgb_to_xyz(
     R, G, B = (i * 100 for i in (R, G, B))
 
     # Generate conversion matrix for Adobe RGB
-    matrix = xyz.working_space_matrix("ADOBE RGB", illuminant, observer, adaptation)
+    matrix = xh.working_space_matrix(ColorSpace.ADOBE_RGB, illuminant, observer, adaptation)
     """matrix = (   # Wikipedia                      # Lindbloom
         (0.57667, 0.18556, 0.18823),  # 0.5767309  0.1855540  0.1881852
         (0.29734, 0.62736, 0.07529),  # 0.2973769  0.6273491  0.0752741
@@ -1844,10 +1814,10 @@ def convert_range(value: int | float, old_range: tuple | list, new_range: tuple 
 
 def rgb_to_ycbcr(
     *color: Color,
-    standard: str = "ITU-R BT.601",
+    standard = YCbCrStandard.BT_601,
     depth: int = 8,
     legal: bool = True,
-    output: ScaleOut = ScaleOut.ROUND) -> Color_out_seq:
+    output = ScaleOut.ROUND) -> Color_out_seq:
     """### Takes an R'G'B' color and returns its Y'CbCr representation
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -1857,11 +1827,10 @@ def rgb_to_ycbcr(
     ### Args:
         `color` (Color): String "c0ffee", "#decaff", consecutive values either int in range 0-255 or \
             float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `standard` (str, optional): The luma weights (constants.YCBCR_WEIGHTS): "ITU-R BT.601", "ITU-R BT.709", \
-            "ITU-R BT.2020", "ITU BT.470-6" or "SMPTE-240M". Defaults to "ITU-R BT.601".
+        `standard` (YCbCrStandard, optional): The standard, which sets the luma weights. Defaults to BT_601.
         `depth` (int, optional): The bit depth of the input RGB values and of the output code values. Defaults to 8.
         `legal` (bool, optional): Legal (studio, narrow) range codes, used by video, or full range codes. \
-            Full range with "ITU-R BT.601" at 8 bits is JPEG's Y'CbCr (ITU-T T.871). Defaults to True.
+            Full range with BT_601 at 8 bits is JPEG's Y'CbCr (ITU-T T.871). Defaults to True.
         `output` (ScaleOut, optional): Either "normalized", "round" or "direct"
         *     round returns int code values. Legal range: Y' in range 16-235 and Cb, Cr in range 16-240 \
             (x 4 at 10 bits). Full range: all three in range 0-255, with Cb, Cr centered on 128. \
@@ -1959,7 +1928,7 @@ def rgb_to_ycbcr(
             raise TypeError("Wrong output type!")
 
 
-def ycbcr_to_rgb(*YCbCr: Color_geo, standard: str = "ITU-R BT.601", depth: int = 8, legal: bool = True, output: RGBOut = RGBOut.ROUND):
+def ycbcr_to_rgb(*YCbCr: Color_geo, standard = YCbCrStandard.BT_601, depth: int = 8, legal: bool = True, output = RGBOut.ROUND):
     """### Takes a Y'CbCr color and returns its R'G'B' representation
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -1969,9 +1938,8 @@ def ycbcr_to_rgb(*YCbCr: Color_geo, standard: str = "ITU-R BT.601", depth: int =
             16-235 and Cb, Cr in range 16-240 at 8 bits; full range: 0-255), as floats E'Y in range 0-1 and \
             E'CB, E'CR in range -0.5 to 0.5, or a tuple/list with the same values
         `legal` (bool, optional): Whether int code values are legal (studio, narrow) range or full range \
-            (JPEG with "ITU-R BT.601" at 8 bits). Floats are the same in both. Defaults to True.
-        `standard` (str, optional): The luma weights (constants.YCBCR_WEIGHTS): "ITU-R BT.601", "ITU-R BT.709", \
-            "ITU-R BT.2020", "ITU BT.470-6" or "SMPTE-240M". Defaults to "ITU-R BT.601".
+            (JPEG with BT_601 at 8 bits). Floats are the same in both. Defaults to True.
+        `standard` (YCbCrStandard, optional): The standard, which sets the luma weights. Defaults to BT_601.
         `depth` (int, optional): The bit depth of the input code values and of the output RGB values. Defaults to 8.
         `output` (RGBOut, optional): Either "hex", "hexp", "normalized", "round" or "direct"
         *     hex returns a hex string color in the form of decade
