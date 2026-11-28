@@ -8,7 +8,9 @@ This module also contains information and constants NOT used in the package
 """
 from . import internal_helpers as ih
 from . import converters as co
-from . import color_spaces as cs
+from .color_spaces import color_spaces as cs
+from .constants import RGBOut, HueOut
+from .xyz import refine_args
 
 # pylint: disable=invalid-name, unpacking-non-sequence, unsubscriptable-object
 
@@ -19,13 +21,13 @@ from . import color_spaces as cs
 # Luma: https://en.wikipedia.org/wiki/Luma_(video)
     # Rec 709 (sRGB):      Yr = 0.2126, Yg = 0.7152, Yb = 0.0722
     # Rec 601 (NTSC):      Yr = 0.299,  Yg = 0.587,  Yb = 0.114
-    # Rec 240 (Adobe RGB): Yr = 0.212,  Yg = 0.701,  Yb = 0.087
+    # SMPTE 240M:          Yr = 0.212,  Yg = 0.701,  Yb = 0.087
 
 # More: https://en.wikipedia.org/wiki/HSL_and_HSV | in the Lightness section
     # Rec 2020 (UHDTV, HDR): Yr = 0.2627, Yg = 0.6780, Yb = 0.0593
     # Rec 709  (sRGB):       Yr = 0.2126, Yg = 0.7152, Yb = 0.0722
-    # Rec 601  (SDTV, NTSC): Yr = 0.2989  Yg = 0.5870, Yb = 0.1140
-    # Rec 240  (sRGB):       Yr = 0.212,  Yg = 0.701,  Yb = 0.087
+    # Rec 601  (SDTV, NTSC): Yr = 0.299,  Yg = 0.587,  Yb = 0.114
+    # SMPTE 240M:            Yr = 0.212,  Yg = 0.701,  Yb = 0.087
 
 #! This Luma is the Y value in xyY and in primaries
 Rec601Luma = '0.298839R + 0.586811G + 0.114350B'
@@ -46,8 +48,8 @@ Rec2100Luma = '0.2627R + 0.678G + 0.0593B'
 # ( 0.0193, 0.1192, 0.9505))
 
 #! The numerical values below match those in the official sRGB specification,
-# which corrected small rounding errors in the original publication by sRGB's creators,
-# and assume the 2° standard colorimetric observer for CIE XYZ. #= This matrix depends on the bitdepth.
+# which corrected small rounding errors in the original publication by sRGB's creators, and assume
+# the 2° standard colorimetric observer for CIE XYZ. #= This matrix depends on the bitdepth.
 # ((3.2406, -1.5372, -0.4986),
 # (-0.9689,  1.8758,  0.0415),
 # ( 0.0557, -0.2040,  1.0570))
@@ -67,58 +69,58 @@ bit_values = """
 """
 
 # Reference: https://github.com/jsvine/spectra/blob/master/spectra/grapefruit.py
+#* Reference: http://masm32.com/board/index.php?topic=7640.0
+#* "calculate white reference, illuminants, tristimulus.asm"
+#* http://www.easyrgb.com/en/math.php
+# D65 is the most used one among color spaces including sRGB and Adobe RGB but D50 is the ICC standard
 ILLUMINANTS = {
     "2": {
-        'A':   (1.09847, 1.00000, 0.35582),
-        'B':   (0.99093, 1.00000, 0.85313),
-        'C':   (0.98071, 1.00000, 1.18225),
-        'D50': (0.96421, 1.00000, 0.82519),
-        'D55': (0.95680, 1.00000, 0.92148),
-        'D65': (0.95043, 1.00000, 1.08890),
-        'D75': (0.94972, 1.00000, 1.22639),
-        'E':   (1.00000, 1.00000, 1.00000),
-        'F1':  (0.92834, 1.00000, 1.03665),
-        'F2':  (0.99145, 1.00000, 0.67316),
-        'F3':  (1.03753, 1.00000, 0.49861),
-        'F4':  (1.09147, 1.00000, 0.38813),
-        'F5':  (0.90872, 1.00000, 0.98723),
-        'F6':  (0.97309, 1.00000, 0.60191),
-        'F7':  (0.95017, 1.00000, 1.08630),
-        'F8':  (0.96413, 1.00000, 0.82333),
-        'F9':  (1.00365, 1.00000, 0.67868),
-        'F10': (0.96174, 1.00000, 0.81712),
-        'F11': (1.00899, 1.00000, 0.64262),
-        'F12': (1.08046, 1.00000, 0.39228)
+        'A'   : (1.09847, 1.00000, 0.35582), # Incandescent/tungsten (~2856K)
+        'B'   : (0.99093, 1.00000, 0.85313), # Direct sunlight at noon (Obsolete)
+        'C'   : (0.98071, 1.00000, 1.18225), # Average daylight (~6774K)
+        'D50' : (0.96421, 1.00000, 0.82519), # Horizon daylight - ICC profile PCS (~5003K)
+        'D55' : (0.95680, 1.00000, 0.92148), # Mid-morning / afternoon daylight (~5503K)
+        'D65' : (0.95043, 1.00000, 1.08890), # Standard Daylight, sRGB, Adobe-RGB (~6504K)
+        'D75' : (0.94972, 1.00000, 1.22639), # North sky daylight (~7504K)
+        'E'   : (1.00000, 1.00000, 1.00000), # Equal-energy radiator (~5454K)
+        'FL1' : (0.92834, 1.00000, 1.03665), # Daylight Fluorescent
+        'FL2' : (0.99145, 1.00000, 0.67316), # Cool white fluorescent
+        'FL3' : (1.03754, 1.00000, 0.49861), # White Fluorescent
+        'FL4' : (1.09204, 1.00000, 0.38813), # Warm White Fluorescent
+        'FL5' : (0.90872, 1.00000, 0.98723), # Daylight Fluorescent
+        'FL6' : (0.97309, 1.00000, 0.60191), # Lite White Fluorescent
+        'FL7' : (0.95049, 1.00000, 1.08718), # Broadband D65 simulator
+        'FL8' : (0.96431, 1.00000, 0.82432), # Sylvania F40, Broadband D50 simulator
+        'FL9' : (1.00365, 1.00000, 0.67868), # Cool White Fluorescent
+        'FL10': (0.96174, 1.00000, 0.81712), # Ultralume 50, Philips TL85
+        'FL11': (1.00955, 1.00000, 0.64350), # ltralume 40, Philips TL84, Narrow-band TL84 / Ultralume 40
+        'FL12': (1.08046, 1.00000, 0.39228)  # Ultralume 30, Philips TL83, Narrow-band TL83 / Ultralume 30
     },
     "10": {
-        'A':   (1.11142, 1.00000, 0.35200),
-        'B':   (0.99178, 1.00000, 0.84349),
-        'C':   (0.97286, 1.00000, 1.16145),
-        'D50': (0.96721, 1.00000, 0.81428),
-        'D55': (0.95797, 1.00000, 0.90925),
-        'D65': (0.94810, 1.00000, 1.07305),
-        'D75': (0.94417, 1.00000, 1.20643),
-        'E':   (1.00000, 1.00000, 1.00000),
-        'F1':  (0.94791, 1.00000, 1.03191),
-        'F2':  (1.03245, 1.00000, 0.68990),
-        'F3':  (1.08968, 1.00000, 0.51965),
-        'F4':  (1.14961, 1.00000, 0.40963),
-        'F5':  (0.93369, 1.00000, 0.98636),
-        'F6':  (1.02148, 1.00000, 0.62074),
-        'F7':  (0.95780, 1.00000, 1.07618),
-        'F8':  (0.97115, 1.00000, 0.81135),
-        'F9':  (1.02116, 1.00000, 0.67826),
-        'F10': (0.99001, 1.00000, 0.83134),
-        'F11': (1.03820, 1.00000, 0.65555),
-        'F12': (1.11428, 1.00000, 0.40353)
+        'A'   : (1.11142, 1.00000, 0.35200), # Incandescent/tungsten (~2856K)                             
+        'B'   : (0.99178, 1.00000, 0.84349), # Direct sunlight at noon (Obsolete)                         
+        'C'   : (0.97286, 1.00000, 1.16145), # Average daylight (~6774K)                                  
+        'D50' : (0.96721, 1.00000, 0.81428), # Horizon daylight - ICC profile PCS (~5003K)                
+        'D55' : (0.95797, 1.00000, 0.90925), # Mid-morning / afternoon daylight (~5503K)                  
+        'D65' : (0.94810, 1.00000, 1.07305), # Standard Daylight, sRGB, Adobe-RGB (~6504K)                
+        'D75' : (0.94417, 1.00000, 1.20643), # North sky daylight (~7504K)                                
+        'E'   : (1.00000, 1.00000, 1.00000), # Equal-energy radiator (~5454K)                             
+        'FL1' : (0.94791, 1.00000, 1.03191), # Daylight Fluorescent                                       
+        'FL2' : (1.03245, 1.00000, 0.68990), # Cool white fluorescent                                     
+        'FL3' : (1.08968, 1.00000, 0.51965), # White Fluorescent                                          
+        'FL4' : (1.14961, 1.00000, 0.40963), # Warm White Fluorescent                                     
+        'FL5' : (0.93369, 1.00000, 0.98636), # Daylight Fluorescent                                       
+        'FL6' : (1.02148, 1.00000, 0.62074), # Lite White Fluorescent                                     
+        'FL7' : (0.95792, 1.00000, 1.07687), # Broadband D65 simulator                                    
+        'FL8' : (0.97119, 1.00000, 0.81187), # Sylvania F40, Broadband D50 simulator                      
+        'FL9' : (1.02116, 1.00000, 0.67826), # Cool White Fluorescent                                     
+        'FL10': (0.99001, 1.00000, 0.83134), # Ultralume 50, Philips TL85                                 
+        'FL11': (1.03820, 1.00000, 0.65552), # ltralume 40, Philips TL84, Narrow-band TL84 / Ultralume 40 
+        'FL12': (1.11428, 1.00000, 0.40353)  # Ultralume 30, Philips TL83, Narrow-band TL83 / Ultralume 30
     }
 }
 
 ILLUMINANTS2 = {
-    #* Reference: http://masm32.com/board/index.php?topic=7640.0
-    #* "calculate white reference, illuminants, tristimulus.asm"
-    #* http://www.easyrgb.com/en/math.php
-    # D65 is the most used one among color spaces including sRGB and Adobe RGB but D50 is the ICC standard
     "2": {
         'A':   (1.09850,  1.00000, 0.35585),  # Incandescent/tungsten
         'B':   (0.990927, 1.00000, 0.85313),  # Old direct sunlight at noon
@@ -165,6 +167,99 @@ ILLUMINANTS2 = {
     }
 }
 
+# Values printed in CIE 015:2018 Colorimetry, 4th edition:
+# https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+# A, C and D: Tables 9.1 (2°) and 9.2 (10°) print X, Y, Z for Y = 100 with 2 decimals, divided by 100 here.
+#   The comments hold the xy printed in the same tables.
+# FL1-FL12: Table 13.1 prints only xy, with 4 decimals and for 2° only. X = x / y and Z = (1 - x - y) / y.
+# The CIE prints no values for B (deprecated) or for the fluorescent illuminants with the 10° observer.
+ILLUMINANTS_CIE = {
+    "2": {
+        'A'   : (1.0985,  1.0, 0.3558),   # xy (0.44758, 0.40745)
+        'C'   : (0.9807,  1.0, 1.1822),   # xy (0.31006, 0.31617)
+        'D50' : (0.9642,  1.0, 0.8251),   # xy (0.34568, 0.35851)
+        'D55' : (0.9568,  1.0, 0.9214),   # xy (0.33243, 0.34744)
+        'D65' : (0.9504,  1.0, 1.0888),   # xy (0.31271, 0.32903)
+        'D75' : (0.9497,  1.0, 1.2261),   # xy (0.29903, 0.31488)
+        'FL1' : (0.92880, 1.0, 1.03767),  # xy (0.3131,  0.3371)
+        'FL2' : (0.99200, 1.0, 0.67395),  # xy (0.3721,  0.3751)
+        'FL3' : (1.03806, 1.0, 0.49937),  # xy (0.4091,  0.3941)
+        'FL4' : (1.09204, 1.0, 0.38874),  # xy (0.4402,  0.4031)
+        'FL5' : (0.90904, 1.0, 0.98783),  # xy (0.3138,  0.3452)
+        'FL6' : (0.97347, 1.0, 0.60252),  # xy (0.3779,  0.3882)
+        'FL7' : (0.95049, 1.0, 1.08718),  # xy (0.3129,  0.3292)
+        'FL8' : (0.96431, 1.0, 0.82432),  # xy (0.3458,  0.3586)
+        'FL9' : (1.00376, 1.0, 0.67937),  # xy (0.3741,  0.3727)
+        'FL10': (0.96377, 1.0, 0.82330),  # xy (0.3458,  0.3588)
+        'FL11': (1.00955, 1.0, 0.64367),  # xy (0.3805,  0.3769)
+        'FL12': (1.08115, 1.0, 0.39287),  # xy (0.4370,  0.4042)
+    },
+    "10": {
+        'A'   : (1.1114,  1.0, 0.3520),   # xy (0.45117, 0.40594)
+        'C'   : (0.9729,  1.0, 1.1614),   # xy (0.31040, 0.31905)
+        'D50' : (0.9672,  1.0, 0.8143),   # xy (0.34773, 0.35952)
+        'D55' : (0.9580,  1.0, 0.9093),   # xy (0.33411, 0.34876)
+        'D65' : (0.9481,  1.0, 1.0732),   # xy (0.31381, 0.33098)
+        'D75' : (0.9442,  1.0, 1.2064),   # xy (0.29969, 0.31740)
+    }
+}
+
+# Calculated from the CIE's own data, following CIE 015:2018, 7.1: sum at 1 nm over 360-830 nm.
+# Data: https://cie.co.at/data-tables
+#   Colour-matching functions: CIE_xyz_1931_2deg.csv and CIE_xyz_1964_10deg.csv (1 nm, 360-830 nm).
+#   A, D50, D65: CIE_std_illum_A_1nm.csv, CIE_std_illum_D50.csv, CIE_std_illum_D65.csv (1 nm).
+#   D55, D75: CIE_illum_D55.csv, CIE_illum_D75.csv (5 nm), interpolated linearly to 1 nm, as
+#     CIE 015:2018, 4.1.2 note 6 prescribes for D illuminants.
+#   C: CIE_illum_C.csv (5 nm). No 1 nm rule exists for it, so it is summed at its own 5 nm points.
+#   FL1-FL12: CIE_illum_FLs_1nm.csv (1 nm, 380-780 nm). Rounded to 4 decimals, the 2° xy of all 12 match
+#     CIE 015:2018 Table 13.1.
+#   E: equal energy. The result isn't exactly 1 because of the rounding in the colour-matching functions.
+# B isn't included: the CIE no longer publishes its spectral data.
+ILLUMINANTS_CALCULATED = {
+    "2": {
+        'A'   : (1.0985032, 1.0, 0.3558493),
+        'C'   : (0.9807331, 1.0, 1.1823254),
+        'D50' : (0.9642408, 1.0, 0.8251281),
+        'D55' : (0.9568302, 1.0, 0.9213760),
+        'D65' : (0.9504706, 1.0, 1.0888287),
+        'D75' : (0.9497142, 1.0, 1.2261948),
+        'E'   : (1.0000800, 1.0, 1.0003307),
+        'FL1' : (0.9286752, 1.0, 1.0377466),
+        'FL2' : (0.9918576, 1.0, 0.6739378),
+        'FL3' : (1.0379910, 1.0, 0.4993257),
+        'FL4' : (1.0920150, 1.0, 0.3888163),
+        'FL5' : (0.9090183, 1.0, 0.9881833),
+        'FL6' : (0.9734247, 1.0, 0.6026059),
+        'FL7' : (0.9504162, 1.0, 1.0874892),
+        'FL8' : (0.9642744, 1.0, 0.8242113),
+        'FL9' : (1.0037970, 1.0, 0.6794399),
+        'FL10': (0.9638474, 1.0, 0.8235474),
+        'FL11': (1.0096101, 1.0, 0.6435058),
+        'FL12': (1.0811681, 1.0, 0.3927629),
+    },
+    "10": {
+        'A'   : (1.1114394, 1.0, 0.3519994),
+        'C'   : (0.9728506, 1.0, 1.1614474),
+        'D50' : (0.9672123, 1.0, 0.8141501),
+        'D55' : (0.9579996, 1.0, 0.9091080),
+        'D65' : (0.9481106, 1.0, 1.0730467),
+        'D75' : (0.9441412, 1.0, 1.2061655),
+        'E'   : (0.9998855, 1.0, 1.0001037),
+        'FL1' : (0.9481502, 1.0, 1.0323158),
+        'FL2' : (1.0327997, 1.0, 0.6900676),
+        'FL3' : (1.0901012, 1.0, 0.5197772),
+        'FL4' : (1.1501343, 1.0, 0.4097453),
+        'FL5' : (0.9338966, 1.0, 0.9867071),
+        'FL6' : (1.0217986, 1.0, 0.6208694),
+        'FL7' : (0.9579179, 1.0, 1.0766650),
+        'FL8' : (0.9711840, 1.0, 0.8116599),
+        'FL9' : (1.0212496, 1.0, 0.6784401),
+        'FL10': (0.9895547, 1.0, 0.8327098),
+        'FL11': (1.0386123, 1.0, 0.6559021),
+        'FL12': (1.1147985, 1.0, 0.4034648),
+    }
+}
+
 # Reference: https://ninedegreesbelow.com/photography/linux-icc-profiles.html#variants
 # Search: "Selected D50 and D65 profile white point xyY values" table
 # https://github.com/ellelstone/elles_icc_profiles/blob/master/code/make-elles-profiles.c
@@ -192,6 +287,8 @@ ILLUMINANT_VARIANTS = {
 #* chromaticity coordinates are rounded to 4 decimals as given in the typical RGB colourspaces
 #* litterature. Their chromaticity coordinates as given in :cite:`CIETC1-482004h` are
 #* D50 = (0.34567, 0.35851) and D65 = (0.31272, 0.32903).
+# CIE 015:2018 (Table 9.1) gives D50 = (0.34568, 0.35851) and D65 = (0.31271, 0.32903):
+# https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
 # More: https://en.wikipedia.org/wiki/Standard_illuminant
 # More: https://en.wikipedia.org/wiki/SRGB
 ILLUM_WHITEPOINTS = {# CIE 1931 2°       CIE 1964 10°     CCT (K)
@@ -201,12 +298,12 @@ ILLUM_WHITEPOINTS = {# CIE 1931 2°       CIE 1964 10°     CCT (K)
     "C":        ((0.31006, 0.31616), (0.31039, 0.31905), "6774K"), # Obsolete, average / North sky daylight
     "D50":      ((0.34567, 0.35850), (0.34773, 0.35952), "5003K"), # Horizon light, ICC profile PCS
     "D55":      ((0.33242, 0.34743), (0.33411, 0.34877), "5503K"), # Mid-morning / Mid-afternoon daylight
-    "D65":      ((0.31271, 0.32902), (0.31382, 0.33100), "6504K"), # Noon daylight: television, sRGB color space
+    "D65":      ((0.31271, 0.32903), (0.31382, 0.33100), "6504K"), # Noon daylight: television, sRGB color space
     "D75":      ((0.29902, 0.31485), (0.29968, 0.31740), "7504K"), # North sky daylight
     "D93":      ((0.28315, 0.29711), (0.28327, 0.30043), "9305K"), # High-efficiency blue phosphor monitors, BT.2035
     "E":        ((0.33333, 0.33333), (0.33333, 0.33333), "5454K"), # Equal energy
-    "F1":       ((0.31310, 0.33727), (0.31811, 0.33559), "6430К"), # Daylight fluorescent
-    "F2":       ((0.37208, 0.37529), (0.37925, 0.36733), "4230К"), # Cool white fluorescent
+    "F1":       ((0.31310, 0.33727), (0.31811, 0.33559), "6430K"), # Daylight fluorescent
+    "F2":       ((0.37208, 0.37529), (0.37925, 0.36733), "4230K"), # Cool white fluorescent
     "F3":       ((0.40910, 0.39430), (0.41761, 0.38324), "3450K"), # White fluorescent
     "F4":       ((0.44018, 0.40329), (0.44920, 0.39074), "2940K"), # Warm white fluorescent
     "F5":       ((0.31379, 0.34531), (0.31975, 0.34246), "6350K"), # Daylight fluorescent
@@ -225,7 +322,7 @@ ILLUM_WHITEPOINTS = {# CIE 1931 2°       CIE 1964 10°     CCT (K)
     "LED-B5":   ((0.3118, 0.3236), "6598K"), # Phosphor-converted blue
     "LED-BH1":  ((0.4474, 0.4066), "2851K"), # Mixing of phosphor-converted blue LED and red LED (blue-hybrid)
     "LED-RGB1": ((0.4557, 0.4211), "2840K"), # Mixing of red, green, and blue LEDs
-    "LED-V1":   ((0.4560, 0.4548), "2724K"), # Phosphor-converted violet
+    "LED-V1":   ((0.4548, 0.4044), "2724K"), # Phosphor-converted violet
     "LED-V2":   ((0.3781, 0.3775), "4070K"), # Phosphor-converted violet
 }
 
@@ -304,8 +401,9 @@ T6800K = ((1.2105, 0.2502, 0.1882), (0.4586, 0.8772, -0.1328), (0.0936, -0.2788,
 wp_4200K = (0.6337, 1.0000, 0.5267)
 wp_6800K = (0.4793, 1.0000, 0.7312)
 
-# This is a set of matrices for conversion to and from a given color space using its default illuminant
-# TO50 and FROM50 are matrices to convert to/from given color space in illuminant D50 without it being the default one
+# This is a set of matrices for conversion to and from a given color space using its
+# default illuminant TO50 and FROM50 are matrices to convert to/from given color space
+# in illuminant D50 without it being the default one
 COLOR_SPACE_MATRICES = {
     #! These are not included in the actual code because the working_space_matrix function in the xyz.py module generates these and more
     "TO": {
@@ -908,8 +1006,8 @@ def darker_color(*color, level, mode: str = "hsv", normalized: bool = False):
     ### Returns:
         tuple[r, g, b]
     '''
-    normalized = "normalized" if normalized else "round"
-    R, G, B = ih.check_color(color)
+    normalized = RGBOut.NORMALIZED if normalized else RGBOut.ROUND
+    R, G, B = ih.check_color(color, normalized=True)
     if mode.lower() == "hsl":
         H, S, L = co.rgb_to_hsl(R, G, B)
         L = max(L - level, 0)
@@ -938,8 +1036,8 @@ def brighter_color(*color, level, mode: str = "hsv", normalized: bool = False):
     ### Returns:
         tuple[r, g, b]
     '''
-    normalized = "normalized" if normalized else "round"
-    R, G, B = ih.check_color(color)
+    normalized = RGBOut.NORMALIZED if normalized else RGBOut.ROUND
+    R, G, B = ih.check_color(color, normalized=True)
     if mode.lower() == "hsl":
         H, S, L = co.rgb_to_hsl(R, G, B)
         L = min(L + level, 100)
@@ -950,7 +1048,7 @@ def brighter_color(*color, level, mode: str = "hsv", normalized: bool = False):
     return co.hsv_to_rgb(H, S, V, output=normalized)
 
 
-def interpolate_hsl(color1, color2, factor=50, output: str = "hex"):
+def interpolate_hsl(color1, color2, factor=50, output: RGBOut = RGBOut.HEX):
     """### Creates a median color between color1 and color2 based on the factor using HSL
 
     ### Args:
@@ -973,8 +1071,8 @@ def interpolate_hsl(color1, color2, factor=50, output: str = "hex"):
         >>>   "AABBCC" | "#AABBCC" | (170, 187, 204) | (0.66, 0.73, 0.8)
     """
     factor /= 100
-    color1 = list(co.rgb_to_hsl(color1, output="normalized"))
-    color2 = co.rgb_to_hsl(color2, output="normalized")
+    color1 = list(co.rgb_to_hsl(color1, output=HueOut.NORMALIZED))
+    color2 = co.rgb_to_hsl(color2, output=HueOut.NORMALIZED)
     for i in range(3):
         color1[i] += factor * (color2[i] - color1[i])
 
@@ -999,63 +1097,39 @@ def hsl2rgb(h,s,l):
     return func_n(0) * 255, func_n(8) * 255, func_n(4) * 255
 
 
-def convert_to_linear(RGB: tuple | list, color_space: str, normalized: bool = False) -> tuple:
+def convert_to_linear(RGB: tuple | list, color_space: str, **kwargs) -> tuple:
     """### Takes R, G, B values and converts them to Linear R, G, B values based on their color space
+
+    #### A shortcut for decoding with the color space's transfer function from the transfer_functions module
 
     ### Args:
         `RGB` (tuple | list): The R, G, B values to be converted
         `color_space` (str): The color space that the R, G, B values are in
-        `normalized` (bool, optional): Returns the output in range 0-1 instead of 0-100
+        `kwargs`: Additional arguments for the color space's transfer function, like `depth`
 
     ### Returns:
-        tuple[R, G, B]
+        tuple[R, G, B]: Linear values as floats
     """
-    BETA = 0.018053968510807
-    ALPHA = 1 + 5.5 * BETA
-    if color_space == "SRGB":
-        R, G, B = (((i + 0.055) / 1.055) ** 2.4 if i > 0.04045 else i / 12.92 for i in RGB)
-    elif color_space in {"REC. 709", "REC. 601"}:
-        R, G, B = (4.5 * i if i < 0.018 else 1.099 * i**0.45 - 0.099 for i in RGB)
-    elif color_space == "PROPHOTO":
-        R, G, B = (i ** 1.8 if i > 16 * (1/512) else i / 16 for i in RGB)
-    elif color_space == "REC 2020":
-        R, G, B = (i / 4.5 if abs(i) < BETA * 4.5 else ((abs(i) + ALPHA - 1) / ALPHA) ** 1 / 0.45 for i in RGB)
-    elif cs[color_space]["gamma"] == "L*":
-        R, G, B = (((i + 0.16) / 1.16) ** 3 if i < 0.08 else (100 * i) / CIE_K for i in RGB)
-    else:
-        R, G, B = (i **  cs[color_space]["gamma"] if i > 0 else 0 for i in RGB)
-
-    return (R, G, B) if normalized else (R * 100, G * 100, B * 100)
+    color_space = refine_args(color_space=color_space)[2]
+    return cs[color_space]["transfer function"](RGB, decode=True, **kwargs)
 
 
-def convert_linear_to(RGB, color_space) -> tuple:
-    """### Takes linear R, G, B values and applies gamma to them based on the desired color space
+def convert_linear_to(RGB: tuple | list, color_space: str, output: RGBOut = RGBOut.NORMALIZED, **kwargs):
+    """### Takes linear R, G, B values and encodes them with the transfer function of the desired color space
+
+    #### A shortcut for encoding with the color space's transfer function from the transfer_functions module
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (tuple | list): The linear R, G, B values to be converted
         `color_space` (str): The color space that the R, G, B will be converted to
+        `output` (RGBOut, optional): The output type of the encoded values. Defaults to RGBOut.NORMALIZED.
+        `kwargs`: Additional arguments for the color space's transfer function, like `depth`
 
     ### Returns:
-        tuple[R, G, B]
+        str | tuple[R, G, B]: The encoded values in the form set by `output`
     """
-    # Apply gamma
-    BETA = 0.018053968510807
-    ALPHA = 1 + 5.5 * BETA
-    if color_space == "SRGB":
-        R, G, B = (1.055 * (i ** (1 / 2.4)) - 0.055 if i > 0.0031308 else i * 12.92 for i in RGB)
-    elif color_space in {"REC. 709", "REC. 601"}:  # https://en.wikipedia.org/wiki/Rec._709
-        check = convert_to_linear((0.018, 0.018, 0.018), "REC. 709", True)[0]
-        R, G, B = (i / 4.5 if i < check else ((i + 0.099) / 1.099) ** (1/0.45) for i in RGB)
-    elif color_space == "PROPHOTO":
-        R, G, B = (i ** (1/1.8) if i > (1/512) else 16 * i for i in RGB)
-    elif color_space == "REC 2020":
-        R, G, B = (4.5 * i if i < BETA else ALPHA * i ** 0.45 - (ALPHA - 1) for i in RGB)
-    elif cs[color_space]["gamma"] == "L*":
-        R, G, B = (1.16 * i ** (1/3) if i > CIE_E else (i * CIE_K) / 100 for i in RGB)
-    else:
-        R, G, B = (i **  (1 / cs[color_space]["gamma"]) if i > 0 else 0 for i in RGB)
-
-    return R, G, B
+    color_space = refine_args(color_space=color_space)[2]
+    return cs[color_space]["transfer function"](RGB, output=output, **kwargs)
 
 
 LIGHT_SOURCES = {
