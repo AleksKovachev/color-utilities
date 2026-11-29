@@ -5,7 +5,7 @@ import unittest
 
 from .constants import *
 from color_utilities import *
-from color_utilities.color_spaces import color_spaces, unchecked_color_spaces
+from color_utilities.color_spaces import COLOR_SPACES, UNCHECKED_COLOR_SPACES
 
 
 def logg(*args, level=0):
@@ -15,7 +15,7 @@ def logg(*args, level=0):
 
 
 def convert_hsl_hls(hsl: Sequence) -> tuple:
-    """Coverts HSL to HLS by swapping the 2 values (SL)"""
+    """Converts HSL to HLS by swapping the 2 values (SL)"""
     return hsl[0], hsl[2], hsl[1]
 
 
@@ -74,8 +74,9 @@ class TestRGBConverters(unittest.TestCase):
             depth = 10 if color == "red" else 8
 
             # HEX -> RGB
-            self.assertEqual(hex_to_rgb(vals['hex'], depth=depth), list(vals['rgb']))
-            self.assertEqual(hex_to_rgb(vals['hex'], depth=depth), list(vals['rgb']))
+            self.assertEqual(hex_to_rgb(vals['hex'], depth=depth), tuple(vals['rgb']))
+            res = hex_to_rgb(vals['hex'], depth=depth, output=RGBOut.NORMALIZED)
+            self.assertTrue(all_close(res, [i / (2 ** depth - 1) for i in vals['rgb']], 1e-12), res)
 
             # RGB -> HEX
             self.assertEqual(rgb_to_hex(vals['rgb'], depth=depth), vals['hexp'])
@@ -258,9 +259,9 @@ class TestCMYKConverters(unittest.TestCase):
 
     def test_rgb_to_cmyk(self):
         """Test RGB->CMYK conversion"""
-        self.assertEqual(rgb_to_cmyk('7838d5'), [44, 74, 0, 16])
+        self.assertEqual(rgb_to_cmyk('7838d5'), (44, 74, 0, 16))
 
-        res = rgb_to_cmyk((151/255, 162/255,  90/255), normalized=1)
+        res = rgb_to_cmyk((151/255, 162/255,  90/255), output=ScaleOut.NORMALIZED)
         expected = (0.06790123456790118, 0.0, 0.4444444444444443, 0.3647058823529412)
         self.assertTrue(all_close(res, expected, 1e-9), res)
 
@@ -333,12 +334,16 @@ class TestXYZConverters(unittest.TestCase):
         res = xyz_to_lab(*xyz_, xyz_illuminant=Illuminant.D65, lab_illuminant=Illuminant.D65)
         expected = (89.06627604445214, 2.031819905858656, 41.13931492256056)
         self.assertTrue(all_close(res, expected, 1e-9), res)
+        res = xyz_to_lab(*xyz_, xyz_illuminant=Illuminant.D65, lab_illuminant=Illuminant.D65, output=LabOut.ROUND)
+        self.assertEqual(res, (89, 2, 41))
+        with self.assertRaises(TypeError):
+            xyz_to_lab(*xyz_, output=ScaleOut.ROUND)
 
     def test_enum_arguments(self):
         """Test that illuminants, observers and color spaces take only their enum members, and the aliases"""
         self.assertIs(Illuminant.F2, Illuminant.FL2)
         self.assertIs(ColorSpace.BT_709, ColorSpace.REC_709)
-        self.assertIs(color_spaces[ColorSpace.ROMM_RGB], color_spaces[ColorSpace.PROPHOTO])
+        self.assertIs(COLOR_SPACES[ColorSpace.ROMM_RGB], COLOR_SPACES[ColorSpace.PROPHOTO])
         with self.assertRaises(TypeError):
             rgb_to_xyz('7838d5', illuminant="D50")
         with self.assertRaises(TypeError):
@@ -364,8 +369,8 @@ class TestXYZConverters(unittest.TestCase):
 
     def test_rec_2100(self):
         """Test that Rec. 2100 has the primaries, white and matrix of Rec. 2020, with PQ"""
-        rec_2020, rec_2100 = color_spaces[ColorSpace.REC_2020], color_spaces[ColorSpace.REC_2100]
-        for key in ("illuminant", "primaries", "whitepoint", "override_matrix"):
+        rec_2020, rec_2100 = COLOR_SPACES[ColorSpace.REC_2020], COLOR_SPACES[ColorSpace.REC_2100]
+        for key in ("illuminant", "primaries", "whitepoint", "override matrix"):
             self.assertEqual(rec_2100[key], rec_2020[key])
         self.assertIs(rec_2100["transfer function"], pq)
 
@@ -419,7 +424,7 @@ class TestTransferFunctions(unittest.TestCase):
     def test_round_trip(self):
         """Test encoding and decoding with every transfer function in the color space table, \
             including values on the linear segments near black"""
-        spaces = list(color_spaces.values()) + list(unchecked_color_spaces.values())
+        spaces = list(COLOR_SPACES.values()) + list(UNCHECKED_COLOR_SPACES.values())
         functions = {id(i["transfer function"]): i["transfer function"] for i in spaces}
         functions[id(hlg)] = hlg
         for func in functions.values():

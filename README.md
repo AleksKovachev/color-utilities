@@ -13,13 +13,12 @@ If you spot any issues, please don't hesitate to contact me.
 Install it if you want to be able to view all comments color coded and use the settings at the bottom of this file.
 
 
-# This markdown file is not up-to-date with the latest version of the library!!!
-
 ## ***Contents***
 
 
-### **tester**
-This file contains some unit tests. Not all tests are written yet, it's a work-in-progress.
+### **tests**
+`tests/tester.py` is a `unittest` suite, with its test data in `tests/constants.py`. Run it from the project folder
+with `python -m unittest tests.tester`. Not every function has tests yet, it's a work-in-progress.
 
 ### ***color_utilities folder***
 
@@ -44,11 +43,14 @@ Converts HSL color to HSP and vice-versa.
 Converts HSI color to HSP and vice-versa.
 
 #### *rgb_to_lab & lab_to_rgb*
-Converts RGB color to CIE L*ab and vice-versa.
+Converts an sRGB color to CIE L*ab and vice-versa.
+
+#### *rgb_to_yxy & yxy_to_rgb*
+Converts an sRGB color to Yxy, and a Yxy color to RGB in any color space (a `ColorSpace` member, sRGB by default).
 
 
-### **color_space**
-This module contains data for various color spaces in the form of a dictionary, keyed by the members of the
+### **color_spaces**
+This module contains data for various color spaces in the `COLOR_SPACES` dictionary, keyed by the members of the
 `ColorSpace` enum (in `constants`). The enum's aliases (other names of a color space, in parentheses below) find the
 same entries. It contains the following color spaces:
 ACES2065-1 (ACES), ACEScc, ACEScct, ACEScg, ACESproxy, ARRI Wide Gamut 3 (ALEXA Wide Gamut), ARRI Wide Gamut 4,
@@ -62,7 +64,7 @@ Rec. 709 (BT.709), Rec. 2020 (BT.2020), Rec. 2100 (BT.2100, with PQ), REDCOLOR, 
 Red Wide Gamut RGB, RIMM, Russell RGB, Sony S-Gamut, Sony S-Gamut 3, Sony S-Gamut 3 Cine, SHARP RGB, SMPTE 240M,
 sRGB, Panasonic V-Gamut, Venice S-Gamut 3, Venice S-Gamut 3 Cine, XTREME RGB
 
-DCDM and scRGB are kept in `unchecked_color_spaces`, without a `ColorSpace` member: they don't work as RGB color
+DCDM and scRGB are kept in `UNCHECKED_COLOR_SPACES`, without a `ColorSpace` member: they don't work as RGB color
 spaces in this library yet (DCDM decodes to absolute luminance, and scRGB needs values outside 0-1).
 
 
@@ -77,7 +79,10 @@ acescc, acescct, acesproxy, protune, smpte240m, gamma_function, linear.
 `rec709` also covers Rec. 601, which defines the same OETF.
 
 Some of these are used for more than one color space since the calculations are the same. gamma_function is used for
-typical camma encoding/decoding using the gamma of a given color space and is being used for multiple colro sapces.
+typical gamma encoding/decoding using the gamma of a given color space and is being used for multiple color spaces.
+
+The functions take the values first, then the options of the curve (if it has any), then `decode`, `depth` and
+`output`. `rimm` and `erimm` take `decode` before their exposure options.
 
 
 ### **converters**
@@ -91,12 +96,12 @@ Converts an 8-bit sRGB color to a web safe color.
 #### *hex_to_rgb & rgb_to_hex*
 Converts a hexadecimal color representation to RGB set of values and vice-versa.
 
-#### *rgb_to_hsl & hls_to_rgb*
+#### *rgb_to_hsl & hsl_to_rgb*
 Converts an RGB color to its HSL (Hue, Saturation, Lightness) representation and vice-versa.
 
-#### *rgb_to_hls*
-Converts an RGB color to its HLS (Hue, Lightness, Saturation) representation.
-It's practically the same as the above but in a different order and ~1.75 times faster due to
+#### *rgb_to_hls & hls_to_rgb*
+Converts an RGB color to its HLS (Hue, Lightness, Saturation) representation and vice-versa.
+`rgb_to_hls` is practically the same as `rgb_to_hsl` but in a different order and ~1.75 times faster due to
 a different calculation method.
 
 #### *rgb_to_hsv & hsv_to_rgb*
@@ -113,6 +118,13 @@ Converts an RGB color to its HSP (Hue, Saturation, Perceived brightness) represe
 Although HSP isn't an actual standard, one could find it useful. Here, the Hue and the Saturation are
 calculated the same way as the ones in HSV (as opposed to the other actual standards where the Saturation is
 different despite sharing the name)
+
+#### *rgb_to_hcl & hcl_to_rgb*
+Converts an RGB color to its HCL (Hue, Chroma, Luminance) representation and vice-versa, with the method of
+Sarifuddin and Missaoui (2005). This isn't CIE LCh(uv) or LCh(ab), which some libraries also call HCL.
+
+#### *rgb_to_ihls & ihls_to_rgb*
+Converts an RGB color to its IHLS (Improved HLS: Hue, Luminance, Saturation) representation and vice-versa.
 
 #### *rgb_to_xyz & xyz_to_rgb*
 Converts an RGB color in any color space (a `ColorSpace` member, sRGB by default) to its XYZ representation and
@@ -141,9 +153,10 @@ Converts an XYZ color to its CIE L*ab representation and vice-versa.
 Converts between XYZ and Yxy colors.
 
 #### *rgb_to_cmyk & cmyk_to_rgb*
-Converts an RGB color to its CMYK (Cyan, Magenta, Yellow, Key) representation and vice-versa.
-This one isn't finished yet. It only does the conversion from and to D65 illuminant which is why
-the results are different thatn the ones in Adobe Photoshop which converts from D65 to D50.
+Converts an RGB color to its CMYK (Cyan, Magenta, Yellow, Key) representation and vice-versa, with the
+multiplicative or the PostScript/PDF formula (`CMYKFormula`). These are device CMYK formulas without color
+management: they work on the R, G, B values directly, with no white point, inks or paper. Applications like
+Adobe Photoshop convert through an ICC profile of the output device, so their results differ.
 
 #### *srgb_to_adobe_rgb & adobe_rgb_to_srgb*
 Converts a color from sRGB to Adobe RGB color space.
@@ -154,6 +167,10 @@ code isn't refined yet.
 Converts an RGB color in Adobe RGB color space to its XYZ representation
 This one might be deleted (or at least moved to the `additionals` module) since the `rgb_to_xyz`
 function allows input from any supported color space (which includes Adobe RGB)!
+
+#### *convert_range*
+Converts a number in a given range to the same position in a new range, e.g. 10000 in range -16000 to 16000 is
+81.25 in range 0-100.
 
 
 ### **color_utils**
@@ -176,7 +193,7 @@ Float input isn't rounded to integers first.
 Takes two colors and returns a color between them based on a factor, mixed in any of the `get_mean_color` spaces.
 
 #### *get_gradient & get_gradient_alt*
-Takes two colors and returns the desired amount of equaly spaced colors between them, spaced evenly in any of
+Takes two colors and returns the desired amount of equally spaced colors between them, spaced evenly in any of
 the `get_mean_color` spaces. The alt version does the same, except that it uses the interpolate_color function
 to do so, which makes it ~2.25 times slower.
 
@@ -236,7 +253,7 @@ colors are turned with the `hue-rotate()` filter of
 Takes an RGB color and returns two new colors forming a triad or a split complementary with the input color.
 
 #### *tetradic_scheme*
-Takes an RGB color and returns three new colors froming a tetrad with the input color.
+Takes an RGB color and returns three new colors forming a tetrad with the input color.
 
 #### *convert_bit_depth*
 Takes an RGB color in given bit depth and returns it in the desired bit depth.
@@ -269,9 +286,12 @@ colors with them.
 Takes an HSW color, where W stands for Wildcard which could be anything in the range 0-100. Checks
 the type of the input and all of the values and returns the desired type of values.
 
-#### *integers_floats*
+#### *check_hcl*
+Checks an HCL color and returns H in radians (-pi to pi) and C, L in range 0-1, the form `hcl_to_rgb` works in.
+
+#### *add_to_triplets*
 This internal function's sole purpose is to help `get_mean_color()` from the `color_utils` module.
-All it does is values distribution to make the code in `get_mean_color()` cleaner.
+It groups the loose R, G, B values passed to `get_mean_color()` into (R, G, B) triplets.
 
 #### *check_percent*
 Takes a percentage (an alpha, a mix weight) as an int in range 0-100 or a float in range 0-1, checks it
@@ -302,6 +322,18 @@ return the `saturate` and `hueRotate` matrices of
 #### *check_xyz*
 Takes XYZ values and checks the type of the input and all of the values. Returns the desired type of values.
 
+#### *check_yxy*
+Checks Yxy values and returns them with Y in range 0-1. x and y must be in range 0-1, with x + y <= 1.
+
+#### *check_ycbcr, check_ycbcr_standard & ycbcr_integer_weights*
+`check_ycbcr` checks Y'CbCr values (int code values in legal or full range, or normalized floats) and returns
+them as the normalized signals E'Y, E'CB and E'CR. `check_ycbcr_standard` returns the luma weights (Kr, Kb) of a
+`YCbCrStandard` member, and `ycbcr_integer_weights` returns them as integers over a common denominator, for the
+exact integer path of `rgb_to_ycbcr`.
+
+#### *MATRIX_RGB_TO_YC1C2 & MATRIX_YC1C2_TO_RGB*
+The matrices between R, G, B and the Y, C1, C2 values that `rgb_to_ihls` and `ihls_to_rgb` work with.
+
 #### *return_rgb*
 Takes an RGB color, checks it's bit depth and returns its values in the desired type. The hex and round
 outputs round with `round_half_up`.
@@ -319,8 +351,9 @@ The hex forms have no pound sign.
 Takes an HSW color, where W stands for Wildcard which could be anything in the range 0-100.
 Returns its values in the desired type.
 
-#### *return_scale*
-Takes a set of 3 color values in a given range. Returns the values in the desired type.
+#### *return_scalar & return_scale*
+`return_scalar` takes a value in a given range and returns it in the desired type (a `ScaleOut` member).
+`return_scale` does the same for a set of values.
 
 
 ###  **xyz_data**
@@ -375,7 +408,7 @@ not strings (except the old versions kept in `additionals`).
 * `SRGB_SLOPE`, `SRGB_ENCODED_THRESHOLD` and `SRGB_LINEAR_THRESHOLD`: the linear segment of the sRGB transfer
   function (IEC 61966-2-1)
 * `CIE_E` and `CIE_K`: epsilon and kappa of CIELAB, as exact fractions (CIE 015:2018, 8.2.1)
-* `KODAK_E`: the end of the linear segment of the ROMM RGB encoding
+* `ROMM_LINEAR_THRESHOLD`: the end of the linear segment of the ROMM RGB encoding (also known as `KODAK_E`)
 * `REDLOG_BLACK_OFFSET` and `REDLOGFILM_BLACK_OFFSET`: the default black offsets of `red_log` and `red_log_film`
 * `YCBCR_WEIGHTS`: the luma weights (Kr, Kb) of each `YCbCrStandard` member
 
@@ -385,27 +418,32 @@ not strings (except the old versions kept in `additionals`).
 * `BrightnessMethod`: the 13 brightness methods of `get_color_brightness`
 * `CMYKFormula`: the multiplicative or the PostScript/PDF formula for RGB <-> CMYK
 * `ColorModel`: RGB, HSL, HSV, HSP or HSI, for the functions that work in a color model
-* `ColorSpace`: the RGB color spaces of the `color_spaces` module, with their other names as aliases
+* `ColorSpace`: the RGB color spaces of `COLOR_SPACES` in the `color_spaces` module, with their other names as aliases
 * `Illuminant`: the illuminants and other reference whites of `ILLUMINANTS`
 * `MixSpace`: the spaces colors are averaged or mixed in (encoded sRGB, linear sRGB or CIE Lab)
 * `Observer`: the CIE 1931 (2°) and CIE 1964 (10°) standard observers
 * `RGBOut`, `HueOut` and `ScaleOut`: the output forms of RGB colors, of colors with a hue, and of other values
-  (XYZ, Yxy, Y'CbCr): hex, rounded, normalized or direct
+  (XYZ, Yxy, CMYK, Y'CbCr): hex, rounded, normalized or direct
+* `LabOut`: the output forms of CIE L*a*b* values: rounded or direct
 * `YCbCrStandard`: the Y'CbCr standards (BT.601, BT.709, BT.2020, BT.470-6, SMPTE 240M)
 
 Each enum's docstring describes its members.
 
 
 ### **types**
-Contains the type aliases of the function signatures:
+Contains the type aliases of the function signatures. Types with one argument, like `Sequence[int]` and
+`tuple[int, ...]`, have no fixed length, so the number of values is in the names and the docstrings.
 
-* `Color`: an RGB color as a function takes it: a hex string, 3 separate values, or a tuple/list of 3 values,
-  either ints in range 0-(2^depth - 1) or floats in range 0-1
-* `Color_geo`: a color without a hex form (HSL, HSV, XYZ, L*ab, ...): 3 separate values or a tuple/list of them
-* `Color_seq`: an RGB color as one argument: a hex string or a tuple/list of 3 values
-* `Color_out1`: an RGB output, a hex string or a tuple of 3 ints or 3 floats
-* `Color_out_seq`: a tuple of 3 ints or 3 floats
-* `Color_out_hsw`: a color with a hue, a tuple of 3 ints, 3 floats, or an int hue with 2 floats
+* `Triplet`: 3 ints or 3 floats in a tuple or a list
+* `TupleTriplet`: 3 ints or 3 floats in a tuple
+* `HueTriplet`: a color with a hue: a `TupleTriplet`, or an int hue with 2 floats (`HueOut.HALF_NORMALIZED`)
+* `YxyTriplet`: Y, x, y: 3 floats, or an int Y with float x and y (`ScaleOut.ROUND`)
+* `CMYKColor`: C, M, Y, K: 4 ints or 4 floats in a tuple
+* `AnyColor`: an RGB color as a function takes it: a hex string, 3 separate values, or a `Triplet`, either ints
+  in range 0-(2^depth - 1) or floats in range 0-1
+* `NumericColor`: a color without a hex form (HSL, HSV, XYZ, L*ab, CMYK, ...): separate values or a `Triplet`
+* `ColorSeq`: an RGB color as one argument: a hex string or a `Triplet`
+* `HexOrTuple`: a hex string or a `TupleTriplet`, as the RGB functions and the transfer functions return them
 
 
 ### **additionals**
@@ -418,6 +456,8 @@ TODO: Add contents!
 #### *General reading material and references for anything color-related.*
 
 #### *Luma values for various color spaces*
+The luma weights of Rec.2020 and Rec.2100 (`REC2020_LUMA`, `REC2100_LUMA`), and the Y of the NTSC (1953) and sRGB
+primaries from Bruce Lindbloom's working space table (`NTSC_PRIMARIES_Y`, `SRGB_PRIMARIES_Y`), as (R, G, B) tuples.
 
 #### *bit_values cheat sheet*
 
@@ -432,22 +472,23 @@ values are used to calculate the R, G, B primary colors of different color space
 #### *Tristimulus values and matrices for converting to/from non-illuminant 4200K and 6800K.*
 
 #### *COLOR_SPACE_MATRICES*
-A set of pre-caculated matrices for converting between various color spaces. It contains various
+A set of pre-calculated matrices for converting between various color spaces. It contains various
 additional versions for some matrices in the EXTRA section.
 
 #### *color_space_props*
-This is an older version of the color_spaces module in the form of a dictionary that contains some extra
-color spaces that couldn't be included in the production code due to missing information. It also contains
-some extra properties that are missing from the color_spaces module because they can be calculated.
+The color spaces that the `color_spaces` module doesn't have, because of missing information. At the moment it
+only has NTSC-J, whose D93 white has no tristimulus values in `ILLUMINANTS`.
 
 #### *get_hue*
 Alternative calculation method for the `get_hue()` function in the `color_utils` module.
 
 #### *color_change_old*
-An old version of the `color_change()` function.
+An old version of the `color_change()` function. It only takes 8-bit hex colors and changes R, G and B by
+the value, with the operation chosen with the `BrightnessChange` enum.
 
 #### *darker_color & brighter_color*
-Before `color_change` came to existance in the `color_utils` module, it was split into these two functions.
+Before `color_change` came to existence in the `color_utils` module, it was split into these two functions.
+They change the lightness or the value, chosen with `ColorModel.HSL` or `ColorModel.HSV`.
 
 #### *interpolate_hsl*
 An alternative color interpolation function to `interpolate_color` in `color_utils` that uses HSL and runs slower.
@@ -464,7 +505,7 @@ This module contains data for Alexa Log C curve conversion
 
 
 ### ***Better comments extension settings***:
-Paste these in VSCode's settings.json file andter installing the extension and restart so the changes can take effect.
+Paste these in VSCode's settings.json file after installing the extension and restart so the changes can take effect.
 
 ```
 "better-comments.tags": [

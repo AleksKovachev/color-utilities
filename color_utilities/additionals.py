@@ -8,8 +8,9 @@ This module also contains information and constants NOT used in the package
 """
 from . import internal_helpers as ih
 from . import converters as co
-from .color_spaces import color_spaces as cs
-from .constants import RGBOut, HueOut, ColorSpace
+from .color_spaces import COLOR_SPACES as CS
+from .constants import RGBOut, HueOut, ScaleOut, BrightnessChange, ColorModel, ColorSpace
+from .types import AnyColor, HexOrTuple, Triplet, TupleTriplet
 from .xyz_helpers import refine_args
 
 # pylint: disable=invalid-name, unpacking-non-sequence, unsubscriptable-object
@@ -29,31 +30,16 @@ from .xyz_helpers import refine_args
     # Rec 601  (SDTV, NTSC): Yr = 0.299,  Yg = 0.587,  Yb = 0.114
     # SMPTE 240M:            Yr = 0.212,  Yg = 0.701,  Yb = 0.087
 
-#! This Luma is the Y value in xyY and in primaries
-Rec601Luma = '0.298839R + 0.586811G + 0.114350B'
-Rec709Luma = '0.212656R + 0.715158G + 0.072186B'
-Rec2020Luma = '0.2627R + 0.678G + 0.0593B'
-Rec2100Luma = '0.2627R + 0.678G + 0.0593B'
+# Y (luminance) of the R, G and B primaries of NTSC (1953) and sRGB, as printed in
+# http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
+NTSC_PRIMARIES_Y = (0.298839, 0.586811, 0.114350)
+SRGB_PRIMARIES_Y = (0.212656, 0.715158, 0.072186)
 
-# BT.470-625 (PAL) = '0.299R + 0.587G + 0.114B'
+# Luma weights of R, G and B
+REC2020_LUMA = (0.2627, 0.678, 0.0593)
+REC2100_LUMA = (0.2627, 0.678, 0.0593)
+# BT.470-625 (PAL): (0.299, 0.587, 0.114)
 
-
-""" #! According to Wikipedia, the D65 matrix for sRGB to XYZ
-#* The matrix has infinite precision, any change in its values or adding not zeroes is not allowed:
-#= The reason this is here is that by generating a matrix via the
-#= working_space_matrix() function, even after rounding, the values are different,
-#= no matter which variant of D65 tristimulus values is used
-# ((0.4124, 0.3576, 0.1805),
-# ( 0.2126, 0.7152, 0.0722),
-# ( 0.0193, 0.1192, 0.9505))
-
-#! The numerical values below match those in the official sRGB specification,
-# which corrected small rounding errors in the original publication by sRGB's creators, and assume
-# the 2° standard colorimetric observer for CIE XYZ. #= This matrix depends on the bitdepth.
-# ((3.2406, -1.5372, -0.4986),
-# (-0.9689,  1.8758,  0.0415),
-# ( 0.0557, -0.2040,  1.0570))
-"""
 
 bit_values = """
 #? Digital 8-bit per channel	(255, 0, 0)
@@ -285,7 +271,7 @@ ILLUMINANT_VARIANTS = {
 
 #* *CIE Illuminant D Series D50* illuminant and *CIE Standard Illuminant D Series D65*
 #* chromaticity coordinates are rounded to 4 decimals as given in the typical RGB colourspaces
-#* litterature. Their chromaticity coordinates as given in :cite:`CIETC1-482004h` are
+#* literature. Their chromaticity coordinates as given in :cite:`CIETC1-482004h` are
 #* D50 = (0.34567, 0.35851) and D65 = (0.31272, 0.32903).
 # CIE 015:2018 (Table 9.1) gives D50 = (0.34568, 0.35851) and D65 = (0.31271, 0.32903):
 # https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
@@ -331,7 +317,7 @@ ILLUMINANT_WHITEPOINTS = { # According to colour science library: https://github
         "B":        ((0.34842, 0.35161), (0.34980, 0.35270)),
         "C":        ((0.31006, 0.31616), (0.31039, 0.31905)),
         "D50":      ((0.34570, 0.35850), (0.34773, 0.35952)),
-        "D50_alt":  ((0.345704, 0.358540)), # http://www.russellcottrell.com/photo/matrixCalculator.htm
+        "D50 alt":  ((0.345704, 0.358540)), # http://www.russellcottrell.com/photo/matrixCalculator.htm
         "D55":      ((0.33243, 0.34744), (0.33412, 0.34877)),
         "D60":      ((0.321616709705268, 0.337619916550817), (0.322986926715820, 0.339275732345997)),
         "D65":      ((0.31270, 0.32900), (0.31382, 0.33100)),
@@ -499,376 +485,9 @@ COLOR_SPACE_MATRICES = {
 }
 
 
+# Color spaces that the color_spaces module doesn't have. The primaries only have x and y values
+# because z = 1 - x - y.
 color_space_props = {
-    #! The primaries only have x and y values because z = 1 - x - y
-    #! The primary Yr, Yg, Yb can be found by using the res = working_space_matrix() function for
-        #! the desired color space and using the second row of the output res[1]
-    "NTSC": {  # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-        "illuminant": "C",  # D65 according to: https://en.wikipedia.org/wiki/RGB_color_spaces
-        "primaries": {
-            "xr": 0.67,   "yr": 0.33,
-            "xg": 0.21,   "yg": 0.71,
-            "xb": 0.14,   "yb": 0.08,
-        },
-        "primaries Yz": {
-            "Yr": 0.298839,
-            "Yg": 0.586811,
-            "Yb": 0.11435,
-            "zr": 0,
-            "zg": 0.08,
-            "zb": 0.78
-        },
-        "primaries d50": {
-            "xr": 0.67191,  "yr": 0.32934,
-            "xg": 0.222591, "yg": 0.710647,
-            "xb": 0.142783, "yb": 0.096145
-        },
-        "gamma": 2.2,
-        "decoding gamma": 20/9},
-    "MUSE": {  # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
-        "illuminant": "D65",
-        "primaries": {
-            "xr": 0.63,   "yr": 0.34,
-            "xg": 0.31,   "yg": 0.595,
-            "xb": 0.155,  "yb": 0.07
-        },
-        "gamma": 2.5,
-        "decoding gamma": 20/9},
-
-    "APPLE RGB": {  # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-        "illuminant": "D65",
-        "primaries": {
-            "xr": 0.625,  "yr": 0.34,
-            "xg": 0.28,   "yg": 0.595,
-            "xb": 0.155,  "yb": 0.07,
-        },
-        "primaries Yz": {
-            "Yr": 0.244634,
-            "Yg": 0.672034,
-            "Yb": 0.083332,
-            "zr": 0.035,
-            "zg": 0.125,
-            "zb": 0.775
-        },
-        "primaries d50": {
-            "xr": 0.634756,   "yr": 0.340596,
-            "xg": 0.301775,   "yg": 0.597511,
-            "xb": 0.162897,   "yb": 0.079001
-        },
-        "gamma": 1.8},
-
-    "PAL": {  # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-        "illuminant": "D65",
-        "primaries": {
-            "xr": 0.64,   "yr": 0.33,
-            "xg": 0.29,   "yg": 0.60,
-            "xb": 0.15, "yb": 0.06,
-        },
-        "primaries Yz": {
-            "Yr": 0.222021,
-            "Yg": 0.706645,
-            "Yb": 0.071334,
-            "zr": 0.03,
-            "zg": 0.11,
-            "zb": 0.79
-        },
-        "primaries d50": {
-            "xr": 0.648431,   "yr": 0.330856,
-            "xg": 0.311424,   "yg": 0.599693,
-            "xb": 0.155886,   "yb": 0.066044
-        },
-        "gamma": 2.8,
-        "decoding gamma": 14/5},
-    "SECAM": {  # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-        "illuminant": "D65",
-        "primaries": {
-            "xr": 0.64,   "yr": 0.33,
-            "xg": 0.29,   "yg": 0.60,
-            "xb": 0.15,   "yb": 0.06,
-        },
-        "primaries Yz": {
-            "Yr": 0.222021,
-            "Yg": 0.706645,
-            "Yb": 0.071334,
-            "zr": 0.03,
-            "zg": 0.11,
-            "zb": 0.79
-        },
-        "primaries d50": {
-            "xr": 0.648431,   "yr": 0.330856,
-            "xg": 0.311424,   "yg": 0.599693,
-            "xb": 0.155886,   "yb": 0.066044
-        },
-        "gamma": 2.8,
-        "decoding gamma": 14/5},
-
-    "SRGB": {  # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html & https://en.wikipedia.org/wiki/RGB_color_spaces
-        "illuminant": "D65",
-        "primaries": {
-            "xr": 0.64,   "yr": 0.33,
-            "xg": 0.30,   "yg": 0.60,
-            "xb": 0.15,   "yb": 0.06,
-        },
-        "primaries Yz": {
-            "Yr": 0.2126,      # https://en.wikipedia.org/wiki/Rec._709 / Luma coefficients
-            # "Yr": 0.212656,  # http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-            "Yg": 0.7152,
-            # "Yg": 0.715158,
-            "Yb": 0.0722,
-            # "Yb": 0.0721856
-            "zr": 0.03,
-            "zg": 0.1,
-            "zb": 0.79
-        },
-        "primaries d50": {
-            "xr": 0.648431,   "yr": 0.330856,
-            "xg": 0.321152,   "yg": 0.597871,
-            "xb": 0.155886,   "yb": 0.066044
-        },
-        "gamma": 2.2,  # The gamma is ~2.2 but the calculations are made using 2.4 due to old standards
-        "decoding gamma": 12/5},
-    "SCRGB": {  # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
-        "illuminant": "D65",
-        "primaries": {
-            "xr": 0.64,   "yr": 0.33,
-            "xg": 0.30,   "yg": 0.60,
-            "xb": 0.15,   "yb": 0.06,
-        },
-        "primaries Yz": {
-            "zr": 0.03,
-            "zg": 0.1,
-            "zb": 0.79
-        },
-        "gamma": 2.2,
-        "decoding gamma": 12/5},
-
-    "HDTV": {  # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
-        "illuminant": "D65",
-        "primaries": {
-            "xr": 0.64,   "yr": 0.33,
-            "xg": 0.30,   "yg": 0.60,
-            "xb": 0.15,   "yb": 0.06
-        },
-        "gamma": 2.4,
-        "decoding gamma": 20/9},
-    "ADOBE RGB": {  # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-        "illuminant": "D65",
-        "primaries": {
-            "xr": 0.64,   "yr": 0.33,
-            # "Yr": 0.297361,
-            "xg": 0.21,   "yg": 0.71,
-            # "Yg": 0.627355,
-            "xb": 0.15,   "yb": 0.06,
-            # "Yb": 0.075285
-        },
-        "primaries d50": {
-            "xr": 0.648431,   "yr": 0.330856,
-            "xg": 0.230154,   "yg": 0.701572,
-            "xb": 0.155886,   "yb": 0.066044
-        },
-        "gamma": 563/256, # 2.19921875 rounded to 2.2
-        "decoding gamma": 563/256},
-    "M.A.C": {  # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
-        "illuminant": "D65",
-        "primaries": {
-            "xr": 0.67,   "yr": 0.33,
-            "xg": 0.21,   "yg": 0.71,
-            "xb": 0.14,   "yb": 0.08
-        },
-        "gamma": 2.8},
-    "NTSC-FCC": {  # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
-        "illuminant": "C",
-        "primaries": {
-            "xr": 0.67,   "yr": 0.33,
-            "xg": 0.21,   "yg": 0.71,
-            "xb": 0.14,   "yb": 0.08
-        },
-        "gamma": 2.5,
-        "decoding gamma": 11/5},
-    "PAL-M": {  # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
-        "illuminant": "C",
-        "primaries": {
-            "xr": 0.67,   "yr": 0.33,
-            "xg": 0.21,   "yg": 0.71,
-            "xb": 0.14,   "yb": 0.08
-        },
-        "gamma": 2.2},
-    "ECI RGB": {  # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-        "illuminant": "D50",
-        "primaries": {
-            "xr": 0.67,   "yr": 0.33,
-            "xg": 0.21,   "yg": 0.71,
-            "xb": 0.14,   "yb": 0.08
-        },
-        "gamma": 1.8,
-        "decoding gamma": 3},
-
-    "DISPLAY P3": {  # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
-        "illuminant": "D65",
-        "primaries": {
-            "xr": 0.68,   "yr": 0.32,
-            "xg": 0.265,  "yg": 0.69,
-            "xb": 0.15,   "yb": 0.06
-        },
-        "primaries Yz": {
-
-        },
-        "gamma": 2.2,
-        "decoding gamma": 12/5},
-    "UHDTV": {  # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
-        "illuminant": "D65",
-        "primaries": {
-            "xr": 0.708,  "yr": 0.292,
-            "xg": 0.170,  "yg": 0.797,
-            "xb": 0.131,  "yb": 0.046
-        },
-        "gamma": 2.4},
-    "WIDE GAMUT": {  # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-        "illuminant": "D50",
-        "primaries": {
-            "xr": 0.735,  "yr": 0.265,
-            # "Yr": 0.258187,
-            "xg": 0.115,  "yg": 0.826,
-            # "Yg": 0.724938,
-            "xb": 0.157, "yb": 0.018,
-            # "Yb": 0.016875
-        },
-        "gamma": 2.2,
-        "decoding gamma": 563/256},
-    "RIMM" : {  # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
-        "illuminant": "D50",
-        "primaries": {
-            "xr": 0.7347, "yr": 0.2653,
-            "xg": 0.1596, "yg": 0.8404,
-            "xb": 0.0366, "yb": 0.0001
-        },
-        "gamma": 2.222,
-        "decoding gamma": 20/9},
-
-    "PROPHOTO" : {  # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-        "illuminant": "D50",
-        "primaries": {
-            "xr": 0.7347, "yr": 0.2653,
-            # "Yr": 0.288040,
-            "xg": 0.1596, "yg": 0.8404,
-            # "Yg": 0.711874,
-            "xb": 0.0366, "yb": 0.0001,
-            # "Yb": 0.000086
-        },
-        "gamma": 1.8,
-        "decoding gamma": 9/5},
-    "ROMM ": {
-        "illuminant": "D50",
-        "primaries": {
-            "xr": 0.7347, "yr": 0.2653,
-            "xg": 0.1596, "yg": 0.8404,
-            "xb": 0.0366, "yb": 0.0001
-        },
-        "gamma": 1.8},
-
-    "CIE RGB": {  # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html & https://en.wikipedia.org/wiki/RGB_color_spaces
-        "illuminant": "E",
-        "primaries": {
-            "xr": 0.7347, "yr": 0.2653, # Many sources
-            # "Yr": 0.176204,
-            "xg": 0.2738, "yg": 0.7174, # Many sources
-            # "Yg": 0.812985,
-            "xb": 0.1666, "yb": 0.0089, # Many sources
-            # "Yb": 0.010811
-        },
-        "primaries d50": { # Lindbloom
-            "xr": 0.737385,   "yr": 0.264518,
-            "xg": 0.266802,   "yg": 0.718404,
-            "xb": 0.174329,   "yb": 0.000599
-        },
-        "gamma": 2.2},
-    "BEST RGB": {  # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-        "illuminant": "D50",
-        "primaries": {
-            "xr": 0.7347, "yr": 0.2653,
-            # "Yr": 0.228457,
-            "xg": 0.215,  "yg": 0.775,
-            # "Yg": 0.737352,
-            "xb": 0.13,   "yb": 0.035,
-            # "Yb": 0.034191
-        },
-        "gamma": 2.2},
-    "BETA RGB": {  # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-        "illuminant": "D50",
-        "primaries": {
-            "xr": 0.6888, "yr": 0.3112,
-            # "Yr": 0.303273,
-            "xg": 0.1986, "yg": 0.7551,
-            # "Yg": 0.663786,
-            "xb": 0.1265, "yb": 0.0352,
-            # "Yb": 0.032941
-        },
-        "gamma": 2.2},
-    "BRUCE RGB": {  # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-        "illuminant": "D65",
-        "primaries": {
-            "xr": 0.64,   "yr": 0.33,
-            # "Yr": 0.240995,
-            "xg": 0.28,   "yg": 0.65,
-            # "Yg": 0.683554,
-            "xb": 0.15,   "yb": 0.06,
-            # "Yb": 0.075452
-        },
-        "primaries d50": {
-            "xr": 0.648431,   "yr": 0.330856,
-            "xg": 0.300115,   "yg": 0.64096,
-            "xb": 0.155886,   "yb": 0.066044
-        },
-        "gamma": 2.2},
-    "COLORMATCH RGB": {  # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-        "illuminant": "D50",
-        "primaries": {
-            "xr": 0.63,   "yr": 0.34,
-            # "Yr": 0.274884,
-            "xg": 0.295,  "yg": 0.605,
-            # "Yg": 0.658132,
-            "xb": 0.15,   "yb": 0.075,
-            # "Yb": 0.066985
-        },
-        "gamma": 1.8},
-    "DON RGB": {  # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-        "illuminant": "D50",
-        "primaries": {
-            "xr": 0.696,  "yr": 0.3,
-            # "Yr": 0.27835,
-            "xg": 0.215,  "yg": 0.765,
-            # "Yg": 0.68797,
-            "xb": 0.13,   "yb": 0.035,
-            # "Yb": 0.03368
-        },
-        "gamma": 2.2},
-    "EKTA SPACE PS5": {  # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-        "illuminant": "D50",
-        "primaries": {
-            "xr": 0.695,  "yr": 0.305,
-            # "Yr": 0.260629,
-            "xg": 0.26,   "yg": 0.7,
-            # "Yg": 0.734946,
-            "xb": 0.11,   "yb": 0.005,
-            # "Yb": 0.004425
-        },
-        "gamma": 2.2},
-    "SMPTE-C RGB": {  # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-        "illuminant": "D65",
-        "primaries": {
-            "xr": 0.63,   "yr": 0.34,
-            # "Yr": 0.212395,
-            "xg": 0.31,   "yg": 0.595,
-            # "Yg": 0.701049,
-            "xb": 0.155,  "yb": 0.07,
-            # "Yb": 0.086556
-        },
-        "primaries d50": {
-            "xr": 0.638852,   "yr": 0.340194,
-            "xg": 0.331007,   "yg": 0.592082,
-            "xb": 0.162897,   "yb": 0.079001
-        },
-        "gamma": 2.2},
     "NTSC-J": {  # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
         "illuminant": "D93",
         "primaries": {
@@ -877,46 +496,16 @@ color_space_props = {
             "xb": 0.155,  "yb": 0.07
         },
         "gamma": 2.5},  # Can't be used because no tristimulus values can be found for D93 (No value in ILLUMINANTS)
-    "DCI-P3": {  # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
-        "illuminant": "6300K",
-        "primaries": {
-            "xr": 0.68,   "yr": 0.32,
-            "xg": 0.265,  "yg": 0.69,
-            "xb": 0.15,   "yb": 0.06
-        },
-        "gamma": 2.6,
-        "decoding gamma": 13/5},  # Commented because it uses 6300K instead of standard illuminant
-    "ECI RGB V2": { # v2, Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-        "illuminant": "D50",
-        "primaries": {
-            "xr": 0.67,   "yr": 0.33,
-            # "Yr": 0.32025,
-            "xg": 0.21,   "yg": 0.71,
-            # "Yg": 0.602071,
-            "xb": 0.14,   "yb": 0.08,
-            # "Yb": 0.077679
-        },
-        "gamma": "L*"},  # ECI RGB v2, this is commented because it doesn't use gamma but L* instead which is the L from LAB
-    "BLACKMAGIC WIDE GAMUT": { # BLACKMAGIC WIDE GAMUT COLOR SPACE: #= https://drive.google.com/file/d/1FF5WO2nvI9GEWb4_EntrBoV9ZIuFToZd/view
-        "illuminant": "",
-        "primaries": {
-            "xr": 0.7177215,   "yr": 0.3171181,
-            "xg": 0.2280410,   "yg": 0.8615690,
-            "xb": 0.1005841,   "yb": -0.0820452,
-        },
-        "white point": {
-            "x": 0.3127170,
-            "y": 0.3290312,
-        }
-    },
 }
 
 
-def get_hue(*color, round_: bool = False) -> int | float:
+def get_hue(*color: AnyColor, output = ScaleOut.DIRECT) -> int | float:
     """### Takes a color and returns its Hue
 
     ### Args:
-        `round_` (bool, optional): Wether to round the final output. Defaults to False.
+        `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range 0-255 or
+                float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-360 degrees.
 
     ### Returns:
         int | float: Hue
@@ -955,120 +544,146 @@ def get_hue(*color, round_: bool = False) -> int | float:
     else: # B == Cmax
         H = (3 + g) * 60
 
-    return round(H) if round_ else H
+    # Rounding can reach 360 (1.0 normalized), which is the same hue as 0
+    H = ih.return_scalar(H, output=output, min_max=(0, 360))
+    return H % 1 if output == ScaleOut.NORMALIZED else H % 360
 
 
 # Thanks to: https://chase-seibert.github.io/blog/2011/07/29/python-calculate-lighterdarker-rgb-colors.html
-def color_change_old(color: str, /,  value: int = 1, *, brighten: bool = False, pound: bool = True) -> str:
+def color_change_old(
+    color: str, /,
+    value: int = 1, *,
+    operation = BrightnessChange.DARKEN,
+    output = RGBOut.HEXP) -> HexOrTuple:
     """### Takes a hex color and brightens/darkens it based on the value. \
     Converts the hex color to r, g, b integers and increases/decreases the number by <value>
 
     ### Args:
-        `color` (str): A hex color in the for of "AABBCC" or "#AABBCC"
+        `color` (str): A hex color in the form of "AABBCC" or "#AABBCC"
         `value` (int, optional): How much the color will brighten/darken. Defaults to 1.
-        `brighten` (bool, False): If we want to brighten or darnek the color
-        `pound` (bool): Wether to return the result with a pound sign prefix (#AABBCC)
+        `operation` (BrightnessChange, optional): DARKEN or BRIGHTEN. Defaults to DARKEN.
+        `output` (RGBOut, optional): The output format, see `RGBOut`. Defaults to HEXP.
 
     ### Returns:
-        str: A hex color in the form of "#AABBCC"
+        HexOrTuple: Red, Green, Blue
+
+    ### Raises:
+        TypeError: If `operation` isn't a BrightnessChange member
     """
+    if not isinstance(operation, BrightnessChange):
+        raise TypeError("operation must be a BrightnessChange member!")
+
     color = color.strip("#")
     if len(color) != 6:
         raise ValueError("Incorrect color input")
 
     # For every color get the next brighter/darker color based on value. Use 0 if result < 0 and 255 if result > 255
-    if brighten:
+    if operation == BrightnessChange.BRIGHTEN:
         new_color_int = [min(int(color[i:i+2], base=16) + value, 255) for i in (0, 2, 4)]
     else:
         new_color_int = [max(int(color[i:i+2], base=16) - value, 0) for i in (0, 2, 4)]
 
-    # Make the new color in hex color format
-    hexed = ''.join((f"0{hex(i)[2:]}" if len(hex(i)[2:]) == 1 else hex(i)[2:] for i in new_color_int))
-
-    pound_sign = "#" if pound else ""
-    return f"{pound_sign}{hexed}"
+    return ih.return_rgb(new_color_int, output=output, depth=8)
 
 
-def darker_color(*color, level, mode: str = "hsv", normalized: bool = False):
+def _check_hsl_hsv(mode: ColorModel):
+    """Raises an error if `mode` isn't ColorModel.HSL or ColorModel.HSV
+
+    ### Args:
+        `mode` (ColorModel): The color model to check
+
+    ### Raises:
+        TypeError: If `mode` isn't a ColorModel member
+        ValueError: If `mode` is a ColorModel member other than HSL and HSV
+    """
+    if not isinstance(mode, ColorModel):
+        raise TypeError("mode must be a ColorModel member!")
+    if mode not in (ColorModel.HSL, ColorModel.HSV):
+        raise ValueError(f"mode must be ColorModel.HSL or ColorModel.HSV, got {mode}!")
+
+
+def darker_color(*color: AnyColor, level, mode = ColorModel.HSV, output = RGBOut.ROUND) -> HexOrTuple:
     '''### Create a darker color based "color".
 
     ### Args:
-        `colors` (str | tuple | list | int | float):
+        `color` (AnyColor):
         *       `str`: If a string is passed, it should be in the form of a hex color "FFFFFF" or "#FFFFFF"
-        *       `tuple | list`: If any of these is passed, it shuold be ordered as (R, G, B)
+        *       `tuple | list`: If any of these is passed, it should be ordered as (R, G, B)
                     where all elements are either in int range(0, 255) or in float range(0, 1)
         *       `int | float`: Integers and floats can only be passed in pairs of 3 consecutive values of the same kind
                         Ex. 128, 84, 31 | Ex2. 0.34, 0.14, 0.78
 
-        `level` (int): Range  0-100. How darker the new color should be
-        `mode` (str): Either "hsl" or "hsv". Method for calculating the new color. Defaults to "hsv".
-        `normalized` (bool): Wether the return color shuold have normalized values (in range 0-1). Defaults to False.
+        `level` (int): Range  0-100. How much darker the new color should be
+        `mode` (ColorModel, optional): HSL or HSV: lowers the lightness or the value by `level`. Defaults to HSV.
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
-        tuple[r, g, b]
+        HexOrTuple: Red, Green, Blue
+
+    ### Raises:
+        TypeError: If `mode` isn't a ColorModel member
+        ValueError: If `mode` is a ColorModel member other than HSL and HSV
     '''
-    normalized = RGBOut.NORMALIZED if normalized else RGBOut.ROUND
+    _check_hsl_hsv(mode)
     R, G, B = ih.check_color(color, normalized=True)
-    if mode.lower() == "hsl":
+    if mode == ColorModel.HSL:
         H, S, L = co.rgb_to_hsl(R, G, B)
         L = max(L - level, 0)
-        return co.hsl_to_rgb(H, S, L, output=normalized)
+        return co.hsl_to_rgb(H, S, L, output=output)
 
     H, S, V = co.rgb_to_hsv(R, G, B)
     V = max(V - level, 0)
-    return co.hsv_to_rgb(H, S, V, output=normalized)
+    return co.hsv_to_rgb(H, S, V, output=output)
 
 
-def brighter_color(*color, level, mode: str = "hsv", normalized: bool = False):
+def brighter_color(*color: AnyColor, level, mode = ColorModel.HSV, output = RGBOut.ROUND) -> HexOrTuple:
     '''### Create a brighter color based "color".
 
     ### Args:
-        `colors` (str | tuple | list | int | float):
+        `color` (AnyColor):
         *       `str`: If a string is passed, it should be in the form of a hex color "FFFFFF" or "#FFFFFF"
-        *       `tuple | list`: If any of these is passed, it shuold be ordered as (R, G, B)
+        *       `tuple | list`: If any of these is passed, it should be ordered as (R, G, B)
                     where all elements are either in int range(0, 255) or in float range(0, 1)
         *       `int | float`: Integers and floats can only be passed in pairs of 3 consecutive values of the same kind
                         Ex. 128, 84, 31 | Ex2. 0.34, 0.14, 0.78
 
-        `level` (int): Range  0-100. How brighter the new color should be
-        `mode` (str): Either "hsl" or "hsv". Method for calculating the new color. Defaults to "hsv".
-        `normalized` (bool): Wether the return color shuold have normalized values (in range 0-1). Defaults to False.
+        `level` (int): Range  0-100. How much brighter the new color should be
+        `mode` (ColorModel, optional): HSL or HSV: raises the lightness or the value by `level`. Defaults to HSV.
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
-        tuple[r, g, b]
+        HexOrTuple: Red, Green, Blue
+
+    ### Raises:
+        TypeError: If `mode` isn't a ColorModel member
+        ValueError: If `mode` is a ColorModel member other than HSL and HSV
     '''
-    normalized = RGBOut.NORMALIZED if normalized else RGBOut.ROUND
+    _check_hsl_hsv(mode)
     R, G, B = ih.check_color(color, normalized=True)
-    if mode.lower() == "hsl":
+    if mode == ColorModel.HSL:
         H, S, L = co.rgb_to_hsl(R, G, B)
         L = min(L + level, 100)
-        return co.hsl_to_rgb(H, S, L, output=normalized)
+        return co.hsl_to_rgb(H, S, L, output=output)
 
     H, S, V = co.rgb_to_hsv(R, G, B)
     V = min(V + level, 100)
-    return co.hsv_to_rgb(H, S, V, output=normalized)
+    return co.hsv_to_rgb(H, S, V, output=output)
 
 
 def interpolate_hsl(color1, color2, factor=50, output = RGBOut.HEX):
-    """### Creates a median color between color1 and color2 based on the factor using HSL
+    """### Mixes color1 and color2 in HSL, `factor` percent of the way from color1 to color2
 
     ### Args:
-        `color1, color2` (str | tuple | list):
+        `color1, color2` (ColorSeq):
         *       `str`: If a string is passed, it should be in the form of a hex color "FFFFFF" or "#FFFFFF"
-        *       `tuple | list`: If any of these is passed, it shuold be ordered as (R, G, B)
+        *       `tuple | list`: If any of these is passed, it should be ordered as (R, G, B)
                     where all elements are either in int range(0, 255) or in float range(0, 1)
 
         `factor` (int | float, optional): Range 0-100. 0 == color1, 100 == color2. Defaults to 50.
-        `output` (str, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of AABBCC
-        *     hexp returns a hex string color in the form of #AABBCC
-        *     normalized returns a tuple(R, G, B) where the values are floats in range(0, 1)
-        *     round returns a tuple(R, G, B) where the values are integers in range(0, 255)
-        *     direct returns a tuple(R, G, B) where the values are floats in range(0, 255)
-        *     In any invalid case the "direct" approach will be used
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
-        str | tuple[r, g, b]: Returns a tuple with colors in one of the following formats:
+        HexOrTuple: The color in one of the following formats:
         >>>   "AABBCC" | "#AABBCC" | (170, 187, 204) | (0.66, 0.73, 0.8)
     """
     factor /= 100
@@ -1081,56 +696,57 @@ def interpolate_hsl(color1, color2, factor=50, output = RGBOut.HEX):
 
 
 def hsl2rgb(h,s,l):
-    """Converts HSL to RGB values
+    """### Converts HSL to RGB values
 
-    Args:
-        h (float): Hue in range 0-1
-        s (float): Saturation in range 0-1
-        l (float): Lightness in range 0-1
+    ### Args:
+        `h` (float): Hue in degrees, range 0-360
+        `s` (float): Saturation in range 0-1
+        `l` (float): Lightness in range 0-1
 
-    Returns:
-        tuple[float, float, float]: Red, Green, Blue
+    ### Returns:
+        tuple[float, float, float]: Red, Green, Blue as floats in range 0-255
     """
     a = s * min(l, 1 - l)
     def func_n(n):
+        """One channel of the result: n = 0 gives red, 8 green and 4 blue, as floats in range 0-1"""
         k = (n + h / 30) % 12
         return l - a * max(min(k - 3, 9 - k, 1), -1)
     return func_n(0) * 255, func_n(8) * 255, func_n(4) * 255
 
 
-def convert_to_linear(RGB: tuple | list, color_space: ColorSpace, **kwargs) -> tuple:
+def convert_to_linear(RGB: Triplet, color_space: ColorSpace, **kwargs) -> TupleTriplet:
     """### Takes R, G, B values and converts them to Linear R, G, B values based on their color space
 
     #### A shortcut for decoding with the color space's transfer function from the transfer_functions module
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `color_space` (ColorSpace): The color space that the R, G, B values are in
         `kwargs`: Additional arguments for the color space's transfer function, like `depth`
 
     ### Returns:
-        tuple[R, G, B]: Linear values as floats
+        TupleTriplet: Linear R, G, B values as floats
     """
     color_space = refine_args(color_space=color_space)[2]
-    return cs[color_space]["transfer function"](RGB, decode=True, **kwargs)
+    return CS[color_space]["transfer function"](RGB, decode=True, **kwargs)
 
 
-def convert_linear_to(RGB: tuple | list, color_space: ColorSpace, output = RGBOut.NORMALIZED, **kwargs):
+def convert_linear_to(RGB: Triplet, color_space: ColorSpace, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Takes linear R, G, B values and encodes them with the transfer function of the desired color space
 
     #### A shortcut for encoding with the color space's transfer function from the transfer_functions module
 
     ### Args:
-        `RGB` (tuple | list): The linear R, G, B values to be converted
+        `RGB` (Triplet): The linear R, G, B values to be converted
         `color_space` (ColorSpace): The color space that the R, G, B will be converted to
         `output` (RGBOut, optional): The output type of the encoded values. Defaults to RGBOut.NORMALIZED.
         `kwargs`: Additional arguments for the color space's transfer function, like `depth`
 
     ### Returns:
-        str | tuple[R, G, B]: The encoded values in the form set by `output`
+        HexOrTuple: The encoded values in the form set by `output`
     """
     color_space = refine_args(color_space=color_space)[2]
-    return cs[color_space]["transfer function"](RGB, output=output, **kwargs)
+    return CS[color_space]["transfer function"](RGB, output=output, **kwargs)
 
 
 LIGHT_SOURCES = {
@@ -1153,43 +769,43 @@ LIGHT_SOURCES = {
         "Neodimium Incandescent": (0.4473987, 0.3950086),
         "Super HPS": (0.47006166, 0.40611658),
         "Triphosphor FL": (0.41316327, 0.39642205),
-        "3-LED-1 (457/540/605": (0.41705769, 0.39626246),
-        "3-LED-2 (473/545/616": (0.41706048, 0.39626812),
+        "3-LED-1 (457/540/605)": (0.41705769, 0.39626246),
+        "3-LED-2 (473/545/616)": (0.41706048, 0.39626812),
         "3-LED-2 Yellow": (0.43656308, 0.44364962),
-        "3-LED-3 (465/546/614": (0.3804605, 0.376772 ),
-        "3-LED-4 (455/547/623": (0.41706794, 0.39627628),
+        "3-LED-3 (465/546/614)": (0.3804605, 0.376772 ),
+        "3-LED-4 (455/547/623)": (0.41706794, 0.39627628),
         "4-LED No Yellow": (0.41706059, 0.39626815),
         "4-LED Yellow": (0.41706964, 0.39627677),
-        "4-LED-1 (461/526/576/624": (0.41706762, 0.39627506),
-        "4-LED-2 (447/512/573/627": (0.41707157, 0.39627875),
+        "4-LED-1 (461/526/576/624)": (0.41706762, 0.39627506),
+        "4-LED-2 (447/512/573/627)": (0.41707157, 0.39627875),
         "Luxeon WW 2880": (0.45908853, 0.43291648),
         "PHOS-1": (0.43644317, 0.40461603),
         "PHOS-2": (0.45270446, 0.43758454),
         "PHOS-3": (0.43689987, 0.40403737),
         "PHOS-4": (0.43693602, 0.40411356),
         "Phosphor LED YAG": (0.30776182, 0.32526894),
-        "60 A/W (Soft White": (0.45073022, 0.40804613),
-        "C100S54 (HPS": (0.52923152, 0.41137016),
-        "C100S54C (HPS": (0.50238041, 0.4158773 ),
-        "F32T8/TL830 (Triphosphor": (0.44325076, 0.4095237 ),
-        "F32T8/TL835 (Triphosphor": (0.40715027, 0.39317274),
-        "F32T8/TL841 (Triphosphor": (0.38537669, 0.39037076),
-        "F32T8/TL850 (Triphosphor": (0.34376891, 0.35844744),
-        "F32T8/TL865 /PLUS (Triphosphor": (0.31636888, 0.34532079),
-        "F34/CW/RS/EW (Cool White FL": (0.37725093, 0.39308766),
+        "60 A/W (Soft White)": (0.45073022, 0.40804613),
+        "C100S54 (HPS)": (0.52923152, 0.41137016),
+        "C100S54C (HPS)": (0.50238041, 0.4158773 ),
+        "F32T8/TL830 (Triphosphor)": (0.44325076, 0.4095237 ),
+        "F32T8/TL835 (Triphosphor)": (0.40715027, 0.39317274),
+        "F32T8/TL841 (Triphosphor)": (0.38537669, 0.39037076),
+        "F32T8/TL850 (Triphosphor)": (0.34376891, 0.35844744),
+        "F32T8/TL865 /PLUS (Triphosphor)": (0.31636888, 0.34532079),
+        "F34/CW/RS/EW (Cool White FL)": (0.37725093, 0.39308766),
         "F34T12/LW/RS /EW": (0.37886364, 0.39496063),
-        "F34T12WW/RS /EW (Warm White FL": (0.43846697, 0.40863544),
-        "F40/C50 (Broadband FL": (0.34583657, 0.36172445),
-        "F40/C75 (Broadband FL": (0.29996666, 0.31658217),
-        "F40/CWX (Broadband FL": (0.37503705, 0.36054395),
-        "F40/DX (Broadband FL": (0.31192231, 0.3428021 ),
-        "F40/DXTP (Delux FL": (0.31306654, 0.34222571),
-        "F40/N (Natural FL": (0.3768787, 0.35415346),
-        "H38HT-100 (Mercury": (0.31120059, 0.38294425),
-        "H38JA-100/DX (Mercury DX": (0.38979163, 0.37339469),
+        "F34T12WW/RS /EW (Warm White FL)": (0.43846697, 0.40863544),
+        "F40/C50 (Broadband FL)": (0.34583657, 0.36172445),
+        "F40/C75 (Broadband FL)": (0.29996666, 0.31658217),
+        "F40/CWX (Broadband FL)": (0.37503705, 0.36054395),
+        "F40/DX (Broadband FL)": (0.31192231, 0.3428021 ),
+        "F40/DXTP (Delux FL)": (0.31306654, 0.34222571),
+        "F40/N (Natural FL)": (0.3768787, 0.35415346),
+        "H38HT-100 (Mercury)": (0.31120059, 0.38294425),
+        "H38JA-100/DX (Mercury DX)": (0.38979163, 0.37339469),
         "MHC100/U/MP /3K": (0.42858177, 0.38816892),
         "MHC100/U/MP /4K": (0.37314525, 0.37136699),
-        "SDW-T 100W/LV (Super HPS": (0.47233916, 0.40710633),
+        "SDW-T 100W/LV (Super HPS)": (0.47233916, 0.40710633),
         "Kinoton 75P": (0.31525241, 0.33287079)
     },
     "CIE 1964 10 Degree Standard Observer": {
@@ -1211,43 +827,43 @@ LIGHT_SOURCES = {
     "Neodimium Incandescent": (0.44751672, 0.39673415),
     "Super HPS": (0.47385957, 0.40138183),
     "Triphosphor FL": (0.41859196, 0.38894771),
-    "3-LED-1 (457/540/605": (0.42509999, 0.38945135),
-    "3-LED-2 (473/545/616": (0.42222212, 0.4012985 ),
+    "3-LED-1 (457/540/605)": (0.42509999, 0.38945135),
+    "3-LED-2 (473/545/616)": (0.42222212, 0.4012985 ),
     "3-LED-2 Yellow": (0.44622222, 0.44164646),
-    "3-LED-3 (465/546/614": (0.38747047, 0.37640472),
-    "3-LED-4 (455/547/623": (0.42286546, 0.38877224),
+    "3-LED-3 (465/546/614)": (0.38747047, 0.37640472),
+    "3-LED-4 (455/547/623)": (0.42286546, 0.38877224),
     "4-LED No Yellow": (0.41980753, 0.39946529),
     "4-LED Yellow": (0.4227206 ,  0.39028466),
-    "4-LED-1 (461/526/576/624": (0.42389978, 0.39417089),
-    "4-LED-2 (447/512/573/627": (0.42157104, 0.39408974),
+    "4-LED-1 (461/526/576/624)": (0.42389978, 0.39417089),
+    "4-LED-2 (447/512/573/627)": (0.42157104, 0.39408974),
     "Luxeon WW 2880": (0.4666393, 0.43081742),
     "PHOS-1": (0.44012, 0.40313578),
     "PHOS-2": (0.4614874, 0.43615029),
     "PHOS-3": (0.44089266, 0.40866226),
     "PHOS-4": (0.44176044, 0.40726748),
     "Phosphor LED YAG": (0.31280783, 0.33418094),
-    "60 A/W (Soft White": (0.4543656, 0.40657368),
-    "C100S54 (HPS": (0.53855461, 0.40257583),
-    "C100S54C (HPS": (0.50966306, 0.40906451),
-    "F32T8/TL830 (Triphosphor": (0.44879522, 0.40357464),
-    "F32T8/TL835 (Triphosphor": (0.41208253, 0.38800107),
-    "F32T8/TL841 (Triphosphor": (0.39090862, 0.38529056),
-    "F32T8/TL850 (Triphosphor": (0.34788243, 0.35584574),
-    "F32T8/TL865 /PLUS (Triphosphor": (0.3206982, 0.34387144),
-    "F34/CW/RS/EW (Cool White FL": (0.38651485, 0.38284333),
+    "60 A/W (Soft White)": (0.4543656, 0.40657368),
+    "C100S54 (HPS)": (0.53855461, 0.40257583),
+    "C100S54C (HPS)": (0.50966306, 0.40906451),
+    "F32T8/TL830 (Triphosphor)": (0.44879522, 0.40357464),
+    "F32T8/TL835 (Triphosphor)": (0.41208253, 0.38800107),
+    "F32T8/TL841 (Triphosphor)": (0.39090862, 0.38529056),
+    "F32T8/TL850 (Triphosphor)": (0.34788243, 0.35584574),
+    "F32T8/TL865 /PLUS (Triphosphor)": (0.3206982, 0.34387144),
+    "F34/CW/RS/EW (Cool White FL)": (0.38651485, 0.38284333),
     "F34T12/LW/RS /EW": (0.38962891, 0.38207472),
-    "F34T12WW/RS /EW (Warm White FL": (0.44839538, 0.39566664),
-    "F40/C50 (Broadband FL": (0.34988083, 0.36066132),
-    "F40/C75 (Broadband FL": (0.30198853, 0.31847903),
-    "F40/CWX (Broadband FL": (0.37850231, 0.35637189),
-    "F40/DX (Broadband FL": (0.31678304, 0.34174927),
-    "F40/DXTP (Delux FL": (0.31877475, 0.33979883),
-    "F40/N (Natural FL": (0.37883316, 0.3507244 ),
-    "H38HT-100 (Mercury": (0.32626063, 0.3600011 ),
-    "H38JA-100/DX (Mercury DX": (0.3970586, 0.35653243),
+    "F34T12WW/RS /EW (Warm White FL)": (0.44839538, 0.39566664),
+    "F40/C50 (Broadband FL)": (0.34988083, 0.36066132),
+    "F40/C75 (Broadband FL)": (0.30198853, 0.31847903),
+    "F40/CWX (Broadband FL)": (0.37850231, 0.35637189),
+    "F40/DX (Broadband FL)": (0.31678304, 0.34174927),
+    "F40/DXTP (Delux FL)": (0.31877475, 0.33979883),
+    "F40/N (Natural FL)": (0.37883316, 0.3507244 ),
+    "H38HT-100 (Mercury)": (0.32626063, 0.3600011 ),
+    "H38JA-100/DX (Mercury DX)": (0.3970586, 0.35653243),
     "MHC100/U/MP /3K": (0.43142299, 0.38064221),
     "MHC100/U/MP /4K": (0.37570711, 0.36615647),
-    "SDW-T 100W/LV (Super HPS": (0.47646191, 0.40228801),
+    "SDW-T 100W/LV (Super HPS)": (0.47646191, 0.40228801),
     "Kinoton 75P": (0.31708664, 0.33622243)
     }
 }

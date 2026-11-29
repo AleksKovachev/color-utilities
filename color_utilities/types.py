@@ -3,9 +3,17 @@
 from collections.abc import Sequence
 
 
-Color = str | int | float | Sequence[int, int, int] | Sequence[float, float, float]
-Color_geo = int | float | Sequence[int, int, int] | Sequence[float, float, float]
-Color_seq = str | Sequence[int, int, int] | Sequence[float, float, float]
-Color_out1 = str | tuple[int, int, int] | tuple[float, float, float]
-Color_out_seq = tuple[int, int, int] | tuple[float, float, float]
-Color_out_hsw = tuple[int, int, int] | tuple[float, float, float] | tuple[int, float, float]
+# 3 values of one kind in a tuple or a list. A type with one argument has no fixed length:
+# tuple[int, ...] is a tuple of any number of ints, while tuple[int] is a tuple of exactly one.
+Triplet = Sequence[int] | Sequence[float]
+TupleTriplet = tuple[int, ...] | tuple[float, ...]
+# HALF_NORMALIZED gives an int hue with floats for the other two
+HueTriplet = TupleTriplet | tuple[int, float, float]
+# ROUND rounds only Y
+YxyTriplet = tuple[int, float, float] | tuple[float, ...]
+CMYKColor = tuple[int, ...] | tuple[float, ...]
+
+AnyColor = str | int | float | Triplet
+NumericColor = int | float | Triplet
+ColorSeq = str | Triplet
+HexOrTuple = str | TupleTriplet

@@ -8,9 +8,9 @@ from numpy.linalg import inv
 
 from . import converters as co
 from . import transfer_functions as tf
-from .constants import (RGBOut, HueOut, ScaleOut, ColorModel, MixSpace, Adaptation, Illuminant, Observer,
+from .constants import (RGBOut, HueOut, ScaleOut, LabOut, ColorModel, MixSpace, Adaptation, Illuminant, Observer,
                         YCbCrStandard, YCBCR_WEIGHTS)
-from .types import Color_seq, Color_out_seq, Color_out_hsw, Color_out1
+from .types import ColorSeq, Triplet, TupleTriplet, HueTriplet, HexOrTuple
 
 MATRIX_RGB_TO_YC1C2 = array((
     (0.2126, 0.7152, 0.0722),
@@ -20,17 +20,17 @@ MATRIX_YC1C2_TO_RGB = inv(MATRIX_RGB_TO_YC1C2)
 
 
 def check_color(
-    color: Color_seq,
+    color: ColorSeq,
     depth: int = 8,
     normalized: bool | None = False,
     clamp: bool = True,
-    round_output: bool = True) -> Color_out_seq:
+    round_output: bool = True) -> TupleTriplet:
     """### Checks the type of the color input and returns R, G, B values
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (Color_seq): String "c0ffee", "#decaff" or a list/tuple (R, G, B)
+        `color` (ColorSeq): String "c0ffee", "#decaff" or a list/tuple (R, G, B)
                 where the values should be either int in range 0-255 or float in range 0-1.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255).
         `normalized` (bool | None, optional): True returns R, G, B as floats in range 0-1, False as ints in \
@@ -58,7 +58,7 @@ def check_color(
         R, G, B = color
     # If color is given as a hex color, return it as R, G, B tuple
     elif isinstance(color, str):
-        R, G, B = co.hex_to_rgb(color, normalized=normalized, depth=depth)
+        R, G, B = co.hex_to_rgb(color, depth=depth, output=RGBOut.NORMALIZED if normalized else RGBOut.ROUND)
     # The input color can't be any other type
     else:
         raise TypeError("Argument must be either a type str | list | tuple")
@@ -84,11 +84,11 @@ def check_color(
     return (R, G, B) if round_output or normalized is None else (float(R), float(G), float(B))
 
 
-def srgb_to_space(RGB: tuple, space: MixSpace, depth: int = 8) -> tuple:
+def srgb_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet:
     """### Converts sRGB values to the space a MixSpace member names: encoded sRGB, linear sRGB or CIE L*a*b*
 
     ### Args:
-        `RGB` (tuple): R, G, B in range 0-(2^depth - 1), as `check_color` gives them with `round_output=False`
+        `RGB` (Triplet): R, G, B in range 0-(2^depth - 1), as `check_color` gives them with `round_output=False`
         `space` (MixSpace): SRGB keeps the values, SRGB_LINEAR decodes them to linear light (range 0-1), and LAB \
             converts them to CIE L*a*b* with the CSS D50 white, adapted from sRGB's D65 with Bradford as CSS \
             Color 4 does: https://www.w3.org/TR/css-color-4/#predefined-to-lab
@@ -98,7 +98,7 @@ def srgb_to_space(RGB: tuple, space: MixSpace, depth: int = 8) -> tuple:
         TypeError: If `space` isn't a MixSpace member
 
     ### Returns:
-        tuple: The 3 values in `space`, as floats (or the input values for SRGB)
+        TupleTriplet: The 3 values in `space`, as floats (or the input values for SRGB)
     """
     if not isinstance(space, MixSpace):
         raise TypeError("space must be a MixSpace member!")
@@ -111,15 +111,16 @@ def srgb_to_space(RGB: tuple, space: MixSpace, depth: int = 8) -> tuple:
         return tf.srgb(normalized, depth=depth, decode=True)
     white = {"observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
     XYZ = co.srgb_to_xyz(normalized, illuminant=Illuminant.CSS_D50, output=ScaleOut.DIRECT, **white)
-    LAB = co.xyz_to_lab(XYZ, xyz_illuminant=Illuminant.CSS_D50, lab_illuminant=Illuminant.CSS_D50, **white)
+    LAB = co.xyz_to_lab(XYZ, xyz_illuminant=Illuminant.CSS_D50, lab_illuminant=Illuminant.CSS_D50,
+                        output=LabOut.DIRECT, **white)
     return tuple(float(i) for i in LAB)
 
 
-def space_to_srgb(values: tuple, space: MixSpace, depth: int = 8) -> tuple:
+def space_to_srgb(values: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet:
     """### Converts values from `srgb_to_space` (or a mix of them) back to sRGB
 
     ### Args:
-        `values` (tuple): The 3 values in `space`
+        `values` (Triplet): The 3 values in `space`
         `space` (MixSpace): The space of the values
         `depth` (int | float): The bit depth of the result. Defaults to 8-bit (range 0-255).
 
@@ -127,7 +128,7 @@ def space_to_srgb(values: tuple, space: MixSpace, depth: int = 8) -> tuple:
         TypeError: If `space` isn't a MixSpace member
 
     ### Returns:
-        tuple(R, G, B): floats in range 0-(2^depth - 1), unrounded, the same form `srgb_to_space` takes. \
+        TupleTriplet: R, G, B as floats in range 0-(2^depth - 1), unrounded, the same form `srgb_to_space` takes. \
             Encoded sRGB values come back as they are, so exact halves stay exact for `return_rgb`. \
             Lab values outside the sRGB gamut are clamped (`xyz_to_srgb` clamps them).
     """
@@ -148,15 +149,13 @@ def space_to_srgb(values: tuple, space: MixSpace, depth: int = 8) -> tuple:
     return tuple(float(i) * max_value for i in RGB)
 
 
-def check_hsw(vals: tuple | list, output = HueOut.ROUND) -> Color_out_hsw:
+def check_hsw(vals: tuple | list, output = HueOut.ROUND) -> HueTriplet:
     """### Checks if 3-element values HSW (W-wildcard, could be Lightness, Value, etc.) have correct type of elements
 
     ### Args:
         `vals` (tuple | list): Tuple/list of 3 values or tuple/list containing 1 tuple/list with 3 values
-        `output` (HueOut, optional): Either "normalized", "round" or "half-normalized"
-        * "normalized" returns values in range 0-1
-        * "half-normalized" returns Hue in range 0-360, Saturation and Wildcard in range 0-1
-        * "round" returns Hue in range 0-360, Saturation and Wildcard in range 0-100
+        `output` (HueOut, optional): The ranges of the returned values, see `HueOut`. Nothing is rounded, \
+            so `ROUND` returns the same as `DIRECT`.
 
     ### Returns:
         tuple[H, S, W]
@@ -232,7 +231,7 @@ def check_hcl(HCL, big_float):
 
     ### Args:
         `HCL` (tuple | list): Tuple/list of 3 values (Hue, Chroma, Luminosity)
-        `big_float` (bool, optional): Wether the input HCL values are floats in range 0-100
+        `big_float` (bool, optional): Whether the input HCL values are floats in range 0-100
 
     ### Returns:
         tuple[H, C, L]
@@ -259,34 +258,34 @@ def check_hcl(HCL, big_float):
             H *= 360
     else:
         raise ValueError("Invalid input format!")
-    # Chroma range - 255 with defauts.#! Test with different gamma and Y0
-    # Luminance range - 255 with defauts.#! Test with different gamma and Y0
+    # Chroma range - 255 with defaults. # TODO: Test with different gamma and Y0
+    # Luminance range - 255 with defaults. # TODO: Test with different gamma and Y0
     # Hue in degrees (0-360, red at 0) to radians in (-pi, pi], the range of the HCL equations
     H = radians(H - 360 if H > 180 else H)
     return H, C, L
 
 
-def integers_floats(ints_floats: list, element: int | float):
-    """### Internal function for managing consecutive integers and floats passed to a function
+def add_to_triplets(triplets: list, element: int | float):
+    """### Adds one of the consecutive R, G, B values passed to a function to a list of (R, G, B) triplets
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `ints_floats` (list): A list containing 3-element pairs of integers or floats
+        `triplets` (list): A list of lists of up to 3 integers or floats. The last one may have fewer than 3.
         `element` (int | float): An RGB element. Integer in range 0-255 or float in range 0-1
     """
-    # Put the element as the first one in the first RGB pair
-    if not ints_floats:
-        ints_floats.append([element])
+    # Put the element as the first one in the first RGB triplet
+    if not triplets:
+        triplets.append([element])
     else:
-        # Add to the pair with less than 3 values or create a new one
-        for count, lst in enumerate(ints_floats):
+        # Add to the triplet with less than 3 values or create a new one
+        for count, lst in enumerate(triplets):
             if len(lst) != 3:
                 lst.append(element)
                 break
-            if count == len(ints_floats) - 1:
-            #* if not len(ints_floats[-1]) % 3: # Alternative
-                ints_floats.append([element])
+            if count == len(triplets) - 1:
+            #* if not len(triplets[-1]) % 3: # Alternative
+                triplets.append([element])
                 break
 
 
@@ -296,13 +295,20 @@ def round_half_up(value: int | float) -> int:
     CSS Color 4 rounds a color component that can't keep its precision "towards +∞" (5.1), and so does \
         every serialization of color values (16). Python's round() gives halves to the even integer (2.5 gives 2).
         https://www.w3.org/TR/css-color-4/#rgb-functions
+
+    ### Args:
+        `value` (int | float): The number to round
     """
     whole = floor(value)
     return whole + 1 if value - whole >= 0.5 else whole
 
 
 def bisect_largest(fits) -> float:
-    """### Returns the largest value in range 0-1 for which `fits(value)` is True, assuming `fits(0)` is True"""
+    """### Returns the largest value in range 0-1 for which `fits(value)` is True, assuming `fits(0)` is True
+
+    ### Args:
+        `fits` (Callable[[float], bool]): True for the values up to the one searched for, False above it
+    """
     smaller, larger = 0.0, 1.0
     for _ in range(60):
         middle = (smaller + larger) / 2
@@ -363,18 +369,18 @@ def max_saturation(H: float, W: float, model: ColorModel) -> float:
     return 1.0
 
 
-def color_matrix(RGB: tuple | list, matrix: tuple) -> tuple[float, float, float]:
+def color_matrix(RGB: Triplet, matrix: tuple) -> TupleTriplet:
     """### Multiplies normalized R, G, B by a 3x3 matrix and clamps the result to range 0-1
 
     Filter Effects clamps the result of every filter primitive to the allowed range:
         https://www.w3.org/TR/filter-effects-1/#FilterPrimitivesOverviewIntro
 
     ### Args:
-        `RGB` (tuple | list): R, G, B in range 0-1
+        `RGB` (Triplet): R, G, B in range 0-1
         `matrix` (tuple): 3 rows of 3 coefficients
 
     ### Returns:
-        tuple[float, float, float]: The new R, G, B in range 0-1
+        TupleTriplet: The new R, G, B as floats in range 0-1
     """
     return tuple(min(max(sum(coefficient * channel for coefficient, channel in zip(row, RGB)), 0.0), 1.0)
                  for row in matrix)
@@ -422,6 +428,9 @@ def hue_rotate_matrix(degrees: float) -> tuple:
 def model_converters(model: ColorModel) -> tuple:
     """### Returns the RGB-to-model and model-to-RGB converters of a hue model (HSL, HSV, HSP or HSI)
 
+    ### Args:
+        `model` (ColorModel): HSL, HSV, HSP or HSI
+
     ### Raises:
         ValueError: If `model` is RGB
     """
@@ -439,18 +448,19 @@ def model_converters(model: ColorModel) -> tuple:
     raise ValueError(f"{model.name} isn't a hue model!")
 
 
-def scheme_color(RGB: tuple, H: float, saturation: float, lightness: float, model: ColorModel, depth: int) -> tuple:
+def scheme_color(
+    RGB: Triplet, H: float, saturation: float, lightness: float, model: ColorModel, depth: int) -> TupleTriplet:
     """### Makes one color of a monochrome or analogous scheme, as normalized R, G, B
 
     ### Args:
-        `RGB` (tuple): The normalized color the scheme starts from
+        `RGB` (Triplet): The normalized color the scheme starts from
         `H` (float): The hue in range 0-1. Not used in RGB mode.
         `saturation, lightness` (float): In range 0-1
         `model` (ColorModel): The model the saturation and lightness belong to
         `depth` (int): The bit depth
 
     ### Returns:
-        tuple[float, float, float]: R, G, B in range 0-1
+        TupleTriplet: R, G, B as floats in range 0-1
     """
     if model == ColorModel.RGB:
         # Tints, tones and shades: mixing a color with a grey keeps its hue. `saturation` is how much of the
@@ -519,8 +529,13 @@ def scheme_lightness(
     room = {1: high - start + tolerance, -1: start - low + tolerance}
 
     def fitting(scale: float = 1.0, floor_scale: float = 1.0) -> list[float]:
-        """The lightness of the points inside the range when the part of every gap above its floor \
-            is multiplied by `scale`, and the floor by `floor_scale`"""
+        """### The lightness of the points inside the range when the part of every gap above its floor \
+            is multiplied by `scale`, and the floor by `floor_scale`
+
+        ### Args:
+            `scale` (float, optional): The factor of the part of each gap above its floor. Defaults to 1.
+            `floor_scale` (float, optional): The factor of each gap's floor. Defaults to 1.
+        """
         lightness = []
         for side in (1, -1):
             if scale == 1 and floor_scale == 1:
@@ -578,6 +593,7 @@ def check_xyz(XYZ, normalized: bool = False, big_float: bool = True):
         (CIE 015:2018, Table 9.1). All three must be non-negative.
 
     ### Args:
+        `XYZ` (tuple | list): X, Y, Z as 3 values or a tuple/list containing 1 tuple/list with the same
         `normalized` (bool, optional): Whether to return the result in range 0-1 rather than the default range 0-100
         `big_float` (bool, optional): Whether the input XYZ values are floats in range 0-100
 
@@ -615,7 +631,7 @@ def check_xyz(XYZ, normalized: bool = False, big_float: bool = True):
     return (X/100, Y/100, Z/100) if normalized else (X, Y, Z)
 
 
-def check_yxy(Yxy, big_float: bool = True) -> tuple[float, float, float]:
+def check_yxy(Yxy, big_float: bool = True) -> TupleTriplet:
     """### Checks Yxy values for errors and returns them with Y in range 0-1
 
     ### Args:
@@ -629,7 +645,7 @@ def check_yxy(Yxy, big_float: bool = True) -> tuple[float, float, float]:
             that isn't black (y = 0 lies outside the spectral locus)
 
     ### Returns:
-        tuple: Y, x, y with all three in range 0-1
+        TupleTriplet: Y, x, y as floats, all three in range 0-1
     """
     if len(Yxy) == 1:
         Yxy = Yxy[0]
@@ -652,6 +668,9 @@ def check_yxy(Yxy, big_float: bool = True) -> tuple[float, float, float]:
 def check_ycbcr_standard(standard: YCbCrStandard) -> tuple[float, float]:
     """### Returns the luma weights (Kr, Kb) of a Y'CbCr standard from constants.YCBCR_WEIGHTS
 
+    ### Args:
+        `standard` (YCbCrStandard): The standard
+
     ### Raises:
         TypeError: If the standard isn't a YCbCrStandard member
     """
@@ -666,6 +685,9 @@ def ycbcr_integer_weights(standard: YCbCrStandard) -> tuple[int, int, int]:
 
     The weights are read as the decimals the standards print (0.2126 = 1063/5000), not as binary floats.
 
+    ### Args:
+        `standard` (YCbCrStandard): The standard
+
     ### Raises:
         TypeError: If the standard isn't a YCbCrStandard member
 
@@ -677,7 +699,7 @@ def ycbcr_integer_weights(standard: YCbCrStandard) -> tuple[int, int, int]:
     return Kr.numerator * (denom // Kr.denominator), Kb.numerator * (denom // Kb.denominator), denom
 
 
-def check_ycbcr(YCbCr, depth: int = 8, legal: bool = True) -> tuple[float, float, float]:
+def check_ycbcr(YCbCr, depth: int = 8, legal: bool = True) -> TupleTriplet:
     """### Checks Y'CbCr values for errors and returns them as the normalized signals E'Y, E'CB, E'CR
 
     ### Args:
@@ -692,7 +714,7 @@ def check_ycbcr(YCbCr, depth: int = 8, legal: bool = True) -> tuple[float, float
         ValueError: If there aren't 3 values or a value is out of range
 
     ### Returns:
-        tuple: E'Y in range 0-1, E'CB and E'CR in range -0.5 to 0.5 (code values in the foot- and headroom \
+        TupleTriplet: E'Y in range 0-1, E'CB and E'CR in range -0.5 to 0.5 (code values in the foot- and headroom \
             give values slightly outside these ranges)
     """
     if len(YCbCr) == 1:
@@ -718,14 +740,15 @@ def check_ycbcr(YCbCr, depth: int = 8, legal: bool = True) -> tuple[float, float
     raise TypeError("All Y'CbCr values must be the same type: int (code values) or float (normalized)")
 
 
-def return_rgb(RGB: tuple | list, output: RGBOut, depth: int = 8, clamp: bool = True, normalized_input: bool = False) -> Color_out1:
-    """### Determines what to return based on input parameters
+def return_rgb(
+    RGB: Triplet, output: RGBOut, depth: int = 8, clamp: bool = True, normalized_input: bool = False) -> HexOrTuple:
+    """### Returns R, G, B values in the output format `output` asks for
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `RGB` (tuple[R, G, B] | list[R, G, B]): The input color
-        `output` (RGBOut): The desired type of output in: "hex", "hexp", "round", "normalized", "direct"
+        `RGB` (Triplet): The input color
+        `output` (RGBOut): The output format, see `RGBOut`
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `clamp` (bool, optional): Clamps the values in valid range. Ex. -1 to 0, 262 to 255 for range 0-255. Defaults to True.
         `normalized_input` (bool): Whether the R, G, B values are in range 0-1 or the default range 0-255
@@ -734,7 +757,7 @@ def return_rgb(RGB: tuple | list, output: RGBOut, depth: int = 8, clamp: bool = 
         ValueError: If `output` is hex/hexp and a value is outside the depth's range (only possible without `clamp`)
 
     ### Returns:
-        tuple[R, G, B]
+        HexOrTuple: A hex string, or a tuple (R, G, B)
     """
     if depth % 1 != 0:
         raise ValueError("Depth value must be an integer number passed either as int or float")
@@ -778,12 +801,8 @@ def return_alpha(alpha: float, output: RGBOut, depth: int = 8) -> str | int | fl
 
     ### Args:
         `alpha` (float): The alpha in range 0-1. Values outside it are clamped.
-        `output` (RGBOut): The desired type of output
-        *     hex and hexp return the alpha's hex digits, "b8" for 0.72. There is no pound sign in \
-                either, since "#" marks a whole color.
-        *     normalized returns a float in range 0-1
-        *     round returns an integer in range 0-255
-        *     direct returns a float in range 0-255
+        `output` (RGBOut): The output format, as for one of R, G and B, see `RGBOut`. `HEX` and `HEXP` \
+            both return the alpha's hex digits with no pound sign, "b8" for 0.72, since "#" marks a whole color.
         `depth` (int | float): The bit depth of the output. Defaults to 8-bit (range 0-255)
 
     ### Raises:
@@ -813,12 +832,12 @@ def return_alpha(alpha: float, output: RGBOut, depth: int = 8) -> str | int | fl
             raise TypeError("Wrong output type!")
 
 
-def return_hsw(HSW: tuple | list, output: HueOut, normalized_input: bool = False) -> Color_out_hsw:
-    """### Determines what to return based on input parameters
+def return_hsw(HSW: tuple | list, output: HueOut, normalized_input: bool = False) -> HueTriplet:
+    """### Returns H, S, W values in the output format `output` asks for
 
     ### Args:
         `HSW` (tuple | list): Hue, Saturation, Wildcard (Either Value, Lightness or Intensity)
-        `output` (HueOut): The desired type of output
+        `output` (HueOut): The output format, see `HueOut`
         `normalized_input` (bool): Whether the H, S, W values are in range 0-1 or the default range 0-100
 
     ### Returns:
@@ -847,11 +866,11 @@ def return_scalar(
     min_max: tuple | list = (0, 100),
     clamp: bool = False,
     normalized_input: bool = False) -> int | float:
-    """### Determines what to return for a single value based on input parameters
+    """### Returns a single value in the output format `output` asks for
 
     ### Args:
         `val` (int | float): The value to be returned as the requested type
-        `output` (ScaleOut): The desired type of output
+        `output` (ScaleOut): The output format, see `ScaleOut`
         `min_max` (tuple | list, optional): The min and max allowed values before clamping. Defaults to (0, 100).
         `clamp` (bool, optional): Clamps the value in the range specified in `min_max`. Defaults to False.
         `normalized_input` (bool): Whether the input value is in range 0-1 or the default range 0-100
@@ -880,11 +899,11 @@ def return_scalar(
 
 def return_scale(vals: tuple | list, output: ScaleOut, min_max: tuple | list = (0, 100), clamp: bool = False,
                 normalized_input: bool = False) -> tuple[int, int, int] | tuple[float, float, float]:
-    """### Determines what to return based on input parameters
+    """### Returns several values in the output format `output` asks for, each as `return_scalar` does
 
     ### Args:
         `vals` (tuple | list): The values to be returned as the requested type
-        `output` (ScaleOut): The desired type of output
+        `output` (ScaleOut): The output format, see `ScaleOut`
         `min_max` (tuple | list, optional): The min and max allowed values before clamping. Defaults to (0, 100).
         `clamp` (bool, optional): Clamps the values in the specified in `min_max` range. Defaults to False.
         `normalized_input` (bool): Whether the input values are in range 0-1 or the default range 0-100

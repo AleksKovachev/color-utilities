@@ -91,7 +91,7 @@ ILLUMINANTS = {
 # Chromatic Adaptation Matrices
 # http://brucelindbloom.com/Eqn_ChromAdapt.html
 # More about CATs: https://colorjs.io/docs/adaptation.html
-# [Ma] #~ Used for RGB to XYZ. Invert for the other way around
+# [Ma] #~ Converts XYZ to a cone response (LMS-like) space. Invert it for the other way around
 ADAPTATION_MATRICES = { # Also known as CATs (Chromatic Adaptation Transforms)
     Adaptation.XYZ_SCALING: numpy.array((
         (1.0, 0.0, 0.0),

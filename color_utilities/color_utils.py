@@ -5,11 +5,11 @@ from . import internal_helpers as ih
 from . import converters as co
 from .constants import (RGBOut, HueOut, ScaleOut, BrightnessChange, BrightnessMethod, ColorModel, MixSpace,
                         SRGB_SLOPE, SRGB_ENCODED_THRESHOLD)
-from .types import Color, Color_seq
+from .types import AnyColor, ColorSeq
 
 
 def get_color_brightness(
-    *color: Color,
+    *color: AnyColor,
     depth: int = 8,
     method = BrightnessMethod.CIE_LIGHTNESS,
     output = ScaleOut.DIRECT) -> int | float:
@@ -18,14 +18,11 @@ def get_color_brightness(
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (Color): String "c0ffee", "#decaff", consecutive values either int in range 0-255 or
+        `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range 0-255 or
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `method` (BrightnessMethod, optional): How to measure the brightness. Defaults to CIE_LIGHTNESS (L*).
-        `output` (ScaleOut, optional): Either "normalized", "round" or "direct"
-        *     normalized returns a float in range 0-1
-        *     round returns an integer in range 0-100
-        *     direct returns a float in range 0-100
+        `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
 
     ### Available methods (BrightnessMethod members):\n
         * `HSV_VALUE`: The Maximum of the RGB Values (Value in HSV)
@@ -114,13 +111,13 @@ def get_color_brightness(
     return ih.return_scalar(brightness, normalized_input=True, output=output)
 
 
-def get_mean_color(*colors: Color, depth: int = 8, space = MixSpace.SRGB, output = RGBOut.HEX):
+def get_mean_color(*colors: AnyColor, depth: int = 8, space = MixSpace.SRGB, output = RGBOut.HEX):
     """### Calculates the mean (average) color of multiple sRGB colors
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `colors` (Color): Input colors as string "c0ffee", "#decaff", consecutive values either int
+        `colors` (AnyColor): Input colors as string "c0ffee", "#decaff", consecutive values either int
             in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `space` (MixSpace, optional): The color space the mean is taken in. Defaults to SRGB.
@@ -128,16 +125,10 @@ def get_mean_color(*colors: Color, depth: int = 8, space = MixSpace.SRGB, output
         *     SRGB_LINEAR averages linear light, as colored lights mix: black and white give (188, 188, 188)
         *     LAB averages CIE L*a*b* (CSS D50 white, as in CSS): black and white give (119, 119, 119)
         *     A Lab mean outside the RGB range is clamped
-        `output` (RGBOut, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-255
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
-        *     In any invalid case the "direct" approach will be used
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
-        str | tuple[r, g, b]: Returns a tuple with colors in one of the following formats:
+        HexOrTuple: The color in one of the following formats:
         >>>   "c0ffee" | "#dec1de" | (192, 255, 237) | (0.8705882, 0.7568627, 0.8705882)
 
     ### Raises:
@@ -147,21 +138,21 @@ def get_mean_color(*colors: Color, depth: int = 8, space = MixSpace.SRGB, output
     """
     if not isinstance(space, MixSpace):
         raise TypeError("space must be a MixSpace member!")
-    rgb_colors  = []    # The final colors to be processed
-    ints_floats = []    # Collecting ints and floats in pairs of 3 to be added to rgb_colors
+    rgb_colors = []  # The final colors to be processed
+    triplets   = []    # Collecting loose ints and floats in groups of 3 to be added to rgb_colors
 
     # Collect the colors, as unrounded values of the bit depth
     for color in colors:
         if isinstance(color, (str, tuple, list)):
             rgb_colors.append(ih.check_color(color, depth=depth, round_output=False))
         elif isinstance(color, (int, float)):
-            ih.integers_floats(ints_floats, color)
+            ih.add_to_triplets(triplets, color)
         else:
             raise ValueError("Incorrect colors input!")
 
-    # Add the ints/floats pairs to the rgb_colors list
-    if ints_floats:
-        for lst in ints_floats:
+    # Add the triplets of ints/floats to the rgb_colors list
+    if triplets:
+        for lst in triplets:
             if len(lst) != 3:
                 raise ValueError(f"Loose R, G, B values must come in groups of 3, but {lst} is left over!")
             rgb_colors.append(ih.check_color(lst, depth=depth, round_output=False))
@@ -175,36 +166,30 @@ def get_mean_color(*colors: Color, depth: int = 8, space = MixSpace.SRGB, output
 
 
 def interpolate_color(
-    color1: Color_seq,
-    color2: Color_seq,
+    color1: ColorSeq,
+    color2: ColorSeq,
     depth: int = 8,
     factor: int | float = 50,
     space = MixSpace.SRGB,
     output = RGBOut.HEX):
-    """### Creates a median color between color1 and color2 based on the factor
+    """### Mixes color1 and color2, `factor` percent of the way from color1 to color2
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color1, color2` (str | tuple | list):
+        `color1, color2` (ColorSeq):
         *       `str`: Strings should be passed in the form of a hex color "add1c7" or "#effec7"
-        *       `tuple | list`: These shuold be passed ordered as (R, G, B) where all elements
+        *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements
                                 are either int in range 0-255 or float in range 0-1
 
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `factor` (int | float, optional): Range 0-100. 0 == color1, 100 == color2. Defaults to 50.
         `space` (MixSpace, optional): The color space the colors are mixed in, as in `get_mean_color`. \
             Defaults to SRGB, the gamma-encoded values as they are.
-        `output` (RGBOut, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of c0ffee
-        *     hexp returns a hex string color in the form of #decaff
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-255
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
-        *     In any invalid case the "direct" approach will be used
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
-        str | tuple[r, g, b]: Returns a tuple with colors in one of the following formats:
+        HexOrTuple: The mixed color in one of the following formats:
         >>>   "dec0de" | "#0ff1ce" | (222, 192, 222) | (0.0705882, 0.94509803, 0.8078431)
 
     ### Raises:
@@ -226,21 +211,21 @@ def interpolate_color(
 # TODO: Make it so that instead of passing color1 and color2, any number of colors can be passed and the function
     #= would generate len(steps) number of colors between all input colors
 def get_gradient(
-    color1: Color_seq,
-    color2: Color_seq,
+    color1: ColorSeq,
+    color2: ColorSeq,
     depth: int = 8,
     steps: int = 4,
     include_inputs: bool = False,
     space = MixSpace.SRGB,
     output = RGBOut.HEX):
-    """### Calculates len(steps) number of equaly spaced RGB colors between color1 and color2
+    """### Calculates `steps` equally spaced RGB colors between color1 and color2
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color1, color2` (str | tuple | list):
+        `color1, color2` (ColorSeq):
         *       `str`: Strings should be passed in the form of a hex color "c0ffee" or "#decaff"
-        *       `tuple | list`: These shuold be passed ordered as (R, G, B) where all elements
+        *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements
                                 are either int in range 0-255 or float in range 0-1
 
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
@@ -250,13 +235,7 @@ def get_gradient(
         `space` (MixSpace, optional): The color space the colors are spaced evenly in, as in `get_mean_color`. \
             Defaults to SRGB, the gamma-encoded values as they are.
 
-        `output` (RGBOut, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of dec0de
-        *     hexp returns a hex string color in the form of #0ff1ce
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-255
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
-        *     In any invalid case the "direct" approach will be used
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
         list: Returns a list with colors in one of the following formats:
@@ -290,21 +269,21 @@ def get_gradient(
 
 
 def get_gradient_alt(
-    color1: Color_seq,
-    color2: Color_seq,
+    color1: ColorSeq,
+    color2: ColorSeq,
     depth: int = 8,
     steps: int = 4,
     include_inputs: bool = False,
     space = MixSpace.SRGB,
     output = RGBOut.HEX):
-    """### Calculates len(steps) number of equaly spaced RGB colors between color1 and color2
+    """### Calculates `steps` equally spaced RGB colors between color1 and color2
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color1, color2` (str | tuple | list):
+        `color1, color2` (ColorSeq):
         *       `str`: Strings should be passed in the form of a hex color "c0ffed" or "#dec1de"
-        *       `tuple | list`: These shuold be passed ordered as (R, G, B) where all elements
+        *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements
                                 are either int in range 0-255 or float in range 0-1
 
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
@@ -314,16 +293,10 @@ def get_gradient_alt(
         `space` (MixSpace, optional): The color space the colors are spaced evenly in, as in `get_mean_color`. \
             Defaults to SRGB, the gamma-encoded values as they are.
 
-        `output` (RGBOut, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of add1c7
-        *     hexp returns a hex string color in the form of #effec7
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-255
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
-        *     In any invalid case the "direct" approach will be used
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
-        str | tuple[r, g, b]: Returns a tuple with colors in one of the following formats:
+        list: Returns a list with colors in one of the following formats:
         >>>   "c0ffee" | "#decaff" | (192, 255, 238) | (0.8705882, 0.7921568, 1.0)
 
     ### N/B: Although this function is much simpler than get_gradient, it runs ~3.23 times slower
@@ -337,7 +310,7 @@ def get_gradient_alt(
     return grads if include_inputs else grads[1:-1]
 
 
-def half_color(*color: Color, depth: int = 8, operation = BrightnessChange.DARKEN, output = RGBOut.HEX):
+def half_color(*color: AnyColor, depth: int = 8, operation = BrightnessChange.DARKEN, output = RGBOut.HEX):
     """### Makes a color darker or brighter by half
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -347,20 +320,14 @@ def half_color(*color: Color, depth: int = 8, operation = BrightnessChange.DARKE
     the maximum, so a color that is already bright stops there and can come out a little paler.
 
     ### Args:
-        `color` (Color): String "dec0de", "#0ff1ce", consecutive values either int in range 0-255 or
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range 0-255 or
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `operation` (BrightnessChange, optional): DARKEN or BRIGHTEN. Defaults to DARKEN.
-        `output` (RGBOut, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-255
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
-        *     In any invalid case the "direct" approach will be used
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
-        str | tuple[r, g, b]: Returns a tuple with colors in one of the following formats:
+        HexOrTuple: The color in one of the following formats:
         >>>   "c0ffed" | "#dec1de" | (192, 255, 237) | (0.8705882, 0.7568627, 0.8705882)
 
     ### Raises:
@@ -373,26 +340,24 @@ def half_color(*color: Color, depth: int = 8, operation = BrightnessChange.DARKE
     darken = operation == BrightnessChange.DARKEN
 
     new_color = [i / 2 if darken else min(i * 1.5, 1.0) for i in RGB]
-    #= Alternatives that are more literal to the title of the function but less usefull
+    #= Alternatives that are more literal to the title of the function but less useful
     # new_color = [i / 2 if darken else min(i * 2, 1.0) for i in RGB]
     # new_color = [max(i - 0.5, 0.0) if darken else min(i + 0.5, 1.0) for i in RGB]
 
     return ih.return_rgb(new_color, normalized_input=True, depth=depth, output=output)
 
 
-def get_hue(*color: Color, depth: int = 8, output = ScaleOut.DIRECT) -> int | float:
+def get_hue(*color: AnyColor, depth: int = 8, output = ScaleOut.DIRECT) -> int | float:
     """### Takes a color and returns its Hue
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (Color): String "add1c7", "#effec7", consecutive values either int in range 0-255 or
+        `color` (AnyColor): String "add1c7", "#effec7", consecutive values either int in range 0-255 or
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `output` (ScaleOut, optional): Either "normalized", "round" or "direct"
-        *     normalized returns a float in range 0-1
-        *     round returns an integer in range 0-359
-        *     direct returns a float in range 0-360 (360 excluded)
+        `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-360 degrees: \
+            `ROUND` gives 0-359 and `DIRECT` 0-360 (360 excluded).
 
     ### Returns:
         int | float: Hue in the range given by `output`
@@ -400,7 +365,7 @@ def get_hue(*color: Color, depth: int = 8, output = ScaleOut.DIRECT) -> int | fl
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True, depth=depth)
 
-    # Get the minimum, maximum and thir delta
+    # Get the minimum, maximum and their delta
     Cmax = max(R, G, B)
     Cmin = min(R, G, B)
     delta = Cmax - Cmin
@@ -423,7 +388,7 @@ def get_hue(*color: Color, depth: int = 8, output = ScaleOut.DIRECT) -> int | fl
 
 
 def color_change(
-    *color: Color,
+    *color: AnyColor,
     depth: int = 8,
     value: int = 5,
     operation = BrightnessChange.DARKEN,
@@ -434,7 +399,7 @@ def color_change(
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (Color): String "c0ffee", "#decaff", consecutive values either int in range 0-255 or
+        `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range 0-255 or
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `value` (int, optional): How much to brighten/darken the color. Defaults to 5.
@@ -447,16 +412,10 @@ def color_change(
                 All three multiply R, G and B by the same number, so the hue and the saturation stay. \
                 They differ in how big a step is: V is the largest of R, G and B, P is the perceived \
                 brightness and I is the mean. Brightening stops when the largest of R, G and B reaches the max.
-        `output` (RGBOut, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of dec0de
-        *     hexp returns a hex string color in the form of #0ff1ce
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-255
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
-        *     In any invalid case the "direct" approach will be used
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
-        str | tuple[r, g, b]: Returns a tuple with colors in one of the following formats:
+        HexOrTuple: The color in one of the following formats:
         >>>   "decade" | "#facade" | (222, 202, 222) | (0.9803921, 0.7921568, 0.8705882)
 
     ### Raises:
@@ -484,13 +443,13 @@ def color_change(
     return from_model(H, S, W, depth=depth, output=output)
 
 
-def saturate(*color: Color, depth: int = 8, value: int = 5, mode = ColorModel.HSV, output = RGBOut.ROUND):
+def saturate(*color: AnyColor, depth: int = 8, value: int = 5, mode = ColorModel.HSV, output = RGBOut.ROUND):
     """### Get a more saturated version of given color.
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (Color): String "c0ffed", "#dec1de", consecutive values either int in range 0-255 or
+        `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either int in range 0-255 or
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `value` (int, optional): How much to saturate the color in range 0-100. Defaults to 5.
@@ -501,16 +460,10 @@ def saturate(*color: Color, depth: int = 8, value: int = 5, mode = ColorModel.HS
         *     RGB uses the saturate() filter of Filter Effects with an amount of 100 + `value` percent: \
                 it keeps the luminance and pushes R, G and B away from it, clamped to the min/max. \
                 https://www.w3.org/TR/filter-effects-1/#funcdef-filter-saturate
-        `output` (RGBOut, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of add1c7
-        *     hexp returns a hex string color in the form of #effec7
-        *     normalized returns a tuple(R, G, B) where the values are floats in range0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-255
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
-        *     In any invalid case the "direct" approach will be used
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
-        str | tuple[r, g, b]: Returns a tuple with colors in one of the following formats:
+        HexOrTuple: The color in one of the following formats:
         >>>   "c0ffee" | "#decaff" | (192, 255, 238) | (0.8705882, 0.7921568, 1.0)
 
     ### Raises:
@@ -519,13 +472,13 @@ def saturate(*color: Color, depth: int = 8, value: int = 5, mode = ColorModel.HS
     return _change_saturation(color, depth=depth, change=value / 100, mode=mode, output=output)
 
 
-def desaturate(*color: Color, depth: int = 8, value: int = 5, mode = ColorModel.HSV, output = RGBOut.HEX):
+def desaturate(*color: AnyColor, depth: int = 8, value: int = 5, mode = ColorModel.HSV, output = RGBOut.HEX):
     """### Get a more desaturated version of a given color.
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (Color): String "dec0de", "#0ff1ce", consecutive values either int in range 0-255 or
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range 0-255 or
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `value` (int, optional): How much to desaturate the color in range 0-100. Defaults to 5.
@@ -535,16 +488,10 @@ def desaturate(*color: Color, depth: int = 8, value: int = 5, mode = ColorModel.
         *     RGB uses the saturate() filter of Filter Effects with an amount of 100 - `value` percent: \
                 it keeps the luminance and pulls R, G and B toward it. 100 gives the gray of the same luminance. \
                 https://www.w3.org/TR/filter-effects-1/#funcdef-filter-saturate
-        `output` (RGBOut, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-255
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
-        *     In any invalid case the "direct" approach will be used
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
-        str | tuple[r, g, b]: Returns a tuple with colors in one of the following formats:
+        HexOrTuple: The color in one of the following formats:
         >>>   "c0ffed" | "#dec1de" | (192, 255, 237) | (0.8705882, 0.7568627, 0.8705882)
 
     ### Raises:
@@ -555,6 +502,13 @@ def desaturate(*color: Color, depth: int = 8, value: int = 5, mode = ColorModel.
 
 def _change_saturation(color: tuple, depth: int, change: float, mode: ColorModel, output: RGBOut):
     """### Adds `change` (range -1 to 1) to the saturation of a color. Used by saturate and desaturate.
+
+    ### Args:
+        `color` (tuple): The color as `saturate` and `desaturate` take it
+        `depth` (int): The bit depth of the input RGB values
+        `change` (float): How much to add to the saturation, in range -1 to 1
+        `mode` (ColorModel): RGB, HSL, HSV, HSP or HSI, as in `saturate`
+        `output` (RGBOut): The output format, see `RGBOut`
 
     ### Raises:
         TypeError: If `mode` isn't a ColorModel member
@@ -582,25 +536,19 @@ def _change_saturation(color: tuple, depth: int, change: float, mode: ColorModel
     return from_model(H, S, W, depth=depth, output=output)
 
 
-def complementary_color(*color: Color, depth: int = 8, output = RGBOut.HEX):
+def complementary_color(*color: AnyColor, depth: int = 8, output = RGBOut.HEX):
     """### Create the complementary color of "color".
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (Color): String "add1c7", "#effec7", consecutive values either int in range 0-255 or
+        `color` (AnyColor): String "add1c7", "#effec7", consecutive values either int in range 0-255 or
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `output` (RGBOut, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of c0ffee
-        *     hexp returns a hex string color in the form of #decaff
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-255
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
-        *     In any invalid case the "direct" approach will be used
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
-        str | tuple[r, g, b]: Returns a tuple with colors in one of the following formats:
+        HexOrTuple: The color in one of the following formats:
         >>>   "dec0de" | "#0ff1ce" | (222, 192, 222) | (0.0705882, 0.94509803, 0.8078431)
     """
     # Get the color at the opposite side of the color wheel
@@ -611,18 +559,18 @@ def complementary_color(*color: Color, depth: int = 8, output = RGBOut.HEX):
 
 
 def monochrome_scheme(
-    *color: Color,
+    *color: AnyColor,
     depth: int = 8,
     new_colors: int = 4,
     seed: int = None,
     mode = ColorModel.HSL,
     output = RGBOut.HEX):
-    """### Return len(new_colors) colors in the same hue with varying saturation/lightness.
+    """### Return `new_colors` colors in the same hue with varying saturation/lightness.
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (Color): String "decade", "#facade", consecutive values either int in range 0-255 or
+        `color` (AnyColor): String "decade", "#facade", consecutive values either int in range 0-255 or
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `new_colors` (int, optional): How many new colors to be generated, at most 95. Defaults to 4.
@@ -634,16 +582,10 @@ def monochrome_scheme(
         *     RGB mixes `color` with random grays (tints, tones and shades), which keeps its hue: the random \
                 saturation is how much of `color` is kept and the random lightness is the gray's.
         *     A gray has no hue, so in every mode a gray input returns a gray scheme.
-        `output` (RGBOut, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of c0ffed
-        *     hexp returns a hex string color in the form of #dec1de
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-255
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
-        *     In any invalid case the "direct" approach will be used
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
-        tuple: Returns a tuple containing colors in one of the following formats:
+        list: Returns a list containing colors in one of the following formats:
         >>>   "add1c7" | "#AABBCC" | (173, 209, 199) | (0.9372549, 0.9960784, 0.7803921)
 
     ### Raises:
@@ -686,7 +628,7 @@ def monochrome_scheme(
 
 
 def monochrome_scheme_alt(
-    *color: Color,
+    *color: AnyColor,
     depth: int = 8,
     new_colors: int = 4,
     step: float | None = None,
@@ -707,7 +649,7 @@ def monochrome_scheme_alt(
         values and random saturations based on `seed` (`None` for random). A gray (S = 0) gives grays.
 
     ### Args:
-        `color` (Color): String "c0ffee", "#decaff", consecutive values either int in range 0-255 or \
+        `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range 0-255 or \
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255).
         `new_colors` (int, optional): The number of colors for the scheme to produce. Defaults to 4.
@@ -728,13 +670,7 @@ def monochrome_scheme_alt(
                 At 0 every color is black, at 1 - white. Defaults to `(0.1, 0.9)`.
         `keep_chroma` (bool, optional): False keeps the input's HSL saturation. True keeps its chroma \
                 (colorfulness) as far as each lightness allows it. Defaults to `False`.
-        `output` (RGBOut, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of dec0de
-        *     hexp returns a hex string color in the form of #0ff1ce
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-255
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
-        *     In any invalid case the "direct" approach will be used
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
         list: Returns a list containing colors in one of the following formats:
@@ -780,23 +716,27 @@ def monochrome_scheme_alt(
 
 
 def analogous_scheme(
-    *color: Color,
+    *color: AnyColor,
     depth: int = 8,
     output_colors: int = 3,
     seed: int = None,
     min_max: tuple = (5, 100, 5, 100),
     mode = ColorModel.HSL,
     output = RGBOut.HEX):
-    """Return len(new_colors) colors in the same hue with varying saturation/lightness.
+    """### Return `output_colors` colors with the input's hue and the hues 30 degrees from it on each side, \
+        with varying saturation/lightness. The input color is one of them, in the middle.
+    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
+        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
-    Args:
-        color (Color): String "decade", "#facade", consecutive values either int in range 0-255 or
+    ### Args:
+        `color` (AnyColor): String "decade", "#facade", consecutive values either int in range 0-255 or
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        depth (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        output_colors (int, optional): How many new colors to be expected (including the input one). Defaults to 3.
-        seed (int, optional): Use if you want to get the same colors every time. Defaults to None (different).
-        min_max (tuple | list, optional): The minimum and maximum values for brightness and saturation respectively.
-        mode (ColorModel, optional): RGB, HSL, HSV, HSP or HSI. Defaults to HSL.
+        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `output_colors` (int, optional): How many colors to return, the input one included. Defaults to 3.
+        `seed` (int, optional): Use if you want to get the same colors every time. Defaults to None (different).
+        `min_max` (tuple | list, optional): The lowest and highest lightness, then the lowest and highest \
+            saturation, in range 0-100. Defaults to (5, 100, 5, 100).
+        `mode` (ColorModel, optional): RGB, HSL, HSV, HSP or HSI. Defaults to HSL.
         *     HSL, HSV, HSP and HSI give the new colors the input's hue, or that hue +/- 30 degrees, and a random \
                 saturation and lightness, value, perceived brightness or intensity. In HSP and HSI the \
                 brightness is lowered when the hue and saturation can't be that bright inside the RGB range.
@@ -806,19 +746,13 @@ def analogous_scheme(
                 rotation isn't the HSL/HSV hue angle: 30 degrees can move the HSV hue by more or less than 30. \
                 https://www.w3.org/TR/filter-effects-1/#funcdef-filter-hue-rotate
         *     A gray has no hue, so in every mode a gray gives grays.
-        output (RGBOut, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of c0ffed
-        *     hexp returns a hex string color in the form of #dec1de
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-255
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
-        *     In any invalid case the "direct" approach will be used
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
 
-    Returns:
+    ### Returns:
         list: Returns list of colors in one of the following formats:
         >>>   "add1c7" | "#AABBCC" | (173, 209, 199) | (0.9372549, 0.9960784, 0.7803921)
 
-    Raises:
+    ### Raises:
         TypeError: If `mode` isn't a ColorModel member
         ValueError: If `output_colors` is below 1 or needs more values than `min_max` allows
     """
@@ -875,29 +809,23 @@ def analogous_scheme(
     return [ih.return_rgb(i, normalized_input=True, depth=depth, output=output) for i in rgb_colors]
 
 
-def triadic_scheme( *color: Color, depth: int = 8, angle: int = 120, complementary: bool = True, output = RGBOut.HEX):
+def triadic_scheme(*color: AnyColor, depth: int = 8, angle: int = 120, complementary: bool = True, output = RGBOut.HEX):
     """### Return two colors forming a triad or a split complementary with the input color.
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (Color): String "c0ffed", "#dec1de", consecutive values either int in range 0-255 or
+        `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either int in range 0-255 or
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `angle` (int, optional): If no angle is specified, 120 degree angle will be used which will generate the
             triadic scheme. If angle != 120, 2 new colors will be generated equally distanced from the input color.
         `complementary` (bool, optional): If True, the new colors will be split complementary (on the opposite
             side of the color wheel) of the input color. Otherwise, the new colors will be analogous. Defaults to True.
-        `output` (str, optional): Either "hex", "hexp", "normalized", "round" or "direct"
-        *     hex returns a hex string color in the form of add1c7
-        *     hexp returns a hex string color in the form of #effec7
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-255
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
-        *     In any invalid case the "direct" approach will be used
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
-        tuple: A tuple containing the 2 new colors in one of the following formats:
+        list: A list containing the 2 new colors in one of the following formats:
         >>>   "c0ffee" | "#decaff" | (192, 255, 238) | (0.8705882, 0.7921568, 1.0)
     """
     # Convert color to HSL
@@ -915,21 +843,22 @@ def triadic_scheme( *color: Color, depth: int = 8, angle: int = 120, complementa
     return [ih.return_rgb(i, depth=depth, output=output) for i in (co.hsl_to_rgb(i, S, L, depth=depth) for i in (h1, h2))]
 
 
-def tetradic_scheme(*color: Color, depth: int = 8, angle: int = 30, output = RGBOut.HEX):
-    """### Return three colors froming a tetrad with the input color. \
+def tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, output = RGBOut.HEX):
+    """### Return three colors forming a tetrad with the input color. \
         Tetradic scheme is basically a double split complementary color scheme.
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (Color): String "dec0de", "#0ff1ce", consecutive values either int in range 0-255 or
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range 0-255 or
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `angle` (int, optional): The angle to subtract from the adjacent colors hues [-90...90].
             You can use an angle of zero to generate a square tetrad.
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
-        tuple: A tuple containing the 3 new colors in one of the following formats:
+        list: A list containing the 3 new colors in one of the following formats:
         >>>   "decade" | "#facade" | (222, 202, 222) | (0.9803921, 0.7921568, 0.8705882)
     """
     # Convert color to HSL
@@ -943,17 +872,18 @@ def tetradic_scheme(*color: Color, depth: int = 8, angle: int = 30, output = RGB
     return [ih.return_rgb(i, depth=depth, output=output) for i in (co.hsl_to_rgb(i, S, L, depth=depth) for i in (h1, h2, h3))]
 
 
-def convert_bit_depth(*color: Color, base_depth: int | float, target_depth: int | float, output = RGBOut.HEX):
+def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: int | float, output = RGBOut.HEX):
     """### Converts a color to a different bit depth. Ex. 8-bit color in range 0-255 to 10-bit in range 0-1023
 
-    Args:
-        `color` (Color): String "c0ffed", "#dec1de", consecutive values either int in range 0-255 or
+    ### Args:
+        `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either int in range 0-255 or
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `base_depth` (int | float): The bit depth of the input color
         `target_depth` (int | float): The target bit depth
+        `output` (RGBOut, optional): The output format, see `RGBOut`, for the target bit depth.
 
-    Returns:
-        tuple[r, g, b]: A tuple with the values of the input color in the requested bit depth
+    ### Returns:
+        HexOrTuple: The input color in the target bit depth
     """
     color = ih.check_color(color, depth=base_depth, round_output=False)
     rgb_color = [ih.round_half_up((2 ** target_depth - 1) / (2 ** base_depth - 1) * i) for i in color]
@@ -961,8 +891,8 @@ def convert_bit_depth(*color: Color, base_depth: int | float, target_depth: int 
 
 
 def alpha_blend(
-    color1: Color_seq,
-    color2: Color_seq,
+    color1: ColorSeq,
+    color2: ColorSeq,
     color1_alpha: int | float,
     color2_alpha: int | float,
     depth: int = 8,
@@ -975,7 +905,7 @@ def alpha_blend(
         https://www.w3.org/TR/compositing-1/#simplealphacompositing
 
     ### Args:
-        `color1, color2` (str | tuple | list): color1 is placed over color2 (the backdrop)
+        `color1, color2` (ColorSeq): color1 is placed over color2 (the backdrop)
         *       `str`: Strings should be passed in the form of a hex color "c0ffee" or "#decaff"
         *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements
                                 are either int in range 0-255 or float in range 0-1
@@ -983,13 +913,8 @@ def alpha_blend(
         `color1_alpha, color2_alpha` (int | float): The opacity of each color, from 0 (fully transparent) to \
             fully opaque: an int in range 0-100 or a float in range 0-1
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `output` (RGBOut, optional): Either "hex", "hexp", "normalized", "round" or "direct". \
-            The alpha is returned in the same form as each of R, G and B.
-        *     hex returns a hex string color in the form of c0ffee, and the alpha as "b8"
-        *     hexp returns a hex string color in the form of #decaff, and the alpha as "b8"
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-255
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
+        `output` (RGBOut, optional): The output format, see `RGBOut`. The alpha is returned in the same \
+            form as each of R, G and B: `HEX` and `HEXP` give it as hex digits with no pound sign, "b8".
 
     ### Returns:
         tuple: The resulting color and its alpha. If both alphas are 0, nothing is visible: the color is black and \
@@ -1020,8 +945,8 @@ def alpha_blend(
 
 
 def blend(
-    color1: Color_seq,
-    color2: Color_seq,
+    color1: ColorSeq,
+    color2: ColorSeq,
     color1_alpha: int | float = 100,
     color2_alpha: int | float = 100,
     percent: int | float = 50,
@@ -1037,7 +962,7 @@ def blend(
         https://www.w3.org/TR/css-color-4/#interpolation-alpha
 
     ### Args:
-        `color1, color2` (str | tuple | list):
+        `color1, color2` (ColorSeq):
         *       `str`: Strings should be passed in the form of a hex color "c0ffee" or "#decaff"
         *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements
                                 are either int in range 0-255 or float in range 0-1
@@ -1048,13 +973,8 @@ def blend(
         `percent` (int | float, optional): How far the mix goes from color1 to color2: 0 gives color1 and 100 \
             gives color2. An int in range 0-100 or a float in range 0-1. Defaults to 50 (equal parts).
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `output` (RGBOut, optional): Either "hex", "hexp", "normalized", "round" or "direct". \
-            The alpha is returned in the same form as each of R, G and B.
-        *     hex returns a hex string color in the form of c0ffee, and the alpha as "b8"
-        *     hexp returns a hex string color in the form of #decaff, and the alpha as "b8"
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-255
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-255
+        `output` (RGBOut, optional): The output format, see `RGBOut`. The alpha is returned in the same \
+            form as each of R, G and B: `HEX` and `HEXP` give it as hex digits with no pound sign, "b8".
 
     ### Returns:
         tuple: The resulting color and its alpha. If the mixed alpha is 0, nothing is visible: the color is black \

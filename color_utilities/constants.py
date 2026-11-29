@@ -40,7 +40,7 @@ CIE_K: Final[float] = 24389 / 27
 
 # ROMM RGB encoding: linear values below this use the linear segment (16 * L).
 # The ROMM RGB specification (ISO 22028-2:2013) gives 0.001953, which is 1/512.
-KODAK_E: Final[float] = 1 / 512
+ROMM_LINEAR_THRESHOLD: Final[float] = 1 / 512  # KODAK_E
 
 # RED log black offsets: the linear value of black, which makes linear 0 encode to the black code value.
 # REDlog (1023 + 511 * log10): black is code 0 of 1023.
@@ -144,7 +144,7 @@ class ColorModel(Enum):
 
 class ColorSpace(Enum):
     """RGB color spaces. Their primaries, white points, matrices and transfer functions are in
-    `color_spaces.color_spaces`, keyed by these members.
+    `color_spaces.COLOR_SPACES`, keyed by these members.
 
     Aliases are other names of the same color space: `ColorSpace.BT_709 is ColorSpace.REC_709`.
 
@@ -336,13 +336,16 @@ class Observer(Enum):
 
 
 class RGBOut(Enum):
-    """Defines the output type of a given function
+    """Output formats of the functions that return an RGB color. The ranges are for 8 bits: with another
+    bit depth, the largest value is 2^depth - 1 instead of 255.
 
-    * `hex` returns a hex string color in the form of `decade`
-    * `hexp` returns a hex string color in the form of `#facade`
-    * `normalized` returns a tuple(R, G, B) where the values are floats in range 0-1
-    * `round` returns a tuple(R, G, B) where the values are integers in range 0-255
-    * `direct` returns a tuple(R, G, B) where the values are floats in range 0-255
+    * `HEX`       : a hex string, "c0ffee"
+    * `HEXP`      : a hex string with a pound sign, "#c0ffee"
+    * `ROUND`     : a tuple (R, G, B) of ints in range 0-255
+    * `NORMALIZED`: a tuple (R, G, B) of floats in range 0.0-1.0
+    * `DIRECT`    : a tuple (R, G, B) of floats in range 0.0-255.0
+
+    `HEX`, `HEXP` and `ROUND` round the values, so don't use them for a color that will be converted further.
     """
     HEX = 0
     HEXP = 1
@@ -352,13 +355,15 @@ class RGBOut(Enum):
 
 
 class HueOut(Enum):
-    """Defines the output type of a given function
+    """Output formats of the functions that return a color of a hue model (HSL, HSV, HSI, HSP, HLS, IHLS).
+    The hue (H) is in degrees, and the other two values (S and L, V, I or P) are percentages.
 
-    * `round` returns a tuple(R, G, B) where the values are integers in range 0-100
-    * `normalized` returns a tuple(R, G, B) where the values are floats in range 0-1
-    * `half-normalized` returns a tuple(R, G, B) where the first value is an int in range 0-359
-                        and the rest are floats in range 0-1
-    * `direct` returns a tuple(R, G, B) where the values are floats in range 0-100
+    * `ROUND`          : a tuple of ints: H in range 0-359, the other two in range 0-100
+    * `NORMALIZED`     : a tuple of floats in range 0.0-1.0 (a hue of 0.5 is 180 degrees)
+    * `HALF_NORMALIZED`: H as an int in range 0-359, and the other two as floats in range 0.0-1.0
+    * `DIRECT`         : a tuple of floats: H in range 0-360 (360 excluded), the other two in range 0.0-100.0
+
+    `ROUND` and `HALF_NORMALIZED` round the values, so don't use them for a color that will be converted further.
     """
     ROUND = 0
     NORMALIZED = 1
@@ -367,15 +372,31 @@ class HueOut(Enum):
 
 
 class ScaleOut(Enum):
-    """Defines the output type of a given function
+    """Output formats of the functions that return values on a scale, usually 0-100 (XYZ, CMYK, a brightness).
+    Each function says its scale: a hue, for example, has the scale 0-360.
 
-    * `round` returns a tuple(R, G, B) where the values are integers in range 0-100
-    * `normalized` returns a tuple(R, G, B) where the values are floats in range 0-1
-    * `direct` returns a tuple(R, G, B) where the values are floats in range 0-100
+    * `ROUND`     : ints on the scale
+    * `NORMALIZED`: floats on the scale divided by its maximum, so 0-100 becomes 0.0-1.0
+    * `DIRECT`    : floats on the scale
+
+    `ROUND` rounds the values, so don't use it for values that will be converted further.
     """
     ROUND = 0
     NORMALIZED = 1
     DIRECT = 2
+
+
+class LabOut(Enum):
+    """Output formats of the functions that return CIE L*a*b* values. L* is in range 0-100, and a* and b*
+    have no fixed range, so there is no normalized form.
+
+    * `ROUND` : a tuple (L*, a*, b*) of ints
+    * `DIRECT`: a tuple (L*, a*, b*) of floats
+
+    `ROUND` rounds the values, so don't use it for values that will be converted further.
+    """
+    ROUND = 0
+    DIRECT = 1
 
 
 class YCbCrStandard(Enum):

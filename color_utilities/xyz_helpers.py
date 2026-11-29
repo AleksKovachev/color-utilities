@@ -13,24 +13,22 @@ from functools import lru_cache
 import numpy
 from numpy.linalg import pinv
 
-from .color_spaces import color_spaces as cs
+from .color_spaces import COLOR_SPACES as CS
 from .constants import Adaptation, ColorSpace, Illuminant, Observer
+from .types import Triplet, TupleTriplet
 from .xyz_data import ILLUMINANTS, ADAPTATION_MATRICES, MAT_D65_10_TO_D50_2
-
-# Make it so that every floating point number numpy returns is displayed to the 15th digit after the decimal point
-numpy.set_printoptions(formatter={'float': '{:0.15f}'.format}, suppress=True)
 
 
 def get_adaptation_matrix(
-    wp_src: tuple | list,
-    wp_dst: tuple | list,
+    wp_src: Triplet | numpy.ndarray,
+    wp_dst: Triplet | numpy.ndarray,
     adaptation = Adaptation.BRADFORD):
     """### Calculate the correct transformation matrix based on origin and target
     illuminants. The observer angle must be the same between illuminants.
 
     ### Args:
-        `wp_src` (tuple | list): The tristimulus values for the source illuminant
-        `wp_dst` (tuple | list): The tristimulus values for the target illuminant
+        `wp_src` (Triplet | numpy.ndarray): The tristimulus values for the source illuminant
+        `wp_dst` (Triplet | numpy.ndarray): The tristimulus values for the target illuminant
         `adaptation` (Adaptation): The adaptation matrix to be used for the conversion. Defaults to BRADFORD
 
     ### Available adaptation matrices (Adaptation members):
@@ -64,7 +62,7 @@ def get_adaptation_matrix(
     # Ratio of whitepoint sharpened responses
     m_rat = numpy.diag(rgb_dst / rgb_src)
 
-    #= Manual calculation mathod
+    #= Manual calculation method
     # diag_matrix = ((rgb_dst[0] / rgb_src[0], 0, 0),
     #               (0, rgb_dst[1] / rgb_src[1], 0),
     #               (0, 0, rgb_dst[2] / rgb_src[2]))
@@ -74,9 +72,9 @@ def get_adaptation_matrix(
 
 
 def apply_chromatic_adaptation(
-    XYZ: tuple | list,
-    orig_illum: Illuminant,
-    targ_illum: Illuminant,
+    XYZ: Triplet,
+    illum_src: Illuminant,
+    illum_dst: Illuminant,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD):
     """### Applies a chromatic adaptation matrix to convert XYZ values between
@@ -89,16 +87,16 @@ def apply_chromatic_adaptation(
     illuminant conversion may be found at: http://brucelindbloom.com/ChromAdaptEval.html
 
     ### Args:
-        `XYZ` (tuple | list): The X, Y, Z values we want to apply the chromatic adaptation to
-        `orig_illum` (Illuminant): The illuminant of the XYZ color
-        `targ_illum` (Illuminant): The illuminant we want to convert the XYZ values to
+        `XYZ` (Triplet): The X, Y, Z values we want to apply the chromatic adaptation to
+        `illum_src` (Illuminant): The illuminant of the XYZ color
+        `illum_dst` (Illuminant): The illuminant we want to convert the XYZ values to
         `observer` (Observer, optional): The observer of the illuminants. Defaults to DEG_2.
         `adaptation` (Adaptation, optional): The adaptation method (matrix) to be used for the conversion.
             Defaults to BRADFORD.
 
     The illuminants and observers are described in the Illuminant and Observer enums.
 
-    Available adaptation matrices (Adaptation members):
+    ### Available adaptation matrices (Adaptation members):
         * XYZ_SCALING
         * BRADFORD      >>> The default. Recommended by the ICC.
         * VON_KRIES
@@ -113,17 +111,17 @@ def apply_chromatic_adaptation(
         * HUNT_POINTER_ESTEVEZ
 
     ### Returns:
-        numpy.ndarray: 1x3 matrix (array) containing the new X, Y, Z values
+        numpy.ndarray: An array of the 3 new X, Y, Z values
     """
-    orig_illum, observer, _, adaptation, _ = refine_args(
-        illuminant=orig_illum, observer=observer, adaptation=adaptation)
-    targ_illum = refine_args(illuminant=targ_illum, observer=observer)[0]
+    illum_src, observer, _, adaptation, _ = refine_args(
+        illuminant=illum_src, observer=observer, adaptation=adaptation)
+    illum_dst = refine_args(illuminant=illum_dst, observer=observer)[0]
 
     # Get white-points for illuminant
-    wp_src = ILLUMINANTS[observer][orig_illum]
-    wp_dst = ILLUMINANTS[observer][targ_illum]
+    wp_src = ILLUMINANTS[observer][illum_src]
+    wp_dst = ILLUMINANTS[observer][illum_dst]
 
-    # Retrieve the appropriate transformation matrix from the constants.
+    # Calculate the adaptation matrix from the two white points
     transform_matrix = get_adaptation_matrix(wp_src, wp_dst, adaptation)
 
     # Perform the adaptation via matrix multiplication.
@@ -175,22 +173,25 @@ def refine_args(
             raise ValueError(f"Illuminant {illuminant.name} has no {observer.value}° values! "
                              f"Please choose from:\n{[i.name for i in ILLUMINANTS[observer]]}")
 
-    rgb_illum = None if color_space is None else cs[color_space]["illuminant"]
+    rgb_illum = None if color_space is None else CS[color_space]["illuminant"]
     return illuminant, observer, color_space, adaptation, rgb_illum
 
 
-def check_white(white: tuple | list) -> tuple[float, float, float]:
+def check_white(white: Triplet) -> TupleTriplet:
     """### Checks a white given as X, Y, Z values and scales it to Y = 1, the form of `xyz_data.ILLUMINANTS`
 
     #### Only the chromaticity of a white is used, so any scale works: (95.047, 100, 108.883) and \
         (0.95047, 1, 1.08883) are the same white.
+
+    ### Args:
+        `white` (Triplet): The X, Y, Z values of the white, in any scale
 
     ### Raises:
         TypeError: If the white isn't a tuple/list of 3 int or float values
         ValueError: If a value isn't a finite number greater than 0
 
     ### Returns:
-        tuple[float, float, float]: X, Y, Z of the white with Y = 1
+        TupleTriplet: X, Y, Z of the white as floats, with Y = 1
     """
     if not isinstance(white, (tuple, list)) or len(white) != 3:
         raise TypeError("The white must be a tuple/list of 3 values: X, Y, Z")
@@ -204,7 +205,7 @@ def check_white(white: tuple | list) -> tuple[float, float, float]:
     return float(X / Y), 1.0, float(Z / Y)
 
 
-def estimate_10_degrees(M, white: tuple | list, adaptation = Adaptation.BRADFORD) -> numpy.ndarray:
+def estimate_10_degrees(M, white: Triplet, adaptation = Adaptation.BRADFORD) -> numpy.ndarray:
     """### Turns an RGB -> XYZ matrix for the 2° observer into an estimate for the 10° observer
 
     #### RGB color spaces define 2° colorimetry. Exact 10° values need the spectra of the colors, which \
@@ -214,7 +215,7 @@ def estimate_10_degrees(M, white: tuple | list, adaptation = Adaptation.BRADFORD
 
     ### Args:
         `M` (numpy.ndarray | tuple): An RGB -> XYZ matrix for the 2° observer, with any white
-        `white` (tuple | list): The 10° X, Y, Z of the output white, with Y = 1, \
+        `white` (Triplet): The 10° X, Y, Z of the output white, with Y = 1, \
             like `ILLUMINANTS[Observer.DEG_10][Illuminant.D65]`
         `adaptation` (Adaptation, optional): The adaptation method for both white changes. Defaults to BRADFORD.
 
@@ -238,12 +239,12 @@ def working_space_matrix(
     """### Returns the RGB <-> XYZ matrix of a color space, adapted to the requested illuminant
 
     #### How the matrix is found
-    * A color space with an `override_matrix` uses its published `to_xyz` as is
-    * Otherwise it's calculated from the color space's `primaries` and `whitepoint`
+    * A color space with an "override matrix" uses its published "to xyz" as is
+    * Otherwise it's calculated from the color space's "primaries" and "whitepoint"
     * If `illuminant` isn't the color space's own illuminant, the matrix (published or calculated)
         is chromatically adapted to it with `adaptation`
-    * `to_rgb` is always the inverse of that matrix, at full precision. The published `to_rgb`
-        matrices are rounded examples that give offsets in a round trip.
+    * The XYZ -> RGB matrix is always the inverse of that matrix, at full precision. The published
+        "to rgb" matrices are rounded examples that give offsets in a round trip.
     * For the 2° observer, the adaptation starts from the white the matrix itself gives, so RGB
         white becomes exactly the requested illuminant's white
     * For the 10° observer, the matrix is an estimate made with `estimate_10_degrees` (ICC White
@@ -266,7 +267,7 @@ def working_space_matrix(
 
     The illuminants and observers are described in the Illuminant and Observer enums.
 
-    Available adaptation matrices (Adaptation members):
+    ### Available adaptation matrices (Adaptation members):
         * XYZ_SCALING
         * BRADFORD      >>> The default. Recommended by the ICC.
         * VON_KRIES
@@ -303,7 +304,7 @@ def working_space_matrix(
 
 def working_space_matrix_custom(
     color_space: ColorSpace,
-    white: tuple | list,
+    white: Triplet,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     to_xyz: bool = True):
@@ -314,7 +315,7 @@ def working_space_matrix_custom(
 
     ### Args:
         `color_space` (ColorSpace): The color space that the values will be calculated for
-        `white` (tuple | list): The X, Y, Z values of the white, in any scale (see `check_white`)
+        `white` (Triplet): The X, Y, Z values of the white, in any scale (see `check_white`)
         `observer` (Observer, optional): The observer of `white`. Defaults to DEG_2.
         `adaptation` (Adaptation, optional): The adaptation method (matrix) to be used for the conversion.
             Defaults to BRADFORD.
@@ -334,18 +335,18 @@ def working_space_matrix_custom(
 
 def _native_matrix(color_space: ColorSpace) -> numpy.ndarray:
     """Returns the RGB -> XYZ matrix of a color space for its own white and the 2° observer"""
-    # A published to_xyz, when the color space has one, is used as is. The published to_rgb is only
-    # kept for reference and calculated by the callers as the exact inverse of to_xyz.
-    override = cs[color_space].get("override_matrix")
+    # A published "to xyz", when the color space has one, is used as is. The published "to rgb" is
+    # only kept for reference and calculated by the callers as the exact inverse of "to xyz".
+    override = CS[color_space].get("override matrix")
     if override:
-        return numpy.array(override["to_xyz"])
+        return numpy.array(override["to xyz"])
 
     # Normalized primary matrix from the primaries and the color space's own white point:
     # M = P @ diag(inv(P) @ W). P holds the primaries as (x, y, z) columns, so there's no
     # division by a primary's y, which can be 0.
-    xr, yr, xg, yg, xb, yb = tuple(cs[color_space]["primaries"].values())
+    xr, yr, xg, yg, xb, yb = tuple(CS[color_space]["primaries"].values())
     P = numpy.array(((xr, xg, xb), (yr, yg, yb), (1 - xr - yr, 1 - xg - yg, 1 - xb - yb)))
-    xw, yw = cs[color_space]["whitepoint"]
+    xw, yw = CS[color_space]["whitepoint"]
     W = numpy.array((xw / yw, 1.0, (1 - xw - yw) / yw))
     return P @ numpy.diag(numpy.linalg.solve(P, W))
 
@@ -372,9 +373,9 @@ def _working_space_matrix(
     rgb_illum: Illuminant,
     to_xyz: bool):
     """Calculates the matrix for `working_space_matrix`, with its arguments already checked"""
-    override = cs[color_space].get("override_matrix")
+    override = CS[color_space].get("override matrix")
     if override and to_xyz and illuminant is rgb_illum and observer is Observer.DEG_2:
-        return override["to_xyz"]
+        return override["to xyz"]
 
     M = _native_matrix(color_space)
     if observer is Observer.DEG_10 or illuminant is not rgb_illum:

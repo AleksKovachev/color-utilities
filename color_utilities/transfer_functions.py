@@ -5,24 +5,21 @@ from math import log, log2, log10, log1p, copysign, exp, e, sqrt
 from . import internal_helpers as ih
 from . import alexa_transfer_function_helpers as atfh
 from .constants import (RGBOut, SRGB_SLOPE, SRGB_LINEAR_THRESHOLD, SRGB_ENCODED_THRESHOLD, CIE_E, CIE_K,
-                        KODAK_E, REDLOG_BLACK_OFFSET, REDLOGFILM_BLACK_OFFSET)
+                        ROMM_LINEAR_THRESHOLD, REDLOG_BLACK_OFFSET, REDLOGFILM_BLACK_OFFSET)
+from .types import Triplet, HexOrTuple
 
 
-def srgb(RGB: tuple | list, depth: int = 8, decode: bool = False, output = RGBOut.NORMALIZED, **kwargs):
+def srgb(RGB: Triplet, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between Linear and Gamma-corrected sRGB values. \
         This is the sRGB electro-optical transfer function (EOTF) and its inverse.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -31,7 +28,7 @@ def srgb(RGB: tuple | list, depth: int = 8, decode: bool = False, output = RGBOu
     Reference (IEC 61966-2-1, as quoted by the ICC): https://registry.color.org/rgb-registry/files/sRGB.pdf
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats in range 0-1. \
+        HexOrTuple: When decoding, linear values as floats in range 0-1. \
             When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True)
@@ -43,22 +40,18 @@ def srgb(RGB: tuple | list, depth: int = 8, decode: bool = False, output = RGBOu
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def rec709(RGB: tuple | list, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs) -> str | tuple:
+def rec709(RGB: Triplet, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between Linear and Gamma-corrected Rec. 709 / Rec. 601 values \
         This is the Rec. 709 opto-electronic transfer function (OETF) and its inverse. \
         Rec. 601 defines the same OETF (BT.601-7 item 2.6.4), so this function covers both.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -74,7 +67,7 @@ def rec709(RGB: tuple | list, decode: bool = False, depth: int = 8, output = RGB
         values (0-(2^depth - 1)) and doesn't apply that mapping.
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats in range 0-1. \
+        HexOrTuple: When decoding, linear values as floats in range 0-1. \
             When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True)
@@ -86,22 +79,18 @@ def rec709(RGB: tuple | list, decode: bool = False, depth: int = 8, output = RGB
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def rec2020(RGB: tuple | list, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs) -> str | tuple:
+def rec2020(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between Linear and Gamma-corrected Rec.2020 SDR values \
         This is the Rec. 2020 opto-electronic transfer function (OETF) and its inverse. \
         For HDR, use PQ (SMPTE ST 2084) or HLG (BT.2100).
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -114,7 +103,7 @@ def rec2020(RGB: tuple | list, decode: bool = False, depth: int = 10, output = R
     Some implementors use the inverse of the (OETF) as defined in BT.2020 (BT.2087 case #2) in place of ITU-R BT.1886.
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats in range 0-1. \
+        HexOrTuple: When decoding, linear values as floats in range 0-1. \
             When encoding, the encoded values in the form set by `output`
     """
     if depth not in (10, 10., 12, 12.):
@@ -134,23 +123,19 @@ def rec2020(RGB: tuple | list, decode: bool = False, depth: int = 10, output = R
 
 
 def pq(
-    RGB: tuple | list, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs) -> str | tuple:
+    RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between linear and PQ-encoded SMPTE ST 2084 values \
         This is the SMPTE ST 2084 electro-optical transfer function (EOTF) and its inverse, \
         using PQ (Perceptual Quantizer). Absolute / display-referred (fixed luminance up to 10000 cd/m^2).
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted. Linear values are in range 0-1, \
+        `RGB` (Triplet): The R, G, B values to be converted. Linear values are in range 0-1, \
             where 1.0 is 10000 cd/m^2.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -165,7 +150,7 @@ def pq(
     NOTE: Static HDR10 or dynamic Dolby Vision / HDR10+ metadata needed for tone-mapping.
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats in range 0-1 (multiply by 10000 \
+        HexOrTuple: When decoding, linear values as floats in range 0-1 (multiply by 10000 \
             for cd/m^2). When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True)
@@ -187,22 +172,18 @@ def pq(
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def hlg(RGB: tuple | list, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs) -> str | tuple:
+def hlg(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between linear and HLG-encoded values \
         This is the BT.2100 HLG (Hybrid Log-Gamma, ARIB STD-B67) opto-electronic transfer function (OETF) \
         and its inverse. Relative / scene-referred (scales to the display's brightness).
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -217,7 +198,7 @@ def hlg(RGB: tuple | list, decode: bool = False, depth: int = 10, output = RGBOu
     nominal peak luminance (L_W) of 1000 cd/m^2, adjusted for other peak luminances.
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats in range 0-1. \
+        HexOrTuple: When decoding, linear values as floats in range 0-1. \
             When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True)
@@ -235,21 +216,17 @@ def hlg(RGB: tuple | list, decode: bool = False, depth: int = 10, output = RGBOu
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def romm(RGB: tuple | list, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs):
+def romm(RGB: Triplet, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between Linear and Gamma-corrected ROMM (ProPhoto) values \
         This is the ROMM color component transfer function (CCTF).
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -259,34 +236,30 @@ def romm(RGB: tuple | list, decode: bool = False, depth: int = 8, output = RGBOu
     Reference 2 http://www.photo-lovers.org/pdf/color/romm.pdf
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats in range 0-1. \
+        HexOrTuple: When decoding, linear values as floats in range 0-1. \
             When encoding, the encoded values in the form set by `output`
     """
     if depth not in (8, 8., 12, 12., 16, 16.):
         raise ValueError("The depth for ROMM can either be 8, 12 or 16 bits!")
     RGB = ih.check_color(RGB, depth=depth, normalized=True)
     if decode:  # Linearize / Decoding CCTF
-        return tuple(i / 16 if i < 16 * KODAK_E else i ** 1.8 for i in RGB)
+        return tuple(i / 16 if i < 16 * ROMM_LINEAR_THRESHOLD else i ** 1.8 for i in RGB)
     # Encoding CCTF
-    RGB = (i * 16 if i < KODAK_E else i ** (1/1.8) for i in RGB)
+    RGB = (i * 16 if i < ROMM_LINEAR_THRESHOLD else i ** (1/1.8) for i in RGB)
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def eci(RGB: tuple | list, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs):
+def eci(RGB: Triplet, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between Linear and Gamma-corrected eciRGB v2 values \
         This is the eciRGB v2 color component transfer function (CCTF): the CIE L* lightness curve, scaled to 0-1.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -295,7 +268,7 @@ def eci(RGB: tuple | list, decode: bool = False, depth: int = 8, output = RGBOut
     Reference http://www.eci.org/_media/downloads/icc_profiles_from_eci/ecirgbv20.zip
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats in range 0-1. \
+        HexOrTuple: When decoding, linear values as floats in range 0-1. \
             When encoding, the encoded values in the form set by `output`
     """
     if depth not in (8, 8., 16, 16.):
@@ -311,22 +284,18 @@ def eci(RGB: tuple | list, decode: bool = False, depth: int = 8, output = RGBOut
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def rimm(RGB: tuple | list, decode: bool = False, exposure: int = 2, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs):
+def rimm(RGB: Triplet, decode: bool = False, exposure: int = 2, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between Linear and Gamma-corrected RIMM values \
         This is the RIMM color component transfer function (CCTF).
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `exposure` (int, optional): Maximum exposure level.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -336,7 +305,7 @@ def rimm(RGB: tuple | list, decode: bool = False, exposure: int = 2, depth: int 
     Reference 2 https://www.color.org/chardata/rgb/rimmrgb.xalter
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, so they can \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, so they can \
             exceed 1 (up to `exposure`). When encoding, the encoded values in the form set by `output`
     """
     if depth not in (8, 8., 12, 12., 16, 16.):
@@ -355,29 +324,25 @@ def rimm(RGB: tuple | list, decode: bool = False, exposure: int = 2, depth: int 
 
 
 def erimm(
-    RGB: tuple | list,
+    RGB: Triplet,
     decode: bool = False,
     exp_min: float = 0.001,
     exp_max: float = 316.2,
     depth: int = 8,
     output = RGBOut.NORMALIZED,
-    **kwargs):
+    **kwargs) -> HexOrTuple:
     """### Converts between Linear and log-encoded ERIMM values \
         This is the ERIMM color component transfer function (CCTF).
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `exp_min` (int, optional): Minimum exposure. Defaults to 0.001.
         `exp_max` (int, optional): Maximum exposure. Defaults to 316.2.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -400,7 +365,7 @@ def erimm(
     Reference 2 https://www.color.org/chardata/rgb/erimmrgb.xalter
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, so they can \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, so they can \
             exceed 1 (up to `exp_max`). When encoding, the encoded values in the form set by `output`
     """
     if depth not in (8, 8., 12, 12., 16, 16.):
@@ -425,21 +390,17 @@ def erimm(
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def blackmagic_film_gen5(RGB: tuple | list, decode: bool = False, depth: int = 12, output = RGBOut.NORMALIZED, **kwargs):
+def blackmagic_film_gen5(RGB: Triplet, decode: bool = False, depth: int = 12, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between Linear and log-encoded Blackmagic Film Gen 5 values \
         This is the Blackmagic Film Gen 5 opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 12-bit (range 0-4095)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -448,7 +409,7 @@ def blackmagic_film_gen5(RGB: tuple | list, decode: bool = False, depth: int = 1
     Reference https://drive.google.com/file/d/1FF5WO2nvI9GEWb4_EntrBoV9ZIuFToZd/view
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, so they can \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, so they can \
             exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -468,21 +429,17 @@ def blackmagic_film_gen5(RGB: tuple | list, decode: bool = False, depth: int = 1
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def davinci_intermediate(RGB: tuple | list, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs):
+def davinci_intermediate(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between Linear and log-encoded DaVinci Intermediate values \
         This is the DaVinci Intermediate opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -491,7 +448,7 @@ def davinci_intermediate(RGB: tuple | list, decode: bool = False, depth: int = 1
     Reference https://documents.blackmagicdesign.com/InformationNotes/DaVinci_Resolve_17_Wide_Gamut_Intermediate.pdf?_v=1607414410000
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -506,21 +463,17 @@ def davinci_intermediate(RGB: tuple | list, decode: bool = False, depth: int = 1
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def dcdm(XYZ: tuple | list, decode: bool = False, depth: int = 12, output = RGBOut.NORMALIZED, **kwargs):
+def dcdm(XYZ: Triplet, decode: bool = False, depth: int = 12, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between linear and encoded DCDM X, Y, Z tristimulus values \
         This is the DCDM (Digital Cinema Distribution Master) electro-optical transfer function (EOTF) and its inverse.
 
     ### Args:
-        `XYZ` (tuple | list): The X, Y, Z tristimulus values to be converted
+        `XYZ` (Triplet): The X, Y, Z tristimulus values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input XYZ values. Defaults to 12-bit (range 0-4095)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(X, Y, Z) where the values are floats in range 0-1
-        *     round returns a tuple(X, Y, Z) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(X, Y, Z) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, for X', Y', Z' \
+            instead of R, G, B, with 2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: \
+            an encoded value outside 0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -529,7 +482,7 @@ def dcdm(XYZ: tuple | list, decode: bool = False, depth: int = 12, output = RGBO
     Reference http://www.dcimovies.com/archives/spec_v1_1/DCI_DCinema_System_Spec_v1_1.pdf
 
     ### Returns:
-        str | tuple[X, Y, Z]: When decoding, linear values as floats in range 0-52.37. \
+        HexOrTuple: When decoding, linear values as floats in range 0-52.37. \
             When encoding, the encoded values in the form set by `output`
     """
     XYZ = ih.check_color(XYZ, depth=depth, normalized=True, clamp=False)
@@ -543,29 +496,25 @@ def dcdm(XYZ: tuple | list, decode: bool = False, depth: int = 12, output = RGBO
 
 
 def slog(
-    RGB: tuple | list,
+    RGB: Triplet,
     reflection: bool = True,
     decode: bool = False,
     depth: int = 10,
     norm_range: bool = True,
     output = RGBOut.NORMALIZED,
-    **kwargs):
+    **kwargs) -> HexOrTuple:
     """### Converts between Linear and log-encoded S-Log values \
         This is the Sony S-Log opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
         `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -574,7 +523,7 @@ def slog(
     Reference https://drive.google.com/file/d/1Q1RYri6BaxtYYxX0D4zVD6lAmbwmgikc/view?usp=sharing
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -600,29 +549,25 @@ def slog(
 
 
 def slog2(
-    RGB: tuple | list,
+    RGB: Triplet,
     reflection: bool = True,
     decode: bool = False,
     depth: int = 10,
     norm_range: bool = True,
     output = RGBOut.NORMALIZED,
-    **kwargs):
+    **kwargs) -> HexOrTuple:
     """### Converts between Linear and log-encoded S-Log2 values \
         This is the Sony S-Log2 opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
         `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -631,7 +576,7 @@ def slog2(
     Reference https://drive.google.com/file/d/1Q1RYri6BaxtYYxX0D4zVD6lAmbwmgikc/view?usp=sharing
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -645,29 +590,25 @@ def slog2(
 
 
 def slog3(
-    RGB: tuple | list,
+    RGB: Triplet,
     reflection: bool = True,
     decode: bool = False,
     depth: int = 10,
     norm_range: bool = True,
     output = RGBOut.NORMALIZED,
-    **kwargs):
+    **kwargs) -> HexOrTuple:
     """### Converts between Linear and log-encoded S-Log3 values \
         This is the Sony S-Log3 opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
         `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -676,7 +617,7 @@ def slog3(
     Reference http://www.starcentral.ca/forums/TechnicalSummary_for_S-Gamut3Cine_S-Gamut3_S-Log3_V1_00.pdf
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -702,29 +643,25 @@ def slog3(
 
 
 def vlog(
-    RGB: tuple | list,
+    RGB: Triplet,
     reflection: bool = True,
     decode: bool = False,
     depth: int = 10,
     norm_range: bool = True,
     output = RGBOut.NORMALIZED,
-    **kwargs):
+    **kwargs) -> HexOrTuple:
     """### Converts between Linear and log-encoded V-Log values \
         This is the Panasonic V-Log opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
         `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -733,7 +670,7 @@ def vlog(
     Reference https://pro-av.panasonic.net/en/cinema_camera_varicam_eva/support/pdf/VARICAM_V-Log_V-Gamut.pdf
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -759,29 +696,25 @@ def vlog(
 
 
 def flog(
-    RGB: tuple | list,
+    RGB: Triplet,
     reflection: bool = True,
     decode: bool = False,
     depth: int = 10,
     norm_range: bool = True,
     output = RGBOut.NORMALIZED,
-    **kwargs):
+    **kwargs) -> HexOrTuple:
     """### Converts between Linear and log-encoded F-Log values \
         This is the Fujifilm F-Log opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
         `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -790,7 +723,7 @@ def flog(
     Reference https://www.fujifilm.com/support/digital_cameras/software/lut/pdf/F-Log_DataSheet_E_Ver.1.0.pdf
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -815,29 +748,25 @@ def flog(
 
 
 def nlog(
-    RGB: tuple | list,
+    RGB: Triplet,
     reflection: bool = True,
     decode: bool = False,
     depth: int = 10,
     norm_range: bool = True,
     output = RGBOut.NORMALIZED,
-    **kwargs):
+    **kwargs) -> HexOrTuple:
     """### Converts between Linear and log-encoded N-Log values \
         This is the Nikon N-Log opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
         `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -846,7 +775,7 @@ def nlog(
     Reference http://download.nikonimglib.com/archive3/hDCmK00m9JDI03RPruD74xpoU905/N-Log_Specification_(En)01.pdf
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -869,21 +798,17 @@ def nlog(
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def dji_dlog(RGB: tuple | list, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs):
+def dji_dlog(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between Linear and log-encoded DJI D-Log values \
         This is the DJI D-Log opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -892,7 +817,7 @@ def dji_dlog(RGB: tuple | list, decode: bool = False, depth: int = 10, output = 
     Reference https://dl.djicdn.com/downloads/zenmuse+x7/20171010/D-Log_D-Gamut_Whitepaper.pdf
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -904,31 +829,27 @@ def dji_dlog(RGB: tuple | list, decode: bool = False, depth: int = 10, output = 
 
 
 def filmlight_tlog(
-    RGB: tuple | list,
+    RGB: Triplet,
     w: int = 128,
     g: int = 16,
     o: float = 0.075,
     decode: bool = False,
     depth: int = 10,
     output = RGBOut.NORMALIZED,
-    **kwargs):
+    **kwargs) -> HexOrTuple:
     """### Converts between Linear and log-encoded FilmLight T-Log values \
         This is the FilmLight T-Log logarithmic encoding of a working color space and its inverse.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `w` (int, optional): x value for y = 1.0. Defaults to 128.
         `g` (int, optional): The gradient at x = 0. Defaults to 16.
         `o` (float, optional): y value for x = 0.0. Defaults to 0.075.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -943,7 +864,7 @@ def filmlight_tlog(
     Reference https://github.com/colour-science/colour/blob/develop/colour/models/rgb/transfer_functions/filmlight_t_log.py
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -965,32 +886,28 @@ def filmlight_tlog(
 
 
 def arri_log_c3(
-    RGB: tuple | list,
-    depth: int = 10,
+    RGB: Triplet,
     firmware: int = 3,
     linear: bool = True,
     EI: int = 800,
     decode: bool = False,
+    depth: int = 10,
     output = RGBOut.NORMALIZED,
-    **kwargs):
+    **kwargs) -> HexOrTuple:
     """### Converts between Linear and ARRI LogC3 values \
         This is the ARRI LogC3 opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
-        `depth` (int | float): The bit depth of the input RGB values [10 or 12]. Defaults to 10-bit (range 0-1023)
+        `RGB` (Triplet): The R, G, B values to be converted
         `firmware` (int, optional): Alexa firmware version. Either 2 ("SUP 2.x") or 3 ("SUP 3.x"). Defaults to 3.
-        `linear` (bool, optional): Conversion method. Either True ("Linear Scene Exposure Factor") or
+        `linear` (bool, optional): Conversion method. Either True ("Linear Scene Exposure Factor") or \
                                                 False ("Normalised Sensor Signal"). Defaults to True.
         `EI` (int, optional): Exposure index. One of (160, 200, 250, 320, 400, 500, 640, 800, 1000, 1280, 1600). Defaults to 800.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `depth` (int | float): The bit depth of the input RGB values [10 or 12]. Defaults to 10-bit (range 0-1023)
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -999,7 +916,7 @@ def arri_log_c3(
     Reference https://drive.google.com/open?id=1t73fAG_QpV7hJxoQPYZDWvOojYkYDgvn
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -1019,21 +936,17 @@ def arri_log_c3(
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def arri_log_c4(RGB: tuple | list, depth: int = 12, decode: bool = False, output = RGBOut.NORMALIZED, **kwargs):
+def arri_log_c4(RGB: Triplet, decode: bool = False, depth: int = 12, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between Linear and ARRI LogC4 values \
         This is the ARRI LogC4 opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
-        `depth` (int | float): The bit depth of the input RGB values [10 or 12]. Defaults to 12-bit (range 0-4095)
+        `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `depth` (int | float): The bit depth of the input RGB values [10 or 12]. Defaults to 12-bit (range 0-4095)
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -1042,7 +955,7 @@ def arri_log_c4(RGB: tuple | list, depth: int = 12, decode: bool = False, output
     Reference https://www.arri.com/resource/blob/278790/bea879ac0d041a925bed27a096ab3ec2/2022-05-arri-logc4-specification-data.pdf
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -1062,28 +975,24 @@ def arri_log_c4(RGB: tuple | list, depth: int = 12, decode: bool = False, output
 
 
 def red_log(
-    RGB: tuple | list,
+    RGB: Triplet,
     black_offset: float = REDLOG_BLACK_OFFSET,
     decode: bool = False,
     depth: int = 10,
     output = RGBOut.NORMALIZED,
-    **kwargs):
+    **kwargs) -> HexOrTuple:
     """### Converts between Linear and Red Log values \
         This is the REDlog opto-electronic transfer function (OETF) and its inverse.
     #### This is an older RED curve (1023 + 511 * log10), different from Cineon. For Cineon, use `red_log_film`
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
-        `black_offset` (float, optional): Black offet. Defaults to ~0.009955041
+        `RGB` (Triplet): The R, G, B values to be converted
+        `black_offset` (float, optional): Black offset. Defaults to ~0.009955041
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -1092,7 +1001,7 @@ def red_log(
     Reference https://github.com/imageworks/OpenColorIO-Configs/blob/master/nuke-default/make.py
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -1106,28 +1015,24 @@ def red_log(
 
 
 def red_log_film(
-    RGB: tuple | list,
+    RGB: Triplet,
     black_offset: float = REDLOGFILM_BLACK_OFFSET,
     decode: bool = False,
     depth: int = 10,
     output = RGBOut.NORMALIZED,
-    **kwargs):
+    **kwargs) -> HexOrTuple:
     """### Converts between Linear and Red Log Film values \
         This is the REDlogFilm opto-electronic transfer function (OETF) and its inverse.
     #### This is the same curve as Cineon log (685 + 300 * log10)
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
-        `black_offset` (float, optional): Black offet. Defaults to ~0.01079775
+        `RGB` (Triplet): The R, G, B values to be converted
+        `black_offset` (float, optional): Black offset. Defaults to ~0.01079775
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -1136,7 +1041,7 @@ def red_log_film(
     Reference https://github.com/imageworks/OpenColorIO-Configs/blob/master/nuke-default/make.py
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -1149,23 +1054,18 @@ def red_log_film(
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def log3_g10(
-    RGB: tuple | list, method: int = 3, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs):
+def log3_g10(RGB: Triplet, method: int = 3, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between Linear and Log3G10 values \
         This is the RED Log3G10 opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `method` (int, optional): Computation method. Either 1, 2 or 3 (version). Defaults to 3.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -1190,7 +1090,7 @@ def log3_g10(
     Reference https://www.red.com/download/white-paper-on-redwidegamutrgb-and-log3g10
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -1216,21 +1116,17 @@ def log3_g10(
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def log3_g12(RGB: tuple | list, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs):
+def log3_g12(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between Linear and Log3G12 values \
         This is the RED Log3G12 opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -1239,7 +1135,7 @@ def log3_g12(RGB: tuple | list, decode: bool = False, depth: int = 10, output = 
     Reference https://www.red.com/download/white-paper-on-redwidegamutrgb-and-log3g10
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -1251,21 +1147,17 @@ def log3_g12(RGB: tuple | list, decode: bool = False, depth: int = 10, output = 
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def acescc(RGB: tuple | list, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs):
+def acescc(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between Linear and ACEScc values \
         This is the ACEScc logarithmic encoding of ACES data, for use in color grading.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -1274,7 +1166,7 @@ def acescc(RGB: tuple | list, decode: bool = False, depth: int = 10, output = RG
     Reference http://j.mp/S-2014-003
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -1288,21 +1180,17 @@ def acescc(RGB: tuple | list, decode: bool = False, depth: int = 10, output = RG
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def acescct(RGB: tuple | list, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs):
+def acescct(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between Linear and ACEScct values \
         This is the ACEScct logarithmic encoding of ACES data, for use in color grading.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -1311,7 +1199,7 @@ def acescct(RGB: tuple | list, decode: bool = False, depth: int = 10, output = R
     Reference http://j.mp/S-2016-001
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -1326,21 +1214,17 @@ def acescct(RGB: tuple | list, decode: bool = False, depth: int = 10, output = R
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def acesproxy(RGB: tuple | list, depth: int = 10, decode: bool = False, output = RGBOut.NORMALIZED, **kwargs):
+def acesproxy(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between Linear and ACESproxy values \
         This is the ACESproxy integer logarithmic encoding of ACES data, for on-set preview.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
-        `depth` (int | float): The bit depth of the input RGB values [10 or 12]. Defaults to 10-bit (range 0-1023)
+        `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `depth` (int | float): The bit depth of the input RGB values [10 or 12]. Defaults to 10-bit (range 0-1023)
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -1349,7 +1233,7 @@ def acesproxy(RGB: tuple | list, depth: int = 10, decode: bool = False, output =
     Reference http://j.mp/S-2013-001
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -1374,21 +1258,17 @@ def acesproxy(RGB: tuple | list, depth: int = 10, decode: bool = False, output =
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def protune(RGB: tuple | list, depth: int = 10, decode: bool = False, output = RGBOut.NORMALIZED, **kwargs):
+def protune(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between Linear and Protune values \
         This is the GoPro Protune opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
-        `depth` (int | float): The bit depth of the input RGB values [10 or 12]. Defaults to 10-bit (range 0-1023)
+        `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `depth` (int | float): The bit depth of the input RGB values [10 or 12]. Defaults to 10-bit (range 0-1023)
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -1397,7 +1277,7 @@ def protune(RGB: tuple | list, depth: int = 10, decode: bool = False, output = R
     Reference https://github.com/hpd/OpenColorIO-Configs/blob/master/aces_1.0.3/python/aces_ocio/colorspaces/gopro.py
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -1409,21 +1289,17 @@ def protune(RGB: tuple | list, depth: int = 10, decode: bool = False, output = R
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def smpte240m(RGB: tuple | list, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs):
+def smpte240m(RGB: Triplet, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between Linear and SMPTE240M values \
         This is the SMPTE 240M opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -1432,7 +1308,7 @@ def smpte240m(RGB: tuple | list, decode: bool = False, depth: int = 8, output = 
     Reference http://car.france3.mars.free.fr/HD/INA-%2026%20jan%2006/SMPTE%20normes%20et%20confs/s240m.pdf
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats in range 0-1. \
+        HexOrTuple: When decoding, linear values as floats in range 0-1. \
             When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -1445,27 +1321,23 @@ def smpte240m(RGB: tuple | list, decode: bool = False, depth: int = 8, output = 
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def linear(RGB: tuple | list, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs):
+def linear(RGB: Triplet, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Identity transfer function for color spaces with linear encoding (no transfer function)
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, the values as floats. They can exceed 1 in scene-referred \
+        HexOrTuple: When decoding, the values as floats. They can exceed 1 in scene-referred \
             spaces like ACES2065-1. When encoding, the same values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, clamp=False)
@@ -1475,30 +1347,26 @@ def linear(RGB: tuple | list, decode: bool = False, depth: int = 8, output = RGB
 
 
 def gamma_function(
-    RGB: tuple | list, gamma: int | float, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs):
+    RGB: Triplet, gamma: int | float, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Converts between Linear and Gamma-corrected RGB values. \
         This is a pure power-law transfer function. Decoding applies `V ** gamma`, which is the \
         electro-optical transfer function (EOTF) of spaces like Adobe RGB, and encoding applies its inverse.
 
     ### Args:
-        `RGB` (tuple | list): The R, G, B values to be converted
+        `RGB` (Triplet): The R, G, B values to be converted
         `gamma` (int | float): The gamma exponent of the RGB value's color space.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `output` (RGBOut, optional): Used only when encoding. Defaults to RGBOut.NORMALIZED.
-        *     hex returns a hex string color in the form of decade
-        *     hexp returns a hex string color in the form of #facade
-        *     normalized returns a tuple(R, G, B) where the values are floats in range 0-1
-        *     round returns a tuple(R, G, B) where the values are integers in range 0-(2^depth - 1)
-        *     direct returns a tuple(R, G, B) where the values are floats in range 0-(2^depth - 1)
-        *     round and direct aren't clamped: an encoded value outside 0-1 gives a value outside these ranges
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     ### Returns:
-        str | tuple[R, G, B]: When decoding, linear values as floats in range 0-1. \
+        HexOrTuple: When decoding, linear values as floats in range 0-1. \
             When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True)
