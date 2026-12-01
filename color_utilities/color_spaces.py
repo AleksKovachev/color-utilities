@@ -6,20 +6,22 @@ from functools import partial
 from . import transfer_functions as tf
 from .constants import ColorSpace, Illuminant
 
+__all__ = ["COLOR_SPACES"]
 
 #! The primaries only have x and y values because z = 1 - x - y
-#! The primary Yr, Yg, Yb (Luminance) can be found by using the res = working_space_matrix() function for
-    #! the desired color space and using the second row of the output res[1]
-#! For reference and more info use additionals.py
+#! The primary Yr, Yg, Yb (Luminance) can be found by using the res = working_space_matrix() function
+    #! for the desired color space and using the second row of the output res[1]
+# For reference and more info use additionals.py
 
-#+ The color spaces in UNCHECKED_COLOR_SPACES (at the end) don't work as RGB color spaces yet, so they have no
-#!  ColorSpace member. The keys are ColorSpace members; its aliases find the same entries.
-#! Note that 525-line and 625-line encodings were previously designated NTSC and PAL respectively in ITU-R BT.1700.
-#! An override matrix is one rounded by the color space inventor. It's different of the one calculated by any formula.
-#! Only its "to xyz" is used. "to rgb" is kept to complete the published data, but is calculated as
-#!  the inverse of "to xyz" at full precision (see xyz_helpers.working_space_matrix): the published one is
-#!  rounded, so RGB -> XYZ -> RGB round trips with it don't return the starting color exactly.
-#! Display gamma = EOTF
+# The color spaces in UNCHECKED_COLOR_SPACES (at the end) don't work as RGB color spaces yet, so they have no ColorSpace member.
+# Note that 525-line and 625-line encodings were previously designated NTSC and PAL respectively in ITU-R BT.1700.
+#! An override matrix is one rounded by the color space inventor. It's different of the one calculated
+#! by any formula. Only its "to xyz" is used. "to rgb" is kept to complete the published data, but is
+#! calculated as the inverse of "to xyz" at full precision in xyz_helpers.working_space_matrix. The
+#! published one is rounded, so RGB -> XYZ -> RGB round trips with it don't return the starting color
+#! exactly. Display gamma = EOTF!
+#+ Some transfer functions take options (EI, reflection, ...), which the converters pass on from
+#+ their **kwargs. The ColorSpace docstring lists them for each color space.
 COLOR_SPACES = {
     ColorSpace.ACES2065_1: {
         "illuminant": Illuminant.ACES,

@@ -2,6 +2,8 @@
 
 from collections.abc import Sequence
 
+__all__ = ["Triplet", "TupleTriplet", "HueTriplet", "YxyTriplet", "CMYKColor", "AnyColor",
+    "NumericColor", "ColorSeq", "HexOrTuple"]
 
 # 3 values of one kind in a tuple or a list. A type with one argument has no fixed length:
 # tuple[int, ...] is a tuple of any number of ints, while tuple[int] is a tuple of exactly one.

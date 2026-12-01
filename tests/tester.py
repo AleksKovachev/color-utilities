@@ -2,21 +2,23 @@
 import math
 import random
 import unittest
+from collections.abc import Sequence
+
+import numpy
 
 from .constants import *
 from color_utilities import *
+from color_utilities import color_utils as cu
+from color_utilities.additionals import interpolate_hsl_legacy, darker_color_legacy, brighter_color_legacy
 from color_utilities.color_spaces import COLOR_SPACES, UNCHECKED_COLOR_SPACES
+from color_utilities.internal_helpers import (check_color, check_depth, check_hsw, check_lab, check_xyz,
+                                              return_alpha, return_rgb, return_scale)
 
 
 def logg(*args, level=0):
     """Logging based on level of priority"""
     if level <= LOG_LEVEL:
         print(*args)
-
-
-def convert_hsl_hls(hsl: Sequence) -> tuple:
-    """Converts HSL to HLS by swapping the 2 values (SL)"""
-    return hsl[0], hsl[2], hsl[1]
 
 
 def to_direct(color: Sequence, is_rgb: bool = False, depth: int = 8):
@@ -52,12 +54,11 @@ class TestColorBrightness(unittest.TestCase):
 
 
 class TestRGBConverters(unittest.TestCase):
-    """A tester class for all functions
+    """Tests for the RGB <-> hex and hue model conversions
 
-    ## N/B: HSL/HSV/HSI/HSP to RGB conversions don't always give the exact RGB color that was \
-    the result of the opposite conversion. This is because RGB has more colors than all \
-    of these representations. For that reason, math.isclose() is being used where needed \
-    to account for expected disparity."""
+    The hue models are checked against values at full precision (FULL_PRECISION in tests/constants.py), \
+    calculated without the library, to within 1e-12. Rounded values (whole degrees and percents) \
+    can't give back the exact RGB color, so they're only checked where their result is known exactly."""
 
     def test_rgb_to_web_safe(self):
         """Test RGB->Web Safe"""
@@ -66,7 +67,7 @@ class TestRGBConverters(unittest.TestCase):
         self.assertEqual(rgb_to_web_safe(COLORS['gray']['hex'], output=RGBOut.HEXP), "#333333")
         self.assertEqual(rgb_to_web_safe(COLORS['yellow']['rgb'], output=RGBOut.NORMALIZED), (0.6, 0.6, 0.4))
         self.assertEqual(rgb_to_web_safe(COLORS['tan']['normal'], output=RGBOut.ROUND), (255, 204, 153))
-        self.assertEqual(rgb_to_web_safe(*COLORS['amber']['rgb'], output=RGBOut.DIRECT), (0, 51, 204))
+        self.assertEqual(rgb_to_web_safe(*COLORS['cobalt']['rgb'], output=RGBOut.DIRECT), (0, 51, 204))
 
     def test_hex_to_rgb_and_back(self):
         """Test RGB<->HEX conversion"""
@@ -84,167 +85,74 @@ class TestRGBConverters(unittest.TestCase):
             self.assertEqual(rgb_to_hex(vals['hex'], depth=depth, pound=False), vals['hex'])
             self.assertEqual(rgb_to_hex(vals['normal'], depth=depth, pound=False), vals['hex'])
 
-    def test_rgb_to_hsl_hls_and_back(self):
-        """Test RGB->HSL/HLS conversion"""
+    def assert_model(self, to_model, from_model, model: str, swap: bool = False):
+        """Checks an RGB <-> hue model pair against the full-precision values in every output form
+
+        `swap` is for HLS, which has the order of HSL with S and L swapped."""
+        def order(values):
+            return (values[0], values[2], values[1]) if swap else tuple(values)
+
         for color, vals in COLORS.items():
             depth = 10 if color == "red" else 8
+            full = FULL_PRECISION[color][model]
+            degrees_ = vals['hsv'][0]  # The same rounded hue in every model
+            with self.subTest(color=color):
+                # RGB -> model: the rounded table, and the full precision in the other forms
+                if model in ('hsl', 'hsv', 'hsi'):
+                    self.assertEqual(to_model(vals['hex'], depth=depth), order(vals[model]))
+                result = to_model(vals['rgb'], depth=depth, output=HueOut.NORMALIZED)
+                self.assertTrue(all_close(result, order(full), 1e-12), result)
+                result = to_model(*vals['normal'], depth=depth, output=HueOut.DIRECT)
+                self.assertTrue(all_close(result, order(to_direct(full)), 1e-10), result)
+                result = to_model(vals['hexp'], depth=depth, output=HueOut.HALF_NORMALIZED)
+                self.assertEqual(result[0], degrees_)
+                self.assertTrue(all_close(result[1:], order(full)[1:], 1e-12), result)
 
-            # RGB-> HSL
-            self.assertEqual(rgb_to_hsl(vals['hex'], depth=depth), vals['hsl'])
+                # model -> RGB, from the full-precision values
+                result = from_model(order(full), depth=depth, output=RGBOut.NORMALIZED)
+                self.assertTrue(all_close(result, vals['normal'], 1e-12), result)
+                self.assertEqual(from_model(*order(full), depth=depth), vals['rgb'])
+                self.assertEqual(from_model(order(full), depth=depth, output=RGBOut.HEXP), vals['hexp'])
+                result = from_model(order(full), depth=depth, output=RGBOut.DIRECT)
+                self.assertTrue(all_close(result, vals['rgb'], 1e-9), result)
 
-            result = zip(rgb_to_hsl(vals['rgb'], depth=depth, output=HueOut.HALF_NORMALIZED), vals['hsl_h-norm'])
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.005) for i, j in result))
+                # HSL -> RGB from the rounded table: whole degrees and percents give these colors
+                if model == 'hsl':
+                    result = from_model(*order(vals['hsl']), depth=depth, output=RGBOut.HEX)
+                    self.assertEqual(result, vals['hex_expected'])
 
-            result = zip(rgb_to_hsl(*vals['rgb'], depth=depth, output=HueOut.NORMALIZED), vals['hsl_norm'])
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.005) for i, j in result))
+    def test_rgb_to_hsl_and_back(self):
+        """Test RGB<->HSL conversion"""
+        self.assert_model(rgb_to_hsl, hsl_to_rgb, 'hsl')
 
-            result = zip(rgb_to_hsl(*vals['normal'], depth=depth, output=HueOut.DIRECT), to_direct(vals['hsl_norm']))
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.5) for i, j in result))
-
-            # RGB -> HLS
-            self.assertEqual(rgb_to_hls(vals['hexp'], depth=depth), convert_hsl_hls(vals['hsl']))
-
-            expected = convert_hsl_hls(vals['hsl_h-norm'])
-            result = zip(rgb_to_hls(vals['rgb'], depth=depth, output=HueOut.HALF_NORMALIZED), expected)
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.005) for i, j in result))
-
-            expected = convert_hsl_hls(vals['hsl_norm'])
-            result = zip(rgb_to_hls(*vals['rgb'], depth=depth, output=HueOut.NORMALIZED), expected)
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.005) for i, j in result))
-
-            result = zip(rgb_to_hls(*vals['normal'], depth=depth, output=HueOut.DIRECT), 
-                         convert_hsl_hls(to_direct((vals['hsl_norm']))))
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.5) for i, j in result))
-
-            # HSL -> RGB
-            expected = vals.get('rgb_expected', vals['rgb'])
-            result = zip(hsl_to_rgb(vals['hsl'], depth=depth), expected)
-            self.assertTrue(all(math.isclose(i, j, abs_tol=2) for i, j in result))
-
-            self.assertEqual(hsl_to_rgb(*vals['hsl'], depth=depth, output=RGBOut.HEX), vals['hex_expected'])
-            self.assertEqual(hsl_to_rgb(*vals['hsl_norm'], depth=depth, output=RGBOut.HEXP), f"#{vals['hex_expected']}")
-
-            result = zip(hsl_to_rgb(vals['hsl_h-norm'], depth=depth, output=RGBOut.NORMALIZED), vals['normal'])
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.008) for i, j in result))
-
-            result = zip(hsl_to_rgb(vals['hsl_norm'], depth=depth, output=RGBOut.DIRECT), expected)
-            self.assertTrue(all(math.isclose(i, j, abs_tol=2.5) for i, j in result))
-
-            # HLS -> RGB
-            hls = convert_hsl_hls(vals['hsl'])
-            result = zip(hls_to_rgb(hls, depth=depth), expected)
-            self.assertTrue(all(math.isclose(i, j, abs_tol=2) for i, j in result))
-
-            self.assertEqual(hls_to_rgb(hls, depth=depth, output=RGBOut.HEX), vals['hex_expected'])
-            hls = convert_hsl_hls(vals['hsl_norm'])
-            self.assertEqual(hls_to_rgb(hls, depth=depth, output=RGBOut.HEXP), f"#{vals['hex_expected']}")
-
-            result = zip(hls_to_rgb(hls, depth=depth, output=RGBOut.DIRECT), expected)
-            self.assertTrue(all(math.isclose(i, j, abs_tol=2.5) for i, j in result))
-
-            hls = convert_hsl_hls(vals['hsl_h-norm'])
-            result = zip(hls_to_rgb(hls, depth=depth, output=RGBOut.NORMALIZED), vals['normal'])
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.008) for i, j in result))
+    def test_rgb_to_hls_and_back(self):
+        """Test RGB<->HLS conversion"""
+        self.assert_model(rgb_to_hls, hls_to_rgb, 'hsl', swap=True)
 
     def test_rgb_to_hsv_and_back(self):
         """Test RGB<->HSV/HSB conversion"""
-        for color, vals in COLORS.items():
-            depth = 10 if color == "red" else 8
-
-            # RGB -> HSV
-            self.assertEqual(rgb_to_hsv(vals['hex'], depth=depth), vals['hsv'])
-
-            result = zip(rgb_to_hsv(vals['hexp'], depth=depth, output=HueOut.NORMALIZED), vals['hsv_norm'])
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.005) for i, j in result))
-
-            result = zip(rgb_to_hsv(vals['rgb'], depth=depth, output=HueOut.HALF_NORMALIZED), vals['hsv_h-norm'])
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.005) for i, j in result))
-
-            result = zip(rgb_to_hsv(*vals['normal'], depth=depth, output=HueOut.DIRECT), vals['hsv'])
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.5) for i, j in result))
-
-            # HSV -> RGB
-            expected = vals.get('rgb_expected', vals['rgb'])
-            result = zip(hsv_to_rgb(*vals['hsv'], depth=depth), expected)
-            self.assertTrue(all(math.isclose(i, j, abs_tol=1) for i, j in result))
-
-            result = zip(hsv_to_rgb(vals['hsv_norm'], depth=depth, output=RGBOut.NORMALIZED), vals['normal'])
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.006) for i, j in result))
-
-            result = zip(hsv_to_rgb(vals['hsv_h-norm'], depth=depth, output=RGBOut.DIRECT), expected)
-            self.assertTrue(all(math.isclose(i, j, abs_tol=1.5) for i, j in result))
-
-            result = hex_to_rgb(hsv_to_rgb(vals['hsv_norm'], depth=depth, output=RGBOut.HEX), depth=depth)
-            expected = vals.get('rgb_expected', hex_to_rgb(vals['hex'], depth=depth))
-            self.assertTrue(all(math.isclose(i, j, abs_tol=1) for i, j in zip(result, expected)))
-
-    def test_hsv_to_hsl_and_back(self):
-        """Test HSV<->HSL conversion"""
-        for color, vals in COLORS.items():
-            if color == "red":
-                continue
-
-            # HSV -> HSL
-            result = zip(hsv_to_hsl(vals['hsv']), vals['hsl'])
-            self.assertTrue(all(math.isclose(i, j, abs_tol=1) for i, j in result))
-
-            result = zip(hsv_to_hsl(*vals['hsv'], output=HueOut.HALF_NORMALIZED), vals['hsl_h-norm'])
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.011) for i, j in result))
-
-            result = zip(hsv_to_hsl(vals['hsv_norm'], output=HueOut.NORMALIZED), vals['hsl_norm'])
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.011) for i, j in result))
-
-            result = zip(hsv_to_hsl(vals['hsv_h-norm'], output=HueOut.DIRECT), to_direct(vals['hsl_norm']))
-            self.assertTrue(all(math.isclose(i, j, abs_tol=1.1) for i, j in result))
-
-            # HSL -> HSV
-            result = zip(hsl_to_hsv(vals['hsl']), vals['hsv'])
-            self.assertTrue(all(math.isclose(i, j, abs_tol=1) for i, j in result))
-
-            result = zip(hsl_to_hsv(vals['hsl'], output=HueOut.HALF_NORMALIZED), vals['hsv_h-norm'])
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.01) for i, j in result))
-
-            result = zip(hsl_to_hsv(*vals['hsl'], output=HueOut.NORMALIZED), vals['hsv_norm'])
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.01 ) for i, j in result))
-
-            result = list(zip(hsl_to_hsv(vals['hsl_h-norm'], output=HueOut.DIRECT), to_direct(vals['hsv_norm'])))
-            self.assertTrue(all(math.isclose(i, j, abs_tol=1.1) for i, j in result))
+        self.assert_model(rgb_to_hsv, hsv_to_rgb, 'hsv')
 
     def test_rgb_to_hsi_and_back(self):
         """Test RGB<->HSI conversion"""
-        for color, vals in COLORS.items():
-            depth = 10 if color == "red" else 8
-
-            # RGB -> HSI
-            self.assertEqual(rgb_to_hsi(vals['hexp'], depth=depth), vals['hsi'])
-
-            result = zip(rgb_to_hsi(vals['hexp'], depth=depth, output=HueOut.HALF_NORMALIZED), vals['hsi_h-norm'])
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.005) for i, j in result))
-
-            result = zip(rgb_to_hsi(vals['hexp'], depth=depth, output=HueOut.NORMALIZED), vals['hsi_norm'])
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.005) for i, j in result))
-
-            result = zip(rgb_to_hsi(vals['hexp'], depth=depth, output=HueOut.DIRECT), to_direct(vals['hsi_norm']))
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.5) for i, j in result))
-
-            # HSI -> RGB
-            tol = 2 if color != "red" else 12.1
-            result = zip(hsi_to_rgb(vals['hsi'], depth=depth), vals['rgb'])
-            self.assertTrue(all(math.isclose(i, j, abs_tol=tol) for i, j in result))
-
-            result = zip(hsi_to_rgb(vals['hsi_norm'], depth=depth, output=RGBOut.NORMALIZED), vals['normal'])
-            self.assertTrue(all(math.isclose(i, j, abs_tol=0.05) for i, j in result))
-
-            expected = to_direct(vals['normal'], True, depth)
-            result = zip(hsi_to_rgb(*vals['hsi_norm'], depth=depth, output=RGBOut.DIRECT), expected)
-            self.assertTrue(all(math.isclose(i, j, abs_tol=tol) for i, j in result))
-
-            expected = hex_to_rgb(vals['hex'], depth=depth)
-            result = hex_to_rgb(hsi_to_rgb(vals['hsi_h-norm'], depth=depth, output=RGBOut.HEX), depth=depth)
-            self.assertTrue(all(math.isclose(i, j, abs_tol=tol) for i, j in zip(result, expected)))
+        self.assert_model(rgb_to_hsi, hsi_to_rgb, 'hsi')
 
     def test_rgb_to_hsp_and_back(self):
         """Test RGB<->HSP conversion"""
+        self.assert_model(rgb_to_hsp, hsp_to_rgb, 'hsp')
+
+    def test_hsv_to_hsl_and_back(self):
+        """Test HSV<->HSL conversion"""
+        for color in COLORS:
+            hsv, hsl = FULL_PRECISION[color]['hsv'], FULL_PRECISION[color]['hsl']
+            with self.subTest(color=color):
+                result = hsv_to_hsl(hsv, output=HueOut.NORMALIZED)
+                self.assertTrue(all_close(result, hsl, 1e-12), result)
+                result = hsl_to_hsv(*hsl, output=HueOut.NORMALIZED)
+                self.assertTrue(all_close(result, hsv, 1e-12), result)
+                result = hsv_to_hsl(hsv, output=HueOut.DIRECT)
+                self.assertTrue(all_close(result, to_direct(hsl), 1e-10), result)
+                self.assertEqual(hsl_to_hsv(hsl), COLORS[color]['hsv'])
 
 
 
@@ -475,7 +383,7 @@ class TestColorUtils(unittest.TestCase):
     def test_rounding_sites(self):
         """Test that the other functions rounding R, G, B or alpha also round halves towards +infinity"""
         # Each product below is an exact half: 126.5 / 255 * 255 == 126.5 and 0.3 * 255 == 76.5
-        self.assertEqual(check_color((126.5 / 255, 0.5 / 255, 2.5 / 255)), (127, 1, 3))
+        self.assertEqual(rgb_to_hex((126.5 / 255, 0.5 / 255, 2.5 / 255)), "#7f0103")
         self.assertEqual(return_alpha(0.3, RGBOut.ROUND), 77)
         self.assertEqual(return_alpha(0.3, RGBOut.HEX), "4d")
         result = cu.interpolate_color((0, 0, 0), (253, 253, 253), output=RGBOut.DIRECT)
@@ -763,6 +671,435 @@ class TestComboConverters(unittest.TestCase):
 
         res = hsi_to_hsv(*COLORS['yellow']['hsi_h-norm'], output=HueOut.HALF_NORMALIZED)
         self.assertTrue(all_close(res, (69, 0.4440457501681992, 0.6387216216216216), 1e-9), res)
+
+
+class TestRoundTrips(unittest.TestCase):
+    """RGB -> model -> RGB for every model, over a grid of 4,096 colors (every 17th 8-bit code value)"""
+
+    GRID = [(R / 255, G / 255, B / 255) for R in range(0, 256, 17) for G in range(0, 256, 17)
+            for B in range(0, 256, 17)]
+    N = RGBOut.NORMALIZED
+    PAIRS = {
+        "HSL": lambda c: hsl_to_rgb(rgb_to_hsl(c, output=HueOut.NORMALIZED), output=RGBOut.NORMALIZED),
+        "HLS": lambda c: hls_to_rgb(rgb_to_hls(c, output=HueOut.NORMALIZED), output=RGBOut.NORMALIZED),
+        "HSV": lambda c: hsv_to_rgb(rgb_to_hsv(c, output=HueOut.NORMALIZED), output=RGBOut.NORMALIZED),
+        "HSI": lambda c: hsi_to_rgb(rgb_to_hsi(c, output=HueOut.NORMALIZED), output=RGBOut.NORMALIZED),
+        "HSP": lambda c: hsp_to_rgb(rgb_to_hsp(c, output=HueOut.NORMALIZED), output=RGBOut.NORMALIZED),
+        "HCL": lambda c: hcl_to_rgb(rgb_to_hcl(c, output=HueOut.NORMALIZED), big_float=False,
+                                    output=RGBOut.NORMALIZED),
+        "IHLS": lambda c: ihls_to_rgb(rgb_to_ihls(c, output=HueOut.NORMALIZED), output=RGBOut.NORMALIZED),
+        "XYZ": lambda c: xyz_to_rgb(rgb_to_xyz(c, output=ScaleOut.NORMALIZED), big_float=False,
+                                    output=RGBOut.NORMALIZED),
+        "Lab": lambda c: lab_to_rgb(rgb_to_lab(c), output=RGBOut.NORMALIZED),
+        "Yxy": lambda c: yxy_to_rgb(rgb_to_yxy(c, output=ScaleOut.NORMALIZED), big_float=False,
+                                    output=RGBOut.NORMALIZED),
+        "Y'CbCr": lambda c: ycbcr_to_rgb(rgb_to_ycbcr(c, output=ScaleOut.NORMALIZED), output=RGBOut.NORMALIZED),
+        "CMYK": lambda c: cmyk_to_rgb(rgb_to_cmyk(c, output=ScaleOut.NORMALIZED), output=RGBOut.NORMALIZED),
+        "CMYK PostScript": lambda c: cmyk_to_rgb(
+            rgb_to_cmyk(c, formula=CMYKFormula.POSTSCRIPT, output=ScaleOut.NORMALIZED),
+            formula=CMYKFormula.POSTSCRIPT, output=RGBOut.NORMALIZED),
+    }
+
+    def test_round_trips(self):
+        """Test that every model gives the color back to within 1e-13"""
+        for model, round_trip in self.PAIRS.items():
+            with self.subTest(model=model):
+                worst = max(max(abs(i - j) for i, j in zip(round_trip(color), color)) for color in self.GRID)
+                self.assertLess(worst, 1e-13)
+
+
+class TestInputChecks(unittest.TestCase):
+    """Tests for the checks of the input values"""
+
+    def test_ints_and_floats(self):
+        """Test that ints (Python or numpy) are code values and floats (Python or numpy) are in range 0-1"""
+        self.assertEqual(rgb_to_hex(1, 1, 1), "#010101")
+        self.assertEqual(rgb_to_hex(1.0, 1.0, 1.0), "#ffffff")
+        self.assertEqual(rgb_to_hex(*numpy.array([10, 200, 30], dtype=numpy.uint8)), "#0ac81e")
+        self.assertEqual(rgb_to_hex(numpy.array([10, 200, 30])), "#0ac81e")
+        self.assertEqual(rgb_to_hex(numpy.float32(0.5), numpy.float32(0.25), numpy.float32(1.0)), "#8040ff")
+        self.assertEqual(check_color(numpy.array([0.5, 0.25, 1.0]), normalized=True), (0.5, 0.25, 1.0))
+        # The results are Python numbers
+        self.assertTrue(all(type(i) is int for i in check_color(tuple(numpy.array([1, 2, 3], dtype=numpy.int64)))))
+
+    def test_check_color_errors(self):
+        """Test the colors check_color rejects"""
+        for color in ((255, 0, 128.0), (True, False, True), (1, 2), (1, 2, 3, 4), (0.5, float("nan"), 0.5),
+                      (0.5, float("inf"), 0.5), (256, 0, 0), (1.5, 0.0, 0.0), ("ff", 0, 0), 12, None,
+                      numpy.zeros((3, 3))):
+            with self.subTest(color=color), self.assertRaises((TypeError, ValueError)):
+                check_color(color)
+
+    def test_limits(self):
+        """Test that limits sets the allowed range, and None turns the check off. Nothing is rounded."""
+        self.assertEqual(check_color((1.5, -0.2, 0.5), limits=None, normalized=True), (1.5, -0.2, 0.5))
+        self.assertEqual(check_color((300, 0, 0), limits=None, normalized=None), (300, 0, 0))
+        self.assertEqual(check_color((0.5, 0.25, 1.0)), (127.5, 63.75, 255.0))
+        self.assertEqual(check_color((-0.5, 0.0, 7.5), limits=(-0.5, 7.5), normalized=True), (-0.5, 0.0, 7.5))
+        with self.assertRaises(ValueError):
+            check_color((-0.6, 0.0, 0.0), limits=(-0.5, 7.5))
+
+    def test_check_depth(self):
+        """Test the bit depth check"""
+        self.assertEqual(check_depth(10.0), 10)
+        self.assertIs(type(check_depth(numpy.int64(12))), int)
+        self.assertEqual(check_depth(32), 32)
+        self.assertEqual(check_depth(12, allowed=(10, 12)), 12)
+        for depth in (True, 0, -1, 8.5, float("inf"), "8"):
+            with self.subTest(depth=depth), self.assertRaises((TypeError, ValueError)):
+                check_depth(depth)
+        with self.assertRaises(ValueError):
+            check_depth(8, allowed=(10, 12))
+        for function in (hex_to_rgb, rgb_to_hex):
+            with self.subTest(function=function.__name__), self.assertRaises(ValueError):
+                function("ffffff", depth=8.5)
+
+    def test_check_lab(self):
+        """Test the L*a*b* check: L* in 0-100, a* and b* any finite number, ints and floats mixed"""
+        self.assertEqual(check_lab((50, 10.5, -3)), (50.0, 10.5, -3.0))
+        self.assertEqual(lab_to_xyz((50, 10.5, -3)), lab_to_xyz(50.0, 10.5, -3.0))
+        for lab in ((50, 10), (50, 10, 10, 99), (50, float("nan"), 0), (True, 0, 0), (101, 0, 0)):
+            with self.subTest(lab=lab), self.assertRaises((TypeError, ValueError)):
+                lab_to_xyz(lab)
+
+    def test_other_checks(self):
+        """Test that the other checks reject bools, NaN and wrong counts too"""
+        for call in (lambda: check_xyz((True, 50, 50)), lambda: check_xyz((50.0, float("nan"), 50.0)),
+                     lambda: hsl_to_rgb(0, True, 50), lambda: cmyk_to_rgb(0, 0, 0), lambda: cmyk_to_rgb(0, 0, 0, True),
+                     lambda: rgb_to_cmyk(0.5, 0.5, float("nan")), lambda: ycbcr_to_rgb(16, 128, True),
+                     lambda: cu.alpha_blend((0, 0, 0), (1, 1, 1), True, 1)):
+            with self.subTest(), self.assertRaises((TypeError, ValueError)):
+                call()
+
+    def test_hue_wrap(self):
+        """Test that a hue of any angle wraps to 0-360 (0-1 as a float), as CSS Color 4, 4.3 does"""
+        self.assertEqual(check_hsw((360, 50, 50)), (0, 50, 50))
+        self.assertEqual(check_hsw((400, 50, 50)), (40, 50, 50))
+        self.assertEqual(check_hsw((-30, 50, 50)), (330, 50, 50))
+        self.assertEqual(check_hsw((720, 0.5, 0.5), output=HueOut.HALF_NORMALIZED), (0, 0.5, 0.5))
+        self.assertEqual(check_hsw((1.25, 0.5, 0.5), output=HueOut.NORMALIZED), (0.25, 0.5, 0.5))
+        self.assertEqual(hsl_to_rgb(360, 100, 50), hsl_to_rgb(0, 100, 50))
+        self.assertEqual(hsv_to_rgb(-120, 100, 100), (0, 0, 255))
+        self.assertEqual(hcl_to_rgb(480, 50, 128), hcl_to_rgb(120, 50, 128))
+        with self.assertRaises(ValueError):
+            check_hsw((0, 101, 50))
+
+
+class TestOutputs(unittest.TestCase):
+    """Tests for the output forms: tuples of Python numbers, rounded halves up"""
+
+    def test_python_numbers_and_tuples(self):
+        """Test that every result is a tuple of Python ints or floats, never numpy numbers or lists"""
+        results = (xyz_to_srgb(40.0, 50.0, 30.0, output=RGBOut.NORMALIZED), rgb_to_xyz('7838d5'),
+                   rgb_to_ihls('7838d5', output=HueOut.DIRECT), rgb_to_lab('7838d5'), rgb_to_yxy('7838d5'),
+                   lab_to_xyz(50, 10, 10), rgb_to_cmyk('7838d5'), check_hsw([200, 50, 50]),
+                   return_scale([0.1, 0.2, 0.3], ScaleOut.DIRECT))
+        for result in results:
+            with self.subTest(result=result):
+                self.assertIs(type(result), tuple)
+                self.assertTrue(all(type(i) in (int, float) for i in result), result)
+        self.assertEqual(return_scale([0.01, 0.02, 0.03], ScaleOut.ROUND), (1, 2, 3))
+
+    def test_return_scale(self):
+        """Test the scale and the rounding of each value"""
+        values = (0.2, 0.31271, 0.32902)
+        self.assertEqual(return_scale(values, ScaleOut.ROUND, scales=(100, 1, 1), rounded=(True, False, False)),
+                         (20, 0.31271, 0.32902))
+        self.assertEqual(return_scale(values, ScaleOut.NORMALIZED), values)
+        self.assertEqual(return_scale((0.5,), ScaleOut.DIRECT, scales=360), (180.0,))
+        with self.assertRaises(TypeError):
+            return_scale(values, RGBOut.ROUND)
+
+    def test_halves_round_up(self):
+        """Test that the hue, scale and Lab outputs round halves up, as return_rgb does"""
+        # (0, 3, 24) has the hue 232.5 and the lightness 4.70588...
+        self.assertEqual(rgb_to_hsl(0, 3, 24), (233, 100, 5))
+        self.assertEqual(rgb_to_hsl(0, 3, 24, output=HueOut.HALF_NORMALIZED)[0], 233)
+        self.assertEqual(cu.get_hue(0, 3, 24, output=ScaleOut.ROUND), 233)
+        self.assertEqual(xyz_to_yxy(12.5, 12.5, 12.5, output=ScaleOut.ROUND)[0], 13)
+        self.assertEqual(return_scale((0.025, -0.025), ScaleOut.ROUND), (3, -2))
+
+    def test_gray_hue(self):
+        """Test that a gray's hue is 0, as a float except for ROUND"""
+        self.assertEqual(cu.get_hue(5, 5, 5), 0.0)
+        self.assertIs(type(cu.get_hue(5, 5, 5)), float)
+        self.assertIs(type(cu.get_hue(5, 5, 5, output=ScaleOut.ROUND)), int)
+
+
+class TestColorSchemes(unittest.TestCase):
+    """Tests for the color scheme fixes"""
+
+    def test_triadic(self):
+        """Test the split complementary that crashed: hue 202.5 + 180 - 22.5 = 360, which is 0"""
+        self.assertEqual(cu.triadic_scheme(0, 75, 120, angle=45, output=RGBOut.ROUND), [(120, 0, 0), (120, 90, 0)])
+        # Every 15th color with angle 45: no hue may fail any more
+        for R in range(0, 256, 15):
+            for G in range(0, 256, 15):
+                cu.triadic_scheme(R, G, 120, angle=45)
+        # A triad (120 degrees) of red
+        self.assertEqual(cu.triadic_scheme(255, 0, 0, complementary=False, output=RGBOut.ROUND),
+                         [(0, 0, 255), (0, 255, 0)])
+
+    def test_unrounded_hsl(self):
+        """Test that the schemes don't round the HSL values: the complement of (0, 0, 125) is (125, 125, 0)"""
+        self.assertEqual(cu.complementary_color(0, 0, 125, output=RGBOut.ROUND), (125, 125, 0))
+        result = cu.complementary_color(0.2, 0.4, 0.9, output=RGBOut.NORMALIZED)
+        self.assertTrue(all_close(result, (0.9, 0.7, 0.2), 1e-12), result)
+        result = cu.tetradic_scheme(0.2, 0.4, 0.9, angle=0, output=RGBOut.NORMALIZED)
+        self.assertTrue(all_close(result[1], (0.9, 0.7, 0.2), 1e-12), result)
+        self.assertEqual(darker_color_legacy(0, 0, 125, level=0, mode=ColorModel.HSL), (0, 0, 125))
+        self.assertEqual(brighter_color_legacy(0, 0, 125, level=0), (0, 0, 125))
+
+    def test_interpolate_hsl(self):
+        """Test the hue interpolation methods of CSS Color 4, 13.6, and grays taking the other hue"""
+        red_magenta, red_orange = (255, 0, 26), (255, 26, 0)  # Hues 354 and 6
+        self.assertEqual(interpolate_hsl_legacy(red_magenta, red_orange, output=RGBOut.ROUND), (255, 0, 0))
+        for method in (HueInterpolation.LONGER, HueInterpolation.DECREASING):
+            with self.subTest(method=method):
+                result = interpolate_hsl_legacy(red_magenta, red_orange, hue_method=method, output=RGBOut.ROUND)
+                self.assertEqual(result, (0, 255, 255))
+        result = interpolate_hsl_legacy(red_orange, red_magenta, hue_method=HueInterpolation.INCREASING,
+                                        output=RGBOut.ROUND)
+        self.assertEqual(result, (0, 255, 255))
+        # A gray has no hue: white and green stay green, gray and blue stay blue
+        result = interpolate_hsl_legacy((255, 255, 255), (0, 128, 0), output=RGBOut.ROUND)
+        self.assertEqual(result, (112, 207, 112))
+        result = interpolate_hsl_legacy((128, 128, 128), (0, 0, 255), output=RGBOut.ROUND)
+        self.assertEqual(result, (64, 64, 191))
+        with self.assertRaises(TypeError):
+            interpolate_hsl_legacy(red_magenta, red_orange, hue_method="shorter")
+
+    def test_analogous_ranges(self):
+        """Test that the new colors stay inside the ranges, without repeats, for many seeds"""
+        for seed in range(200):
+            colors = cu.analogous_scheme(200, 60, 60, output_colors=7, seed=seed, lightness_range=(5, 20),
+                                         saturation_range=(10, 40), output=RGBOut.NORMALIZED)
+            del colors[3]  # The input, in the middle
+            hsl = [rgb_to_hsl(i, output=HueOut.NORMALIZED) for i in colors]
+            self.assertTrue(all(0.05 - 1e-9 <= L <= 0.2 + 1e-9 for _, _, L in hsl), hsl)
+            self.assertTrue(all(0.1 - 1e-9 <= S <= 0.4 + 1e-9 for _, S, _ in hsl), hsl)
+        # Both ends are included: a range of one value gives that value. The input comes first here.
+        colors = cu.analogous_scheme(200, 60, 60, output_colors=2, seed=1, lightness_range=(50, 50),
+                                     saturation_range=(100, 100), output=RGBOut.NORMALIZED)
+        self.assertTrue(all_close(rgb_to_hsl(colors[1], output=HueOut.NORMALIZED)[1:], (1.0, 0.5), 1e-12))
+        for ranges in ({"lightness_range": (20, 5)}, {"saturation_range": (0, 101)},
+                       {"lightness_range": (5, 6), "output_colors": 4}, {"saturation_range": (5.0, 50)}):
+            with self.subTest(**ranges), self.assertRaises((TypeError, ValueError)):
+                cu.analogous_scheme(200, 60, 60, **ranges)
+
+    def test_scheme_values(self):
+        """Test that monochrome_scheme's values have no repeats and stay in 5-99"""
+        for seed in range(100):
+            colors = cu.monochrome_scheme(200, 60, 60, new_colors=20, seed=seed, output=RGBOut.ROUND)
+            self.assertEqual(len(set(colors)), 20)
+
+
+class TestGamut(unittest.TestCase):
+    """Tests for the Gamut options of hsi_to_rgb, ihls_to_rgb and the XYZ to RGB functions"""
+
+    def test_hsi(self):
+        """Test HSI (0, 1.0, 0.9), which needs R = 2.7"""
+        self.assertEqual(hsi_to_rgb(0.0, 1.0, 0.9), (255, 0, 0))
+        result = hsi_to_rgb(0.0, 1.0, 0.9, gamut=Gamut.KEEP, output=RGBOut.NORMALIZED)
+        self.assertTrue(all_close(result, (2.7, 0.0, 0.0), 1e-12), result)
+        for output in (RGBOut.ROUND, RGBOut.HEX, RGBOut.HEXP):
+            with self.subTest(output=output), self.assertRaises(ValueError):
+                hsi_to_rgb(0.0, 1.0, 0.9, gamut=Gamut.KEEP, output=output)
+        # Colors inside the RGB range are the same with both
+        self.assertEqual(hsi_to_rgb(0.5, 0.5, 0.5, gamut=Gamut.KEEP), hsi_to_rgb(0.5, 0.5, 0.5))
+        with self.assertRaises(TypeError):
+            hsi_to_rgb(0.0, 1.0, 0.9, gamut="keep")
+
+    def test_ihls(self):
+        """Test an IHLS color outside the RGB range"""
+        result = ihls_to_rgb(0.0, 0.9, 1.0, gamut=Gamut.KEEP, output=RGBOut.NORMALIZED)
+        self.assertGreater(max(result), 1.0)
+        self.assertEqual(ihls_to_rgb(0.0, 0.9, 1.0, output=RGBOut.NORMALIZED),
+                         tuple(min(max(i, 0.0), 1.0) for i in result))
+
+    def test_xyz(self):
+        """Test Rec. 2020 green, which is outside sRGB, in the XYZ to RGB functions"""
+        normalized = {"big_float": False, "output": RGBOut.NORMALIZED}
+        green = rgb_to_xyz(0.0, 1.0, 0.0, color_space=ColorSpace.REC_2020, output=ScaleOut.NORMALIZED)
+        self.assertEqual(xyz_to_rgb(green, **normalized), (0.0, 1.0, 0.0))
+        kept = xyz_to_rgb(green, gamut=Gamut.KEEP, **normalized)
+        self.assertTrue(kept[0] < 0 and kept[1] > 1 and kept[2] < 0, kept)
+        self.assertEqual(xyz_to_srgb(green, gamut=Gamut.KEEP, **normalized), kept)
+        # The kept values go back to the same Rec. 2020 green
+        back = xyz_to_rgb(rgb_to_xyz(kept, output=ScaleOut.NORMALIZED), color_space=ColorSpace.REC_2020,
+                          gamut=Gamut.KEEP, **normalized)
+        self.assertTrue(all_close(back, (0.0, 1.0, 0.0), 1e-12), back)
+        for output in (RGBOut.ROUND, RGBOut.HEX, RGBOut.HEXP):
+            with self.subTest(output=output), self.assertRaises(ValueError):
+                xyz_to_rgb(green, big_float=False, gamut=Gamut.KEEP, output=output)
+        with self.assertRaises(TypeError):
+            xyz_to_rgb(green, big_float=False, gamut="keep")
+
+    def test_rounding_keep(self):
+        """Test that KEEP raises for a rounded output only if a value rounds to a code outside the range"""
+        # The D65 white is G = 1.0000097 in sRGB: 255.0025 at 8 bits, 65535.63 at 16 bits
+        white = (95.047, 100.0, 108.883)
+        self.assertEqual(xyz_to_rgb(white, gamut=Gamut.KEEP), (255, 255, 255))
+        self.assertEqual(xyz_to_srgb(white, gamut=Gamut.KEEP, output=RGBOut.HEX), "ffffff")
+        with self.assertRaises(ValueError):
+            xyz_to_rgb(white, depth=16, gamut=Gamut.KEEP)
+
+    def test_scene_referred(self):
+        """Test that CLIP keeps the linear values above 1 of a log space, which encode inside 0-1"""
+        options = {"color_space": ColorSpace.ARRI_WIDE_GAMUT_3, "EI": 1600}
+        XYZ = rgb_to_xyz(0.4, 0.5, 0.6, output=ScaleOut.NORMALIZED, **options)
+        result = xyz_to_rgb(XYZ, big_float=False, output=RGBOut.NORMALIZED, **options)
+        self.assertTrue(all_close(result, (0.4, 0.5, 0.6), 1e-12), result)
+
+    def test_adobe_rgb(self):
+        """Test that KEEP makes sRGB -> Adobe RGB -> sRGB exact, while CLIP loses sRGB red's G = -0.000076"""
+        normalized = RGBOut.NORMALIZED
+        adobe = srgb_to_adobe_rgb(1.0, 0.0, 0.0, gamut=Gamut.KEEP, output=normalized)
+        self.assertLess(adobe[1], 0)
+        result = adobe_rgb_to_srgb(adobe, gamut=Gamut.KEEP, output=normalized)
+        self.assertTrue(all_close(result, (1.0, 0.0, 0.0), 1e-12), result)
+        clipped = adobe_rgb_to_srgb(srgb_to_adobe_rgb(1.0, 0.0, 0.0, output=normalized), output=normalized)
+        self.assertFalse(all_close(clipped, (1.0, 0.0, 0.0), 1e-4), clipped)
+
+    def test_lab_and_yxy(self):
+        """Test the gamut argument of lab_to_rgb and yxy_to_rgb"""
+        normalized = RGBOut.NORMALIZED
+        kept = lab_to_rgb(50, 90, 0, gamut=Gamut.KEEP, output=normalized)
+        self.assertLess(min(kept), 0)
+        self.assertEqual(lab_to_rgb(50, 90, 0, output=normalized), tuple(max(i, 0.0) for i in kept))
+        kept = yxy_to_rgb(0.2, 0.17, 0.7, big_float=False, gamut=Gamut.KEEP, output=normalized)
+        self.assertLess(min(kept), 0)
+
+
+class TestNegatives(unittest.TestCase):
+    """Tests for the Negatives options of the transfer functions with a power curve"""
+
+    CURVES = {"srgb": srgb, "rec709": rec709, "rec2020": rec2020, "pq": pq, "hlg": hlg, "romm": romm, "eci": eci,
+              "smpte240m": smpte240m, "gamma 2.2": lambda *args, **kwargs: gamma_function(*args, gamma=2.2, **kwargs)}
+
+    def test_styles(self):
+        """Test the three styles with sRGB, whose linear segment is 12.92 x"""
+        linear = (-0.1, 0.5, 1.5)
+        mirror = -(1.055 * 0.1 ** (1 / 2.4) - 0.055)
+        self.assertAlmostEqual(srgb(linear)[0], mirror, delta=1e-15)
+        self.assertAlmostEqual(srgb(linear, negatives=Negatives.LINEAR)[0], -1.292, delta=1e-15)
+        self.assertEqual(srgb(linear, negatives=Negatives.CLAMP)[0], 0.0)
+        # Above 1 the curve goes on, the same for all three
+        above = 1.055 * 1.5 ** (1 / 2.4) - 0.055
+        for negatives in Negatives:
+            with self.subTest(negatives=negatives):
+                self.assertAlmostEqual(srgb(linear, negatives=negatives)[2], above, delta=1e-15)
+
+    def test_round_trips(self):
+        """Test that each curve decodes what it encoded, with MIRROR and LINEAR"""
+        linear = (-0.25, 0.5, 1.5)
+        for name, curve in self.CURVES.items():
+            for negatives in (Negatives.MIRROR, Negatives.LINEAR):
+                with self.subTest(curve=name, negatives=negatives):
+                    encoded = curve(linear, negatives=negatives)
+                    result = curve(encoded, decode=True, negatives=negatives)
+                    self.assertTrue(all_close(result, linear, 1e-12), result)
+
+    def test_in_range(self):
+        """Test that the styles only change values below 0"""
+        values = (0.0, 0.25, 1.0)
+        for name, curve in self.CURVES.items():
+            for decode in (False, True):
+                with self.subTest(curve=name, decode=decode):
+                    results = {curve(values, decode=decode, negatives=negatives) for negatives in Negatives}
+                    self.assertEqual(len(results), 1)
+
+    def test_no_linear_segment(self):
+        """Test that LINEAR mirrors on the curves without a linear segment"""
+        values = (-0.25, 0.5, 1.5)
+        for name in ("pq", "hlg", "gamma 2.2"):
+            curve = self.CURVES[name]
+            with self.subTest(curve=name):
+                self.assertEqual(curve(values, negatives=Negatives.LINEAR), curve(values, negatives=Negatives.MIRROR))
+
+    def test_errors(self):
+        """Test a wrong negatives argument, an option on a curve without it, and PQ's highest code"""
+        with self.assertRaises(TypeError):
+            srgb((-0.1, 0.5, 0.5), negatives="mirror")
+        with self.assertRaises(TypeError):
+            xyz_to_rgb(50.0, 50.0, 50.0, color_space=ColorSpace.ARRI_WIDE_GAMUT_3, negatives=Negatives.LINEAR)
+        with self.assertRaises(ValueError):
+            pq((2.5, 0.5, 0.5), decode=True)
+
+    def test_xyz_functions(self):
+        """Test that the XYZ functions pass negatives on, and that it matters only with KEEP"""
+        green = rgb_to_xyz(0.0, 1.0, 0.0, color_space=ColorSpace.REC_2020, output=ScaleOut.NORMALIZED)
+        normalized = {"big_float": False, "output": RGBOut.NORMALIZED}
+        mirror = xyz_to_rgb(green, gamut=Gamut.KEEP, **normalized)
+        linear = xyz_to_rgb(green, gamut=Gamut.KEEP, negatives=Negatives.LINEAR, **normalized)
+        self.assertLess(linear[0], mirror[0])
+        self.assertEqual(linear[1], mirror[1])
+        self.assertEqual(xyz_to_rgb(green, negatives=Negatives.LINEAR, **normalized), xyz_to_rgb(green, **normalized))
+
+
+class TestAPI(unittest.TestCase):
+    """Tests for the transfer function options, the bit depths and the package namespace"""
+
+    def test_transfer_function_options(self):
+        """Test that an option a transfer function doesn't take raises, and the XYZ functions pass them on"""
+        with self.assertRaises(TypeError):
+            slog((0.5, 0.5, 0.5), wrong_spelling=False)
+        with self.assertRaises(TypeError):
+            rgb_to_xyz(0.5, 0.5, 0.5, EI=1600)
+        for EI in (800, 1600):
+            with self.subTest(EI=EI):
+                options = {"color_space": ColorSpace.ARRI_WIDE_GAMUT_3, "EI": EI}
+                XYZ = rgb_to_xyz(0.4, 0.5, 0.3, output=ScaleOut.NORMALIZED, **options)
+                result = xyz_to_rgb(XYZ, big_float=False, output=RGBOut.NORMALIZED, **options)
+                self.assertTrue(all_close(result, (0.4, 0.5, 0.3), 1e-12), result)
+
+    def test_depth(self):
+        """Test the depth of the XYZ functions: of the input, the output and the transfer function"""
+        self.assertTrue(all_close(rgb_to_xyz(1023, 512, 0, depth=10), rgb_to_xyz(1.0, 512 / 1023, 0.0), 1e-12))
+        self.assertEqual(xyz_to_rgb(rgb_to_xyz(1023, 512, 0, depth=10), depth=10), (1023, 512, 0))
+        self.assertEqual(xyz_to_srgb(srgb_to_xyz(1023, 512, 0, depth=10), depth=10), (1023, 512, 0))
+        # S-Log of 0.5 depends on the depth (its legal range)
+        options = {"color_space": ColorSpace.S_GAMUT, "output": ScaleOut.NORMALIZED}
+        self.assertNotEqual(rgb_to_xyz(0.5, 0.5, 0.5, depth=10, **options),
+                            rgb_to_xyz(0.5, 0.5, 0.5, depth=12, **options))
+        self.assertEqual(lab_to_rgb(rgb_to_lab(1000, 20, 500, depth=10), depth=10), (1000, 20, 500))
+
+    def test_color_space_argument(self):
+        """Test the color_space argument of the Lab and Yxy shortcuts against rgb_to_xyz"""
+        adobe = ColorSpace.ADOBE_RGB
+        XYZ = rgb_to_xyz('7838d5', illuminant=Illuminant.ICC_D50, color_space=adobe)
+        lab = xyz_to_lab(XYZ, xyz_illuminant=Illuminant.ICC_D50, lab_illuminant=Illuminant.ICC_D50)
+        self.assertTrue(all_close(rgb_to_lab('7838d5', color_space=adobe), lab, 1e-12))
+        self.assertEqual(lab_to_rgb(lab, color_space=adobe), (120, 56, 213))
+        self.assertEqual(yxy_to_rgb(rgb_to_yxy('7838d5', color_space=adobe), color_space=adobe), (120, 56, 213))
+
+    def test_adobe_rgb(self):
+        """Test the Adobe RGB functions against the generic ones"""
+        adobe = ColorSpace.ADOBE_RGB
+        XYZ = srgb_to_xyz('7838d5', output=ScaleOut.NORMALIZED)
+        self.assertEqual(srgb_to_adobe_rgb('7838d5', output=RGBOut.NORMALIZED),
+                         xyz_to_rgb(XYZ, big_float=False, color_space=adobe, output=RGBOut.NORMALIZED))
+        XYZ = rgb_to_xyz('7838d5', color_space=adobe, output=ScaleOut.NORMALIZED)
+        self.assertEqual(adobe_rgb_to_srgb('7838d5', output=RGBOut.NORMALIZED),
+                         xyz_to_srgb(XYZ, big_float=False, output=RGBOut.NORMALIZED))
+        self.assertEqual(adobe_rgb_to_srgb(srgb_to_adobe_rgb('7838d5')), (120, 56, 213))
+
+    def test_convert_range(self):
+        """Test that the ranges are mapped in the order given"""
+        self.assertEqual(convert_range(10000, (-16000, 16000), (0, 100)), 81.25)
+        self.assertEqual(convert_range(25, (0, 100), (100, 0)), 75.0)
+        self.assertEqual(convert_range(25, (100, 0), (0, 1)), 0.75)
+        with self.assertRaises(ValueError):
+            convert_range(25, (5, 5), (0, 1))
+
+    def test_namespace(self):
+        """Test that the package exports its functions, but not the internal helpers or its imports"""
+        namespace = {}
+        exec("from color_utilities import *", namespace)  # pylint: disable=exec-used
+        for name in ("rgb_to_hsl", "get_gradient", "srgb", "Gamut", "rgb_to_lab", "COLOR_SPACES", "Triplet"):
+            self.assertIn(name, namespace)
+        for name in ("check_color", "return_rgb", "numpy", "random", "floor", "cu", "ih", "tf", "Enum", "inv"):
+            self.assertNotIn(name, namespace)
 
 
 if __name__ == "__main__":

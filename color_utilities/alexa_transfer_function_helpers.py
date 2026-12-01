@@ -1,4 +1,6 @@
 """This module contains data for calculating some transfer functions with dependencies"""
+__all__ = ["DATA_ALEXA_LOG_C_CURVE_CONVERSION"]
+
 DATA_ALEXA_LOG_C_CURVE_CONVERSION = {
     3: {    # "SUP 3.x"
         "Normalised Sensor Signal": {

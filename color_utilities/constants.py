@@ -3,6 +3,12 @@
 from enum import Enum
 from typing import Final
 
+__all__ = [
+    "SRGB_SLOPE", "SRGB_ENCODED_THRESHOLD", "SRGB_LINEAR_THRESHOLD", "CIE_E", "CIE_K", "ROMM_LINEAR_THRESHOLD",
+    "REDLOG_BLACK_OFFSET", "REDLOGFILM_BLACK_OFFSET", "Adaptation", "BrightnessChange", "BrightnessMethod",
+    "CMYKFormula", "ColorModel", "ColorSpace", "Gamut", "HueInterpolation", "Illuminant", "MixSpace", "Negatives",
+    "Observer", "RGBOut", "HueOut", "ScaleOut", "LabOut", "YCbCrStandard", "YCBCR_WEIGHTS"]
+
 # sRGB transfer function constants from IEC 61966-2-1, as quoted in the ICC sRGB specification:
 # https://registry.color.org/rgb-registry/files/sRGB.pdf
 # Derivation and history: https://en.wikipedia.org/wiki/SRGB#Deriving_the_transfer_function
@@ -150,6 +156,29 @@ class ColorSpace(Enum):
 
     `REC_2100` uses the PQ transfer function, whose linear 1.0 is 10000 cd/m^2, so a 100 cd/m^2 white
     gives Y = 0.01 (Y = 1 in the 0-100 range).
+
+    Transfer function options: the converters that take a `color_space` pass their extra keyword
+    arguments (`**kwargs`) to its transfer function, in the `transfer_functions` module. These color
+    spaces have options (the transfer function in parentheses):
+        * ARRI_WIDE_GAMUT_3 (`arri_log_c3`): `EI`, the exposure index, 160 to 1600 (default 800);
+          `firmware`, 2 or 3 (default 3); `linear`, True for the linear scene exposure factor (the
+          default) or False for the normalized sensor signal
+        * F_GAMUT (`flog`), N_GAMUT (`nlog`), S_GAMUT (`slog2`), S_GAMUT3, S_GAMUT3_CINE,
+          VENICE_S_GAMUT3, VENICE_S_GAMUT3_CINE (`slog3`) and V_GAMUT (`vlog`): `reflection`,
+          whether the light to the camera is reflected (default True); `norm_range`, whether the
+          values are normalized code values (default True)
+        * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4 (`red_log_film`): `black_offset`
+          (default ~0.0108)
+        * REDWIDEGAMUTRGB (`log3_g10`): `method`, the Log3G10 version, 1, 2 or 3 (default 3)
+        * FILMLIGHT_E_GAMUT (`filmlight_tlog`): `w`, the x value for y = 1 (default 128); `g`, the
+          gradient at x = 0 (default 16); `o`, the y value for x = 0 (default 0.075)
+        * RIMM (`rimm`): `exposure`, the maximum exposure level (default 2)
+        * ERIMM (`erimm`): `exp_min` and `exp_max`, the minimum and maximum exposure (defaults 0.001
+          and 316.2)
+        * The color spaces with a power curve (`srgb`, `rec709`, `rec2020`, `pq`, `romm`, `eci`,
+          `smpte240m` and `gamma_function`): `negatives`, what values below 0 encode and decode to, a
+          `Negatives` member (default MIRROR). It matters only with `Gamut.KEEP`.
+    The converters set the transfer function's `depth` from their own `depth` argument.
     """
     ACES2065_1                = "ACES2065-1"
     ACES                      = "ACES2065-1" # Alias
@@ -233,6 +262,44 @@ class ColorSpace(Enum):
     VENICE_S_GAMUT3           = "VENICE S-GAMUT3"
     VENICE_S_GAMUT3_CINE      = "VENICE S-GAMUT3.CINE"
     XTREME_RGB                = "XTREME RGB"
+
+
+class Gamut(Enum):
+    """What a conversion does with a color outside the range of the target RGB space (R, G or B below 0 or
+    above 1).
+
+    * `CLIP`: each of R, G and B is clipped to 0-1. The color stays displayable, but its hue can shift.
+    * `KEEP`: the values stay as they are, so the color is exact. `NORMALIZED` and `DIRECT` outputs return \
+        them; `HEX`, `HEXP` and `ROUND` raise a ValueError for a value that doesn't round to a code in \
+        their range, since they can't hold it.
+
+    The XYZ to RGB conversions clip in two places: linear values below 0 become 0 before the encoding, and \
+        the encoded values are clipped to 0-1. So linear values above 1, which scene-referred spaces (LogC3, \
+        S-Log3, ...) use for highlights, are clipped only where their encoding passes 1. With `KEEP`, the \
+        transfer function encodes values below 0 as its `negatives` option says, see `Negatives`.
+
+    CSS Color 4, 14.1.1 calls clipping "the simplest and least acceptable method", and keeps out-of-range \
+        values in intermediate calculations: https://www.w3.org/TR/css-color-4/#gamut-mapping
+    """
+    CLIP = 0
+    KEEP = 1
+
+
+class HueInterpolation(Enum):
+    """The ways to go from one hue to another when interpolating, CSS Color 4, 13.6:
+        https://www.w3.org/TR/css-color-4/#hue-interpolation
+
+    The hues are angles on a circle, so there are two arcs between them. With h1 and h2 in degrees:
+
+    * `SHORTER`   : the shorter arc (CSS's default). If h2 - h1 > 180, h1 += 360; if h2 - h1 < -180, h2 += 360.
+    * `LONGER`    : the longer arc. If 0 < h2 - h1 < 180, h1 += 360; if -180 < h2 - h1 <= 0, h2 += 360.
+    * `INCREASING`: the arc of growing angles. If h2 < h1, h2 += 360.
+    * `DECREASING`: the arc of falling angles. If h1 < h2, h1 += 360.
+    """
+    SHORTER = 0
+    LONGER = 1
+    INCREASING = 2
+    DECREASING = 3
 
 
 class Illuminant(Enum):
@@ -322,6 +389,25 @@ class MixSpace(Enum):
     SRGB = 0
     SRGB_LINEAR = 1
     LAB = 2
+
+
+class Negatives(Enum):
+    """How a transfer function with a power curve (sRGB, Rec. 709, gamma 2.2, PQ, ...) encodes and decodes
+    values below 0. Above 1 the curve just goes on. Such values come from colors outside the gamut of the
+    RGB space, kept with `Gamut.KEEP`.
+
+    * `MIRROR`: f(-x) = -f(x), the curve turned around 0. sYCC, scRGB-nl and xvYCC (IEC 61966-2-1 Amd. 1,
+      2-2, 2-4), CSS Color 4 (section 19 sample code), Apple, Android and Skia do this.
+    * `LINEAR`: the curve's linear segment near 0 goes on below 0 (sRGB: 12.92 x), which is the piecewise \
+        formula of the standard as written. colour-science, Little CMS and OpenColorIO (by default) do this. \
+        A curve without a linear segment (gamma 2.2, PQ, HLG) mirrors instead.
+    * `CLAMP`: values below 0 become 0.
+
+    The styles agree from 0 up. For sRGB, a linear -0.1 encodes to -0.349 (MIRROR), -1.292 (LINEAR) or 0 (CLAMP).
+    """
+    MIRROR = 0
+    LINEAR = 1
+    CLAMP = 2
 
 
 class Observer(Enum):

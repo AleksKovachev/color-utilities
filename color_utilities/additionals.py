@@ -9,11 +9,17 @@ This module also contains information and constants NOT used in the package
 from . import internal_helpers as ih
 from . import converters as co
 from .color_spaces import COLOR_SPACES as CS
-from .constants import RGBOut, HueOut, ScaleOut, BrightnessChange, ColorModel, ColorSpace
+from .constants import RGBOut, HueOut, ScaleOut, BrightnessChange, ColorModel, ColorSpace, HueInterpolation
 from .types import AnyColor, HexOrTuple, Triplet, TupleTriplet
 from .xyz_helpers import refine_args
 
 # pylint: disable=invalid-name, unpacking-non-sequence, unsubscriptable-object
+
+__all__ = [
+    "NTSC_PRIMARIES_Y", "SRGB_PRIMARIES_Y", "REC2020_LUMA", "REC2100_LUMA", "T4200K", "T6800K",
+    "wp_4200K", "wp_6800K", "get_hue_legacy", "color_change_legacy", "darker_color_legacy",
+    "brighter_color_legacy", "interpolate_hsl_legacy", "hsl_to_rgb_legacy",
+    "convert_to_linear_legacy", "convert_linear_to_legacy"]
 
 #= Reading material and references
 # More info: https://www.ryanjuckett.com/rgb-color-space-conversion/
@@ -499,7 +505,7 @@ color_space_props = {
 }
 
 
-def get_hue(*color: AnyColor, output = ScaleOut.DIRECT) -> int | float:
+def get_hue_legacy(*color: AnyColor, output = ScaleOut.DIRECT) -> int | float:
     """### Takes a color and returns its Hue
 
     ### Args:
@@ -508,7 +514,7 @@ def get_hue(*color: AnyColor, output = ScaleOut.DIRECT) -> int | float:
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-360 degrees.
 
     ### Returns:
-        int | float: Hue
+        int | float: Hue: an int for `ROUND`, a float for the others. A gray has no hue and gets 0.
     """
     R, G, B = ih.check_color(color, normalized=True)
 
@@ -517,7 +523,7 @@ def get_hue(*color: AnyColor, output = ScaleOut.DIRECT) -> int | float:
     delta = Cmax - Cmin
 
     if Cmax - Cmin == 0:
-        return 0
+        return ih.return_scale((0.0,), output, scales=360)[0]
 
     #+ Different method, same results
     # if R == Cmax:
@@ -545,12 +551,12 @@ def get_hue(*color: AnyColor, output = ScaleOut.DIRECT) -> int | float:
         H = (3 + g) * 60
 
     # Rounding can reach 360 (1.0 normalized), which is the same hue as 0
-    H = ih.return_scalar(H, output=output, min_max=(0, 360))
-    return H % 1 if output == ScaleOut.NORMALIZED else H % 360
+    H = ih.return_scale((ih.wrap_hue(H) / 360,), output, scales=360)[0]
+    return ih.wrap_hue(H, 1) if output == ScaleOut.NORMALIZED else ih.wrap_hue(H)
 
 
 # Thanks to: https://chase-seibert.github.io/blog/2011/07/29/python-calculate-lighterdarker-rgb-colors.html
-def color_change_old(
+def color_change_legacy(
     color: str, /,
     value: int = 1, *,
     operation = BrightnessChange.DARKEN,
@@ -586,7 +592,7 @@ def color_change_old(
     return ih.return_rgb(new_color_int, output=output, depth=8)
 
 
-def _check_hsl_hsv(mode: ColorModel):
+def _check_hsl_hsv_legacy(mode: ColorModel):
     """Raises an error if `mode` isn't ColorModel.HSL or ColorModel.HSV
 
     ### Args:
@@ -602,7 +608,7 @@ def _check_hsl_hsv(mode: ColorModel):
         raise ValueError(f"mode must be ColorModel.HSL or ColorModel.HSV, got {mode}!")
 
 
-def darker_color(*color: AnyColor, level, mode = ColorModel.HSV, output = RGBOut.ROUND) -> HexOrTuple:
+def darker_color_legacy(*color: AnyColor, level, mode = ColorModel.HSV, output = RGBOut.ROUND) -> HexOrTuple:
     '''### Create a darker color based "color".
 
     ### Args:
@@ -624,19 +630,15 @@ def darker_color(*color: AnyColor, level, mode = ColorModel.HSV, output = RGBOut
         TypeError: If `mode` isn't a ColorModel member
         ValueError: If `mode` is a ColorModel member other than HSL and HSV
     '''
-    _check_hsl_hsv(mode)
+    _check_hsl_hsv_legacy(mode)
     R, G, B = ih.check_color(color, normalized=True)
-    if mode == ColorModel.HSL:
-        H, S, L = co.rgb_to_hsl(R, G, B)
-        L = max(L - level, 0)
-        return co.hsl_to_rgb(H, S, L, output=output)
-
-    H, S, V = co.rgb_to_hsv(R, G, B)
-    V = max(V - level, 0)
-    return co.hsv_to_rgb(H, S, V, output=output)
+    # Normalized values, so the result is rounded only once, for the output
+    to_model, from_model = ih.model_converters(mode)
+    H, S, W = to_model(R, G, B, output=HueOut.NORMALIZED)
+    return from_model(H, S, max(W - level / 100, 0.0), output=output)
 
 
-def brighter_color(*color: AnyColor, level, mode = ColorModel.HSV, output = RGBOut.ROUND) -> HexOrTuple:
+def brighter_color_legacy(*color: AnyColor, level, mode = ColorModel.HSV, output = RGBOut.ROUND) -> HexOrTuple:
     '''### Create a brighter color based "color".
 
     ### Args:
@@ -658,20 +660,20 @@ def brighter_color(*color: AnyColor, level, mode = ColorModel.HSV, output = RGBO
         TypeError: If `mode` isn't a ColorModel member
         ValueError: If `mode` is a ColorModel member other than HSL and HSV
     '''
-    _check_hsl_hsv(mode)
+    _check_hsl_hsv_legacy(mode)
     R, G, B = ih.check_color(color, normalized=True)
-    if mode == ColorModel.HSL:
-        H, S, L = co.rgb_to_hsl(R, G, B)
-        L = min(L + level, 100)
-        return co.hsl_to_rgb(H, S, L, output=output)
-
-    H, S, V = co.rgb_to_hsv(R, G, B)
-    V = min(V + level, 100)
-    return co.hsv_to_rgb(H, S, V, output=output)
+    # Normalized values, so the result is rounded only once, for the output
+    to_model, from_model = ih.model_converters(mode)
+    H, S, W = to_model(R, G, B, output=HueOut.NORMALIZED)
+    return from_model(H, S, min(W + level / 100, 1.0), output=output)
 
 
-def interpolate_hsl(color1, color2, factor=50, output = RGBOut.HEX):
+def interpolate_hsl_legacy(color1, color2, factor=50, hue_method = HueInterpolation.SHORTER, output = RGBOut.HEX):
     """### Mixes color1 and color2 in HSL, `factor` percent of the way from color1 to color2
+
+    As CSS Color 4 interpolates in HSL (13.4 and 13.6): https://www.w3.org/TR/css-color-4/#interpolation \
+        A gray (saturation 0) has no hue, so it takes the other color's hue: white and green mix to a light \
+        green, not through red's hue 0.
 
     ### Args:
         `color1, color2` (ColorSeq):
@@ -680,6 +682,8 @@ def interpolate_hsl(color1, color2, factor=50, output = RGBOut.HEX):
                     where all elements are either in int range(0, 255) or in float range(0, 1)
 
         `factor` (int | float, optional): Range 0-100. 0 == color1, 100 == color2. Defaults to 50.
+        `hue_method` (HueInterpolation, optional): Which way around the color wheel the hue goes, see \
+            `HueInterpolation`. Defaults to SHORTER, as in CSS.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
@@ -687,15 +691,19 @@ def interpolate_hsl(color1, color2, factor=50, output = RGBOut.HEX):
         >>>   "AABBCC" | "#AABBCC" | (170, 187, 204) | (0.66, 0.73, 0.8)
     """
     factor /= 100
-    color1 = list(co.rgb_to_hsl(color1, output=HueOut.NORMALIZED))
-    color2 = co.rgb_to_hsl(color2, output=HueOut.NORMALIZED)
-    for i in range(3):
-        color1[i] += factor * (color2[i] - color1[i])
+    H1, S1, L1 = co.rgb_to_hsl(color1, output=HueOut.NORMALIZED)
+    H2, S2, L2 = co.rgb_to_hsl(color2, output=HueOut.NORMALIZED)
+    # A missing (powerless) hue takes the other color's hue, CSS Color 4, 4.4 and 13.4
+    H1 = H2 if S1 == 0 else H1
+    H2 = H1 if S2 == 0 else H2
 
-    return ih.return_rgb(co.hsl_to_rgb(color1), output=output)
+    H = ih.interpolate_hue(H1, H2, factor, hue_method)
+    S, L = S1 + factor * (S2 - S1), L1 + factor * (L2 - L1)
+    # Normalized values, so the result is rounded only once, for the output
+    return co.hsl_to_rgb(H, S, L, output=output)
 
 
-def hsl2rgb(h,s,l):
+def hsl_to_rgb_legacy(h,s,l):
     """### Converts HSL to RGB values
 
     ### Args:
@@ -714,7 +722,7 @@ def hsl2rgb(h,s,l):
     return func_n(0) * 255, func_n(8) * 255, func_n(4) * 255
 
 
-def convert_to_linear(RGB: Triplet, color_space: ColorSpace, **kwargs) -> TupleTriplet:
+def convert_to_linear_legacy(RGB: Triplet, color_space: ColorSpace, **kwargs) -> TupleTriplet:
     """### Takes R, G, B values and converts them to Linear R, G, B values based on their color space
 
     #### A shortcut for decoding with the color space's transfer function from the transfer_functions module
@@ -731,7 +739,7 @@ def convert_to_linear(RGB: Triplet, color_space: ColorSpace, **kwargs) -> TupleT
     return CS[color_space]["transfer function"](RGB, decode=True, **kwargs)
 
 
-def convert_linear_to(RGB: Triplet, color_space: ColorSpace, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
+def convert_linear_to_legacy(RGB: Triplet, color_space: ColorSpace, output = RGBOut.NORMALIZED, **kwargs) -> HexOrTuple:
     """### Takes linear R, G, B values and encodes them with the transfer function of the desired color space
 
     #### A shortcut for encoding with the color space's transfer function from the transfer_functions module
@@ -751,119 +759,119 @@ def convert_linear_to(RGB: Triplet, color_space: ColorSpace, output = RGBOut.NOR
 
 LIGHT_SOURCES = {
     "CIE 1931 2 Degree Standard Observer": {
-        "Natural": (0.38158573, 0.35922414),
-        "Philips TL-84": (0.3784136, 0.37929025),
-        "SA": (0.44757303, 0.40743814),
-        "SC": (0.31005673, 0.3161457 ),
-        "T8 Luxline Plus White": (0.4104922, 0.38893253),
-        "T8 Polylux 3000": (0.43170608, 0.41387774),
-        "T8 Polylux 4000": (0.37921947, 0.38446909),
-        "Thorn Kolor-rite": (0.38191912, 0.37430926),
-        "Cool White FL": (0.36925632, 0.37254988),
-        "Daylight FL": (0.31266299,  0.33198569),
-        "HPS": (0.5216777, 0.41797118),
-        "Incandescent": (0.45073022, 0.40804613),
-        "LPS": (0.57515131, 0.42423223),
-        "Mercury": (0.39201846, 0.38377707),
-        "Metal Halide": (0.37254456, 0.38560393),
-        "Neodimium Incandescent": (0.4473987, 0.3950086),
-        "Super HPS": (0.47006166, 0.40611658),
-        "Triphosphor FL": (0.41316327, 0.39642205),
-        "3-LED-1 (457/540/605)": (0.41705769, 0.39626246),
-        "3-LED-2 (473/545/616)": (0.41706048, 0.39626812),
-        "3-LED-2 Yellow": (0.43656308, 0.44364962),
-        "3-LED-3 (465/546/614)": (0.3804605, 0.376772 ),
-        "3-LED-4 (455/547/623)": (0.41706794, 0.39627628),
-        "4-LED No Yellow": (0.41706059, 0.39626815),
-        "4-LED Yellow": (0.41706964, 0.39627677),
-        "4-LED-1 (461/526/576/624)": (0.41706762, 0.39627506),
-        "4-LED-2 (447/512/573/627)": (0.41707157, 0.39627875),
-        "Luxeon WW 2880": (0.45908853, 0.43291648),
-        "PHOS-1": (0.43644317, 0.40461603),
-        "PHOS-2": (0.45270446, 0.43758454),
-        "PHOS-3": (0.43689987, 0.40403737),
-        "PHOS-4": (0.43693602, 0.40411356),
-        "Phosphor LED YAG": (0.30776182, 0.32526894),
-        "60 A/W (Soft White)": (0.45073022, 0.40804613),
-        "C100S54 (HPS)": (0.52923152, 0.41137016),
-        "C100S54C (HPS)": (0.50238041, 0.4158773 ),
-        "F32T8/TL830 (Triphosphor)": (0.44325076, 0.4095237 ),
-        "F32T8/TL835 (Triphosphor)": (0.40715027, 0.39317274),
-        "F32T8/TL841 (Triphosphor)": (0.38537669, 0.39037076),
-        "F32T8/TL850 (Triphosphor)": (0.34376891, 0.35844744),
+        "Natural":                         (0.38158573, 0.35922414),
+        "Philips TL-84":                   (0.3784136,  0.37929025),
+        "SA":                              (0.44757303, 0.40743814),
+        "SC":                              (0.31005673, 0.3161457 ),
+        "T8 Luxline Plus White":           (0.4104922,  0.38893253),
+        "T8 Polylux 3000":                 (0.43170608, 0.41387774),
+        "T8 Polylux 4000":                 (0.37921947, 0.38446909),
+        "Thorn Kolor-rite":                (0.38191912, 0.37430926),
+        "Cool White FL":                   (0.36925632, 0.37254988),
+        "Daylight FL":                     (0.31266299, 0.33198569),
+        "HPS":                             (0.5216777,  0.41797118),
+        "Incandescent":                    (0.45073022, 0.40804613),
+        "LPS":                             (0.57515131, 0.42423223),
+        "Mercury":                         (0.39201846, 0.38377707),
+        "Metal Halide":                    (0.37254456, 0.38560393),
+        "Neodimium Incandescent":          (0.4473987,  0.3950086),
+        "Super HPS":                       (0.47006166, 0.40611658),
+        "Triphosphor FL":                  (0.41316327, 0.39642205),
+        "3-LED-1 (457/540/605)":           (0.41705769, 0.39626246),
+        "3-LED-2 (473/545/616)":           (0.41706048, 0.39626812),
+        "3-LED-2 Yellow":                  (0.43656308, 0.44364962),
+        "3-LED-3 (465/546/614)":           (0.3804605,  0.376772 ),
+        "3-LED-4 (455/547/623)":           (0.41706794, 0.39627628),
+        "4-LED No Yellow":                 (0.41706059, 0.39626815),
+        "4-LED Yellow":                    (0.41706964, 0.39627677),
+        "4-LED-1 (461/526/576/624)":       (0.41706762, 0.39627506),
+        "4-LED-2 (447/512/573/627)":       (0.41707157, 0.39627875),
+        "Luxeon WW 2880":                  (0.45908853, 0.43291648),
+        "PHOS-1":                          (0.43644317, 0.40461603),
+        "PHOS-2":                          (0.45270446, 0.43758454),
+        "PHOS-3":                          (0.43689987, 0.40403737),
+        "PHOS-4":                          (0.43693602, 0.40411356),
+        "Phosphor LED YAG":                (0.30776182, 0.32526894),
+        "60 A/W (Soft White)":             (0.45073022, 0.40804613),
+        "C100S54 (HPS)":                   (0.52923152, 0.41137016),
+        "C100S54C (HPS)":                  (0.50238041, 0.4158773 ),
+        "F32T8/TL830 (Triphosphor)":       (0.44325076, 0.4095237 ),
+        "F32T8/TL835 (Triphosphor)":       (0.40715027, 0.39317274),
+        "F32T8/TL841 (Triphosphor)":       (0.38537669, 0.39037076),
+        "F32T8/TL850 (Triphosphor)":       (0.34376891, 0.35844744),
         "F32T8/TL865 /PLUS (Triphosphor)": (0.31636888, 0.34532079),
-        "F34/CW/RS/EW (Cool White FL)": (0.37725093, 0.39308766),
-        "F34T12/LW/RS /EW": (0.37886364, 0.39496063),
+        "F34/CW/RS/EW (Cool White FL)":    (0.37725093, 0.39308766),
+        "F34T12/LW/RS /EW":                (0.37886364, 0.39496063),
         "F34T12WW/RS /EW (Warm White FL)": (0.43846697, 0.40863544),
-        "F40/C50 (Broadband FL)": (0.34583657, 0.36172445),
-        "F40/C75 (Broadband FL)": (0.29996666, 0.31658217),
-        "F40/CWX (Broadband FL)": (0.37503705, 0.36054395),
-        "F40/DX (Broadband FL)": (0.31192231, 0.3428021 ),
-        "F40/DXTP (Delux FL)": (0.31306654, 0.34222571),
-        "F40/N (Natural FL)": (0.3768787, 0.35415346),
-        "H38HT-100 (Mercury)": (0.31120059, 0.38294425),
-        "H38JA-100/DX (Mercury DX)": (0.38979163, 0.37339469),
-        "MHC100/U/MP /3K": (0.42858177, 0.38816892),
-        "MHC100/U/MP /4K": (0.37314525, 0.37136699),
-        "SDW-T 100W/LV (Super HPS)": (0.47233916, 0.40710633),
-        "Kinoton 75P": (0.31525241, 0.33287079)
+        "F40/C50 (Broadband FL)":          (0.34583657, 0.36172445),
+        "F40/C75 (Broadband FL)":          (0.29996666, 0.31658217),
+        "F40/CWX (Broadband FL)":          (0.37503705, 0.36054395),
+        "F40/DX (Broadband FL)":           (0.31192231, 0.3428021 ),
+        "F40/DXTP (Delux FL)":             (0.31306654, 0.34222571),
+        "F40/N (Natural FL)":              (0.3768787,  0.35415346),
+        "H38HT-100 (Mercury)":             (0.31120059, 0.38294425),
+        "H38JA-100/DX (Mercury DX)":       (0.38979163, 0.37339469),
+        "MHC100/U/MP /3K":                 (0.42858177, 0.38816892),
+        "MHC100/U/MP /4K":                 (0.37314525, 0.37136699),
+        "SDW-T 100W/LV (Super HPS)":       (0.47233916, 0.40710633),
+        "Kinoton 75P":                     (0.31525241, 0.33287079)
     },
     "CIE 1964 10 Degree Standard Observer": {
-    "Natural": (0.38487099, 0.35386922),
-    "Philips TL-84": (0.383592, 0.37392274),
-    "SA": (0.4511768, 0.40593605),
-    "SC": (0.31038864, 0.31905065),
-    "T8 Luxline Plus White": (0.41694698, 0.38099143),
-    "T8 Polylux 3000": (0.43903893, 0.40455433),
-    "T8 Polylux 4000": (0.38511516, 0.37780093),
-    "Thorn Kolor-rite": (0.38553393, 0.37084049),
-    "Cool White FL": (0.37671505, 0.3645768 ),
-    "Daylight FL": (0.31739588, 0.33078082),
-    "HPS": (0.5317645, 0.40875272),
-    "Incandescent": (0.4543656, 0.40657368),
-    "LPS": (0.58996005, 0.41003995),
-    "Mercury": (0.40126641, 0.36473254),
-    "Metal Halide": (0.37878617, 0.37749693),
-    "Neodimium Incandescent": (0.44751672, 0.39673415),
-    "Super HPS": (0.47385957, 0.40138183),
-    "Triphosphor FL": (0.41859196, 0.38894771),
-    "3-LED-1 (457/540/605)": (0.42509999, 0.38945135),
-    "3-LED-2 (473/545/616)": (0.42222212, 0.4012985 ),
-    "3-LED-2 Yellow": (0.44622222, 0.44164646),
-    "3-LED-3 (465/546/614)": (0.38747047, 0.37640472),
-    "3-LED-4 (455/547/623)": (0.42286546, 0.38877224),
-    "4-LED No Yellow": (0.41980753, 0.39946529),
-    "4-LED Yellow": (0.4227206 ,  0.39028466),
-    "4-LED-1 (461/526/576/624)": (0.42389978, 0.39417089),
-    "4-LED-2 (447/512/573/627)": (0.42157104, 0.39408974),
-    "Luxeon WW 2880": (0.4666393, 0.43081742),
-    "PHOS-1": (0.44012, 0.40313578),
-    "PHOS-2": (0.4614874, 0.43615029),
-    "PHOS-3": (0.44089266, 0.40866226),
-    "PHOS-4": (0.44176044, 0.40726748),
-    "Phosphor LED YAG": (0.31280783, 0.33418094),
-    "60 A/W (Soft White)": (0.4543656, 0.40657368),
-    "C100S54 (HPS)": (0.53855461, 0.40257583),
-    "C100S54C (HPS)": (0.50966306, 0.40906451),
-    "F32T8/TL830 (Triphosphor)": (0.44879522, 0.40357464),
-    "F32T8/TL835 (Triphosphor)": (0.41208253, 0.38800107),
-    "F32T8/TL841 (Triphosphor)": (0.39090862, 0.38529056),
-    "F32T8/TL850 (Triphosphor)": (0.34788243, 0.35584574),
-    "F32T8/TL865 /PLUS (Triphosphor)": (0.3206982, 0.34387144),
-    "F34/CW/RS/EW (Cool White FL)": (0.38651485, 0.38284333),
-    "F34T12/LW/RS /EW": (0.38962891, 0.38207472),
+    "Natural":                         (0.38487099, 0.35386922),
+    "Philips TL-84":                   (0.383592,   0.37392274),
+    "SA":                              (0.4511768,  0.40593605),
+    "SC":                              (0.31038864, 0.31905065),
+    "T8 Luxline Plus White":           (0.41694698, 0.38099143),
+    "T8 Polylux 3000":                 (0.43903893, 0.40455433),
+    "T8 Polylux 4000":                 (0.38511516, 0.37780093),
+    "Thorn Kolor-rite":                (0.38553393, 0.37084049),
+    "Cool White FL":                   (0.37671505, 0.3645768 ),
+    "Daylight FL":                     (0.31739588, 0.33078082),
+    "HPS":                             (0.5317645,  0.40875272),
+    "Incandescent":                    (0.4543656,  0.40657368),
+    "LPS":                             (0.58996005, 0.41003995),
+    "Mercury":                         (0.40126641, 0.36473254),
+    "Metal Halide":                    (0.37878617, 0.37749693),
+    "Neodimium Incandescent":          (0.44751672, 0.39673415),
+    "Super HPS":                       (0.47385957, 0.40138183),
+    "Triphosphor FL":                  (0.41859196, 0.38894771),
+    "3-LED-1 (457/540/605)":           (0.42509999, 0.38945135),
+    "3-LED-2 (473/545/616)":           (0.42222212, 0.4012985 ),
+    "3-LED-2 Yellow":                  (0.44622222, 0.44164646),
+    "3-LED-3 (465/546/614)":           (0.38747047, 0.37640472),
+    "3-LED-4 (455/547/623)":           (0.42286546, 0.38877224),
+    "4-LED No Yellow":                 (0.41980753, 0.39946529),
+    "4-LED Yellow":                    (0.4227206 , 0.39028466),
+    "4-LED-1 (461/526/576/624)":       (0.42389978, 0.39417089),
+    "4-LED-2 (447/512/573/627)":       (0.42157104, 0.39408974),
+    "Luxeon WW 2880":                  (0.4666393,  0.43081742),
+    "PHOS-1":                          (0.44012,    0.40313578),
+    "PHOS-2":                          (0.4614874,  0.43615029),
+    "PHOS-3":                          (0.44089266, 0.40866226),
+    "PHOS-4":                          (0.44176044, 0.40726748),
+    "Phosphor LED YAG":                (0.31280783, 0.33418094),
+    "60 A/W (Soft White)":             (0.4543656,  0.40657368),
+    "C100S54 (HPS)":                   (0.53855461, 0.40257583),
+    "C100S54C (HPS)":                  (0.50966306, 0.40906451),
+    "F32T8/TL830 (Triphosphor)":       (0.44879522, 0.40357464),
+    "F32T8/TL835 (Triphosphor)":       (0.41208253, 0.38800107),
+    "F32T8/TL841 (Triphosphor)":       (0.39090862, 0.38529056),
+    "F32T8/TL850 (Triphosphor)":       (0.34788243, 0.35584574),
+    "F32T8/TL865 /PLUS (Triphosphor)": (0.3206982,  0.34387144),
+    "F34/CW/RS/EW (Cool White FL)":    (0.38651485, 0.38284333),
+    "F34T12/LW/RS /EW":                (0.38962891, 0.38207472),
     "F34T12WW/RS /EW (Warm White FL)": (0.44839538, 0.39566664),
-    "F40/C50 (Broadband FL)": (0.34988083, 0.36066132),
-    "F40/C75 (Broadband FL)": (0.30198853, 0.31847903),
-    "F40/CWX (Broadband FL)": (0.37850231, 0.35637189),
-    "F40/DX (Broadband FL)": (0.31678304, 0.34174927),
-    "F40/DXTP (Delux FL)": (0.31877475, 0.33979883),
-    "F40/N (Natural FL)": (0.37883316, 0.3507244 ),
-    "H38HT-100 (Mercury)": (0.32626063, 0.3600011 ),
-    "H38JA-100/DX (Mercury DX)": (0.3970586, 0.35653243),
-    "MHC100/U/MP /3K": (0.43142299, 0.38064221),
-    "MHC100/U/MP /4K": (0.37570711, 0.36615647),
-    "SDW-T 100W/LV (Super HPS)": (0.47646191, 0.40228801),
-    "Kinoton 75P": (0.31708664, 0.33622243)
+    "F40/C50 (Broadband FL)":          (0.34988083, 0.36066132),
+    "F40/C75 (Broadband FL)":          (0.30198853, 0.31847903),
+    "F40/CWX (Broadband FL)":          (0.37850231, 0.35637189),
+    "F40/DX (Broadband FL)":           (0.31678304, 0.34174927),
+    "F40/DXTP (Delux FL)":             (0.31877475, 0.33979883),
+    "F40/N (Natural FL)":              (0.37883316, 0.3507244 ),
+    "H38HT-100 (Mercury)":             (0.32626063, 0.3600011 ),
+    "H38JA-100/DX (Mercury DX)":       (0.3970586,  0.35653243),
+    "MHC100/U/MP /3K":                 (0.43142299, 0.38064221),
+    "MHC100/U/MP /4K":                 (0.37570711, 0.36615647),
+    "SDW-T 100W/LV (Super HPS)":       (0.47646191, 0.40228801),
+    "Kinoton 75P":                     (0.31708664, 0.33622243)
     }
 }

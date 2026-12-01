@@ -7,6 +7,12 @@ from .constants import (RGBOut, HueOut, ScaleOut, BrightnessChange, BrightnessMe
                         SRGB_SLOPE, SRGB_ENCODED_THRESHOLD)
 from .types import AnyColor, ColorSeq
 
+__all__ = [
+    "get_color_brightness", "get_mean_color", "interpolate_color", "get_gradient", "get_gradient_alt",
+    "half_color", "get_hue", "color_change", "saturate", "desaturate", "complementary_color",
+    "monochrome_scheme", "monochrome_scheme_alt", "analogous_scheme", "triadic_scheme",
+    "tetradic_scheme", "convert_bit_depth", "alpha_blend", "blend"]
+
 
 def get_color_brightness(
     *color: AnyColor,
@@ -108,7 +114,7 @@ def get_color_brightness(
         case BrightnessMethod.PDF_GRAY:
             brightness = (0.3 * R) + (0.59 * G) + (0.11 * B)
 
-    return ih.return_scalar(brightness, normalized_input=True, output=output)
+    return ih.return_scale((brightness,), output)[0]
 
 
 def get_mean_color(*colors: AnyColor, depth: int = 8, space = MixSpace.SRGB, output = RGBOut.HEX):
@@ -144,7 +150,7 @@ def get_mean_color(*colors: AnyColor, depth: int = 8, space = MixSpace.SRGB, out
     # Collect the colors, as unrounded values of the bit depth
     for color in colors:
         if isinstance(color, (str, tuple, list)):
-            rgb_colors.append(ih.check_color(color, depth=depth, round_output=False))
+            rgb_colors.append(ih.check_color(color, depth=depth))
         elif isinstance(color, (int, float)):
             ih.add_to_triplets(triplets, color)
         else:
@@ -155,7 +161,7 @@ def get_mean_color(*colors: AnyColor, depth: int = 8, space = MixSpace.SRGB, out
         for lst in triplets:
             if len(lst) != 3:
                 raise ValueError(f"Loose R, G, B values must come in groups of 3, but {lst} is left over!")
-            rgb_colors.append(ih.check_color(lst, depth=depth, round_output=False))
+            rgb_colors.append(ih.check_color(lst, depth=depth))
     if not rgb_colors:
         raise ValueError("get_mean_color needs at least one color!")
 
@@ -197,12 +203,11 @@ def interpolate_color(
     """
     if not 0 <= factor <= 100:  # Check factor validity
         raise ValueError("factor must be int | float in range 0-100")
-    if depth % 1 != 0:
-        raise ValueError("Depth value must be an integer number passed either as int or float")
+    depth = ih.check_depth(depth)
 
     # Check color integrity, and convert to the space the colors are mixed in
-    converted1 = ih.srgb_to_space(ih.check_color(color1, depth=depth, round_output=False), space, depth=depth)
-    converted2 = ih.srgb_to_space(ih.check_color(color2, depth=depth, round_output=False), space, depth=depth)
+    converted1 = ih.srgb_to_space(ih.check_color(color1, depth=depth), space, depth=depth)
+    converted2 = ih.srgb_to_space(ih.check_color(color2, depth=depth), space, depth=depth)
 
     percent = factor / 100  # Get the factor as e percentage value
     mix = tuple(converted1[i] + percent * (converted2[i] - converted1[i]) for i in range(3))
@@ -245,8 +250,8 @@ def get_gradient(
         TypeError: If `space` isn't a MixSpace member
     """
     # Check color integrity, and convert to the space the colors are spaced in
-    RGB1 = ih.check_color(color1, depth=depth, round_output=False)
-    RGB2 = ih.check_color(color2, depth=depth, round_output=False)
+    RGB1 = ih.check_color(color1, depth=depth)
+    RGB2 = ih.check_color(color2, depth=depth)
     converted1 = ih.srgb_to_space(RGB1, space, depth=depth)
     converted2 = ih.srgb_to_space(RGB2, space, depth=depth)
 
@@ -360,7 +365,8 @@ def get_hue(*color: AnyColor, depth: int = 8, output = ScaleOut.DIRECT) -> int |
             `ROUND` gives 0-359 and `DIRECT` 0-360 (360 excluded).
 
     ### Returns:
-        int | float: Hue in the range given by `output`
+        int | float: Hue in the range given by `output`: an int for `ROUND`, a float for the others. \
+            A gray has no hue and gets 0.
     """
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True, depth=depth)
@@ -371,10 +377,9 @@ def get_hue(*color: AnyColor, depth: int = 8, output = ScaleOut.DIRECT) -> int |
     delta = Cmax - Cmin
 
     if delta == 0:
-        return 0
-
+        H = 0.0
     # Calculate Hue depending on the color wheel degree of the given color
-    if R == Cmax:
+    elif R == Cmax:
         H = 60 * (((G - B) / delta) % 6)
     elif G == Cmax:
         H = 60 * (((B - R) / delta) + 2)
@@ -383,8 +388,8 @@ def get_hue(*color: AnyColor, depth: int = 8, output = ScaleOut.DIRECT) -> int |
 
     # Rounding, and float noise like -1e-17 % 6 = 6.0, can reach 360 (1.0 normalized), which is the
     # same hue as 0. Wrap in the output's own scale.
-    H = ih.return_scalar(H, output=output, min_max=(0, 360))
-    return H % 1 if output == ScaleOut.NORMALIZED else H % 360
+    H = ih.return_scale((ih.wrap_hue(H) / 360,), output, scales=360)[0]
+    return ih.wrap_hue(H, 1) if output == ScaleOut.NORMALIZED else ih.wrap_hue(H)
 
 
 def color_change(
@@ -431,7 +436,7 @@ def color_change(
     if mode == ColorModel.RGB:
         RGB = ih.check_color(color, normalized=True, depth=depth)
         # The value is in code values of the bit depth. Stop at 0 and at the maximum.
-        step = value / (2 ** depth - 1)
+        step = value / ((2 ** depth) - 1)
         new_color = [max(i - step, 0.0) if darken else min(i + step, 1.0) for i in RGB]
         return ih.return_rgb(new_color, normalized_input=True, depth=depth, output=output)
 
@@ -552,8 +557,8 @@ def complementary_color(*color: AnyColor, depth: int = 8, output = RGBOut.HEX):
         >>>   "dec0de" | "#0ff1ce" | (222, 192, 222) | (0.0705882, 0.94509803, 0.8078431)
     """
     # Get the color at the opposite side of the color wheel
-    H, S, L = co.rgb_to_hsl(*color, depth=depth)
-    H = (H + 180) % 360
+    H, S, L = co.rgb_to_hsl(*color, depth=depth, output=HueOut.NORMALIZED)
+    H = ih.wrap_hue(H + 0.5, 1)
 
     return co.hsl_to_rgb(H, S, L, depth=depth, output=output)
 
@@ -596,9 +601,9 @@ def monochrome_scheme(
         raise TypeError("mode must be a ColorModel member!")
 
     # The saturation and lightness of the new colors are picked without repeats from 5-99
-    value_range = range(5, 100)
-    if not 0 <= new_colors <= len(value_range):
-        raise ValueError(f"new_colors must be in range 0-{len(value_range)}, got {new_colors}!")
+    value_range = (5, 99)
+    if not 0 <= new_colors <= value_range[1] - value_range[0] + 1:
+        raise ValueError(f"new_colors must be in range 0-{value_range[1] - value_range[0] + 1}, got {new_colors}!")
 
     RGB = ih.check_color(color, normalized=True, depth=depth)
     H = get_hue(*color, depth=depth, output=ScaleOut.NORMALIZED)
@@ -606,21 +611,10 @@ def monochrome_scheme(
     # A generator of its own, so the seed doesn't change the caller's random numbers.
     # Random(seed) gives the same numbers as random.seed(seed), so a seed still gives the same colors.
     rng = random.Random(seed)
-    # Get values for the saturation and the lightness of the new colors
-    values_s = rng.sample(value_range, new_colors)
-    values_l = rng.sample(value_range, new_colors)
-
-    # If the saturation/lightness value is too low, give a chance for that value to be replaced
-    # If change_chance is higher than 3 - change the value to a higher one
-    for ind, val in enumerate(values_s):
-        change_chance = rng.randint(0, 10)
-        if val < 30 and change_chance > 3:
-            values_s[ind] = rng.randint(30, 100)
-
-    for ind, val in enumerate(values_l):
-        change_chance = rng.randint(0, 10)
-        if val < 15 and change_chance > 3:
-            values_l[ind] = rng.randint(15, 100)
+    # Get values for the saturation and the lightness of the new colors. Grayish (S < 30) and very
+    # dark (L < 15) colors are made rarer, but still possible.
+    values_s = ih.pick_random_values(rng, value_range, new_colors, threshold=30)
+    values_l = ih.pick_random_values(rng, value_range, new_colors, threshold=15)
 
     new_rgb = [ih.scheme_color(RGB, H, sat / 100, light / 100, model=mode, depth=depth)
                for sat, light in zip(values_s, values_l)]
@@ -720,7 +714,8 @@ def analogous_scheme(
     depth: int = 8,
     output_colors: int = 3,
     seed: int = None,
-    min_max: tuple = (5, 100, 5, 100),
+    lightness_range: tuple = (5, 100),
+    saturation_range: tuple = (5, 100),
     mode = ColorModel.HSL,
     output = RGBOut.HEX):
     """### Return `output_colors` colors with the input's hue and the hues 30 degrees from it on each side, \
@@ -734,8 +729,11 @@ def analogous_scheme(
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `output_colors` (int, optional): How many colors to return, the input one included. Defaults to 3.
         `seed` (int, optional): Use if you want to get the same colors every time. Defaults to None (different).
-        `min_max` (tuple | list, optional): The lowest and highest lightness, then the lowest and highest \
-            saturation, in range 0-100. Defaults to (5, 100, 5, 100).
+        `lightness_range` (tuple, optional): The lowest and the highest lightness (value, perceived brightness \
+            or intensity) of the new colors, as ints in range 0-100, both included. Below 15 is rarer. \
+            Defaults to (5, 100).
+        `saturation_range` (tuple, optional): The lowest and the highest saturation of the new colors, as ints \
+            in range 0-100, both included. Below 30 is rarer. Defaults to (5, 100).
         `mode` (ColorModel, optional): RGB, HSL, HSV, HSP or HSI. Defaults to HSL.
         *     HSL, HSV, HSP and HSI give the new colors the input's hue, or that hue +/- 30 degrees, and a random \
                 saturation and lightness, value, perceived brightness or intensity. In HSP and HSI the \
@@ -754,17 +752,19 @@ def analogous_scheme(
 
     ### Raises:
         TypeError: If `mode` isn't a ColorModel member
-        ValueError: If `output_colors` is below 1 or needs more values than `min_max` allows
+        TypeError: If `mode` isn't a ColorModel member, or a range isn't two ints
+        ValueError: If a range is outside 0-100 or reversed, or `output_colors` is below 1 or needs more \
+            values than a range has
     """
     if not isinstance(mode, ColorModel):
         raise TypeError("mode must be a ColorModel member!")
 
     # The lightness and saturation for the new colors is picked without repeats from these ranges
-    lightness_range = range(min_max[0], min_max[1])
-    saturation_range = range(min_max[2], min_max[3])
-    max_colors = min(len(lightness_range), len(saturation_range)) + 1
+    lightness_range  = ih.check_percent_range(lightness_range, "lightness_range")
+    saturation_range = ih.check_percent_range(saturation_range, "saturation_range")
+    max_colors = min(high - low + 1 for low, high in (lightness_range, saturation_range)) + 1
     if not 1 <= output_colors <= max_colors:
-        raise ValueError(f"output_colors must be in range 1-{max_colors} for min_max {min_max}, got {output_colors}!")
+        raise ValueError(f"output_colors must be in range 1-{max_colors} for these ranges, got {output_colors}!")
 
     RGB = ih.check_color(color, normalized=True, depth=depth)
     H = get_hue(*color, depth=depth, output=ScaleOut.NORMALIZED)
@@ -772,21 +772,10 @@ def analogous_scheme(
     # A generator of its own, so the seed doesn't change the caller's random numbers.
     # Random(seed) gives the same numbers as random.seed(seed), so a seed still gives the same colors.
     rng = random.Random(seed)
-    # Get values for the saturation and the lightness of the new colors
-    values_l = rng.sample(lightness_range, output_colors - 1)
-    values_s = rng.sample(saturation_range, output_colors - 1)
-
-    # If the saturation/lightness value is too low, give a chance for that value to be replaced
-    # If change_chance is higher than 3 - change the value to a higher one
-    for ind, val in enumerate(values_s):
-        change_chance = rng.randint(0, 10)
-        if val < 30 and change_chance > 3:
-            values_s[ind] = rng.randint(30, 100)
-
-    for ind, val in enumerate(values_l):
-        change_chance = rng.randint(0, 10)
-        if val < 15 and change_chance > 3:
-            values_l[ind] = rng.randint(15, 100)
+    # Get values for the saturation and the lightness of the new colors. Grayish (S < 30) and very
+    # dark (L < 15) colors are made rarer, but still possible, inside the ranges.
+    values_l = ih.pick_random_values(rng, lightness_range,  output_colors - 1, threshold=15)
+    values_s = ih.pick_random_values(rng, saturation_range, output_colors - 1, threshold=30)
 
     # The number of colors to generate for each hue: the input's hue, +30 degrees and -30 degrees
     hue_colors = output_colors // 3 - 1 if output_colors % 3 == 0 else output_colors // 3
@@ -829,18 +818,16 @@ def triadic_scheme(*color: AnyColor, depth: int = 8, angle: int = 120, complemen
         >>>   "c0ffee" | "#decaff" | (192, 255, 238) | (0.8705882, 0.7921568, 1.0)
     """
     # Convert color to HSL
-    H, S, L = co.rgb_to_hsl(*color, depth=depth)
-    angle = min(angle, 120)   # Get the angle, which can't be more than 120 degrees.
+    H, S, L = co.rgb_to_hsl(*color, depth=depth, output=HueOut.NORMALIZED)
+    angle = min(angle, 120) / 360   # Get the angle, which can't be more than 120 degrees, in turns.
 
     if complementary:
         angle /= 2
-        H += 180    # Go to opposite side of the color wheel
+        H += 0.5    # Go to the opposite side of the color wheel
 
     # Calculate Hues with equal distance from H in opposite directions
-    h1 = round((H - angle) % 360)
-    h2 = round((H + angle) % 360)
-
-    return [ih.return_rgb(i, depth=depth, output=output) for i in (co.hsl_to_rgb(i, S, L, depth=depth) for i in (h1, h2))]
+    hues = (ih.wrap_hue(H - angle, 1), ih.wrap_hue(H + angle, 1))
+    return [co.hsl_to_rgb(hue, S, L, depth=depth, output=output) for hue in hues]
 
 
 def tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, output = RGBOut.HEX):
@@ -862,14 +849,11 @@ def tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, output = 
         >>>   "decade" | "#facade" | (222, 202, 222) | (0.9803921, 0.7921568, 0.8705882)
     """
     # Convert color to HSL
-    H, S, L = co.rgb_to_hsl(*color, depth=depth)
+    H, S, L = co.rgb_to_hsl(*color, depth=depth, output=HueOut.NORMALIZED)
 
-    # Calculate the 3 new Hues
-    h1 = (H + 90 - angle) % 360
-    h2 = (H + 180) % 360
-    h3 = (H + 270 - angle) % 360
-
-    return [ih.return_rgb(i, depth=depth, output=output) for i in (co.hsl_to_rgb(i, S, L, depth=depth) for i in (h1, h2, h3))]
+    # Calculate the 3 new Hues, in turns
+    hues = (H + (90 - angle) / 360, H + 0.5, H + (270 - angle) / 360)
+    return [co.hsl_to_rgb(ih.wrap_hue(hue, 1), S, L, depth=depth, output=output) for hue in hues]
 
 
 def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: int | float, output = RGBOut.HEX):
@@ -885,7 +869,8 @@ def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: i
     ### Returns:
         HexOrTuple: The input color in the target bit depth
     """
-    color = ih.check_color(color, depth=base_depth, round_output=False)
+    base_depth, target_depth = ih.check_depth(base_depth), ih.check_depth(target_depth)
+    color = ih.check_color(color, depth=base_depth)
     rgb_color = [ih.round_half_up((2 ** target_depth - 1) / (2 ** base_depth - 1) * i) for i in color]
     return ih.return_rgb(rgb_color, depth=target_depth, output=output)
 

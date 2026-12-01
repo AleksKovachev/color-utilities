@@ -9,6 +9,7 @@ import numpy
 
 from .constants import Adaptation, Illuminant, Observer
 
+__all__ = ["ILLUMINANTS", "ADAPTATION_MATRICES", "MAT_D65_10_TO_D50_2"]
 
 # Tristimulus values (Y = 1) of the illuminants, per observer.
 # A, C, D50, D55, D65, D75, FL2, FL7 and FL11: ASTM E308 white points, the only illuminants

@@ -1,15 +1,17 @@
 """A collection of useful reusable internal functions"""
 # pylint: disable=invalid-name
+from collections.abc import Sequence
 from fractions import Fraction
 from functools import cache
-from math import cos, floor, lcm, radians, sin, sqrt
-from numpy import array
+from math import cos, floor, inf, isfinite, lcm, radians, sin, sqrt
+from numbers import Integral, Real
+from numpy import array, bool_, ndarray
 from numpy.linalg import inv
 
 from . import converters as co
 from . import transfer_functions as tf
-from .constants import (RGBOut, HueOut, ScaleOut, LabOut, ColorModel, MixSpace, Adaptation, Illuminant, Observer,
-                        YCbCrStandard, YCBCR_WEIGHTS)
+from .constants import (RGBOut, HueOut, ScaleOut, LabOut, ColorModel, Gamut, HueInterpolation, MixSpace, Adaptation,
+                        Illuminant, Negatives, Observer, YCbCrStandard, YCBCR_WEIGHTS)
 from .types import ColorSeq, Triplet, TupleTriplet, HueTriplet, HexOrTuple
 
 MATRIX_RGB_TO_YC1C2 = array((
@@ -19,76 +21,145 @@ MATRIX_RGB_TO_YC1C2 = array((
 MATRIX_YC1C2_TO_RGB = inv(MATRIX_RGB_TO_YC1C2)
 
 
+def check_depth(depth: int, allowed: tuple | None = None) -> int:
+    """### Checks a bit depth and returns it as an int (10.0 gives 10)
+
+    ### Args:
+        `depth` (int | float): The bit depth: a whole number, 1 or more. There is no highest depth.
+        `allowed` (tuple | None, optional): The only depths a function supports, or None for any. Defaults to None.
+
+    ### Raises:
+        TypeError: If the depth isn't a number, or is a bool
+        ValueError: If the depth isn't whole, is below 1, or isn't in `allowed`
+    """
+    if isinstance(depth, (bool, bool_)) or not isinstance(depth, Real):
+        raise TypeError(f"The bit depth must be a whole number, got {depth!r}!")
+    if not isfinite(depth) or depth % 1 != 0 or depth < 1:
+        raise ValueError(f"The bit depth must be a whole number of 1 or more, got {depth}!")
+    depth = int(depth)
+    if allowed is not None and depth not in allowed:
+        raise ValueError(f"The bit depth must be one of {', '.join(str(i) for i in allowed)}, got {depth}!")
+    return depth
+
+
+def check_numbers(values, count: int, name: str) -> tuple:
+    """### Checks the values of a color and returns them as a tuple of Python ints and floats
+
+    The values come as `count` separate values or as one sequence (a tuple, a list or a 1-D numpy array) of \
+        `count` values. Integral numbers (Python and numpy ints) become ints, the other real numbers (Python \
+        and numpy floats) become floats.
+
+    ### Args:
+        `values` (tuple | list): The values as a function received them
+        `count` (int): How many values the color has
+        `name` (str): The names of the values for the error messages, "R, G, B"
+
+    ### Raises:
+        TypeError: If the input isn't a sequence of numbers, or a value is a bool
+        ValueError: If there aren't `count` values, or a value is NaN or infinite
+    """
+    if isinstance(values, (tuple, list)) and len(values) == 1 and isinstance(values[0], (Sequence, ndarray)):
+        values = values[0]
+    if isinstance(values, ndarray):
+        if values.ndim != 1:
+            raise ValueError(f"{name} must be a 1-D array, got the shape {values.shape}!")
+        values = values.tolist()
+    if isinstance(values, str) or not isinstance(values, Sequence):
+        raise TypeError(f"{name} must be {count} numbers or a tuple/list of them, got {type(values).__name__}!")
+    if len(values) != count:
+        raise ValueError(f"{name} must be {count} values, got {len(values)}!")
+
+    for value in values:
+        if isinstance(value, (bool, bool_)) or not isinstance(value, Real):
+            raise TypeError(f"{name} must be ints or floats, got {value!r}!")
+        if not isinstance(value, Integral) and not isfinite(value):
+            raise ValueError(f"{name} can't be NaN or infinite, got {float(value)}!")
+    return tuple(int(value) if isinstance(value, Integral) else float(value) for value in values)
+
+
+def check_limits(values: tuple, limits: tuple, names: tuple) -> None:
+    """### Raises a ValueError for the first value outside its limits
+
+    ### Args:
+        `values` (tuple): The values
+        `limits` (tuple): One (lowest, highest) pair for each value. -inf or inf leaves an end open.
+        `names` (tuple): The name of each value, for the error message
+
+    ### Raises:
+        ValueError: "S = 120 is outside 0-100!"
+    """
+    for value, (lowest, highest), name in zip(values, limits, names):
+        if not lowest <= value <= highest:
+            if highest == inf:
+                raise ValueError(f"{name} = {value} must be {lowest} or more!")
+            if lowest == -inf:
+                raise ValueError(f"{name} = {value} must be {highest} or less!")
+            raise ValueError(f"{name} = {value} is outside {lowest}-{highest}!")
+
+
 def check_color(
     color: ColorSeq,
     depth: int = 8,
     normalized: bool | None = False,
-    clamp: bool = True,
-    round_output: bool = True) -> TupleTriplet:
+    limits: tuple | None = (0, 1)) -> TupleTriplet:
     """### Checks the type of the color input and returns R, G, B values
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
+    Ints (Python or numpy) are code values in range 0-255, and floats (Python or numpy) are in range 0-1. \
+        All three must be of one kind. Nothing is rounded.
+
     ### Args:
-        `color` (ColorSeq): String "c0ffee", "#decaff" or a list/tuple (R, G, B)
-                where the values should be either int in range 0-255 or float in range 0-1.
+        `color` (ColorSeq): String "c0ffee", "#decaff", or a tuple/list/1-D numpy array (R, G, B) \
+            where the values should be either int in range 0-255 or float in range 0-1.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255).
-        `normalized` (bool | None, optional): True returns R, G, B as floats in range 0-1, False as ints in \
-            range 0-255, and None as given (ints for int and hex input, floats for float input). Defaults to False.
-        `clamp` (bool, optional): Clamps the values in a given range.
-        `round_output` (bool, optional): Used only with `normalized=False`. True rounds float input to ints. \
-            False returns floats in range 0-255 for every input, unrounded: float input keeps its precision, \
-            and means of int input stay exact (126.5 is a half, while 253 / 255 / 2 * 255 isn't exactly one). \
-            Defaults to True.
+        `normalized` (bool | None, optional): True returns R, G, B as floats in range 0-1. False returns them \
+            in range 0-255: ints for int and hex input, unrounded floats for float input. None returns them \
+            as given (ints for int and hex input, floats in range 0-1 for float input). Defaults to False.
+        `limits` (tuple | None, optional): The lowest and the highest allowed value on the 0-1 scale \
+            ((0, 1) allows 0-255 for ints), or None for no range check. Defaults to (0, 1).
+
+    ### Raises:
+        TypeError: If the color isn't a hex string or 3 numbers, a value is a bool, or ints and floats are mixed
+        ValueError: If there aren't 3 values, or a value is NaN, infinite or outside `limits`
 
     ### Returns:
-        tuple(R, G, B): R, G, B int in range 0-255 or R, G, B float in range 0-1 (or 0-255 without `round_output`)
+        tuple(R, G, B): R, G, B in the form `normalized` asks for
     """
-    if depth % 1 != 0:
-        raise ValueError("Depth value must be an integer number!")
+    depth = check_depth(depth)
     max_value = (2 ** depth) - 1
 
-    # If color is a tuple with length == 1, assume the element is a tuple/list and assign it as color
-    if isinstance(color, (tuple, list)) and len(color) == 1:
+    if isinstance(color, (tuple, list)) and len(color) == 1 and isinstance(color[0], str):
         color = color[0]
-    if isinstance(color, (tuple, list)):
-        # The tuple/list can only be len(3)
-        if len(color) != 3:
-            raise ValueError("Color list/tuple can only contain 3 values!")
-        R, G, B = color
-    # If color is given as a hex color, return it as R, G, B tuple
-    elif isinstance(color, str):
-        R, G, B = co.hex_to_rgb(color, depth=depth, output=RGBOut.NORMALIZED if normalized else RGBOut.ROUND)
-    # The input color can't be any other type
+    if isinstance(color, str):
+        R, G, B = co.hex_to_rgb(color, depth=depth, output=RGBOut.ROUND)
     else:
-        raise TypeError("Argument must be either a type str | list | tuple")
+        R, G, B = check_numbers(color, 3, "R, G, B")
 
-    # Check if all R, G, B elements are the same type and in the correct range
+    # Integral first: 1 and 1.0 are both real numbers, but only the int is a code value
     if all(isinstance(i, int) for i in (R, G, B)):
-        if not (0 <= R <= max_value and 0 <= G <= max_value and 0 <= B <= max_value) and clamp:
-            raise ValueError(f"{depth}-bit integer types should be in range 0-{max_value}")
-    elif all(isinstance(i, float) for i in (R, G, B)):
-        if not (0 <= R <= 1 and 0 <= G <= 1 and 0 <= B <= 1) and clamp:
-            raise ValueError("Float types should be in range 0-1")
-        # Convert to 0-max_value range if not normalized
+        if limits is not None:
+            code_limits = (limits[0] * max_value, limits[1] * max_value)
+            check_limits((R, G, B), (code_limits,) * 3, ("R", "G", "B"))
+        if normalized:
+            return R / max_value, G / max_value, B / max_value
+        return R, G, B
+
+    if all(isinstance(i, float) for i in (R, G, B)):
+        if limits is not None:
+            check_limits((R, G, B), (limits,) * 3, ("R", "G", "B"))
         if normalized or normalized is None:
             return R, G, B
-        return tuple(round_half_up(i * max_value) if round_output else i * max_value for i in (R, G, B))
-    else:
-        raise TypeError("All elements must be the same type (int | float)")
+        return R * max_value, G * max_value, B * max_value
 
-    # Convert to 0-1 range if normalized
-    if normalized:
-        return R / max_value, G / max_value, B / max_value
-    # Without rounding, every input gives floats
-    return (R, G, B) if round_output or normalized is None else (float(R), float(G), float(B))
+    raise TypeError(f"R, G and B must all be ints (code values) or all floats (range 0-1), got {(R, G, B)}!")
 
 
 def srgb_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet:
     """### Converts sRGB values to the space a MixSpace member names: encoded sRGB, linear sRGB or CIE L*a*b*
 
     ### Args:
-        `RGB` (Triplet): R, G, B in range 0-(2^depth - 1), as `check_color` gives them with `round_output=False`
+        `RGB` (Triplet): R, G, B in range 0-(2^depth - 1), as `check_color` gives them with `normalized=False`
         `space` (MixSpace): SRGB keeps the values, SRGB_LINEAR decodes them to linear light (range 0-1), and LAB \
             converts them to CIE L*a*b* with the CSS D50 white, adapted from sRGB's D65 with Bradford as CSS \
             Color 4 does: https://www.w3.org/TR/css-color-4/#predefined-to-lab
@@ -105,10 +176,10 @@ def srgb_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet
     if space == MixSpace.SRGB:
         return tuple(RGB)
 
-    max_value = 2 ** depth - 1
+    max_value = (2 ** depth) - 1
     normalized = tuple(float(i / max_value) for i in RGB)
     if space == MixSpace.SRGB_LINEAR:
-        return tf.srgb(normalized, depth=depth, decode=True)
+        return tf.srgb(normalized, depth=depth, decode=True, negatives=Negatives.MIRROR)
     white = {"observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
     XYZ = co.srgb_to_xyz(normalized, illuminant=Illuminant.CSS_D50, output=ScaleOut.DIRECT, **white)
     LAB = co.xyz_to_lab(XYZ, xyz_illuminant=Illuminant.CSS_D50, lab_illuminant=Illuminant.CSS_D50,
@@ -136,94 +207,126 @@ def space_to_srgb(values: Triplet, space: MixSpace, depth: int = 8) -> TupleTrip
         case MixSpace.SRGB:
             return tuple(values)
         case MixSpace.SRGB_LINEAR:
-            RGB = tf.srgb(tuple(values), depth=depth, output=RGBOut.NORMALIZED)
+            RGB = tf.srgb(tuple(values), depth=depth, negatives=Negatives.MIRROR, output=RGBOut.NORMALIZED)
         case MixSpace.LAB:
             white = {"observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
             css_d50 = Illuminant.CSS_D50
             XYZ = co.lab_to_xyz(tuple(values), lab_illuminant=css_d50, xyz_illuminant=css_d50, **white)
-            RGB = co.xyz_to_srgb(XYZ, illuminant=css_d50, output=RGBOut.NORMALIZED, **white)
+            RGB = co.xyz_to_srgb(XYZ, illuminant=css_d50, gamut=Gamut.CLIP, output=RGBOut.NORMALIZED, **white)
         case _:
             raise TypeError("space must be a MixSpace member!")
-    max_value = 2 ** depth - 1
+    max_value = (2 ** depth) - 1
     # float(): xyz_to_srgb gives numpy floats
     return tuple(float(i) * max_value for i in RGB)
+
+
+def wrap_hue(H: int | float, full_turn: int | float = 360) -> int | float:
+    """### Wraps a hue of any angle to [0, `full_turn`): 360 and 720 give 0, 400 gives 40, -30 gives 330
+
+    Hues are angles, so any angle is a hue. Joblove & Greenberg (SIGGRAPH 1978, eq. 2) give the hue "in \
+        revolutions modulo 1": https://doi.org/10.1145/965139.807362. CSS Color 4, 4.3 normalizes any hue \
+        to [0, 360): https://www.w3.org/TR/css-color-4/#hue-syntax
+
+    ### Args:
+        `H` (int | float): The hue
+        `full_turn` (int | float, optional): One full turn: 360 for degrees, 1 for normalized hues. Defaults to 360.
+    """
+    H %= full_turn
+    # A tiny negative float wraps to full_turn itself (-1e-17 % 360 is 360.0), which is 0
+    return H if H < full_turn else H - full_turn
+
+
+def interpolate_hue(H1: float, H2: float, factor: float, method: HueInterpolation) -> float:
+    """### Interpolates between two hues (in turns, 0-1) the way `method` says, CSS Color 4, 13.6:
+        https://www.w3.org/TR/css-color-4/#hue-interpolation
+
+    ### Args:
+        `H1, H2` (float): The hues in range 0-1
+        `factor` (float): How far from H1 to H2, in range 0-1
+        `method` (HueInterpolation): Which arc between the hues to take, see `HueInterpolation`
+
+    ### Raises:
+        TypeError: If `method` isn't a HueInterpolation member
+
+    ### Returns:
+        float: The hue in range 0-1
+    """
+    if not isinstance(method, HueInterpolation):
+        raise TypeError("hue_method must be a HueInterpolation member!")
+    # The rules of 13.6.1 to 13.6.4, with half a turn for 180 degrees
+    difference = H2 - H1
+    match method:
+        case HueInterpolation.SHORTER:
+            if difference > 0.5:
+                H1 += 1
+            elif difference < -0.5:
+                H2 += 1
+        case HueInterpolation.LONGER:
+            if 0 < difference < 0.5:
+                H1 += 1
+            elif -0.5 < difference <= 0:
+                H2 += 1
+        case HueInterpolation.INCREASING:
+            if H2 < H1:
+                H2 += 1
+        case HueInterpolation.DECREASING:
+            if H1 < H2:
+                H1 += 1
+    return wrap_hue(H1 + factor * (H2 - H1), 1)
 
 
 def check_hsw(vals: tuple | list, output = HueOut.ROUND) -> HueTriplet:
     """### Checks if 3-element values HSW (W-wildcard, could be Lightness, Value, etc.) have correct type of elements
 
+    The hue can be any angle: it wraps to 0-360 degrees (0-1 for a float hue), so 360 is 0 and 400 is 40.
+
     ### Args:
-        `vals` (tuple | list): Tuple/list of 3 values or tuple/list containing 1 tuple/list with 3 values
+        `vals` (tuple | list): Tuple/list of 3 values or tuple/list containing 1 tuple/list with 3 values: \
+            all ints (H in degrees, S and W in range 0-100), all floats in range 0-1, or an int H in degrees \
+            with S and W as floats in range 0-1
         `output` (HueOut, optional): The ranges of the returned values, see `HueOut`. Nothing is rounded, \
             so `ROUND` returns the same as `DIRECT`.
+
+    ### Raises:
+        TypeError: If a value isn't a number, or the kinds of the values are none of the three above
+        ValueError: If there aren't 3 values, or S or W is out of range
 
     ### Returns:
         tuple[H, S, W]
     """
-    # If there's only one element in vals, assume it's a tuple and make vals the first element of vals
-    if len(vals) == 1:
-        vals = vals[0]
-    # The tuple can't contain other than 3 elements
-    if len(vals) != 3:
-        raise ValueError("Invalid input format!")
+    H, S, W = check_numbers(vals, 3, "H, S, W")  # Hue, Saturation, Wildcard (Value, Lightness, Intensity, etc)
+    if not isinstance(output, HueOut):
+        raise TypeError("Wrong output type!")
 
-    H, S, W = vals  # Hue, Saturation, Wildcard (Value, Lightness, Intensity, etc)
-
-    # Check if all H, S, W elements are the same type and in the correct range
-    if isinstance(H, int) and isinstance(S, int) and isinstance(W, int):
-        if not 0 <= H < 360:
-            raise ValueError("Hue must be in range 0-359 degrees!")
-        if not (0 <= S <= 100 and 0 <= W <= 100):
-            raise ValueError("The value must be in range 0-100%!")
-
+    if all(isinstance(i, int) for i in (H, S, W)):
+        check_limits((S, W), ((0, 100),) * 2, ("S", "W"))
+        H = wrap_hue(H)
         match output:
             case HueOut.NORMALIZED:
                 return H / 360, S / 100, W / 100
             case HueOut.HALF_NORMALIZED:
                 return H, S / 100, W / 100
-            case HueOut.ROUND | HueOut.DIRECT:
-                return vals
             case _:
-                raise TypeError("Wrong output type!")
+                return H, S, W
 
-    if isinstance(H, float) and isinstance(S, float) and isinstance(W, float):
-        if not 0 <= H <= 1:
-            raise ValueError("Hue must be in range 0-1!")
-        if not (0 <= S <= 1 and 0 <= W <= 1):
-            raise ValueError("The value must be in range 0-1!")
-        # Hue 1.0 is 360 degrees, the same hue as 0 (red). Joblove & Greenberg (SIGGRAPH 1978, eq. 2) give
-        # the hue "in revolutions modulo 1": https://doi.org/10.1145/965139.807362. CSS Color 4, 4.3
-        # normalizes hues to [0, 360): https://www.w3.org/TR/css-color-4/#hue-syntax
-        H %= 1
-
+    if isinstance(S, float) and isinstance(W, float):
+        check_limits((S, W), ((0, 1),) * 2, ("S", "W"))
+        # An int H is in degrees, a float H in revolutions (0-1)
+        if isinstance(H, int):
+            degrees_ = wrap_hue(H)
+            H = degrees_ / 360
+        else:
+            H = wrap_hue(H, 1)
+            degrees_ = H * 360
         match output:
             case HueOut.NORMALIZED:
                 return H, S, W
             case HueOut.HALF_NORMALIZED:
-                return H * 360, S, W
-            case HueOut.ROUND | HueOut.DIRECT:
-                return H * 360, S * 100, W * 100
+                return degrees_, S, W
             case _:
-                raise TypeError("Wrong output type!")
+                return degrees_, S * 100, W * 100
 
-    if isinstance(H, int) and isinstance(S, float) and isinstance(W, float):
-        if not 0 <= H < 360:
-            raise ValueError("Hue must be in range 0-359 degrees!")
-        if not (0 <= S <= 1 and 0 <= W <= 1):
-            raise ValueError("The value must be in range 0-1!")
-
-        match output:
-            case HueOut.NORMALIZED:
-                return vals[0] / 360, S, W
-            case HueOut.HALF_NORMALIZED:
-                return vals
-            case HueOut.ROUND | HueOut.DIRECT:
-                return H, S * 100, W * 100
-            case _:
-                raise TypeError("Wrong output type!")
-
-    raise TypeError("All elements must be the same type (int | float) \
-        or Hue - int, the rest - float")
+    raise TypeError(f"H, S and W must be all ints, all floats, or an int H with float S and W, got {(H, S, W)}!")
 
 
 def check_hcl(HCL, big_float):
@@ -236,13 +339,7 @@ def check_hcl(HCL, big_float):
     ### Returns:
         tuple[H, C, L]
     """
-    # If there's only one element in vals, assume it's a tuple and make vals the first element of vals
-    if len(HCL) == 1:
-        HCL = HCL[0]
-    # The tuple can't contain other than 3 elements
-    if len(HCL) != 3:
-        raise ValueError("Invalid input format!")
-    H, C, L = HCL
+    H, C, L = check_numbers(HCL, 3, "H, C, L")
     if isinstance(H, int) and isinstance(C, int) and isinstance(L, int):
         C /= 255
         L /= 255
@@ -257,10 +354,12 @@ def check_hcl(HCL, big_float):
         else:
             H *= 360
     else:
-        raise ValueError("Invalid input format!")
+        raise TypeError(f"H, C and L must be all ints, all floats, or an int H with float C and L, got {HCL}!")
     # Chroma range - 255 with defaults. # TODO: Test with different gamma and Y0
     # Luminance range - 255 with defaults. # TODO: Test with different gamma and Y0
-    # Hue in degrees (0-360, red at 0) to radians in (-pi, pi], the range of the HCL equations
+    # The hue can be any angle (see wrap_hue). In degrees (0-360, red at 0) to radians in (-pi, pi],
+    # the range of the HCL equations.
+    H = wrap_hue(H)
     H = radians(H - 360 if H > 180 else H)
     return H, C, L
 
@@ -476,6 +575,53 @@ def scheme_color(
     return model_converters(model)[1](H, saturation, lightness, depth=depth, output=RGBOut.NORMALIZED)
 
 
+def check_percent_range(value_range, name: str) -> tuple[int, int]:
+    """### Checks a (lowest, highest) range of percentages and returns it
+
+    ### Args:
+        `value_range` (tuple | list): Two ints in range 0-100, the lowest first. Both ends are included.
+        `name` (str): The argument's name, for the error messages
+
+    ### Raises:
+        TypeError: If the range isn't two ints
+        ValueError: If a value is outside 0-100 or the lowest is above the highest
+    """
+    low, high = check_numbers((value_range,), 2, name)
+    if not (isinstance(low, int) and isinstance(high, int)):
+        raise TypeError(f"{name} must be two ints in range 0-100, got {value_range}!")
+    check_limits((low, high), ((0, 100),) * 2, (f"The lowest of {name}", f"The highest of {name}"))
+    if low > high:
+        raise ValueError(f"{name} must be (lowest, highest), got {value_range}!")
+    return low, high
+
+
+def pick_random_values(rng, value_range: tuple[int, int], count: int, threshold: int) -> list[int]:
+    """### Picks `count` different random values from a range, making the ones below `threshold` rarer
+
+    The values are sampled without repeats. Then each value below `threshold` has a 7 in 10 chance \
+        (`randint(0, 9) > 2`) to be replaced by an unused value from `threshold` (or the range's lowest, \
+        when it's higher) to the range's highest. A range that stays below `threshold` is kept as sampled.
+
+    ### Args:
+        `rng` (random.Random): The random generator
+        `value_range` (tuple[int, int]): The lowest and the highest value, both included
+        `count` (int): How many values, at most the size of the range
+        `threshold` (int): The values below it are made rarer
+
+    ### Returns:
+        list[int]: The values
+    """
+    low, high = value_range
+    values = rng.sample(range(low, high + 1), count)
+    for ind, val in enumerate(values):
+        change_chance = rng.randint(0, 9)
+        if val < threshold <= high and change_chance > 2:
+            unused = [i for i in range(max(threshold, low), high + 1) if i not in values]
+            if unused:
+                values[ind] = rng.choice(unused)
+    return values
+
+
 def scheme_lightness(
     start: float,
     count: int,
@@ -569,23 +715,20 @@ def check_percent(value: int | float) -> float:
 
     ### Raises:
         TypeError: If the value isn't an int or a float
-        ValueError: If the value is out of range
+        ValueError: If the value is NaN, infinite or out of range
 
     ### Returns:
         float: The value in range 0-1
     """
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise TypeError("A percentage must be an int in range 0-100 or a float in range 0-1")
+    (value,) = check_numbers((value,), 1, "A percentage")
     if isinstance(value, int):
-        if not 0 <= value <= 100:
-            raise ValueError(f"{value} is outside the range 0-100!")
+        check_limits((value,), ((0, 100),), ("The percentage",))
         return value / 100
-    if not 0 <= value <= 1:
-        raise ValueError(f"{value} is outside the range 0-1! Use an int for a percentage in range 0-100.")
+    check_limits((value,), ((0, 1),), ("The percentage (use an int for range 0-100)",))
     return value
 
 
-def check_xyz(XYZ, normalized: bool = False, big_float: bool = True):
+def check_xyz(XYZ, normalized: bool = False, big_float: bool = True) -> TupleTriplet:
     """### Checks XYZ values for errors and returns the requested type
 
     #### Y is normalized to 0-100 (or 0-1). X and Z have no upper limit: they depend on the illuminant \
@@ -593,42 +736,52 @@ def check_xyz(XYZ, normalized: bool = False, big_float: bool = True):
         (CIE 015:2018, Table 9.1). All three must be non-negative.
 
     ### Args:
-        `XYZ` (tuple | list): X, Y, Z as 3 values or a tuple/list containing 1 tuple/list with the same
+        `XYZ` (tuple | list): X, Y, Z as 3 values or a tuple/list containing 1 tuple/list with the same, \
+            all ints (range 0-100) or all floats
         `normalized` (bool, optional): Whether to return the result in range 0-1 rather than the default range 0-100
         `big_float` (bool, optional): Whether the input XYZ values are floats in range 0-100
 
+    ### Raises:
+        TypeError: If a value isn't a number, or ints and floats are mixed
+        ValueError: If there aren't 3 values, or a value is NaN, infinite or out of range
+
     ### Returns:
-        tuple: X, Y, Z
+        tuple: X, Y, Z as floats
     """
-    if not isinstance(XYZ, (tuple, list)):
-        raise TypeError("Argument must be either a type str | list | tuple")
-
-    # If XYZ is a tuple with length == 1, assume the element is a tuple/list and assign it as color
-    if len(XYZ) == 1:
-        XYZ = XYZ[0]
-    # The tuple/list can only be len(3)
-    if len(XYZ) != 3:
-        raise ValueError("Incorrect XYZ input!")
-
-    X, Y, Z = XYZ
-
-    # Check if all X, Y, Z elements are the same type and in the correct range
-    if isinstance(X, int) and isinstance(Y, int) and isinstance(Z, int):
-        if not (X >= 0 and 0 <= Y <= 100 and Z >= 0):
-            raise ValueError("Integer types: X and Z must be >= 0 and Y in the range 0-100")
-    elif isinstance(X, float) and isinstance(Y, float) and isinstance(Z, float):
-        if big_float:
-            if not (X >= 0 and 0 <= Y <= 100 and Z >= 0):
-                raise ValueError("X and Z must be >= 0 and Y in the range 0-100")
-            return (X/100, Y/100, Z/100) if normalized else (X, Y, Z)
-        if not (X >= 0 and 0 <= Y <= 1 and Z >= 0):
-            raise ValueError("Float types: X and Z must be >= 0 and Y in the range 0-1")
-        return (X, Y, Z) if normalized else (X*100, Y*100, Z*100)
+    X, Y, Z = check_numbers(XYZ, 3, "X, Y, Z")
+    if all(isinstance(i, int) for i in (X, Y, Z)) or (all(isinstance(i, float) for i in (X, Y, Z)) and big_float):
+        scale = 100
+    elif all(isinstance(i, float) for i in (X, Y, Z)):
+        scale = 1
     else:
-        raise TypeError("All elements in the list/tuple must be the same type (int | float)")
+        raise TypeError(f"X, Y and Z must be all ints or all floats, got {(X, Y, Z)}!")
 
-    # Convert to 0-1 range if normalized
-    return (X/100, Y/100, Z/100) if normalized else (X, Y, Z)
+    check_limits((X, Y, Z), ((0, inf), (0, scale), (0, inf)), ("X", "Y", "Z"))
+    if normalized:
+        return X / scale, Y / scale, Z / scale
+    factor = 100 / scale
+    return X * factor, Y * factor, Z * factor
+
+
+def check_lab(LAB) -> TupleTriplet:
+    """### Checks CIE L*a*b* values for errors and returns them as floats
+
+    L* is in range 0-100. a* and b* have no fixed range in CIELAB (CIE 015:2018, 8.2.1). Lab has no \
+        normalized form, so ints and floats are on the same scale and can be mixed.
+
+    ### Args:
+        `LAB` (tuple | list): L*, a*, b* as 3 values or a tuple/list containing 1 tuple/list with the same
+
+    ### Raises:
+        TypeError: If a value isn't a number
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is outside 0-100
+
+    ### Returns:
+        TupleTriplet: L*, a*, b* as floats
+    """
+    L, A, B = check_numbers(LAB, 3, "L*, a*, b*")
+    check_limits((L,), ((0, 100),), ("L*",))
+    return float(L), float(A), float(B)
 
 
 def check_yxy(Yxy, big_float: bool = True) -> TupleTriplet:
@@ -647,14 +800,7 @@ def check_yxy(Yxy, big_float: bool = True) -> TupleTriplet:
     ### Returns:
         TupleTriplet: Y, x, y as floats, all three in range 0-1
     """
-    if len(Yxy) == 1:
-        Yxy = Yxy[0]
-    if not isinstance(Yxy, (tuple, list)) or len(Yxy) != 3:
-        raise ValueError("Incorrect Yxy input!")
-
-    Y, x, y = Yxy
-    if not all(isinstance(i, (int, float)) and not isinstance(i, bool) for i in (Y, x, y)):
-        raise TypeError("Y, x and y must be int or float values")
+    Y, x, y = check_numbers(Yxy, 3, "Y, x, y")
     if isinstance(Y, int) or big_float:
         Y /= 100
     if not (0 <= Y <= 1 and 0 <= x <= 1 and 0 <= y <= 1 and x + y <= 1):
@@ -717,14 +863,10 @@ def check_ycbcr(YCbCr, depth: int = 8, legal: bool = True) -> TupleTriplet:
         TupleTriplet: E'Y in range 0-1, E'CB and E'CR in range -0.5 to 0.5 (code values in the foot- and headroom \
             give values slightly outside these ranges)
     """
-    if len(YCbCr) == 1:
-        YCbCr = YCbCr[0]
-    if not isinstance(YCbCr, (tuple, list)) or len(YCbCr) != 3:
-        raise ValueError("Incorrect Y'CbCr input!")
-
-    Y, Cb, Cr = YCbCr
-    if all(isinstance(i, int) and not isinstance(i, bool) for i in (Y, Cb, Cr)):
-        max_value = 2 ** depth - 1
+    depth = check_depth(depth)
+    Y, Cb, Cr = check_numbers(YCbCr, 3, "Y', Cb, Cr")
+    if all(isinstance(i, int) for i in (Y, Cb, Cr)):
+        max_value = (2 ** depth) - 1
         if not all(0 <= i <= max_value for i in (Y, Cb, Cr)):
             raise ValueError(f"Int Y'CbCr values are {depth}-bit code values in range 0-{max_value}")
         # Undo the quantization of ITU-T H.273 8.3 (legal range: eq. 30 to 32, full range: eq. 36 to 38)
@@ -757,18 +899,19 @@ def return_rgb(
         ValueError: If `output` is hex/hexp and a value is outside the depth's range (only possible without `clamp`)
 
     ### Returns:
-        HexOrTuple: A hex string, or a tuple (R, G, B)
+        HexOrTuple: A hex string, or a tuple (R, G, B): ints for `ROUND`, Python floats for the others
     """
-    if depth % 1 != 0:
-        raise ValueError("Depth value must be an integer number passed either as int or float")
+    depth = check_depth(depth)
 
     # Get the max value for the chosen bit depth
     length = (2 ** depth) - 1
-    R, G, B = RGB
+    # float(): numpy floats (from the matrix functions) become Python floats
+    R, G, B = (float(i) for i in RGB)
 
     # Clamp the values to a valid range.
     if clamp:
-        R, G, B = (max(min(i, 1.0), 0.0) if normalized_input else type(i)(max(min(i, length), 0)) for i in (R, G, B))
+        top = 1.0 if normalized_input else length
+        R, G, B = (max(min(i, top), 0.0) for i in (R, G, B))
 
     # Return desired output type based on input
     match output:
@@ -794,6 +937,73 @@ def return_rgb(
             raise TypeError("Wrong output type!")
 
 
+def apply_gamut(RGB: Triplet, gamut: Gamut, output: RGBOut, depth: int = 8) -> TupleTriplet:
+    """### Applies a `Gamut` member to normalized R, G, B values before `return_rgb` (with `clamp=False`)
+
+    ### Args:
+        `RGB` (Triplet): R, G, B on the 0-1 scale, possibly outside it
+        `gamut` (Gamut): `CLIP` clips each value to 0-1, `KEEP` keeps them
+        `output` (RGBOut): The output format the values go to
+        `depth` (int | float): The bit depth of the output. Defaults to 8-bit (range 0-255).
+
+    With `KEEP` and a `HEX`, `HEXP` or `ROUND` output, a value that rounds to a code inside the range is \
+        clipped instead of raising: a D65 white comes out of the sRGB matrix with G = 1.0000097, which is \
+        255.0025 at 8 bits and rounds to 255.
+
+    ### Raises:
+        TypeError: If `gamut` isn't a Gamut member
+        ValueError: With `KEEP`, if `output` is `HEX`, `HEXP` or `ROUND` and a value rounds to a code outside \
+            0-(2^depth - 1)
+
+    ### Returns:
+        TupleTriplet: R, G, B as Python floats
+    """
+    if not isinstance(gamut, Gamut):
+        raise TypeError("gamut must be a Gamut member!")
+    RGB = tuple(float(i) for i in RGB)
+    if gamut == Gamut.CLIP:
+        return tuple(min(max(i, 0.0), 1.0) for i in RGB)
+    if output in (RGBOut.HEX, RGBOut.HEXP, RGBOut.ROUND):
+        max_value = (2 ** check_depth(depth)) - 1
+        # Halves round up, so -0.5 rounds to 0 and max_value + 0.5 to max_value + 1
+        if not all(-0.5 <= i * max_value < max_value + 0.5 for i in RGB):
+            raise ValueError(f"{RGB} is outside the RGB range 0-1, so it can't be given as {output.name}. "
+                             "Use Gamut.CLIP, or the NORMALIZED or DIRECT output.")
+        return tuple(min(max(i, 0.0), 1.0) for i in RGB)
+    return RGB
+
+
+def apply_curve(values: Triplet, curve, negatives: Negatives, linear_segment: bool = True) -> TupleTriplet:
+    """### Applies a transfer curve to values of any sign
+
+    ### Args:
+        `values` (Triplet): The values on the 0-1 scale, possibly outside it
+        `curve` (Callable[[float], float]): The curve's formula for one value, as the standard writes it \
+            for 0 and up
+        `negatives` (Negatives): What values below 0 get, see `Negatives`
+        `linear_segment` (bool, optional): Whether the formula has a linear segment near 0. Without one, \
+            `LINEAR` mirrors. Defaults to True.
+
+    ### Raises:
+        TypeError: If `negatives` isn't a Negatives member
+
+    ### Returns:
+        TupleTriplet: The values the curve gives
+    """
+    if not isinstance(negatives, Negatives):
+        raise TypeError("negatives must be a Negatives member!")
+    mirror = negatives == Negatives.MIRROR or (negatives == Negatives.LINEAR and not linear_segment)
+
+    def apply(value: float) -> float:
+        if value >= 0:
+            return curve(value)
+        if negatives == Negatives.CLAMP:
+            return curve(0.0)
+        return -curve(-value) if mirror else curve(value)
+
+    return tuple(apply(value) for value in values)
+
+
 def return_alpha(alpha: float, output: RGBOut, depth: int = 8) -> str | int | float:
     """### Returns an alpha in the same form as `return_rgb` returns one of R, G and B
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. If you want \
@@ -811,11 +1021,8 @@ def return_alpha(alpha: float, output: RGBOut, depth: int = 8) -> str | int | fl
     ### Returns:
         str | int | float: The alpha in the requested form
     """
-    if depth % 1 != 0:
-        raise ValueError("Depth value must be an integer number passed either as int or float")
-
-    max_value = 2 ** int(depth) - 1
-    alpha = max(min(alpha, 1.0), 0.0)
+    max_value = (2 ** check_depth(depth)) - 1
+    alpha = max(min(float(alpha), 1.0), 0.0)
 
     match output:
         case RGBOut.HEX | RGBOut.HEXP:
@@ -841,74 +1048,58 @@ def return_hsw(HSW: tuple | list, output: HueOut, normalized_input: bool = False
         `normalized_input` (bool): Whether the H, S, W values are in range 0-1 or the default range 0-100
 
     ### Returns:
-        tuple[H, S, W]
+        tuple[H, S, W]: ints for `ROUND` (and the hue of `HALF_NORMALIZED`), Python floats for the rest
     """
-    H, S, W = HSW
+    H, S, W = (float(i) for i in HSW)
+    if not normalized_input:
+        H, S, W = H / 360, S / 100, W / 100
     # The hue wraps to [0, 360) in every output: 359.6 rounds to 360, which is 0 (red), not 359.
     # CSS Color 4, 4.3: https://www.w3.org/TR/css-color-4/#hue-syntax
-    deg = H * 360 if normalized_input else H
+    H = wrap_hue(H, 1)
+    # Float noise can put S or W a hair above 1
+    S, W = min(S, 1.0), min(W, 1.0)
     match output:
         case HueOut.ROUND:
-            return ((round(deg) % 360, round(S * 100), round(W * 100))
-                    if normalized_input else (round(deg) % 360, round(S), round(W)))
+            return round_half_up(H * 360) % 360, round_half_up(S * 100), round_half_up(W * 100)
         case HueOut.NORMALIZED:
-            return (H % 1, min(S, 1.0), min(W, 1.0)) if normalized_input else ((H / 360) % 1, S / 100, W / 100)
+            return H, S, W
         case HueOut.HALF_NORMALIZED:
-            return (round(deg) % 360, S, W) if normalized_input else (round(deg) % 360, S / 100, W / 100)
+            return round_half_up(H * 360) % 360, S, W
         case HueOut.DIRECT:
-            return (deg % 360, min(S * 100, 100.0), min(W * 100, 100.0)) if normalized_input else (H % 360, S, W)
+            return H * 360, S * 100, W * 100
         case _:
             raise TypeError("Wrong output type!")
 
-def return_scalar(
-    val: int | float,
+
+def return_scale(
+    values: tuple | list,
     output: ScaleOut,
-    min_max: tuple | list = (0, 100),
-    clamp: bool = False,
-    normalized_input: bool = False) -> int | float:
-    """### Returns a single value in the output format `output` asks for
+    scales: int | float | tuple = 100,
+    rounded: bool | tuple = True) -> tuple:
+    """### Returns normalized values on their scales, in the output format `output` asks for
 
     ### Args:
-        `val` (int | float): The value to be returned as the requested type
-        `output` (ScaleOut): The output format, see `ScaleOut`
-        `min_max` (tuple | list, optional): The min and max allowed values before clamping. Defaults to (0, 100).
-        `clamp` (bool, optional): Clamps the value in the range specified in `min_max`. Defaults to False.
-        `normalized_input` (bool): Whether the input value is in range 0-1 or the default range 0-100
+        `values` (tuple | list): The values, each divided by its scale (XYZ in range 0-1 for a 0-100 scale)
+        `output` (ScaleOut): The output format, see `ScaleOut`. `NORMALIZED` returns the values as they are, \
+            `DIRECT` multiplies them by their scale and `ROUND` also rounds them (halves up).
+        `scales` (int | float | tuple, optional): The scale of each value, or one scale for all. Defaults to 100.
+        `rounded` (bool | tuple, optional): Whether `ROUND` rounds each value, or one setting for all. A value \
+            that isn't rounded comes back as `DIRECT` gives it. Defaults to True.
 
     ### Raises:
         TypeError: If `output` is not a ScaleOut member
 
     ### Returns:
-        int | float: The value in the requested range and type
+        tuple: The values: ints where `ROUND` rounds, Python floats elsewhere
     """
-    limits = min_max if clamp else (float('-inf'), float('inf'))
+    if not isinstance(output, ScaleOut):
+        raise TypeError("Wrong output type!")
+    count = len(values)
+    scales = scales if isinstance(scales, tuple) else (scales,) * count
+    rounded = rounded if isinstance(rounded, tuple) else (rounded,) * count
 
-    match output:
-        case ScaleOut.ROUND:
-            val = round(val * min_max[1]) if normalized_input else round(val)
-        case ScaleOut.NORMALIZED:
-            if clamp:
-                limits = (0.0, 1.0) if 0 in min_max else (-1.0, 1.0)
-            val = val if normalized_input else val / min_max[1]
-        case ScaleOut.DIRECT:
-            val = val * min_max[1] if normalized_input else val
-        case _:
-            raise TypeError("Wrong output type!")
-    return max(min(val, limits[1]), limits[0])
-
-
-def return_scale(vals: tuple | list, output: ScaleOut, min_max: tuple | list = (0, 100), clamp: bool = False,
-                normalized_input: bool = False) -> tuple[int, int, int] | tuple[float, float, float]:
-    """### Returns several values in the output format `output` asks for, each as `return_scalar` does
-
-    ### Args:
-        `vals` (tuple | list): The values to be returned as the requested type
-        `output` (ScaleOut): The output format, see `ScaleOut`
-        `min_max` (tuple | list, optional): The min and max allowed values before clamping. Defaults to (0, 100).
-        `clamp` (bool, optional): Clamps the values in the specified in `min_max` range. Defaults to False.
-        `normalized_input` (bool): Whether the input values are in range 0-1 or the default range 0-100
-
-    ### Returns:
-        tuple: Three values in the requested range and type.
-    """
-    return [return_scalar(i, output, min_max=min_max, clamp=clamp, normalized_input=normalized_input) for i in vals]
+    if output == ScaleOut.NORMALIZED:
+        return tuple(float(value) for value in values)
+    scaled = (float(value) * scale for value, scale in zip(values, scales))
+    return tuple(round_half_up(value) if output == ScaleOut.ROUND and rounds else value
+                 for value, rounds in zip(scaled, rounded))
