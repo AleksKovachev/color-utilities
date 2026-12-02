@@ -235,8 +235,8 @@ def get_gradient(
 
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `steps` (int, optional): The number of new colors to be generated. Defaults to 4
-        `include_inputs` (bool, optional): If true, the input colors will be included in the final color tuple.
-            `N/B`: Using this option will make the final tuple length `number of steps + 2`
+        `include_inputs` (bool, optional): If true, the input colors will be included in the returned list.
+            `N/B`: Using this option will make the list's length `number of steps + 2`
         `space` (MixSpace, optional): The color space the colors are spaced evenly in, as in `get_mean_color`. \
             Defaults to SRGB, the gamma-encoded values as they are.
 
@@ -293,8 +293,8 @@ def get_gradient_alt(
 
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `steps` (int, optional): The number of new colors to be generated. Defaults to 4
-        `include_inputs` (bool, optional): If true, the input colors will be included in the final color tuple.
-            `N/B`: Using this option will make the final tuple length `number of steps + 2`
+        `include_inputs` (bool, optional): If true, the input colors will be included in the returned list.
+            `N/B`: Using this option will make the list's length `number of steps + 2`
         `space` (MixSpace, optional): The color space the colors are spaced evenly in, as in `get_mean_color`. \
             Defaults to SRGB, the gamma-encoded values as they are.
 

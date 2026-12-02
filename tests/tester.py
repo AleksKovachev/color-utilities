@@ -1037,6 +1037,45 @@ class TestNegatives(unittest.TestCase):
         self.assertEqual(xyz_to_rgb(green, negatives=Negatives.LINEAR, **normalized), xyz_to_rgb(green, **normalized))
 
 
+class TestLogCurvesBelowZero(unittest.TestCase):
+    """Tests for the log curves whose published formulas end just below 0, and D-Log's inverse"""
+
+    def test_round_trips(self):
+        """Test that the curves decode what they encoded, far below 0 too"""
+        values = (-0.5, -0.02, 0.18)
+        for curve in (nlog, protune, red_log, red_log_film, dji_dlog):
+            with self.subTest(curve=curve.__name__):
+                result = curve(curve(values), decode=True)
+                self.assertTrue(all_close(result, values, 1e-12), result)
+
+    def test_straight_line(self):
+        """Test that Protune and REDLogFilm go on below 0 with their slope at 0, and keep the formula above"""
+        self.assertAlmostEqual(protune((-0.01,) * 3)[0], -0.01 * 112 / math.log(113), delta=1e-15)
+        self.assertAlmostEqual(protune((0.18,) * 3)[0], math.log1p(0.18 * 112) / math.log(113), delta=1e-15)
+        offset = 0.01079775
+        black = (685 + 300 * math.log10(offset)) / 1023
+        slope = 300 * (1 - offset) / (1023 * math.log(10) * offset)
+        result = red_log_film((-0.02,) * 3, black_offset=offset)[0]
+        self.assertAlmostEqual(result, black - 0.02 * slope, delta=1e-15)
+
+    def test_dji_dlog(self):
+        """Test that D-Log decodes its own encoding exactly, around the breakpoint 0.0078 too"""
+        values = (0.0077, 0.0078, 0.00781)
+        result = dji_dlog(dji_dlog(values), decode=True)
+        self.assertTrue(all_close(result, values, 1e-15), result)
+        self.assertTrue(all_close(dji_dlog(dji_dlog((0.5, 1.0, 3.0)), decode=True), (0.5, 1.0, 3.0), 1e-14))
+
+    def test_keep(self):
+        """Test KEEP into the color spaces of these curves, with Rec. 2020 green, which has R below 0 in them"""
+        green = rgb_to_xyz(0.0, 1.0, 0.0, color_space=ColorSpace.REC_2020, output=ScaleOut.NORMALIZED)
+        for space in (ColorSpace.PROTUNE_NATIVE, ColorSpace.DRAGONCOLOR2, ColorSpace.DJI_D_GAMUT):
+            with self.subTest(space=space):
+                RGB = xyz_to_rgb(green, big_float=False, color_space=space, gamut=Gamut.KEEP,
+                                 output=RGBOut.NORMALIZED)
+                result = rgb_to_xyz(RGB, color_space=space, output=ScaleOut.NORMALIZED)
+                self.assertTrue(all_close(result, green, 1e-12), result)
+
+
 class TestAPI(unittest.TestCase):
     """Tests for the transfer function options, the bit depths and the package namespace"""
 

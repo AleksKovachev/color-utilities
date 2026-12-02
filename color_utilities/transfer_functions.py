@@ -848,8 +848,8 @@ def nlog(
         return tuple(RGB) if reflection else tuple(i / 0.9 for i in RGB)
 
     RGB = RGB if reflection else [i * 0.9 for i in RGB]
-    # Encoding: OETF
-    RGB = [a * (i + b) ** (1/3) if i < 0.328 else c * log(i) + d for i in RGB]
+    # Encoding: OETF. The cube root keeps the sign, since ** gives a complex number for a negative base
+    RGB = [a * copysign(abs(i + b) ** (1/3), i + b) if i < 0.328 else c * log(i) + d for i in RGB]
     RGB = RGB if norm_range else [((i * max_value) - scope[0]) / (scope[1] - scope[0]) for i in RGB]
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
@@ -877,10 +877,15 @@ def dji_dlog(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOu
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    slope, offset, cut = 0.256663, 0.584555, 0.0078
     if decode:  # Linearize / Decoding
-        return tuple((10 ** (3.89616 * i - 2.27752) - 0.0108) / 0.9892 if i > 0.14 else (i - 0.0929) / 6.025 for i in RGB)
+        # The white paper rounds the inverse to 10 ** (3.89616 y - 2.27752), with the breakpoint 0.14.
+        # These are computed from the encoding instead, so that decoding is its exact inverse.
+        encoded_cut = log10(cut * 0.9892 + 0.0108) * slope + offset
+        return tuple((10 ** ((i - offset) / slope) - 0.0108) / 0.9892 if i > encoded_cut else (i - 0.0929) / 6.025
+                     for i in RGB)
     # Encoding
-    RGB = ((log10(i * 0.9892 + 0.0108)) * 0.256663 + 0.584555 if i > 0.0078 else 6.025 * i + 0.0929 for i in RGB)
+    RGB = (log10(i * 0.9892 + 0.0108) * slope + offset if i > cut else 6.025 * i + 0.0929 for i in RGB)
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -1053,17 +1058,27 @@ def red_log(
 
     Reference https://github.com/imageworks/OpenColorIO-Configs/blob/master/nuke-default/make.py
 
+    Below linear 0 the curve continues as a straight line with its slope at 0, and decoding below the code of 0 \
+        inverts that line. The published formula only reaches -black_offset / (1 - black_offset). The line is \
+        this library's extension (RED's Log3G10 version 3 has one too), so colors outside the gamut stay exact \
+        with `Gamut.KEEP`.
+
     ### Returns:
         HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    # The code of linear 0 and the curve's slope there, for the straight line below 0
+    black = (1023 + 511 * log10(black_offset)) / 1023
+    gradient = 511 * (1 - black_offset) / (1023 * log(10) * black_offset)
 
     if decode:  # Decoding: inverse OETF
-        return tuple(((10 ** ((1023 * i - 1023) / 511)) - black_offset) / (1 - black_offset) for i in RGB)
+        return tuple(((10 ** ((1023 * i - 1023) / 511)) - black_offset) / (1 - black_offset) if i >= black
+                     else (i - black) / gradient for i in RGB)
 
     # Encoding: OETF
-    RGB = ((1023 + 511 * log10(i * (1 - black_offset) + black_offset)) / 1023 for i in RGB)
+    RGB = ((1023 + 511 * log10(i * (1 - black_offset) + black_offset)) / 1023 if i >= 0 else black + gradient * i
+           for i in RGB)
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -1092,17 +1107,27 @@ def red_log_film(
 
     Reference https://github.com/imageworks/OpenColorIO-Configs/blob/master/nuke-default/make.py
 
+    Below linear 0 the curve continues as a straight line with its slope at 0, and decoding below the code of 0 \
+        inverts that line. The published formula only reaches -black_offset / (1 - black_offset). The line is \
+        this library's extension (RED's Log3G10 version 3 has one too), so colors outside the gamut stay exact \
+        with `Gamut.KEEP`.
+
     ### Returns:
         HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    # The code of linear 0 and the curve's slope there, for the straight line below 0
+    black = (685 + 300 * log10(black_offset)) / 1023
+    gradient = 300 * (1 - black_offset) / (1023 * log(10) * black_offset)
 
     if decode:  # Decoding: inverse OETF
-        return tuple((10 ** ((1023 * i - 685) / 300) - black_offset) / (1 - black_offset) for i in RGB)
+        return tuple((10 ** ((1023 * i - 685) / 300) - black_offset) / (1 - black_offset) if i >= black
+                     else (i - black) / gradient for i in RGB)
 
     # Encoding: OETF
-    RGB = ((685 + 300 * log10(i * (1 - black_offset) + black_offset)) / 1023 for i in RGB)
+    RGB = ((685 + 300 * log10(i * (1 - black_offset) + black_offset)) / 1023 if i >= 0 else black + gradient * i
+           for i in RGB)
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -1327,16 +1352,22 @@ def protune(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut
 
     Reference https://github.com/hpd/OpenColorIO-Configs/blob/master/aces_1.0.3/python/aces_ocio/colorspaces/gopro.py
 
+    Below 0 the curve continues as a straight line with its slope at 0, 112 / ln(113), in both directions. The \
+        published formula only reaches -1/112. The line is this library's extension (RED's Log3G10 version 3 \
+        has one too), so colors outside the gamut stay exact with `Gamut.KEEP`.
+
     ### Returns:
         HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    # Linear 0 encodes to 0, and the curve's slope there gives the straight line below 0
+    gradient = 112 / log(113)
 
     if decode:  # Decoding: inverse OETF
-        return tuple((113**i - 1) / 112 for i in RGB)
+        return tuple((113**i - 1) / 112 if i >= 0 else i / gradient for i in RGB)
     # Encoding: OETF
-    RGB = (log1p(i * 112) / log(113) for i in RGB)
+    RGB = (log1p(i * 112) / log(113) if i >= 0 else i * gradient for i in RGB)
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
