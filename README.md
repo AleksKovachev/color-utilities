@@ -232,7 +232,7 @@ A collection of internal functions that help with values integrity checking, ret
 The package doesn't export them.
 
 
-### **alexa_transfer_function_helpers**
+### **alexa_transfer_function_data**
 This is a data module that contains data for Alexa Log C curve conversion
 
 

@@ -338,19 +338,7 @@ def rgb_to_yxy(
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see
     `xyz_helpers.estimate_10_degrees`).
 
-    ### Available adaptation matrices (Adaptation members):
-        * XYZ_SCALING
-        * BRADFORD      >>> The default. Recommended by the ICC.
-        * VON_KRIES
-        * FAIRCHILD
-        * CAT02
-        * SHARP
-        * CMCCAT2000
-        * CAT02_BRILL2008
-        * CAT16
-        * BIANCO2010
-        * PC_BIANCO2010
-        * HUNT_POINTER_ESTEVEZ
+    The adaptation methods are described in the Adaptation enum.
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
@@ -408,19 +396,7 @@ def yxy_to_rgb(
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see
     `xyz_helpers.estimate_10_degrees`).
 
-    ### Available adaptation matrices (Adaptation members):
-        * XYZ_SCALING
-        * BRADFORD      >>> The default. Recommended by the ICC.
-        * VON_KRIES
-        * FAIRCHILD
-        * CAT02
-        * SHARP
-        * CMCCAT2000
-        * CAT02_BRILL2008
-        * CAT16
-        * BIANCO2010
-        * PC_BIANCO2010
-        * HUNT_POINTER_ESTEVEZ
+    The adaptation methods are described in the Adaptation enum.
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 

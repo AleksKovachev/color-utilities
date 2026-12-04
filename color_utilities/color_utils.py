@@ -1,11 +1,12 @@
 """A collection of useful functions for working with colors"""
 # pylint: disable=invalid-name, unpacking-non-sequence, unsubscriptable-object
 import random
+from math import inf
 from . import internal_helpers as ih
 from . import converters as co
 from .constants import (RGBOut, HueOut, ScaleOut, BrightnessChange, BrightnessMethod, ColorModel, MixSpace,
                         SRGB_SLOPE, SRGB_ENCODED_THRESHOLD)
-from .types import AnyColor, ColorSeq
+from .types import AnyColor, ColorSeq, HexOrTuple
 
 __all__ = [
     "get_color_brightness", "get_mean_color", "interpolate_color", "get_gradient", "get_gradient_alt",
@@ -117,7 +118,7 @@ def get_color_brightness(
     return ih.return_scale((brightness,), output)[0]
 
 
-def get_mean_color(*colors: AnyColor, depth: int = 8, space = MixSpace.SRGB, output = RGBOut.HEX):
+def get_mean_color(*colors: AnyColor, depth: int = 8, space = MixSpace.SRGB, output = RGBOut.HEX) -> HexOrTuple:
     """### Calculates the mean (average) color of multiple sRGB colors
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -177,7 +178,7 @@ def interpolate_color(
     depth: int = 8,
     factor: int | float = 50,
     space = MixSpace.SRGB,
-    output = RGBOut.HEX):
+    output = RGBOut.HEX) -> HexOrTuple:
     """### Mixes color1 and color2, `factor` percent of the way from color1 to color2
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -222,7 +223,7 @@ def get_gradient(
     steps: int = 4,
     include_inputs: bool = False,
     space = MixSpace.SRGB,
-    output = RGBOut.HEX):
+    output = RGBOut.HEX) -> list[HexOrTuple]:
     """### Calculates `steps` equally spaced RGB colors between color1 and color2
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -234,7 +235,7 @@ def get_gradient(
                                 are either int in range 0-255 or float in range 0-1
 
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `steps` (int, optional): The number of new colors to be generated. Defaults to 4
+        `steps` (int, optional): The number of new colors to be generated, 0 or more. Defaults to 4
         `include_inputs` (bool, optional): If true, the input colors will be included in the returned list.
             `N/B`: Using this option will make the list's length `number of steps + 2`
         `space` (MixSpace, optional): The color space the colors are spaced evenly in, as in `get_mean_color`. \
@@ -247,8 +248,14 @@ def get_gradient(
         >>>   "decade" | "#facade" | (222, 202, 222) | (0.9803921, 0.7921568, 0.8705882)
 
     ### Raises:
-        TypeError: If `space` isn't a MixSpace member
+        TypeError: If `space` isn't a MixSpace member or `steps` isn't an int
+        ValueError: If `steps` is below 0
     """
+    steps, = ih.check_numbers((steps,), 1, "steps")
+    if not isinstance(steps, int):
+        raise TypeError(f"steps must be an int, got {steps}!")
+    ih.check_limits((steps,), ((0, inf),), ("steps",))
+
     # Check color integrity, and convert to the space the colors are spaced in
     RGB1 = ih.check_color(color1, depth=depth)
     RGB2 = ih.check_color(color2, depth=depth)
@@ -280,7 +287,7 @@ def get_gradient_alt(
     steps: int = 4,
     include_inputs: bool = False,
     space = MixSpace.SRGB,
-    output = RGBOut.HEX):
+    output = RGBOut.HEX) -> list[HexOrTuple]:
     """### Calculates `steps` equally spaced RGB colors between color1 and color2
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -292,7 +299,7 @@ def get_gradient_alt(
                                 are either int in range 0-255 or float in range 0-1
 
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `steps` (int, optional): The number of new colors to be generated. Defaults to 4
+        `steps` (int, optional): The number of new colors to be generated, 0 or more. Defaults to 4
         `include_inputs` (bool, optional): If true, the input colors will be included in the returned list.
             `N/B`: Using this option will make the list's length `number of steps + 2`
         `space` (MixSpace, optional): The color space the colors are spaced evenly in, as in `get_mean_color`. \
@@ -304,8 +311,17 @@ def get_gradient_alt(
         list: Returns a list with colors in one of the following formats:
         >>>   "c0ffee" | "#decaff" | (192, 255, 238) | (0.8705882, 0.7921568, 1.0)
 
+    ### Raises:
+        TypeError: If `space` isn't a MixSpace member or `steps` isn't an int
+        ValueError: If `steps` is below 0
+
     ### N/B: Although this function is much simpler than get_gradient, it runs ~3.23 times slower
     """
+    steps, = ih.check_numbers((steps,), 1, "steps")
+    if not isinstance(steps, int):
+        raise TypeError(f"steps must be an int, got {steps}!")
+    ih.check_limits((steps,), ((0, inf),), ("steps",))
+
     steps += 2  # Add 2 steps to compensate for input colors
     factor = (1 / (steps - 1)) * 100
 
@@ -315,7 +331,7 @@ def get_gradient_alt(
     return grads if include_inputs else grads[1:-1]
 
 
-def half_color(*color: AnyColor, depth: int = 8, operation = BrightnessChange.DARKEN, output = RGBOut.HEX):
+def half_color(*color: AnyColor, depth: int = 8, operation = BrightnessChange.DARKEN, output = RGBOut.HEX) -> HexOrTuple:
     """### Makes a color darker or brighter by half
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -398,7 +414,7 @@ def color_change(
     value: int = 5,
     operation = BrightnessChange.DARKEN,
     mode = ColorModel.RGB,
-    output = RGBOut.HEX):
+    output = RGBOut.HEX) -> HexOrTuple:
     """### Takes an RGB color and brightens/darkens it based on the value and mode
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -448,7 +464,7 @@ def color_change(
     return from_model(H, S, W, depth=depth, output=output)
 
 
-def saturate(*color: AnyColor, depth: int = 8, value: int = 5, mode = ColorModel.HSV, output = RGBOut.ROUND):
+def saturate(*color: AnyColor, depth: int = 8, value: int = 5, mode = ColorModel.HSV, output = RGBOut.ROUND) -> HexOrTuple:
     """### Get a more saturated version of given color.
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -477,7 +493,7 @@ def saturate(*color: AnyColor, depth: int = 8, value: int = 5, mode = ColorModel
     return _change_saturation(color, depth=depth, change=value / 100, mode=mode, output=output)
 
 
-def desaturate(*color: AnyColor, depth: int = 8, value: int = 5, mode = ColorModel.HSV, output = RGBOut.HEX):
+def desaturate(*color: AnyColor, depth: int = 8, value: int = 5, mode = ColorModel.HSV, output = RGBOut.HEX) -> HexOrTuple:
     """### Get a more desaturated version of a given color.
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -505,7 +521,7 @@ def desaturate(*color: AnyColor, depth: int = 8, value: int = 5, mode = ColorMod
     return _change_saturation(color, depth=depth, change=-value / 100, mode=mode, output=output)
 
 
-def _change_saturation(color: tuple, depth: int, change: float, mode: ColorModel, output: RGBOut):
+def _change_saturation(color: tuple, depth: int, change: float, mode: ColorModel, output: RGBOut) -> HexOrTuple:
     """### Adds `change` (range -1 to 1) to the saturation of a color. Used by saturate and desaturate.
 
     ### Args:
@@ -541,7 +557,7 @@ def _change_saturation(color: tuple, depth: int, change: float, mode: ColorModel
     return from_model(H, S, W, depth=depth, output=output)
 
 
-def complementary_color(*color: AnyColor, depth: int = 8, output = RGBOut.HEX):
+def complementary_color(*color: AnyColor, depth: int = 8, output = RGBOut.HEX) -> HexOrTuple:
     """### Create the complementary color of "color".
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -567,9 +583,9 @@ def monochrome_scheme(
     *color: AnyColor,
     depth: int = 8,
     new_colors: int = 4,
-    seed: int = None,
+    seed: int | None = None,
     mode = ColorModel.HSL,
-    output = RGBOut.HEX):
+    output = RGBOut.HEX) -> list[HexOrTuple]:
     """### Return `new_colors` colors in the same hue with varying saturation/lightness.
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -632,7 +648,7 @@ def monochrome_scheme_alt(
     seed: int | None = 57,
     lightness_range: tuple = (0.1, 0.9),
     keep_chroma: bool = False,
-    output = RGBOut.HEX):
+    output = RGBOut.HEX) -> list[HexOrTuple]:
     """### Return `new_colors` with the same Hue and HSL Lightness spaced around the input's.
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -713,11 +729,11 @@ def analogous_scheme(
     *color: AnyColor,
     depth: int = 8,
     output_colors: int = 3,
-    seed: int = None,
+    seed: int | None = None,
     lightness_range: tuple = (5, 100),
     saturation_range: tuple = (5, 100),
     mode = ColorModel.HSL,
-    output = RGBOut.HEX):
+    output = RGBOut.HEX) -> list[HexOrTuple]:
     """### Return `output_colors` colors with the input's hue and the hues 30 degrees from it on each side, \
         with varying saturation/lightness. The input color is one of them, in the middle.
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
@@ -751,7 +767,6 @@ def analogous_scheme(
         >>>   "add1c7" | "#AABBCC" | (173, 209, 199) | (0.9372549, 0.9960784, 0.7803921)
 
     ### Raises:
-        TypeError: If `mode` isn't a ColorModel member
         TypeError: If `mode` isn't a ColorModel member, or a range isn't two ints
         ValueError: If a range is outside 0-100 or reversed, or `output_colors` is below 1 or needs more \
             values than a range has
@@ -798,7 +813,12 @@ def analogous_scheme(
     return [ih.return_rgb(i, normalized_input=True, depth=depth, output=output) for i in rgb_colors]
 
 
-def triadic_scheme(*color: AnyColor, depth: int = 8, angle: int = 120, complementary: bool = True, output = RGBOut.HEX):
+def triadic_scheme(
+    *color: AnyColor,
+    depth: int = 8,
+    angle: int = 120,
+    complementary: bool = True,
+    output = RGBOut.HEX) -> list[HexOrTuple]:
     """### Return two colors forming a triad or a split complementary with the input color.
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -807,8 +827,9 @@ def triadic_scheme(*color: AnyColor, depth: int = 8, angle: int = 120, complemen
         `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either int in range 0-255 or
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `angle` (int, optional): If no angle is specified, 120 degree angle will be used which will generate the
-            triadic scheme. If angle != 120, 2 new colors will be generated equally distanced from the input color.
+        `angle` (int | float, optional): The angle in degrees, in range 0-120. If no angle is specified, \
+            120 degree angle will be used which will generate the triadic scheme. If angle != 120, \
+            2 new colors will be generated equally distanced from the input color.
         `complementary` (bool, optional): If True, the new colors will be split complementary (on the opposite
             side of the color wheel) of the input color. Otherwise, the new colors will be analogous. Defaults to True.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
@@ -816,10 +837,17 @@ def triadic_scheme(*color: AnyColor, depth: int = 8, angle: int = 120, complemen
     ### Returns:
         list: A list containing the 2 new colors in one of the following formats:
         >>>   "c0ffee" | "#decaff" | (192, 255, 238) | (0.8705882, 0.7921568, 1.0)
+
+    ### Raises:
+        TypeError: If `angle` isn't an int or a float
+        ValueError: If `angle` is outside 0-120
     """
+    angle, = ih.check_numbers((angle,), 1, "angle")
+    ih.check_limits((angle,), ((0, 120),), ("angle",))
+
     # Convert color to HSL
     H, S, L = co.rgb_to_hsl(*color, depth=depth, output=HueOut.NORMALIZED)
-    angle = min(angle, 120) / 360   # Get the angle, which can't be more than 120 degrees, in turns.
+    angle /= 360    # The angle in turns
 
     if complementary:
         angle /= 2
@@ -830,7 +858,7 @@ def triadic_scheme(*color: AnyColor, depth: int = 8, angle: int = 120, complemen
     return [co.hsl_to_rgb(hue, S, L, depth=depth, output=output) for hue in hues]
 
 
-def tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, output = RGBOut.HEX):
+def tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, output = RGBOut.HEX) -> list[HexOrTuple]:
     """### Return three colors forming a tetrad with the input color. \
         Tetradic scheme is basically a double split complementary color scheme.
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
@@ -840,14 +868,21 @@ def tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, output = 
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range 0-255 or
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `angle` (int, optional): The angle to subtract from the adjacent colors hues [-90...90].
+        `angle` (int | float, optional): The angle to subtract from the adjacent colors hues [-90...90].
             You can use an angle of zero to generate a square tetrad.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
         list: A list containing the 3 new colors in one of the following formats:
         >>>   "decade" | "#facade" | (222, 202, 222) | (0.9803921, 0.7921568, 0.8705882)
+
+    ### Raises:
+        TypeError: If `angle` isn't an int or a float
+        ValueError: If `angle` is outside -90 to 90
     """
+    angle, = ih.check_numbers((angle,), 1, "angle")
+    ih.check_limits((angle,), ((-90, 90),), ("angle",))
+
     # Convert color to HSL
     H, S, L = co.rgb_to_hsl(*color, depth=depth, output=HueOut.NORMALIZED)
 
@@ -856,7 +891,7 @@ def tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, output = 
     return [co.hsl_to_rgb(ih.wrap_hue(hue, 1), S, L, depth=depth, output=output) for hue in hues]
 
 
-def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: int | float, output = RGBOut.HEX):
+def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: int | float, output = RGBOut.HEX) -> HexOrTuple:
     """### Converts a color to a different bit depth. Ex. 8-bit color in range 0-255 to 10-bit in range 0-1023
 
     ### Args:
@@ -881,7 +916,7 @@ def alpha_blend(
     color1_alpha: int | float,
     color2_alpha: int | float,
     depth: int = 8,
-    output = RGBOut.HEX):
+    output = RGBOut.HEX) -> tuple[HexOrTuple, str | int | float]:
     """### Places color1 over color2 (alpha compositing) and returns the resulting color and its alpha
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -936,7 +971,7 @@ def blend(
     color2_alpha: int | float = 100,
     percent: int | float = 50,
     depth: int = 8,
-    output = RGBOut.HEX):
+    output = RGBOut.HEX) -> tuple[HexOrTuple, str | int | float]:
     """### Mixes color1 and color2, each with its alpha, and returns the resulting color and its alpha
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).

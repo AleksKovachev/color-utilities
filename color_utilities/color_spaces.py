@@ -101,7 +101,7 @@ COLOR_SPACES = {
             "xb": 0.0861, "yb": -0.102,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "override matrix": {  # "to aces" adapts the D65 white to the ACES white with CAT02
             "to rgb": ((1.789066, -0.482534, -0.200076), (-0.639849, 1.3964, 0.194432), (-0.041532, 0.082335, 0.878868)),
             "to xyz": ((0.638008, 0.214704, 0.097744), (0.291954, 0.823841, -0.115795), (0.002798, -0.067034, 1.153294)),
             "to aces": ((0.680205, 0.236137, 0.083658), (0.085415, 1.017471, -0.102886), (0.002057, -0.062563, 1.060506))
@@ -136,9 +136,12 @@ COLOR_SPACES = {
             "xb": 0.15, "yb": 0.06,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "override matrix": {  # Wikipedia
             "to rgb": ((2.04159, -0.56501, -0.34473), (-0.96924, 1.87597, 0.04156), (0.01344, -0.11836, 1.01517)),
-            "to xyz": ((0.57667, 0.18556, 0.18823), (0.29734, 0.62736, 0.07529), (0.02703, 0.07069, 0.99134))
+            "to xyz": ((0.57667, 0.18556, 0.18823), (0.29734, 0.62736, 0.07529), (0.02703, 0.07069, 0.99134)),
+            # Lindbloom
+            # "to rgb": ((2.0413690, -0.5649464, -0.3446944), (-0.9692660, 1.8760108, 0.0415560), (0.0134474, -0.1183897, 1.0154096)),
+            # "to xyz": ((0.5767309, 0.1855540, 0.1881852), (0.2973769, 0.6273491, 0.0752741), (0.0270343, 0.0706872, 0.9911085))
         }, #+ Actual override matrix
         "transfer function": partial(tf.gamma_function, gamma=563/256)},  # gamma = 563/256 = 2.19921875 rounded to 2.2
 
@@ -430,8 +433,11 @@ COLOR_SPACES = {
         "override matrix": {
             "to rgb": ((1.78244, -0.496857, -0.268967), (-0.959417, 1.947907, -0.027587), (0.08594, -0.174487, 1.323003)),
             "to xyz": ((0.65031,  0.178051,  0.13592 ), ( 0.320302, 0.602029,  0.077669), (0      ,  0.067834, 0.75727 )),
+            # Source: https://registry.color.org/rgb-registry/files/eciRGB.pdf (the first ECI RGB, gamma 1.8)
+            # It isn't the inverse of "to xyz": it matches the ECI primaries with the D65 xy white, after a
+            # Bradford adaptation from the ICC D50 white to D65, to 1.6e-4.
             # For D50, XYZ are normalized Y=1, RGB values outside 0-1 range are clipped. RGB = i**(1/1.8) for i in ReGeBe
-            "d50 to regebe":((1.8951, -0.5943, -0.2824), (-0.9666, 1.9783, -0.0561), (0.0768, -0.1523, 1.3072))
+            "d50 to regebe": ((1.8951, -0.5943, -0.2824), (-0.9666, 1.9783, -0.0561), (0.0768, -0.1523, 1.3072))
         }, #+ Calculation should be the same as override
         "transfer function": tf.eci},
 
@@ -527,6 +533,8 @@ COLOR_SPACES = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.linear},
 
+    # Source: ITU-R BO.650-2, Table 2 (C-, D- and D2-MAC/packet), items 2.6 to 2.8:
+    #   https://www.itu.int/dms_pubrec/itu-r/rec/bo/R-REC-BO.650-2-199203-I!!PDF-E.pdf
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
     # Source: https://en.wikipedia.org/wiki/Multiplexed_Analogue_Components
     ColorSpace.MAC: {
@@ -537,7 +545,8 @@ COLOR_SPACES = {
             "xb": 0.14, "yb": 0.08
         },
         "whitepoint": (0.313, 0.329),
-        "transfer function": tf.rec709},  # gamma = 2.8
+        # BO.650-2 gives an assumed display gamma of 2.8 and an overall gamma of 1.2, but no curve formula
+        "transfer function": partial(tf.gamma_function, gamma=2.8)},
 
     ColorSpace.MAX_RGB: {
         "illuminant": Illuminant.D50,
@@ -664,6 +673,8 @@ COLOR_SPACES = {
         },#+ Calculation should be the same as override
         "transfer function": tf.protune},
 
+    # Source: ITU-R BT.601-7, item 2.6: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
+    # Source: SMPTE RP 177 (the matrix derivation): https://pub.smpte.org/pub/rp177/rp0177-1993_stable2010.pdf
     # Source: https://www.color.org/chardata/rgb/bt601.xalter
     # Source: https://en.wikipedia.org/wiki/Rec._601
     ColorSpace.REC_601_525: {
@@ -674,7 +685,10 @@ COLOR_SPACES = {
             "xb": 0.155, "yb": 0.07,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {},
+        "override matrix": {  # No matrix is published: calculated with SMPTE RP 177, the same as NTSC 1987
+            "to rgb": ((3.50600328, -1.73979073, -0.54405827), (-1.06904756, 1.97777888, 0.03517142), (0.05630659, -0.19697565, 1.04995233)),
+            "to xyz": ((0.3935209, 0.36525808, 0.19167695), (0.21237636, 0.70105986, 0.08656378), (0.01873909, 0.11193393, 0.95838473))
+        }, #+ Calculation should be the same as override
         "transfer function": tf.rec709},  # gamma = 2.4
 
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces

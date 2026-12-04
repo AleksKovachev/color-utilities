@@ -283,6 +283,200 @@ class TestXYZConverters(unittest.TestCase):
         self.assertIs(rec_2100["transfer function"], pq)
 
 
+class TestChromaticAdaptation(unittest.TestCase):
+    """Tests for get_adaptation_matrix and apply_chromatic_adaptation
+
+    The expected matrices adapt the 2° D65 white of xyz_data.ILLUMINANTS to its D50 white. They are
+    colour-science 0.4.7's results (matrix_chromatic_adaptation_VonKries) for the same two whites."""
+
+    d65 = ILLUMINANTS[Observer.DEG_2][Illuminant.D65]
+    d50 = ILLUMINANTS[Observer.DEG_2][Illuminant.D50]
+    D65_TO_D50 = {
+        Adaptation.BRADFORD: (( 1.0478112437,  0.0228866025, -0.0501269760),
+                              ( 0.0295423983,  0.9904844035, -0.0170490956),
+                              (-0.0092344897,  0.0150436168,  0.7521316355)),
+        Adaptation.VON_KRIES: (( 1.0160803316,  0.0552296614, -0.0521325957),
+                               ( 0.0060665866,  0.9955661181, -0.0012235396),
+                               ( 0.0,           0.0,           0.7578869061)),
+        Adaptation.CAT02: (( 1.0424826937,  0.0308011846, -0.0527444233),
+                           ( 0.0221295995,  1.0018821940, -0.0210461821),
+                           (-0.0011629502, -0.0034171226,  0.7620404213)),
+        Adaptation.CAT16: (( 1.0108226168,  0.0405990541, -0.0341059915),
+                           ( 0.0054138769,  0.9935956309,  0.0011559578),
+                           ( 0.0002508483, -0.0114801597,  0.7682115077)),
+    }
+
+    def test_d65_to_d50(self):
+        """Test the D65 to D50 matrices of four methods to 1e-9"""
+        for adaptation, expected in self.D65_TO_D50.items():
+            with self.subTest(adaptation=adaptation):
+                result = get_adaptation_matrix(self.d65, self.d50, adaptation)
+                self.assertLess(numpy.abs(result - expected).max(), 1e-9)
+
+    def test_every_method(self):
+        """Test that every method takes the source white to the target white, gives no change for the
+        same white, and that the way back is the inverse"""
+        for adaptation in Adaptation:
+            with self.subTest(adaptation=adaptation):
+                forward = get_adaptation_matrix(self.d65, self.d50, adaptation)
+                back = get_adaptation_matrix(self.d50, self.d65, adaptation)
+                same = get_adaptation_matrix(self.d65, self.d65, adaptation)
+                self.assertLess(numpy.abs(forward @ self.d65 - self.d50).max(), 1e-12)
+                self.assertLess(numpy.abs(back @ forward - numpy.eye(3)).max(), 1e-12)
+                self.assertLess(numpy.abs(same - numpy.eye(3)).max(), 1e-12)
+
+    def test_apply(self):
+        """Test that apply_chromatic_adaptation uses the matrix of the two illuminants' whites"""
+        XYZ = (0.4, 0.3, 0.2)
+        expected = numpy.array(self.D65_TO_D50[Adaptation.BRADFORD]) @ XYZ
+        result = apply_chromatic_adaptation(XYZ, Illuminant.D65, Illuminant.D50)
+        self.assertLess(numpy.abs(result - expected).max(), 1e-9)
+        # The whites of the observer are used
+        for observer in Observer:
+            with self.subTest(observer=observer):
+                src, dst = ILLUMINANTS[observer][Illuminant.D65], ILLUMINANTS[observer][Illuminant.A]
+                result = apply_chromatic_adaptation(src, Illuminant.D65, Illuminant.A, observer=observer,
+                                                    adaptation=Adaptation.CAT02)
+                self.assertLess(numpy.abs(result - dst).max(), 1e-12)
+        # ICC D50 has no 10° values, so the 10° D50 is used
+        d65_10, d50_10 = ILLUMINANTS[Observer.DEG_10][Illuminant.D65], ILLUMINANTS[Observer.DEG_10][Illuminant.D50]
+        result = apply_chromatic_adaptation(d65_10, Illuminant.D65, Illuminant.ICC_D50, observer=Observer.DEG_10)
+        self.assertLess(numpy.abs(result - d50_10).max(), 1e-12)
+
+    def test_errors(self):
+        """Test the arguments that aren't members of their enums, and an illuminant without 10° values"""
+        for call in (lambda: apply_chromatic_adaptation((0.4, 0.3, 0.2), "D65", Illuminant.D50),
+                     lambda: apply_chromatic_adaptation((0.4, 0.3, 0.2), Illuminant.D65, Illuminant.D50, "bradford"),
+                     lambda: get_adaptation_matrix(self.d65, self.d50, "bradford")):
+            with self.subTest(), self.assertRaises(TypeError):
+                call()
+        with self.assertRaises(ValueError):
+            apply_chromatic_adaptation((0.4, 0.3, 0.2), Illuminant.D65, Illuminant.ACES, observer=Observer.DEG_10)
+
+
+class TestDataTables(unittest.TestCase):
+    """Tests for the tables of xyz_data and color_spaces"""
+
+    # The xy of the illuminants, for the 2° observer. A to FL12: CIE 015 as colour-science 0.4.7 lists them
+    # (CCS_ILLUMINANTS, citing CIE 015:2004), with 4 or 5 decimals. The others: the xy of their own
+    # definitions, the same as xyz_data quotes.
+    XY_2 = {
+        Illuminant.A: (0.44758, 0.40745), Illuminant.B: (0.34842, 0.35161), Illuminant.C: (0.31006, 0.31616),
+        Illuminant.D50: (0.3457, 0.3585), Illuminant.D55: (0.33243, 0.34744), Illuminant.D65: (0.3127, 0.3290),
+        Illuminant.CIE_D65: (0.3127, 0.3290), Illuminant.D75: (0.29903, 0.31488), Illuminant.E: (1 / 3, 1 / 3),
+        Illuminant.FL1: (0.3131, 0.3371), Illuminant.FL2: (0.3721, 0.3751), Illuminant.FL3: (0.4091, 0.3941),
+        Illuminant.FL4: (0.4402, 0.4031), Illuminant.FL5: (0.3138, 0.3452), Illuminant.FL6: (0.3779, 0.3882),
+        Illuminant.FL7: (0.3129, 0.3292), Illuminant.FL8: (0.3458, 0.3586), Illuminant.FL9: (0.3741, 0.3727),
+        Illuminant.FL10: (0.3458, 0.3588), Illuminant.FL11: (0.3805, 0.3769), Illuminant.FL12: (0.4370, 0.4042),
+        Illuminant.ICC_D50: (0.3457, 0.3585), Illuminant.CSS_D50: (0.3457, 0.3585),
+        Illuminant.ACES: (0.32168, 0.33767), Illuminant.DCI_P3: (0.314, 0.351),
+        Illuminant.BLACKMAGIC_WIDE_GAMUT: (0.312717, 0.3290312),
+    }
+    # The same for the 10° observer, without the FL illuminants: CIE 015 prints their xy for 2° only
+    XY_10 = {
+        Illuminant.A: (0.45117, 0.40594), Illuminant.B: (0.3498, 0.3527), Illuminant.C: (0.31039, 0.31905),
+        Illuminant.D50: (0.34773, 0.35952), Illuminant.D55: (0.33412, 0.34877), Illuminant.D65: (0.31382, 0.331),
+        Illuminant.CIE_D65: (0.31382, 0.331), Illuminant.D75: (0.29968, 0.3174), Illuminant.E: (1 / 3, 1 / 3),
+    }
+
+    @staticmethod
+    def primaries_matrix(data: dict) -> numpy.ndarray:
+        """The RGB -> XYZ matrix of a color space's primaries and white point"""
+        xr, yr, xg, yg, xb, yb = data["primaries"].values()
+        P = numpy.array(((xr, xg, xb), (yr, yg, yb), (1 - xr - yr, 1 - xg - yg, 1 - xb - yb)))
+        xw, yw = data["whitepoint"]
+        W = numpy.array((xw / yw, 1.0, (1 - xw - yw) / yw))
+        return P @ numpy.diag(numpy.linalg.solve(P, W))
+
+    def test_illuminants(self):
+        """Test that every illuminant has 2° values, every white has Y = 1, and the xy are those of the
+        references within their rounding (5e-5)"""
+        self.assertEqual(set(ILLUMINANTS[Observer.DEG_2]), set(Illuminant))
+        for observer, expected_xy in ((Observer.DEG_2, self.XY_2), (Observer.DEG_10, self.XY_10)):
+            for illuminant, (X, Y, Z) in ILLUMINANTS[observer].items():
+                with self.subTest(observer=observer, illuminant=illuminant):
+                    self.assertEqual(Y, 1)
+                    self.assertTrue(X > 0 and Z > 0)
+                    if illuminant in expected_xy:
+                        xy = (X / (X + Y + Z), Y / (X + Y + Z))
+                        self.assertTrue(all_close(xy, expected_xy[illuminant], 5e-5), xy)
+        # ICC.1:2022, 7.2.16: the PCS white as the profiles store it
+        self.assertEqual(ILLUMINANTS[Observer.DEG_2][Illuminant.ICC_D50], (0.9642, 1.0, 0.8249))
+
+    def test_adaptation_matrices(self):
+        """Test that every Adaptation member has a matrix, that XYZ scaling is the identity, and that the
+        third (S) row of von Kries, Hunt-Pointer-Estevez and CAT02 Brill 2008 uses Z alone"""
+        self.assertEqual(set(ADAPTATION_MATRICES), set(Adaptation))
+        for adaptation in (Adaptation.VON_KRIES, Adaptation.HUNT_POINTER_ESTEVEZ, Adaptation.CAT02_BRILL2008):
+            with self.subTest(adaptation=adaptation):
+                self.assertEqual(tuple(ADAPTATION_MATRICES[adaptation][2][:2]), (0, 0))
+        self.assertTrue((ADAPTATION_MATRICES[Adaptation.XYZ_SCALING] == numpy.eye(3)).all())
+
+    def test_d65_10_to_d50_2(self):
+        """Test that MAT_D65_10_TO_D50_2 takes the 10° D65 white to within 5e-4 of ICC D50 (it's fitted to
+        reflectances, not to the white), and that estimate_10_degrees gives the 10° white exactly"""
+        d65_10, icc_d50 = ILLUMINANTS[Observer.DEG_10][Illuminant.D65], ILLUMINANTS[Observer.DEG_2][Illuminant.ICC_D50]
+        self.assertTrue(all_close(MAT_D65_10_TO_D50_2 @ d65_10, icc_d50, 5e-4))
+        matrix = estimate_10_degrees(working_space_matrix(ColorSpace.SRGB), d65_10)
+        self.assertTrue(all_close(matrix.sum(axis=1), d65_10, 1e-12))
+
+    def test_color_spaces(self):
+        """Test that every color space's white point is its illuminant's (they're printed with 3 or 4
+        decimals) and that it has a transfer function"""
+        for space, data in (COLOR_SPACES | UNCHECKED_COLOR_SPACES).items():
+            with self.subTest(space=space):
+                X, Y, Z = ILLUMINANTS[Observer.DEG_2][data["illuminant"]]
+                self.assertTrue(all_close(data["whitepoint"], (X / (X + Y + Z), Y / (X + Y + Z)), 5e-4))
+                self.assertTrue(callable(data["transfer function"]))
+
+    def test_override_matrices(self):
+        """Test that every published "to xyz" is the matrix of the primaries and the white point within
+        3e-4 (the farthest, ROMM RGB's with 4 decimals, is off by 2.1e-4), and "to rgb" its inverse
+        within 2e-4"""
+        for space, data in COLOR_SPACES.items():
+            override = data.get("override matrix")
+            if not override:
+                continue
+            with self.subTest(space=space):
+                to_xyz = numpy.array(override["to xyz"])
+                self.assertLess(numpy.abs(to_xyz - self.primaries_matrix(data)).max(), 3e-4)
+                self.assertLess(numpy.abs(numpy.linalg.inv(to_xyz) - override["to rgb"]).max(), 2e-4)
+
+    def test_conversion_matrices(self):
+        """Test the published matrices between two color spaces against the conversion through XYZ, with the
+        adaptation each publisher used. The 4-decimal DJI and the RED ones are off by up to 2.7e-4."""
+        S, A = ColorSpace, Adaptation
+        cases = (
+            (S.ARRI_WIDE_GAMUT_3, "to aces", S.ARRI_WIDE_GAMUT_3, S.ACES2065_1, A.CAT02, 1e-5),
+            (S.ARRI_WIDE_GAMUT_4, "to aces", S.ARRI_WIDE_GAMUT_4, S.ACES2065_1, A.CAT02, 1e-5),
+            (S.DJI_D_GAMUT, "d to rec709", S.DJI_D_GAMUT, S.REC_709, A.BRADFORD, 3e-4),
+            (S.DJI_D_GAMUT, "rec709 to d", S.REC_709, S.DJI_D_GAMUT, A.BRADFORD, 3e-4),
+            (S.REDWIDEGAMUTRGB, "rwg to aces ap0", S.REDWIDEGAMUTRGB, S.ACES2065_1, A.BRADFORD, 3e-4),
+            (S.REDWIDEGAMUTRGB, "aces ap0 to rwg", S.ACES2065_1, S.REDWIDEGAMUTRGB, A.BRADFORD, 3e-4),
+            (S.REDWIDEGAMUTRGB, "rwg to rec709", S.REDWIDEGAMUTRGB, S.REC_709, A.BRADFORD, 3e-4),
+            (S.REDWIDEGAMUTRGB, "rec709 to rwg", S.REC_709, S.REDWIDEGAMUTRGB, A.BRADFORD, 3e-4),
+            (S.REDWIDEGAMUTRGB, "rwg to rec2020", S.REDWIDEGAMUTRGB, S.REC_2020, A.BRADFORD, 1e-6),
+            (S.REDWIDEGAMUTRGB, "rec2020 to rwg", S.REC_2020, S.REDWIDEGAMUTRGB, A.BRADFORD, 1e-6),
+        )
+        for owner, key, source, target, adaptation, tolerance in cases:
+            with self.subTest(matrix=key):
+                illuminant = COLOR_SPACES[target]["illuminant"]
+                from_xyz = numpy.array(working_space_matrix(target, illuminant=illuminant, to_xyz=False))
+                to_xyz = numpy.array(working_space_matrix(source, illuminant=illuminant, adaptation=adaptation))
+                published = COLOR_SPACES[owner]["override matrix"][key]
+                self.assertLess(numpy.abs(from_xyz @ to_xyz - published).max(), tolerance)
+
+    def test_eci_regebe(self):
+        """Test ECI RGB's "d50 to regebe": the ECI primaries with the D65 white xy (0.3127, 0.3290), after
+        Bradford from ICC D50 to that white, to within 2e-4"""
+        eci_d65 = dict(COLOR_SPACES[ColorSpace.ECI_RGB], whitepoint=(0.3127, 0.3290))
+        d65 = (0.3127 / 0.3290, 1.0, (1 - 0.3127 - 0.3290) / 0.3290)
+        icc_d50 = ILLUMINANTS[Observer.DEG_2][Illuminant.ICC_D50]
+        expected = numpy.linalg.inv(self.primaries_matrix(eci_d65)) @ get_adaptation_matrix(icc_d50, d65)
+        published = COLOR_SPACES[ColorSpace.ECI_RGB]["override matrix"]["d50 to regebe"]
+        self.assertLess(numpy.abs(expected - published).max(), 2e-4)
+
+
 class TestTransferFunctions(unittest.TestCase):
     """Tests for the transfer functions
 
@@ -391,6 +585,126 @@ class TestColorUtils(unittest.TestCase):
         self.assertEqual(cu.interpolate_color((0, 0, 0), (253, 253, 253), output=RGBOut.ROUND), (127, 127, 127))
         # 0.1, 0.3 and 0.5 are 0.5, 1.5 and 2.5 steps of 51
         self.assertEqual(rgb_to_web_safe((0.1, 0.3, 0.5)), (51, 102, 153))
+
+
+class TestColorChanges(unittest.TestCase):
+    """Tests for half_color, color_change and saturate"""
+
+    R, N = RGBOut.ROUND, RGBOut.NORMALIZED
+    color = (200, 100, 50)  # HSV (20, 75%, 78.4%)
+
+    def test_half_color(self):
+        """Test that darken halves R, G and B and brighten multiplies them by 1.5, up to the max"""
+        self.assertEqual(cu.half_color(*self.color, output=self.R), (100, 50, 25))
+        self.assertEqual(cu.half_color(*self.color), "643219")
+        self.assertEqual(cu.half_color(*self.color, operation=BrightnessChange.BRIGHTEN, output=self.R),
+                         (255, 150, 75))
+        self.assertEqual(cu.half_color(1000, 500, 0, depth=10, output=self.R), (500, 250, 0))
+        with self.assertRaises(TypeError):
+            cu.half_color(*self.color, operation="darken")
+
+    def test_color_change_rgb(self):
+        """Test that RGB mode adds or subtracts `value` code values, stopping at 0 and the max"""
+        self.assertEqual(cu.color_change(100, 100, 100, output=self.R), (95, 95, 95))
+        self.assertEqual(cu.color_change(3, 200, 100, value=10, output=self.R), (0, 190, 90))
+        self.assertEqual(cu.color_change(253, 10, 0, operation=BrightnessChange.BRIGHTEN, output=self.R),
+                         (255, 15, 5))
+        self.assertEqual(cu.color_change(1000, 0, 0, depth=10, operation=BrightnessChange.BRIGHTEN,
+                                         output=self.R), (1005, 5, 5))
+
+    def test_color_change_hsl(self):
+        """Test that HSL mode changes the lightness: red at L 60% is (255, 51, 51), at 40% (204, 0, 0)"""
+        brighter = cu.color_change(255, 0, 0, value=10, operation=BrightnessChange.BRIGHTEN, mode=ColorModel.HSL,
+                                   output=self.R)
+        self.assertEqual(brighter, (255, 51, 51))
+        self.assertEqual(cu.color_change(255, 0, 0, value=10, mode=ColorModel.HSL, output=self.R), (204, 0, 0))
+
+    def test_color_change_brightness_models(self):
+        """Test that HSV, HSP and HSI lower V, P or I by 10 percent and keep the hue and the saturation,
+        and that brightening stops when the largest of R, G and B reaches the max"""
+        H, S, _ = rgb_to_hsv(*self.color, output=HueOut.NORMALIZED)
+        brightness = {
+            ColorModel.HSV: lambda c: max(c),
+            ColorModel.HSP: lambda c: math.sqrt(0.299 * c[0] ** 2 + 0.587 * c[1] ** 2 + 0.114 * c[2] ** 2),
+            ColorModel.HSI: lambda c: sum(c) / 3,
+        }
+        before = tuple(i / 255 for i in self.color)
+        for mode, measure in brightness.items():
+            with self.subTest(mode=mode):
+                result = cu.color_change(*self.color, value=10, mode=mode, output=self.N)
+                self.assertAlmostEqual(measure(result), measure(before) - 0.1, places=12)
+                self.assertTrue(all_close(rgb_to_hsv(result, output=HueOut.NORMALIZED)[:2], (H, S), 1e-12))
+                result = cu.color_change(*self.color, value=50, operation=BrightnessChange.BRIGHTEN, mode=mode,
+                                         output=self.N)
+                self.assertTrue(all_close(result, (1.0, 0.5, 0.25), 1e-12), result)
+
+    def test_color_change_errors(self):
+        """Test the operation and mode that aren't members of their enums"""
+        with self.assertRaises(TypeError):
+            cu.color_change(*self.color, operation="darken")
+        with self.assertRaises(TypeError):
+            cu.color_change(*self.color, mode="hsl")
+
+    def test_saturate(self):
+        """Test that the hue models add `value` percent to the saturation and keep the brightness, up to the
+        most saturation the color can have, and that a gray stays gray"""
+        self.assertEqual(cu.saturate(200, 100, 100, value=10), (200, 80, 80))  # HSV S 50% -> 60%
+        self.assertEqual(cu.saturate(200, 100, 100, value=100), (200, 0, 0))
+        # HSL S 47.6% -> 57.6% at L 58.8%: 0.588 +- 0.576 * (1 - |2L - 1|) / 2 is 210.5 and 89.5
+        self.assertEqual(cu.saturate(200, 100, 100, value=10, mode=ColorModel.HSL), (211, 90, 90))
+        self.assertEqual(cu.saturate(128, 128, 128, value=50), (128, 128, 128))
+        self.assertEqual(cu.saturate(200, 100, 100, value=0), (200, 100, 100))
+        with self.assertRaises(TypeError):
+            cu.saturate(*self.color, mode="hsv")
+
+    def test_saturate_rgb(self):
+        """Test the RGB mode against the saturate() matrix of Filter Effects, 13.1.1, for an amount of 1.2:
+        R' = (0.213 + 0.787 s) R + (0.715 - 0.715 s) G + (0.072 - 0.072 s) B, and the same for G and B"""
+        result = cu.saturate(0.6, 0.4, 0.3, value=20, mode=ColorModel.RGB, output=self.N)
+        self.assertTrue(all_close(result, (0.63292, 0.39292, 0.27292), 1e-12), result)
+        # Desaturating fully gives the gray of the filter's luminance, 0.213 R + 0.715 G + 0.072 B
+        result = cu.desaturate(0.6, 0.4, 0.3, value=100, mode=ColorModel.RGB, output=self.N)
+        self.assertTrue(all_close(result, (0.4354,) * 3, 1e-12), result)
+
+
+class TestBlending(unittest.TestCase):
+    """Tests for alpha_blend (W3C Compositing 1, 5.1) and blend (CSS Color 4, 13.5)"""
+
+    R, N = RGBOut.ROUND, RGBOut.NORMALIZED
+    red, blue = (255, 0, 0), (0, 0, 255)
+
+    def test_alpha_blend(self):
+        """Test source-over: the alpha is a_s + a_b (1 - a_s), and each color counts as much as it covers"""
+        self.assertEqual(cu.alpha_blend((255, 128, 0), (255, 255, 255), 0.2, 0.8, output=self.R),
+                         ((255, 225, 194), 214))
+        self.assertEqual(cu.alpha_blend("ff8000", "ffffff", 20, 80), ("ffe1c2", "d6"))
+        self.assertEqual(cu.alpha_blend(self.red, self.blue, 100, 50, output=self.R), (self.red, 255))
+        self.assertEqual(cu.alpha_blend(self.red, self.blue, 0, 50, output=self.R), (self.blue, 128))
+        self.assertEqual(cu.alpha_blend(self.red, self.blue, 0, 0, output=self.R), ((0, 0, 0), 0))
+        # 0.5 of red, then 0.5 of blue under the other half: alpha 0.75, red 0.5 / 0.75, blue 0.25 / 0.75
+        color, alpha = cu.alpha_blend(self.red, self.blue, 0.5, 0.5, output=self.N)
+        self.assertTrue(all_close(color, (2 / 3, 0.0, 1 / 3), 1e-12), color)
+        self.assertEqual(alpha, 0.75)
+
+    def test_blend(self):
+        """Test the premultiplied mix: a fully transparent color doesn't pull the mix toward its color"""
+        self.assertEqual(cu.blend((0.5, 0.0, 0.2), (1.0, 1.0, 0.6), output=self.N), ((0.75, 0.5, 0.4), 1.0))
+        self.assertEqual(cu.blend(self.red, self.blue, 0, 100, output=self.R), (self.blue, 128))
+        self.assertEqual(cu.blend(self.red, self.blue, 0, 0, output=self.R), ((0, 0, 0), 0))
+        self.assertEqual(cu.blend(self.red, self.blue, percent=0, output=self.R), (self.red, 255))
+        self.assertEqual(cu.blend(self.red, self.blue, percent=100), ("0000ff", "ff"))
+        # Alpha 0.5 + 0.25 (1 - 0.5) = 0.625. Red 0.5 - 0.25 * 0.5 = 0.375 and blue 0.25, divided by it.
+        color, alpha = cu.blend(self.red, self.blue, 0.5, 1.0, percent=25, output=self.N)
+        self.assertTrue(all_close(color, (0.6, 0.0, 0.4), 1e-12), color)
+        self.assertEqual(alpha, 0.625)
+
+    def test_errors(self):
+        """Test the alphas and percentages outside their ranges"""
+        for kwargs in ({"percent": 101}, {"percent": 1.5}, {"color1_alpha": -1}, {"color2_alpha": 1.5}):
+            with self.subTest(**kwargs), self.assertRaises(ValueError):
+                cu.blend(self.red, self.blue, **kwargs)
+        with self.assertRaises(ValueError):
+            cu.alpha_blend(self.red, self.blue, 101, 100)
 
 
 class TestMeanColor(unittest.TestCase):
@@ -707,6 +1021,14 @@ class TestRoundTrips(unittest.TestCase):
                 worst = max(max(abs(i - j) for i, j in zip(round_trip(color), color)) for color in self.GRID)
                 self.assertLess(worst, 1e-13)
 
+    def test_hcl_depths(self):
+        """Test that HCL in code values gives the color back at any depth: C and L scale with the depth"""
+        for depth, color in ((8, (200, 120, 40)), (10, (800, 480, 160)), (16, (51400, 30840, 10280))):
+            with self.subTest(depth=depth):
+                HCL = rgb_to_hcl(color, depth=depth)
+                RGB = hcl_to_rgb(HCL, depth=depth, output=RGBOut.DIRECT)
+                self.assertLess(max(abs(i - j) for i, j in zip(RGB, color)), 1e-9)
+
 
 class TestInputChecks(unittest.TestCase):
     """Tests for the checks of the input values"""
@@ -770,6 +1092,31 @@ class TestInputChecks(unittest.TestCase):
                      lambda: cu.alpha_blend((0, 0, 0), (1, 1, 1), True, 1)):
             with self.subTest(), self.assertRaises((TypeError, ValueError)):
                 call()
+
+    def test_counts_and_angles(self):
+        """Test the gradient steps, the scheme angles and the HCL options, at their limits and outside them"""
+        black, white = (0, 0, 0), (255, 255, 255)
+        for gradient in (cu.get_gradient, cu.get_gradient_alt):
+            with self.subTest(function=gradient.__name__):
+                self.assertEqual(gradient(black, white, steps=0), [])
+                self.assertEqual(gradient(black, white, steps=0, include_inputs=True), ["000000", "ffffff"])
+                for steps, error in ((-1, ValueError), (2.0, TypeError), (True, TypeError), ("4", TypeError)):
+                    with self.subTest(steps=steps), self.assertRaises(error):
+                        gradient(black, white, steps=steps)
+        self.assertEqual(len(cu.triadic_scheme(255, 0, 0, angle=0)), 2)
+        self.assertEqual(len(cu.tetradic_scheme(255, 0, 0, angle=-90.0)), 3)
+        for function, angle in ((cu.triadic_scheme, 121), (cu.triadic_scheme, -1), (cu.triadic_scheme, float("nan")),
+                                (cu.tetradic_scheme, 90.5), (cu.tetradic_scheme, -91), (cu.tetradic_scheme, "30")):
+            with self.subTest(function=function.__name__, angle=angle), self.assertRaises((TypeError, ValueError)):
+                function(255, 0, 0, angle=angle)
+        # gamma 0 gives Q = 1: C is (|R - G| + |G - B| + |B - R|) / 3 and L is Max / 2
+        H = rgb_to_hcl(200, 100, 50)[0]
+        self.assertEqual(rgb_to_hcl(200, 100, 50, gamma=0), (H, 100.0, 100.0))
+        self.assertTrue(all_close(hcl_to_rgb(H, 100.0, 100.0, gamma=0, output=RGBOut.DIRECT), (200, 100, 50), 1e-9))
+        for function, color in ((rgb_to_hcl, (200, 100, 50)), (hcl_to_rgb, (20, 100, 100))):
+            for kwargs in ({"gamma": -1}, {"Y0": 0}, {"Y0": -100}, {"gamma": True}, {"Y0": float("inf")}):
+                with self.subTest(function=function.__name__, **kwargs), self.assertRaises((TypeError, ValueError)):
+                    function(*color, **kwargs)
 
     def test_hue_wrap(self):
         """Test that a hue of any angle wraps to 0-360 (0-1 as a float), as CSS Color 4, 4.3 does"""

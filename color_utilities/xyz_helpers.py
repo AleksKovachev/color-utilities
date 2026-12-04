@@ -25,7 +25,7 @@ __all__ = ["get_adaptation_matrix", "apply_chromatic_adaptation", "refine_args",
 def get_adaptation_matrix(
     wp_src: Triplet | numpy.ndarray,
     wp_dst: Triplet | numpy.ndarray,
-    adaptation = Adaptation.BRADFORD):
+    adaptation = Adaptation.BRADFORD) -> numpy.ndarray:
     """### Calculate the correct transformation matrix based on origin and target
     illuminants. The observer angle must be the same between illuminants.
 
@@ -34,26 +34,18 @@ def get_adaptation_matrix(
         `wp_dst` (Triplet | numpy.ndarray): The tristimulus values for the target illuminant
         `adaptation` (Adaptation): The adaptation matrix to be used for the conversion. Defaults to BRADFORD
 
-    ### Available adaptation matrices (Adaptation members):
-        * XYZ_SCALING
-        * BRADFORD      >>> The default. Recommended by the ICC.
-        * VON_KRIES
-        * FAIRCHILD
-        * CAT02
-        * SHARP
-        * CMCCAT2000
-        * CAT02_BRILL2008
-        * CAT16
-        * BIANCO2010
-        * PC_BIANCO2010
-        * HUNT_POINTER_ESTEVEZ
+    The adaptation methods are described in the Adaptation enum.
 
     ### Detailed conversion documentation is available at:
     http://brucelindbloom.com/Eqn_ChromAdapt.html
 
+    ### Raises:
+        TypeError: If `adaptation` isn't an Adaptation member
+
     ### Returns:
         numpy.ndarray: 3x3 matrix for calculating values between illuminants
     """
+    adaptation = refine_args(adaptation=adaptation)[3]
 
     # Get the appropriate transformation matrix, [MsubA].
     Ma = ADAPTATION_MATRICES[adaptation]
@@ -66,9 +58,9 @@ def get_adaptation_matrix(
     m_rat = numpy.diag(rgb_dst / rgb_src)
 
     #= Manual calculation method
-    # diag_matrix = ((rgb_dst[0] / rgb_src[0], 0, 0),
-    #               (0, rgb_dst[1] / rgb_src[1], 0),
-    #               (0, 0, rgb_dst[2] / rgb_src[2]))
+    # m_rat = ((rgb_dst[0] / rgb_src[0], 0, 0),
+    #          (0, rgb_dst[1] / rgb_src[1], 0),
+    #          (0, 0, rgb_dst[2] / rgb_src[2]))
 
     # Final transformation matrix
     return pinv(Ma) @ m_rat @ Ma
@@ -79,7 +71,7 @@ def apply_chromatic_adaptation(
     illum_src: Illuminant,
     illum_dst: Illuminant,
     observer = Observer.DEG_2,
-    adaptation = Adaptation.BRADFORD):
+    adaptation = Adaptation.BRADFORD) -> numpy.ndarray:
     """### Applies a chromatic adaptation matrix to convert XYZ values between
     illuminants. It is important to recognize that color transformation results
     in color errors, determined by how far the original illuminant is from the
@@ -99,19 +91,7 @@ def apply_chromatic_adaptation(
 
     The illuminants and observers are described in the Illuminant and Observer enums.
 
-    ### Available adaptation matrices (Adaptation members):
-        * XYZ_SCALING
-        * BRADFORD      >>> The default. Recommended by the ICC.
-        * VON_KRIES
-        * FAIRCHILD
-        * CAT02
-        * SHARP
-        * CMCCAT2000
-        * CAT02_BRILL2008
-        * CAT16
-        * BIANCO2010
-        * PC_BIANCO2010
-        * HUNT_POINTER_ESTEVEZ
+    The adaptation methods are described in the Adaptation enum.
 
     ### Returns:
         numpy.ndarray: An array of the 3 new X, Y, Z values
@@ -133,10 +113,10 @@ def apply_chromatic_adaptation(
 
 def refine_args(
     *,
-    illuminant: Illuminant = None,
-    observer: Observer = None,
-    color_space: ColorSpace = None,
-    adaptation: Adaptation = None) -> tuple:
+    illuminant: Illuminant | None = None,
+    observer: Observer | None = None,
+    color_space: ColorSpace | None = None,
+    adaptation: Adaptation | None = None) -> tuple:
     """### Checks that the arguments are members of their enums, and that the illuminant has values \
         for the observer
 
@@ -235,10 +215,10 @@ def estimate_10_degrees(M, white: Triplet, adaptation = Adaptation.BRADFORD) -> 
 
 def working_space_matrix(
     color_space: ColorSpace,
-    illuminant: Illuminant = None,
+    illuminant: Illuminant | None = None,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
-    to_xyz: bool = True):
+    to_xyz: bool = True) -> tuple[tuple[float, ...], ...]:
     """### Returns the RGB <-> XYZ matrix of a color space, adapted to the requested illuminant
 
     #### How the matrix is found
@@ -270,19 +250,7 @@ def working_space_matrix(
 
     The illuminants and observers are described in the Illuminant and Observer enums.
 
-    ### Available adaptation matrices (Adaptation members):
-        * XYZ_SCALING
-        * BRADFORD      >>> The default. Recommended by the ICC.
-        * VON_KRIES
-        * FAIRCHILD
-        * CAT02
-        * SHARP
-        * CMCCAT2000
-        * CAT02_BRILL2008
-        * CAT16
-        * BIANCO2010
-        * PC_BIANCO2010
-        * HUNT_POINTER_ESTEVEZ
+    The adaptation methods are described in the Adaptation enum.
 
     ### References:
     http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
@@ -310,7 +278,7 @@ def working_space_matrix_custom(
     white: Triplet,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
-    to_xyz: bool = True):
+    to_xyz: bool = True) -> tuple[tuple[float, ...], ...]:
     """### Returns the RGB <-> XYZ matrix of a color space, adapted to a white given as X, Y, Z values
 
     #### The same as `working_space_matrix`, except that the matrix is always adapted, so RGB white gives \
@@ -374,7 +342,7 @@ def _working_space_matrix(
     observer: Observer,
     adaptation: Adaptation,
     rgb_illum: Illuminant,
-    to_xyz: bool):
+    to_xyz: bool) -> tuple[tuple[float, ...], ...]:
     """Calculates the matrix for `working_space_matrix`, with its arguments already checked"""
     override = CS[color_space].get("override matrix")
     if override and to_xyz and illuminant is rgb_illum and observer is Observer.DEG_2:
@@ -393,7 +361,7 @@ def _working_space_matrix_custom(
     white: tuple,
     observer: Observer,
     adaptation: Adaptation,
-    to_xyz: bool):
+    to_xyz: bool) -> tuple[tuple[float, ...], ...]:
     """Calculates the matrix for `working_space_matrix_custom`, with its arguments already checked"""
     M = _adapt_matrix(_native_matrix(color_space), white, observer, adaptation)
     return tuple(tuple(i) for i in (M if to_xyz else pinv(M)))

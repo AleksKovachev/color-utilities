@@ -85,29 +85,29 @@ ILLUMINANTS = {
         'FL8' : (0.96431, 1.00000, 0.82432), # Sylvania F40, Broadband D50 simulator
         'FL9' : (1.00365, 1.00000, 0.67868), # Cool White Fluorescent
         'FL10': (0.96174, 1.00000, 0.81712), # Ultralume 50, Philips TL85
-        'FL11': (1.00955, 1.00000, 0.64350), # ltralume 40, Philips TL84, Narrow-band TL84 / Ultralume 40
+        'FL11': (1.00955, 1.00000, 0.64350), # Ultralume 40, Philips TL84, Narrow-band TL84 / Ultralume 40
         'FL12': (1.08046, 1.00000, 0.39228)  # Ultralume 30, Philips TL83, Narrow-band TL83 / Ultralume 30
     },
     "10": {
-        'A'   : (1.11142, 1.00000, 0.35200), # Incandescent/tungsten (~2856K)                             
-        'B'   : (0.99178, 1.00000, 0.84349), # Direct sunlight at noon (Obsolete)                         
-        'C'   : (0.97286, 1.00000, 1.16145), # Average daylight (~6774K)                                  
-        'D50' : (0.96721, 1.00000, 0.81428), # Horizon daylight - ICC profile PCS (~5003K)                
-        'D55' : (0.95797, 1.00000, 0.90925), # Mid-morning / afternoon daylight (~5503K)                  
-        'D65' : (0.94810, 1.00000, 1.07305), # Standard Daylight, sRGB, Adobe-RGB (~6504K)                
-        'D75' : (0.94417, 1.00000, 1.20643), # North sky daylight (~7504K)                                
-        'E'   : (1.00000, 1.00000, 1.00000), # Equal-energy radiator (~5454K)                             
-        'FL1' : (0.94791, 1.00000, 1.03191), # Daylight Fluorescent                                       
-        'FL2' : (1.03245, 1.00000, 0.68990), # Cool white fluorescent                                     
-        'FL3' : (1.08968, 1.00000, 0.51965), # White Fluorescent                                          
-        'FL4' : (1.14961, 1.00000, 0.40963), # Warm White Fluorescent                                     
-        'FL5' : (0.93369, 1.00000, 0.98636), # Daylight Fluorescent                                       
-        'FL6' : (1.02148, 1.00000, 0.62074), # Lite White Fluorescent                                     
-        'FL7' : (0.95792, 1.00000, 1.07687), # Broadband D65 simulator                                    
-        'FL8' : (0.97119, 1.00000, 0.81187), # Sylvania F40, Broadband D50 simulator                      
-        'FL9' : (1.02116, 1.00000, 0.67826), # Cool White Fluorescent                                     
-        'FL10': (0.99001, 1.00000, 0.83134), # Ultralume 50, Philips TL85                                 
-        'FL11': (1.03820, 1.00000, 0.65552), # ltralume 40, Philips TL84, Narrow-band TL84 / Ultralume 40 
+        'A'   : (1.11142, 1.00000, 0.35200), # Incandescent/tungsten (~2856K)
+        'B'   : (0.99178, 1.00000, 0.84349), # Direct sunlight at noon (Obsolete)
+        'C'   : (0.97286, 1.00000, 1.16145), # Average daylight (~6774K)
+        'D50' : (0.96721, 1.00000, 0.81428), # Horizon daylight - ICC profile PCS (~5003K)
+        'D55' : (0.95797, 1.00000, 0.90925), # Mid-morning / afternoon daylight (~5503K)
+        'D65' : (0.94810, 1.00000, 1.07305), # Standard Daylight, sRGB, Adobe-RGB (~6504K)
+        'D75' : (0.94417, 1.00000, 1.20643), # North sky daylight (~7504K)
+        'E'   : (1.00000, 1.00000, 1.00000), # Equal-energy radiator (~5454K)
+        'FL1' : (0.94791, 1.00000, 1.03191), # Daylight Fluorescent
+        'FL2' : (1.03245, 1.00000, 0.68990), # Cool white fluorescent
+        'FL3' : (1.08968, 1.00000, 0.51965), # White Fluorescent
+        'FL4' : (1.14961, 1.00000, 0.40963), # Warm White Fluorescent
+        'FL5' : (0.93369, 1.00000, 0.98636), # Daylight Fluorescent
+        'FL6' : (1.02148, 1.00000, 0.62074), # Lite White Fluorescent
+        'FL7' : (0.95792, 1.00000, 1.07687), # Broadband D65 simulator
+        'FL8' : (0.97119, 1.00000, 0.81187), # Sylvania F40, Broadband D50 simulator
+        'FL9' : (1.02116, 1.00000, 0.67826), # Cool White Fluorescent
+        'FL10': (0.99001, 1.00000, 0.83134), # Ultralume 50, Philips TL85
+        'FL11': (1.03820, 1.00000, 0.65552), # Ultralume 40, Philips TL84, Narrow-band TL84 / Ultralume 40
         'FL12': (1.11428, 1.00000, 0.40353)  # Ultralume 30, Philips TL83, Narrow-band TL83 / Ultralume 30
     }
 }
@@ -132,7 +132,7 @@ ILLUMINANTS2 = {
         'F8':  (0.96413,  1.00000, 0.82333),  # Sylvania F40, D50 simulator
         'F9':  (1.00365,  1.00000, 0.67868),  # Cool White Fluorescent
         'F10': (0.96174,  1.00000, 0.81712),  # Ultralume 50, Philips TL85
-        'F11': (1.00966,  1.00000, 0.64370),  # ltralume 40, Philips TL84
+        'F11': (1.00966,  1.00000, 0.64370),  # Ultralume 40, Philips TL84
         'F12': (1.08046,  1.00000, 0.39228)   # Ultralume 30, Philips TL83
     },
     "10": {
@@ -154,7 +154,7 @@ ILLUMINANTS2 = {
         'F8':  (0.97115, 1.00000, 0.81135),  # Sylvania F40, D50 simulator
         'F9':  (1.02116, 1.00000, 0.67826),  # Cool White Fluorescent
         'F10': (0.99001, 1.00000, 0.83134),  # Ultralume 50, Philips TL85
-        'F11': (1.03866, 1.00000, 0.65627),  # ltralume 40, Philips TL84
+        'F11': (1.03866, 1.00000, 0.65627),  # Ultralume 40, Philips TL84
         'F12': (1.11428, 1.00000, 0.40353)   # Ultralume 30, Philips TL83
     }
 }
@@ -267,11 +267,15 @@ ILLUMINANT_VARIANTS = {
             (0.9642, 1.0000, 0.8251)) # https://www.mathworks.com/help/images/ref/whitepoint.html
     },
     "D65": {
-        (0.950455927, 1.000000000, 1.089057751),
-        (0.95045, 1.000, 1.08905),
-        (0.9504,  1.0000,  1.0888), # https://www.mathworks.com/help/images/ref/whitepoint.html
-        (0.9505, 1.0000, 1.089), # https://en.wikipedia.org/wiki/SRGB
-        (0.95045593,  1.00000000, 1.08905775) # Colour science package
+        # make-elles-profiles.c, d65_media_whitepoint: xy (0.3127, 0.3290) rounded to the 1/65536 steps
+        # (s15Fixed16) that ICC profiles store, as the D50 value above is
+        "LCMS profiles": (0.95045471, 1.00000000, 1.08905029),
+        "More": (
+            (0.950455927, 1.000000000, 1.089057751),
+            (0.95045, 1.000, 1.08905),
+            (0.9504,  1.0000,  1.0888), # https://www.mathworks.com/help/images/ref/whitepoint.html
+            (0.9505, 1.0000, 1.089), # https://en.wikipedia.org/wiki/SRGB
+            (0.95045593,  1.00000000, 1.08905775)) # Colour science package
     }
 }
 
@@ -323,7 +327,7 @@ ILLUMINANT_WHITEPOINTS = { # According to colour science library: https://github
         "B":        ((0.34842, 0.35161), (0.34980, 0.35270)),
         "C":        ((0.31006, 0.31616), (0.31039, 0.31905)),
         "D50":      ((0.34570, 0.35850), (0.34773, 0.35952)),
-        "D50 alt":  ((0.345704, 0.358540)), # http://www.russellcottrell.com/photo/matrixCalculator.htm
+        "D50 alt":  ((0.345704, 0.358540),), # http://www.russellcottrell.com/photo/matrixCalculator.htm
         "D55":      ((0.33243, 0.34744), (0.33412, 0.34877)),
         "D60":      ((0.321616709705268, 0.337619916550817), (0.322986926715820, 0.339275732345997)),
         "D65":      ((0.31270, 0.32900), (0.31382, 0.33100)),
@@ -372,10 +376,10 @@ ILLUMINANT_WHITEPOINTS = { # According to colour science library: https://github
         "LED-V2":   ((0.37810, 0.37750), (0.377728483834020, 0.374512315539769)),
         "ID65":     ((0.310656625403120, 0.330663091836953), (0.312074043269908, 0.332660121024630)),
         "ID50":     ((0.343211370103531, 0.360207541805137), (0.345621427535976, 0.361228962209198)),
-        "ACES":     ((0.32168, 0.33767)),  # This standard only has values for 2 degrees
-        "Blackmagic Wide Gamut": ((0.312717, 0.3290312)),  # This standard only has values for 2 degrees
-        "DCI-P3":   ((0.314, 0.351)),  # This standard only has values for 2 degrees
-        "ICC D50":  ((0.34570291, 0.3585386)),  # This standard only has values for 2 degrees
+        "ACES":     ((0.32168, 0.33767),),                  # This standard only has values for 2 degrees
+        "Blackmagic Wide Gamut": ((0.312717, 0.3290312),),  # This standard only has values for 2 degrees
+        "DCI-P3":   ((0.314, 0.351),),                      # This standard only has values for 2 degrees
+        "ICC D50":  ((0.34570291, 0.3585386),),             # This standard only has values for 2 degrees
         "ISO 7589 Photographic Daylight": ((0.3320391, 0.34726389), (0.33371691, 0.34859249)),
         "ISO 7589 Sensitometric Daylight": ((0.33381831, 0.35343623), (0.33612591, 0.35499706)),
         "ISO 7589 Studio Tungsten": ((0.43094409, 0.40358544), (0.43457593, 0.40221969)),
@@ -385,7 +389,10 @@ ILLUMINANT_WHITEPOINTS = { # According to colour science library: https://github
         "ISO 7589 Sensitometric Printer": ((0.41208797, 0.42110498), (0.41884105, 0.41869513))
 }
 
-#= The Olympus E-M1 characterization matrices for the 4200 and 6800 K calibration illuminants
+#= The Olympus E-M1 characterization matrices for the 4200K and 6800K calibration illuminants.
+#= They convert camera raw values to XYZ.
+# Source: D. A. Rowlands, "Color conversion matrices in digital cameras: a tutorial", Optical Engineering
+#   59(11), 110801 (2020), section 2.5, equations 16 and 17: https://doi.org/10.1117/1.OE.59.11.110801
 T4200K = ((0.868, 0.3395, 0.2133), (0.2883, 0.8286, -0.0216), (0.0425, -0.2647, 1.7637))
 T6800K = ((1.2105, 0.2502, 0.1882), (0.4586, 0.8772, -0.1328), (0.0936, -0.2788, 1.9121))
 #= These matrices are normalized such that the WP of the characterization illuminant maps to
@@ -592,7 +599,7 @@ def color_change_legacy(
     return ih.return_rgb(new_color_int, output=output, depth=8)
 
 
-def _check_hsl_hsv_legacy(mode: ColorModel):
+def _check_hsl_hsv_legacy(mode: ColorModel) -> None:
     """Raises an error if `mode` isn't ColorModel.HSL or ColorModel.HSV
 
     ### Args:
@@ -668,7 +675,7 @@ def brighter_color_legacy(*color: AnyColor, level, mode = ColorModel.HSV, output
     return from_model(H, S, min(W + level / 100, 1.0), output=output)
 
 
-def interpolate_hsl_legacy(color1, color2, factor=50, hue_method = HueInterpolation.SHORTER, output = RGBOut.HEX):
+def interpolate_hsl_legacy(color1, color2, factor=50, hue_method = HueInterpolation.SHORTER, output = RGBOut.HEX) -> HexOrTuple:
     """### Mixes color1 and color2 in HSL, `factor` percent of the way from color1 to color2
 
     As CSS Color 4 interpolates in HSL (13.4 and 13.6): https://www.w3.org/TR/css-color-4/#interpolation \
@@ -703,7 +710,7 @@ def interpolate_hsl_legacy(color1, color2, factor=50, hue_method = HueInterpolat
     return co.hsl_to_rgb(H, S, L, output=output)
 
 
-def hsl_to_rgb_legacy(h,s,l):
+def hsl_to_rgb_legacy(h,s,l) -> tuple[float, float, float]:
     """### Converts HSL to RGB values
 
     ### Args:
@@ -715,7 +722,7 @@ def hsl_to_rgb_legacy(h,s,l):
         tuple[float, float, float]: Red, Green, Blue as floats in range 0-255
     """
     a = s * min(l, 1 - l)
-    def func_n(n):
+    def func_n(n) -> float:
         """One channel of the result: n = 0 gives red, 8 green and 4 blue, as floats in range 0-1"""
         k = (n + h / 30) % 12
         return l - a * max(min(k - 3, 9 - k, 1), -1)

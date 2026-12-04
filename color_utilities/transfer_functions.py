@@ -3,7 +3,7 @@
 from math import log, log2, log10, log1p, copysign, exp, e, sqrt
 
 from . import internal_helpers as ih
-from . import alexa_transfer_function_helpers as atfh
+from . import alexa_transfer_function_data as atfd
 from .constants import (RGBOut, Negatives, SRGB_SLOPE, SRGB_LINEAR_THRESHOLD, SRGB_ENCODED_THRESHOLD, CIE_E, CIE_K,
                         ROMM_LINEAR_THRESHOLD, REDLOG_BLACK_OFFSET, REDLOGFILM_BLACK_OFFSET)
 from .types import Triplet, HexOrTuple
@@ -448,6 +448,7 @@ def erimm(
     RGB = (max(0., min(i, clip)) for i in RGB)
     RGB = ((log(i) - exp_min) / (exp_max - exp_min) if i > euler_min else
            ((lg - exp_min) / (exp_max - exp_min)) * i / euler_min for i in RGB)
+    # ROMM RGB's encoding, not ERIMM's (see `romm`)
     # RGB = [16 * i if i < 0.001953 else i ** (1/1.8) for i in RGB]
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
@@ -980,12 +981,14 @@ def arri_log_c3(
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
     method = {True: "Linear Scene Exposure Factor", False: "Normalised Sensor Signal"}
-    if firmware not in (2, 3):
-        raise ValueError("Firmware version can only be either 2 or 3!")
-    if EI not in (160, 200, 250, 320, 400, 500, 640, 800, 1000, 1280, 1600):
-        raise ValueError("Exposure index can only be one of (160, 200, 250, 320, 400, 500, 640, 800, 1000, 1280, 1600)!")
+    tables = atfd.DATA_ALEXA_LOG_C_CURVE_CONVERSION
+    if firmware not in tables:
+        raise ValueError(f"Firmware version can only be one of {tuple(sorted(tables))}!")
+    curves = tables[firmware][method[linear]]
+    if EI not in curves:
+        raise ValueError(f"Exposure index can only be one of {tuple(sorted(curves))}!")
 
-    cut, a, b, c, d, _e, f, _ = atfh.DATA_ALEXA_LOG_C_CURVE_CONVERSION[firmware][method[linear]][EI]
+    cut, a, b, c, d, _e, f, _ = curves[EI]
 
     if decode:  # Decoding: inverse OETF
         return tuple((10 ** ((i - d) / c) - b) / a if i > _e * cut + f else (i - f) / _e for i in RGB)

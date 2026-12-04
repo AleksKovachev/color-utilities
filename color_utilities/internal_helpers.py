@@ -329,28 +329,36 @@ def check_hsw(vals: tuple | list, output = HueOut.ROUND) -> HueTriplet:
     raise TypeError(f"H, S and W must be all ints, all floats, or an int H with float S and W, got {(H, S, W)}!")
 
 
-def check_hcl(HCL, big_float):
-    """### Checks if an HCL color is valid and outputs H in radians (-pi to pi) and C, L in range 0-1
+def check_hcl(HCL: tuple | list, big_float: bool, depth: int) -> TupleTriplet:
+    """### Checks an HCL color and returns H in radians, in range (-pi, pi], and C and L on the scale of \
+        RGB in range 0-1
 
     ### Args:
-        `HCL` (tuple | list): Tuple/list of 3 values (Hue, Chroma, Luminosity)
-        `big_float` (bool, optional): Whether the input HCL values are floats in range 0-100
+        `HCL` (tuple | list): Hue, Chroma, Luminance. Int C and L are on the scale of RGB in range \
+            0-(2^depth - 1), and so are float C and L with `big_float`. An int H is in degrees.
+        `big_float` (bool): Whether float C and L are on the scale of RGB in range 0-(2^depth - 1) (and a \
+            float H in degrees) rather than in range 0-1 (H too, when it's a float)
+        `depth` (int): The bit depth that sets the scale of int (and big float) C and L
+
+    ### Raises:
+        TypeError: If H, C and L aren't all ints, all floats, or an int H with float C and L
 
     ### Returns:
-        tuple[H, C, L]
+        TupleTriplet: H, C, L
     """
     H, C, L = check_numbers(HCL, 3, "H, C, L")
+    max_value = (2 ** depth) - 1
     if isinstance(H, int) and isinstance(C, int) and isinstance(L, int):
-        C /= 255
-        L /= 255
+        C /= max_value
+        L /= max_value
     elif isinstance(H, int) and isinstance(C, float) and isinstance(L, float):
         if big_float:
-            C /= 255
-            L /= 255
+            C /= max_value
+            L /= max_value
     elif isinstance(H, float) and isinstance(C, float) and isinstance(L, float):
         if big_float:
-            C /= 255
-            L /= 255
+            C /= max_value
+            L /= max_value
         else:
             H *= 360
     else:
@@ -364,7 +372,7 @@ def check_hcl(HCL, big_float):
     return H, C, L
 
 
-def add_to_triplets(triplets: list, element: int | float):
+def add_to_triplets(triplets: list, element: int | float) -> None:
     """### Adds one of the consecutive R, G, B values passed to a function to a list of (R, G, B) triplets
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -689,8 +697,8 @@ def scheme_lightness(
             else:
                 total, side_distances = 0.0, []
                 for gap in gaps[side]:
-                    floor = min(minimum_gap, gap)
-                    total += floor * floor_scale + (gap - floor) * scale
+                    floor_ = min(minimum_gap, gap)
+                    total += floor_ * floor_scale + (gap - floor_) * scale
                     side_distances.append(total)
             lightness += [start + side * distance for distance in side_distances if distance <= room[side]]
         return lightness
@@ -720,7 +728,7 @@ def check_percent(value: int | float) -> float:
     ### Returns:
         float: The value in range 0-1
     """
-    (value,) = check_numbers((value,), 1, "A percentage")
+    value, = check_numbers((value,), 1, "A percentage")
     if isinstance(value, int):
         check_limits((value,), ((0, 100),), ("The percentage",))
         return value / 100

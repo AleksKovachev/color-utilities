@@ -1,7 +1,8 @@
 """A collection of useful functions for converting colors between different types,
 color representation, bit depth, color spaces, etc."""
 # pylint: disable=invalid-name, unpacking-non-sequence, too-many-lines
-from math import acos, atan, copysign, cos, degrees, exp, floor, pi, radians, sin, sqrt, tan
+from math import acos, atan, copysign, cos, degrees, exp, floor, inf, pi, radians, sin, sqrt, tan
+# import numpy  # For the commented-out matrix product in xyz_to_rgb
 
 from . import internal_helpers as ih
 from . import transfer_functions as tf
@@ -224,7 +225,7 @@ def hls_to_rgb(*HLS: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
     # Check values integrity
     H, L, S = ih.check_hsw(HLS, output=HueOut.NORMALIZED)
 
-    def hue_to_rgb(m1, m2, H1):
+    def hue_to_rgb(m1: float, m2: float, H1: float) -> float:
         """Returns one of R, G and B, for the hue `H1` (range 0-1) moved by a third for R and B"""
         # sourcery skip: reintroduce-else
         H1 = H1 % 1
@@ -579,7 +580,7 @@ def hsp_to_rgb(*HSP: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
     # Check values integrity
     H, S, P = ih.check_hsw(HSP, output=HueOut.NORMALIZED)
 
-    def wrap(HSP: tuple | list, c1: float, c2: float, c3: float, S1: bool):
+    def wrap(HSP: tuple | list, c1: float, c2: float, c3: float, S1: bool) -> tuple[float, float, float]:
         """### This is an internal helper function for the hsp_to_rgb function to lift off some of the calculations.
         c1, c2, c3 - Pr, Pg, Pb in different order
 
@@ -646,8 +647,8 @@ def rgb_to_hcl(
     ### Args:
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range 0-255
                 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `gamma` (int, optional): Non-linear lightness exponent matching Lightness. Defaults to 3.
-        `Y0` (int, optional): White reference luminance. Defaults to 100.
+        `gamma` (int | float, optional): Non-linear lightness exponent matching Lightness, 0 or more. Defaults to 3.
+        `Y0` (int | float, optional): White reference luminance, above 0. Defaults to 100.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `output` (HueOut, optional): The output format of H, see `HueOut`. C and L aren't scaled: their \
             range depends on `gamma` and `Y0`, and only `ROUND` rounds them.
@@ -662,9 +663,18 @@ def rgb_to_hcl(
     ### Returns:
         TupleTriplet: Hue (degrees), Chroma, Luminance
 
+    ### Raises:
+        TypeError: If `gamma` or `Y0` isn't an int or a float
+        ValueError: If `gamma` is below 0 or `Y0` isn't above 0
+
     #### N/B : Don't compare the results with the colour science library! While the formula is the same, their return \
         value for Hue is in radians ~[-pi, pi] while this one is in degrees [0, 359]
     """
+    gamma, Y0 = ih.check_numbers((gamma, Y0), 2, "gamma and Y0")
+    ih.check_limits((gamma,), ((0, inf),), ("gamma",))
+    if Y0 <= 0:
+        raise ValueError(f"Y0 must be above 0, got {Y0}!")
+
     # Check color integrity
     if output in {HueOut.NORMALIZED, HueOut.HALF_NORMALIZED}:
         R, G, B = ih.check_color(color, depth=depth, normalized=True)
@@ -739,12 +749,13 @@ def hcl_to_rgb(
     ### Args:
         `HCL` (NumericColor): Hue, Chroma, Luminance either H in int range 0-359, CL range 0-255, \
                 H in int range 0-359, CL float in range 0-1 or floats range 0-1 or a tuple/list with the same values.
-        `gamma` (int, optional): Non-linear lightness exponent matching Lightness. Defaults to 3.
-        `Y0` (int, optional): White reference luminance. Defaults to 100.
+        `gamma` (int | float, optional): Non-linear lightness exponent matching Lightness, 0 or more. Defaults to 3.
+        `Y0` (int | float, optional): White reference luminance, above 0. Defaults to 100.
         `exact` (bool, optional): Whether to find Q exactly (RGB -> HCL -> RGB returns the same color to \
             within 1e-12). False uses the author's one-step estimate, which takes about 40% less time but is \
             off by up to 0.055 of an 8-bit code. Defaults to True.
-        `depth` (int | float): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the output RGB values, which also sets the scale of int (and \
+            big float) C and L, as `rgb_to_hcl` gives them for the same depth. Defaults to 8-bit (range 0-255)
         `big_float` (bool, optional): Whether float C and L are in range 0-255 (and a float H in degrees) \
             rather than in range 0-1 (H too, when it's a float). Defaults to True.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
@@ -758,8 +769,17 @@ def hcl_to_rgb(
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
+
+    ### Raises:
+        TypeError: If `gamma` or `Y0` isn't an int or a float
+        ValueError: If `gamma` is below 0 or `Y0` isn't above 0
     """
-    H, C, L = ih.check_hcl(HCL, big_float=big_float)
+    gamma, Y0 = ih.check_numbers((gamma, Y0), 2, "gamma and Y0")
+    ih.check_limits((gamma,), ((0, inf),), ("gamma",))
+    if Y0 <= 0:
+        raise ValueError(f"Y0 must be above 0, got {Y0}!")
+
+    H, C, L = ih.check_hcl(HCL, big_float=big_float, depth=depth)
 
     # Black: 3C / 4L would be 0 / 0
     if L == 0:
@@ -846,9 +866,9 @@ def rgb_to_ihls(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueT
 
     #+ Alternative calculation method with similar results:
     # Reference https://academicjournals.org/journal/SRE/article-full-text-pdf/770C53228330
-    # H = cu.get_hue(R, G, B, depth=depth)
-    # Y = (0.213*R + 0.715*G + 0.072 * B) * 100
-    # S = (max(R, G, B) - min(R, G, B)) * 100
+    # H = radians(cu.get_hue(R, G, B, depth=depth))
+    # Y = 0.213*R + 0.715*G + 0.072*B
+    # S = max(R, G, B) - min(R, G, B)
 
     return ih.return_hsw((degrees(H), Y*100, S*100), output=output)
 
@@ -916,19 +936,7 @@ def srgb_to_xyz(
     RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see
     `xyz_helpers.estimate_10_degrees`).
 
-    ### Available adaptation matrices (Adaptation members):
-        * XYZ_SCALING
-        * BRADFORD      >>> The default. Recommended by the ICC.
-        * VON_KRIES
-        * FAIRCHILD
-        * CAT02
-        * SHARP
-        * CMCCAT2000
-        * CAT02_BRILL2008
-        * CAT16
-        * BIANCO2010
-        * PC_BIANCO2010
-        * HUNT_POINTER_ESTEVEZ
+    The adaptation methods are described in the Adaptation enum.
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
@@ -997,19 +1005,7 @@ def rgb_to_xyz(
     RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see
     `xyz_helpers.estimate_10_degrees`).
 
-    ### Available adaptation matrices (Adaptation members):
-        * XYZ_SCALING
-        * BRADFORD      >>> The default. Recommended by the ICC.
-        * VON_KRIES
-        * FAIRCHILD
-        * CAT02
-        * SHARP
-        * CMCCAT2000
-        * CAT02_BRILL2008
-        * CAT16
-        * BIANCO2010
-        * PC_BIANCO2010
-        * HUNT_POINTER_ESTEVEZ
+    The adaptation methods are described in the Adaptation enum.
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
@@ -1155,19 +1151,7 @@ def xyz_to_rgb(
     RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see
     `xyz_helpers.estimate_10_degrees`).
 
-    ### Available adaptation matrices (Adaptation members):
-        * XYZ_SCALING
-        * BRADFORD      >>> The default. Recommended by the ICC.
-        * VON_KRIES
-        * FAIRCHILD
-        * CAT02
-        * SHARP
-        * CMCCAT2000
-        * CAT02_BRILL2008
-        * CAT16
-        * BIANCO2010
-        * PC_BIANCO2010
-        * HUNT_POINTER_ESTEVEZ
+    The adaptation methods are described in the Adaptation enum.
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
@@ -1197,6 +1181,7 @@ def xyz_to_rgb(
 
     # Get the conversion matrix
     RGB = [(X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3)]
+    # RGB = list(numpy.array(matrix) @ (X, Y, Z))
     # CLIP: out-of-gamut values below 0 become 0 here, and the encoded values are clipped to 0-1 by
     # apply_gamut, so linear values above 1 (the highlights of scene-referred spaces) are still encoded
     if gamut == Gamut.CLIP:
@@ -1326,19 +1311,7 @@ def xyz_to_srgb(
     RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see
     `xyz_helpers.estimate_10_degrees`).
 
-    ### Available adaptation matrices (Adaptation members):
-        * XYZ_SCALING
-        * BRADFORD      >>> The default. Recommended by the ICC.
-        * VON_KRIES
-        * FAIRCHILD
-        * CAT02
-        * SHARP
-        * CMCCAT2000
-        * CAT02_BRILL2008
-        * CAT16
-        * BIANCO2010
-        * PC_BIANCO2010
-        * HUNT_POINTER_ESTEVEZ
+    The adaptation methods are described in the Adaptation enum.
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
@@ -1482,11 +1455,11 @@ def lab_to_xyz(
 
     # Alternative: http://brucelindbloom.com/
     # X = X ** 3 if X ** 3 > CIE_E else (116 * X - 16) / CIE_K
-    # Y = ((LAB[0] + 16) / 116) ** 3 if LAB[0] > CIE_E * CIE_K else LAB[0] / CIE_K
+    # Y = ((L + 16) / 116) ** 3 if L > CIE_E * CIE_K else L / CIE_K
     # Z = Z ** 3 if Z ** 3 > CIE_E else (116 * Z - 16) / CIE_K
 
     # Alternative 2: https://en.wikipedia.org/wiki/CIELAB_color_space#RGB_and_CMYK_conversions
-    # X, Y, Z = [i**3 if i > 6/29 else 3 * (6/29)**2 * (i - 4/29) for i in (X, Fy, Z)]
+    # X, Y, Z = [i**3 if i > 6/29 else 3 * (6/29)**2 * (i - 4/29) for i in (X, Y, Z)]
 
     # Calculate reference white
     X, Y, Z = (val * ILLUMINANTS[observer][lab_illuminant][i] for i, val in enumerate((X, Y, Z)))
