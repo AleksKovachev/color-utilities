@@ -403,6 +403,7 @@ wp_6800K = (0.4793, 1.0000, 0.7312)
 # This is a set of matrices for conversion to and from a given color space using its
 # default illuminant TO50 and FROM50 are matrices to convert to/from given color space
 # in illuminant D50 without it being the default one
+# Source: http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html (TO, FROM, TO50, FROM50)
 COLOR_SPACE_MATRICES = {
     #! These are not included in the actual code because the working_space_matrix
     #! function in the xyz_helpers module generates them and more
@@ -449,7 +450,7 @@ COLOR_SPACE_MATRICES = {
         "APPLE RGB":      ((2.8510695, -1.3605261, -0.4708281), (-1.092768,  2.0348871,  0.0227598), (0.1027403, -0.2964984, 1.4510659)),   # D50
         "BRUCE RGB":      ((2.6502856, -1.2014485, -0.4289936), (-0.9787684, 1.9161415,  0.033454 ), (0.026457,  -0.1361227, 1.3458542)),   # D50
         "CIE RGB":        ((2.3638081, -0.867603,  -0.4988161), (-0.500594,  1.3962369,  0.1047562), (0.0141712, -0.03064,   1.2323842)),   # D50
-        "NTSC RGB":       ((1.8464881, -0.5521299, -0.2766458), (-0.982663,  2.0044755, -0.0690396), (0.0736477, -0.145302,  1.3018376)),   # D50
+        "NTSC":           ((1.8464881, -0.5521299, -0.2766458), (-0.982663,  2.0044755, -0.0690396), (0.0736477, -0.145302,  1.3018376)),   # D50
         "PAL":            ((2.9603944, -1.4678519, -0.4685105), (-0.9787684, 1.9161415,  0.033454 ), (0.0844874, -0.2545973, 1.4216174)),   # D50
         "SECAM":          ((2.9603944, -1.4678519, -0.4685105), (-0.9787684, 1.9161415,  0.033454 ), (0.0844874, -0.2545973, 1.4216174)),   # D50
         "SMPTE-C RGB":    ((3.392194,  -1.8264027, -0.5385522), (-1.0770996, 2.0213975,  0.0207989), (0.0723073, -0.2217902, 1.3960932)),   # D50

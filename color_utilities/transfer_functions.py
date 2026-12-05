@@ -82,7 +82,7 @@ def rec709(
     Reference 1 https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.709-6-201506-I!!PDF-E.pdf
     Reference 2 http://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
     Reference 3 https://en.wikipedia.org/wiki/Rec._709
-    Reference 4 https://www.color.org/chardata/rgb/bt601.xalter
+    Reference 4 https://registry.color.org/rgb-registry/bt601
 
     NOTE: BT.709 item 3.4 quantizes the encoded values as D = INT[(219 * E' + 16) * 2^(n - 8)], \
         which puts 8-bit black at 16 and white at 235 (narrow range). This function uses full-range \
@@ -127,7 +127,7 @@ def rec2020(
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     Reference 1 https://en.wikipedia.org/wiki/Rec._2020
-    Reference 2 https://www.color.org/chardata/rgb/BT2020.xalter
+    Reference 2 https://registry.color.org/rgb-registry/bt2020
 
     NOTE: The reference electro-optical transfer function (EOTF) for a Rec.2020 display is defined in ITU-R BT.1886.
     Some implementors use the inverse of the (OETF) as defined in BT.2020 (BT.2087 case #2) in place of ITU-R BT.1886.
@@ -290,7 +290,7 @@ def romm(
         TypeError: If `negatives` isn't a Negatives member, or encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
-    Reference 1 http://www.color.org/ROMMRGB.pdf
+    Reference 1 https://registry.color.org/rgb-registry/files/ROMMRGB.pdf
     Reference 2 http://www.photo-lovers.org/pdf/color/romm.pdf
 
     ### Returns:
@@ -367,7 +367,7 @@ def rimm(RGB: Triplet, decode: bool = False, exposure: int = 2, depth: int = 8, 
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     Reference 1 http://www.photo-lovers.org/pdf/color/romm.pdf
-    Reference 2 https://www.color.org/chardata/rgb/rimmrgb.xalter
+    Reference 2 https://registry.color.org/rgb-registry/rimmrgb
 
     ### Returns:
         HexOrTuple: When decoding, linear values as floats. They are scene-referred, so they can \
@@ -425,7 +425,7 @@ def erimm(
     ```
 
     Reference 1 http://www.photo-lovers.org/pdf/color/romm.pdf
-    Reference 2 https://www.color.org/chardata/rgb/erimmrgb.xalter
+    Reference 2 https://registry.color.org/rgb-registry/erimmrgb
 
     ### Returns:
         HexOrTuple: When decoding, linear values as floats. They are scene-referred, so they can \
@@ -469,7 +469,8 @@ def blackmagic_film_gen5(RGB: Triplet, decode: bool = False, depth: int = 12, ou
         TypeError: If encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
-    Reference https://drive.google.com/file/d/1FF5WO2nvI9GEWb4_EntrBoV9ZIuFToZd/view
+    Reference (Blackmagic Design, "Blackmagic Generation 5 Color Science", Technical Reference, May 2021): \
+        https://drive.google.com/file/d/1FF5WO2nvI9GEWb4_EntrBoV9ZIuFToZd/view
 
     ### Returns:
         HexOrTuple: When decoding, linear values as floats. They are scene-referred, so they can \
@@ -542,7 +543,10 @@ def dcdm(XYZ: Triplet, decode: bool = False, depth: int = 12, output = RGBOut.NO
         TypeError: If encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
-    Reference http://www.dcimovies.com/archives/spec_v1_1/DCI_DCinema_System_Spec_v1_1.pdf
+    Reference 1 (DCI Digital Cinema System Specification 1.5.1, 3.2.1, which requires SMPTE ST 428-1): \
+        https://documents.dcimovies.com/DCSS/release/1.5.1/
+    Reference 2 (the formula, FilmLight's "Standard Colour Spaces" technical note, 9.6): \
+        https://www.filmlight.ltd.uk/pdf/whitepapers/FL-TL-TN-0417-StdColourSpaces.pdf
 
     ### Returns:
         HexOrTuple: When decoding, linear values as floats in range 0-52.37. \
@@ -582,7 +586,10 @@ def slog(
         TypeError: If encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
-    Reference https://drive.google.com/file/d/1Q1RYri6BaxtYYxX0D4zVD6lAmbwmgikc/view?usp=sharing
+    Reference 1 (Sony, "S-Log2 Technical Paper" V1.0, 2012, with S-Log and S-Log2 and their 10-bit codes): \
+        https://drive.google.com/file/d/1Q1RYri6BaxtYYxX0D4zVD6lAmbwmgikc/view?usp=sharing
+    Reference 2 (Sony, "S-Log Whitepaper" revision 1.110, 2008, in Japanese): \
+        https://www.sony.jp/hdcam-sr/whats/pdf/SonyLogWhitepaperJpn1110.pdf
 
     ### Returns:
         HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
@@ -634,7 +641,10 @@ def slog2(
         TypeError: If encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
-    Reference https://drive.google.com/file/d/1Q1RYri6BaxtYYxX0D4zVD6lAmbwmgikc/view?usp=sharing
+    Reference 1 (Sony, "S-Log2 Technical Paper" V1.0, 2012, with S-Log and S-Log2 and their 10-bit codes): \
+        https://drive.google.com/file/d/1Q1RYri6BaxtYYxX0D4zVD6lAmbwmgikc/view?usp=sharing
+    Reference 2 (Sony, "S-Log Whitepaper" revision 1.110, 2008, in Japanese): \
+        https://www.sony.jp/hdcam-sr/whats/pdf/SonyLogWhitepaperJpn1110.pdf
 
     ### Returns:
         HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
@@ -778,7 +788,8 @@ def flog(
         TypeError: If encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
-    Reference https://www.fujifilm.com/support/digital_cameras/software/lut/pdf/F-Log_DataSheet_E_Ver.1.0.pdf
+    Reference (Fujifilm, "F-Log Data Sheet" Ver.1.2): \
+        https://dl.fujifilm-x.com/technical-data/F-Log_DataSheet_E_Ver.1.2.pdf
 
     ### Returns:
         HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
@@ -922,7 +933,9 @@ def filmlight_tlog(
     #### I don't have an exact solution but the formula for b gives an approximation. \
         The gradient is not g, but should be within a few percent for most sensible values of (w*g).
 
-    Reference https://github.com/colour-science/colour/blob/develop/colour/models/rgb/transfer_functions/filmlight_t_log.py
+    FilmLight publishes no document with the formula. The values match colour-science 0.4.7, which cites a \
+        private discussion with FilmLight (2018): \
+        https://github.com/colour-science/colour/blob/v0.4.7/colour/models/rgb/transfer_functions/filmlight_t_log.py
 
     ### Returns:
         HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
@@ -973,7 +986,10 @@ def arri_log_c3(
         TypeError: If encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
-    Reference https://drive.google.com/open?id=1t73fAG_QpV7hJxoQPYZDWvOojYkYDgvn
+    Reference 1 (ARRI, "ALEXA Log C Curve - Usage in VFX", 2017): \
+        https://www.arri.com/resource/blob/31918/66f56e6abb6e5b6553929edf9aa7483e/2017-03-alexa-logc-curve-in-vfx-data.pdf
+    Reference 2 (the 2012 edition, the last one with SUP 2.x): \
+        https://drive.google.com/open?id=1t73fAG_QpV7hJxoQPYZDWvOojYkYDgvn
 
     ### Returns:
         HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
@@ -1059,7 +1075,9 @@ def red_log(
         TypeError: If encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
-    Reference https://github.com/imageworks/OpenColorIO-Configs/blob/master/nuke-default/make.py
+    No RED document with the formula was found. The values match colour-science 0.4.7, which cites the OCIO \
+        nuke-default config (Sony Imageworks, 2012): \
+        https://github.com/imageworks/OpenColorIO-Configs/blob/master/nuke-default/make.py
 
     Below linear 0 the curve continues as a straight line with its slope at 0, and decoding below the code of 0 \
         inverts that line. The published formula only reaches -black_offset / (1 - black_offset). The line is \
@@ -1108,7 +1126,14 @@ def red_log_film(
         TypeError: If encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
-    Reference https://github.com/imageworks/OpenColorIO-Configs/blob/master/nuke-default/make.py
+    No RED document with the formula was found. The values match colour-science 0.4.7, which cites the OCIO \
+        nuke-default config (Sony Imageworks, 2012): \
+        https://github.com/imageworks/OpenColorIO-Configs/blob/master/nuke-default/make.py
+
+    The formula is defined for 10-bit codes. Other depths scale the 0-1 value, as OCIO and colour-science do, \
+        so linear 1 is 2742 at 12 bits and 43882 at 16 bits. Other methods exist: some programs shift the \
+        10-bit codes (linear 1 at 2740 and 43840), which decode here about 0.4-0.5% low at linear 1, and \
+        ADX16 keeps a fixed density per code instead.
 
     Below linear 0 the curve continues as a straight line with its slope at 0, and decoding below the code of 0 \
         inverts that line. The published formula only reaches -black_offset / (1 - black_offset). The line is \
@@ -1212,7 +1237,9 @@ def log3_g12(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOu
         TypeError: If encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
-    Reference https://www.red.com/download/white-paper-on-redwidegamutrgb-and-log3g10
+    RED publishes no document with the formula: its Log3G10 white paper doesn't cover Log3G12. The values \
+        match colour-science 0.4.7, which cites a private discussion with RED (2016): \
+        https://github.com/colour-science/colour/blob/v0.4.7/colour/models/rgb/transfer_functions/red.py
 
     ### Returns:
         HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
@@ -1353,7 +1380,9 @@ def protune(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut
         TypeError: If encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
-    Reference https://github.com/hpd/OpenColorIO-Configs/blob/master/aces_1.0.3/python/aces_ocio/colorspaces/gopro.py
+    GoPro publishes no document with the formula. The values match colour-science 0.4.7, which cites GoPro's \
+        OCIO config (2016): \
+        https://github.com/hpd/OpenColorIO-Configs/blob/master/aces_1.0.3/python/aces_ocio/colorspaces/gopro.py
 
     Below 0 the curve continues as a straight line with its slope at 0, 112 / ln(113), in both directions. The \
         published formula only reaches -1/112. The line is this library's extension (RED's Log3G10 version 3 \

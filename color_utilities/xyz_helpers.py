@@ -267,7 +267,7 @@ def working_space_matrix(
     ### References:
     http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
     http://brucelindbloom.com/index.html?Eqn_ChromAdapt.html
-    https://www.color.org/chadtag.xalter
+    https://www.color.org/chadtag/
     https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
 
     ### Returns:

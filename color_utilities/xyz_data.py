@@ -13,10 +13,14 @@ __all__ = ["ILLUMINANTS", "ADAPTATION_MATRICES", "MAT_D65_10_TO_D50_2"]
 
 # Tristimulus values (Y = 1) of the illuminants, per observer.
 # A, C, D50, D55, D65, D75, FL2, FL7 and FL11: ASTM E308 white points, the only illuminants
-#   ASTM E308 lists. ASTM E308 is paywalled; these are its widely quoted values. They agree with a
-#   calculation from the CIE's own spectral data to within 1e-5 (D50 to within 1.2e-4).
+#   ASTM E308 lists. ASTM E308 is paywalled; these are its widely quoted values. A calculation from the
+#   CIE's own 1 nm spectral data (additionals.ILLUMINANTS_CALCULATED) gives A, C, D65 and the 2° FL2, FL7
+#   and FL11 to within 2e-5, and D50, D55, D75 and the 10° FL2, FL7 and FL11 to within 3.7e-4.
 # FL1, FL3-FL6, FL8-FL10, FL12: not in ASTM E308. Calculated from the CIE's 1 nm data
 #   per CIE 015:2018, 7.1 (see additionals.ILLUMINANTS_CALCULATED), rounded to 5 decimals.
+# No standard gives the 10° FL whites, except ASTM E308 for FL2, FL7 and FL11: CIE 015:2018, Table 13.1
+#   prints the FL xy for 2° only, with 4 decimals. Other published 10° tables are their authors' own
+#   calculations, so their values differ slightly.
 # B: in no current standard (CIE 015:2018 deprecates it). From B's xy (0.34842, 0.35161) / (0.34980, 0.35270).
 # E: equal energy, X = Y = Z by definition.
 # CIE_D65 is printed by CIE 015:2018 (Tables 9.1, 9.2).
@@ -29,7 +33,8 @@ __all__ = ["ILLUMINANTS", "ADAPTATION_MATRICES", "MAT_D65_10_TO_D50_2"]
 # ACES, DCI_P3 and BLACKMAGIC_WIDE_GAMUT: from the xy their standards define (2° only):
 #   ACES (0.32168, 0.33767), SMPTE ST 2065-1; DCI-P3 (0.314, 0.351), SMPTE RP 431-2, both as used in
 #   https://github.com/ampas/aces-dev/blob/master/transforms/ctl/lib/ACESlib.Utilities_Color.ctl
-#   Blackmagic Wide Gamut (0.312717, 0.3290312): the value in color_spaces, source not confirmed.
+#   Blackmagic Wide Gamut (0.312717, 0.3290312): Blackmagic Design, "Blackmagic Generation 5 Color Science",
+#   Technical Reference, May 2021: https://drive.google.com/file/d/1FF5WO2nvI9GEWb4_EntrBoV9ZIuFToZd/view
 ILLUMINANTS = {
     # 2° Observer angle
     Observer.DEG_2: {
@@ -98,6 +103,10 @@ ADAPTATION_MATRICES = { # Also known as CATs (Chromatic Adaptation Transforms)
         (1.0, 0.0, 0.0),
         (0.0, 1.0, 0.0),
         (0.0, 0.0, 1.0))),
+    # 0.8951 as in the ICC v4 specification, E.1.2 (quoted by ICC Technical Note 02-2003,
+    #   https://www.color.org/chadtag/), and Lindbloom. The ICC registry's sRGB note, B.2
+    #   (https://registry.color.org/rgb-registry/files/sRGB.pdf), prints a D65 to D50 matrix that 0.8950
+    #   gives exactly, with the whites (0.9505, 1, 1.0890) and (0.9642, 1, 0.8249).
     Adaptation.BRADFORD: numpy.array((
         ( 0.8951,  0.2664, -0.1614),
         (-0.7502,  1.7135,  0.0367),

@@ -6,13 +6,14 @@ from collections.abc import Sequence
 
 import numpy
 
-from .constants import *
 from color_utilities import *
 from color_utilities import color_utils as cu
-from color_utilities.additionals import interpolate_hsl_legacy, darker_color_legacy, brighter_color_legacy
+from color_utilities.additionals import (
+    ILLUMINANTS_CALCULATED, interpolate_hsl_legacy, darker_color_legacy, brighter_color_legacy)
 from color_utilities.color_spaces import COLOR_SPACES, UNCHECKED_COLOR_SPACES
-from color_utilities.internal_helpers import (check_color, check_depth, check_hsw, check_lab, check_xyz,
-                                              return_alpha, return_rgb, return_scale)
+from color_utilities.internal_helpers import (
+    check_color, check_depth, check_hsw, check_lab, check_xyz, return_alpha, return_rgb, return_scale)
+from .constants import *
 
 
 def logg(*args, level=0):
@@ -143,7 +144,7 @@ class TestRGBConverters(unittest.TestCase):
 
     def test_hsv_to_hsl_and_back(self):
         """Test HSV<->HSL conversion"""
-        for color in COLORS:
+        for color, values in COLORS.items():
             hsv, hsl = FULL_PRECISION[color]['hsv'], FULL_PRECISION[color]['hsl']
             with self.subTest(color=color):
                 result = hsv_to_hsl(hsv, output=HueOut.NORMALIZED)
@@ -152,7 +153,7 @@ class TestRGBConverters(unittest.TestCase):
                 self.assertTrue(all_close(result, hsv, 1e-12), result)
                 result = hsv_to_hsl(hsv, output=HueOut.DIRECT)
                 self.assertTrue(all_close(result, to_direct(hsl), 1e-10), result)
-                self.assertEqual(hsl_to_hsv(hsl), COLORS[color]['hsv'])
+                self.assertEqual(hsl_to_hsv(hsl), values['hsv'])
 
 
 
@@ -423,6 +424,23 @@ class TestDataTables(unittest.TestCase):
         # ICC.1:2022, 7.2.16: the PCS white as the profiles store it
         self.assertEqual(ILLUMINANTS[Observer.DEG_2][Illuminant.ICC_D50], (0.9642, 1.0, 0.8249))
 
+    def test_fluorescent_illuminants(self):
+        """Test the FL whites against the 1 nm calculation of additionals.ILLUMINANTS_CALCULATED: the ones
+        ASTM E308 doesn't list are that calculation rounded to 5 decimals, and the ASTM E308 ones (FL2, FL7
+        and FL11) are within 2e-5 of it for 2° and 3.7e-4 for 10°"""
+        astm = (Illuminant.FL2, Illuminant.FL7, Illuminant.FL11)
+        for observer, key, astm_tolerance in ((Observer.DEG_2, "2", 2e-5), (Observer.DEG_10, "10", 3.7e-4)):
+            for name, calculated in ILLUMINANTS_CALCULATED[key].items():
+                if not name.startswith("FL"):
+                    continue
+                illuminant = Illuminant[name]
+                with self.subTest(observer=observer, illuminant=illuminant):
+                    result = ILLUMINANTS[observer][illuminant]
+                    if illuminant in astm:
+                        self.assertTrue(all_close(result, calculated, astm_tolerance), result)
+                    else:
+                        self.assertEqual(result, tuple(round(value, 5) for value in calculated))
+
     def test_adaptation_matrices(self):
         """Test that every Adaptation member has a matrix, that XYZ scaling is the identity, and that the
         third (S) row of von Kries, Hunt-Pointer-Estevez and CAT02 Brill 2008 uses Z alone"""
@@ -543,6 +561,37 @@ class TestTransferFunctions(unittest.TestCase):
                 res = func((enc, enc, enc), decode=True, **kwargs)
                 self.assertTrue(all_close(res, (lin, lin, lin), 1e-9), res)
 
+    def test_vendor_values(self):
+        """Test the values that the vendors' documents print, to their precision: the 10-bit codes of 0%, 18%
+        and 90% reflectance (S-Log and S-Log2 in Sony's S-Log2 Technical Paper, F-Log in Fujifilm's data sheet
+        1.2, D-Log in DJI's white paper) and the encoded values of DaVinci Intermediate, Blackmagic Film Gen 5,
+        ARRI LogC4 and RED Log3G10"""
+        codes = ((slog, (90, 394, 636)), (slog2, (90, 347, 582)), (flog, (95, 470, 705)),
+                 (dji_dlog, (95, 408, 586)))
+        for func, expected in codes:
+            with self.subTest(function=func.__name__):
+                result = tuple(func((i, i, i), output=RGBOut.ROUND)[0] for i in (0.0, 0.18, 0.9))
+                self.assertEqual(result, expected)
+        # (function, linear values, encoded values as printed)
+        values = (
+            (davinci_intermediate, (-0.01, 0.0, 0.18, 1.0, 10.0, 100.0),
+             (-0.104443, 0.0, 0.336043, 0.513837, 0.756599, 1.0)),
+            (blackmagic_film_gen5, (0.0, 0.18, 1.0, 10.0, 40.0, 100.0),
+             (0.0924657534246575, 0.3835616438356165, 0.5304896249573048, 0.7302219538415439,
+              0.8506949973834717, 0.9303398518999735)),
+            (arri_log_c4, (0.0, 0.18), (0.0929, 0.2784)),
+            (log3_g10, (-0.01, 0.0, 0.18, 1.0), (0.0, 0.091551, 0.333333, 0.493449)),
+        )
+        for func, linear_, expected in values:
+            for lin, enc in zip(linear_, expected):
+                with self.subTest(function=func.__name__, linear=lin):
+                    # Half a unit in the last printed digit
+                    places = len(repr(enc).split(".")[1]) if enc % 1 else 6
+                    self.assertAlmostEqual(func((lin,) * 3)[0], enc, delta=0.5 * 10 ** -places + 1e-15)
+        # LogC4, Appendix B: the code of 0 decodes to -0.0181 and the hardware maximum to 469.80
+        self.assertAlmostEqual(arri_log_c4((0.0,) * 3, decode=True)[0], -0.0181, delta=5e-5)
+        self.assertAlmostEqual(arri_log_c4((1.0,) * 3, decode=True)[0], 469.80, delta=5e-3)
+
     def test_round_trip(self):
         """Test encoding and decoding with every transfer function in the color space table, \
             including values on the linear segments near black"""
@@ -644,7 +693,7 @@ class TestColorChanges(unittest.TestCase):
         and that brightening stops when the largest of R, G and B reaches the max"""
         H, S, _ = rgb_to_hsv(*self.color, output=HueOut.NORMALIZED)
         brightness = {
-            ColorModel.HSV: lambda c: max(c),
+            ColorModel.HSV: max,
             ColorModel.HSP: lambda c: math.sqrt(0.299 * c[0] ** 2 + 0.587 * c[1] ** 2 + 0.114 * c[2] ** 2),
             ColorModel.HSI: lambda c: sum(c) / 3,
         }
@@ -1384,26 +1433,26 @@ class TestNegatives(unittest.TestCase):
 
     def test_styles(self):
         """Test the three styles with sRGB, whose linear segment is 12.92 x"""
-        linear = (-0.1, 0.5, 1.5)
+        linear_ = (-0.1, 0.5, 1.5)
         mirror = -(1.055 * 0.1 ** (1 / 2.4) - 0.055)
-        self.assertAlmostEqual(srgb(linear)[0], mirror, delta=1e-15)
-        self.assertAlmostEqual(srgb(linear, negatives=Negatives.LINEAR)[0], -1.292, delta=1e-15)
-        self.assertEqual(srgb(linear, negatives=Negatives.CLAMP)[0], 0.0)
+        self.assertAlmostEqual(srgb(linear_)[0], mirror, delta=1e-15)
+        self.assertAlmostEqual(srgb(linear_, negatives=Negatives.LINEAR)[0], -1.292, delta=1e-15)
+        self.assertEqual(srgb(linear_, negatives=Negatives.CLAMP)[0], 0.0)
         # Above 1 the curve goes on, the same for all three
         above = 1.055 * 1.5 ** (1 / 2.4) - 0.055
         for negatives in Negatives:
             with self.subTest(negatives=negatives):
-                self.assertAlmostEqual(srgb(linear, negatives=negatives)[2], above, delta=1e-15)
+                self.assertAlmostEqual(srgb(linear_, negatives=negatives)[2], above, delta=1e-15)
 
     def test_round_trips(self):
         """Test that each curve decodes what it encoded, with MIRROR and LINEAR"""
-        linear = (-0.25, 0.5, 1.5)
+        linear_ = (-0.25, 0.5, 1.5)
         for name, curve in self.CURVES.items():
             for negatives in (Negatives.MIRROR, Negatives.LINEAR):
                 with self.subTest(curve=name, negatives=negatives):
-                    encoded = curve(linear, negatives=negatives)
+                    encoded = curve(linear_, negatives=negatives)
                     result = curve(encoded, decode=True, negatives=negatives)
-                    self.assertTrue(all_close(result, linear, 1e-12), result)
+                    self.assertTrue(all_close(result, linear_, 1e-12), result)
 
     def test_in_range(self):
         """Test that the styles only change values below 0"""
@@ -1436,9 +1485,9 @@ class TestNegatives(unittest.TestCase):
         green = rgb_to_xyz(0.0, 1.0, 0.0, color_space=ColorSpace.REC_2020, output=ScaleOut.NORMALIZED)
         normalized = {"big_float": False, "output": RGBOut.NORMALIZED}
         mirror = xyz_to_rgb(green, gamut=Gamut.KEEP, **normalized)
-        linear = xyz_to_rgb(green, gamut=Gamut.KEEP, negatives=Negatives.LINEAR, **normalized)
-        self.assertLess(linear[0], mirror[0])
-        self.assertEqual(linear[1], mirror[1])
+        linear_ = xyz_to_rgb(green, gamut=Gamut.KEEP, negatives=Negatives.LINEAR, **normalized)
+        self.assertLess(linear_[0], mirror[0])
+        self.assertEqual(linear_[1], mirror[1])
         self.assertEqual(xyz_to_rgb(green, negatives=Negatives.LINEAR, **normalized), xyz_to_rgb(green, **normalized))
 
 

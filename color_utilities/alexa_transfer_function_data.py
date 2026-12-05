@@ -1,6 +1,11 @@
 """This module contains data for calculating some transfer functions with dependencies"""
 __all__ = ["DATA_ALEXA_LOG_C_CURVE_CONVERSION"]
 
+# ARRI, "ALEXA Log C Curve - Usage in VFX". Each row is cut, a, b, c, d, e, f and e * cut + f.
+# SUP 3.x: the 2017 edition, pages 8 and 9:
+#   https://www.arri.com/resource/blob/31918/66f56e6abb6e5b6553929edf9aa7483e/2017-03-alexa-logc-curve-in-vfx-data.pdf
+# SUP 2.x: the 2012 edition, pages 11 and 12 (the 2017 edition no longer has them):
+#   https://drive.google.com/open?id=1t73fAG_QpV7hJxoQPYZDWvOojYkYDgvn
 DATA_ALEXA_LOG_C_CURVE_CONVERSION = {
     3: {    # "SUP 3.x"
         "Normalised Sensor Signal": {
@@ -224,7 +229,7 @@ DATA_ALEXA_LOG_C_CURVE_CONVERSION = {
                 0.387093,
                 5.163350,
                 0.092824,
-                0.16019,
+                0.160192,
             ),
         },
     },
@@ -238,7 +243,7 @@ DATA_ALEXA_LOG_C_CURVE_CONVERSION = {
                 0.391007,
                 45.593473,
                 -0.069772,
-                0.10836,
+                0.108362,
             ),
             200: (
                 0.003907,
@@ -248,7 +253,7 @@ DATA_ALEXA_LOG_C_CURVE_CONVERSION = {
                 0.391007,
                 55.709581,
                 -0.106114,
-                0.11154,
+                0.111543,
             ),
             250: (
                 0.003907,
@@ -258,7 +263,7 @@ DATA_ALEXA_LOG_C_CURVE_CONVERSION = {
                 0.391007,
                 67.887153,
                 -0.150510,
-                0.11472,
+                0.114725,
             ),
             320: (
                 0.003907,
@@ -268,7 +273,7 @@ DATA_ALEXA_LOG_C_CURVE_CONVERSION = {
                 0.391007,
                 84.167616,
                 -0.210597,
-                0.11824,
+                0.118246,
             ),
             400: (
                 0.003907,
@@ -278,7 +283,7 @@ DATA_ALEXA_LOG_C_CURVE_CONVERSION = {
                 0.391007,
                 101.811426,
                 -0.276349,
-                0.12142,
+                0.121428,
             ),
             500: (
                 0.003907,
@@ -298,7 +303,7 @@ DATA_ALEXA_LOG_C_CURVE_CONVERSION = {
                 0.391007,
                 149.703304,
                 -0.456760,
-                0.12813,
+                0.128131,
             ),
             800: (
                 0.003907,
@@ -308,7 +313,7 @@ DATA_ALEXA_LOG_C_CURVE_CONVERSION = {
                 0.391007,
                 178.216873,
                 -0.564981,
-                0.13131,
+                0.131312,
             ),
             1000: (
                 0.003907,
@@ -318,7 +323,7 @@ DATA_ALEXA_LOG_C_CURVE_CONVERSION = {
                 0.391007,
                 210.785040,
                 -0.689043,
-                0.13449,
+                0.134494,
             ),
             1280: (
                 0.003907,
@@ -328,7 +333,7 @@ DATA_ALEXA_LOG_C_CURVE_CONVERSION = {
                 0.391007,
                 251.689459,
                 -0.845336,
-                0.13801,
+                0.138015,
             ),
             1600: (
                 0.003907,
@@ -338,7 +343,7 @@ DATA_ALEXA_LOG_C_CURVE_CONVERSION = {
                 0.391007,
                 293.073575,
                 -1.003841,
-                0.14119,
+                0.141197,
             ),
         },
         "Linear Scene Exposure Factor": {
@@ -450,7 +455,7 @@ DATA_ALEXA_LOG_C_CURVE_CONVERSION = {
                 0.391007,
                 4.070466,
                 0.141197,
-                0.14119,
+                0.141197,
             ),
         },
     }

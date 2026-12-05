@@ -127,6 +127,8 @@ COLOR_SPACES = {
         }, #+ Actual override matrix
         "transfer function": tf.arri_log_c4},
 
+    # Source: Adobe RGB (1998) Color Image Encoding, version 2005-05, 4.3.1 (primaries, white point and gamma),
+    #   4.3.4.1 and 4.3.5.3 (matrices): https://www.adobe.com/digitalimag/pdfs/AdobeRGB1998.pdf
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
     ColorSpace.ADOBE_RGB: {
         "illuminant": Illuminant.D65,
@@ -136,16 +138,20 @@ COLOR_SPACES = {
             "xb": 0.15, "yb": 0.06,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {  # Wikipedia
+        "override matrix": {  # As printed in the Adobe RGB (1998) specification and on Wikipedia
             "to rgb": ((2.04159, -0.56501, -0.34473), (-0.96924, 1.87597, 0.04156), (0.01344, -0.11836, 1.01517)),
             "to xyz": ((0.57667, 0.18556, 0.18823), (0.29734, 0.62736, 0.07529), (0.02703, 0.07069, 0.99134)),
             # Lindbloom
             # "to rgb": ((2.0413690, -0.5649464, -0.3446944), (-0.9692660, 1.8760108, 0.0415560), (0.0134474, -0.1183897, 1.0154096)),
             # "to xyz": ((0.5767309, 0.1855540, 0.1881852), (0.2973769, 0.6273491, 0.0752741), (0.0270343, 0.0706872, 0.9911085))
         }, #+ Actual override matrix
-        "transfer function": partial(tf.gamma_function, gamma=563/256)},  # gamma = 563/256 = 2.19921875 rounded to 2.2
+        "transfer function": partial(tf.gamma_function, gamma=2.19921875)}, # gamma=2 + 51/256 or 563/256
 
-    # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
+    # Source: Adobe's "Wide Gamut RGB" ICC profile (WideGamutRGB.icc, Copyright 2000 Adobe Systems, installed with
+    #   Adobe applications): its colorants give the primaries to 4 decimals, with the D50 white and gamma 563/256
+    # Source: D. Pascale, "A Review of RGB Color Spaces", BabelColor, 2003, Table 5 (primaries at 700, 525 and
+    #   450 nm, gamma 2.2): https://babelcolor.com/index_htm_files/A%20review%20of%20RGB%20color%20spaces.pdf
+    # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html (primaries rounded to 3 decimals, gamma 2.2)
     ColorSpace.ADOBE_WIDE_GAMUT_RGB: {
         "illuminant": Illuminant.D50,
         "primaries": {
@@ -158,7 +164,7 @@ COLOR_SPACES = {
             "to rgb": ((1.46230418, -0.18452564, -0.27338105), (-0.52286828, 1.4479884, 0.06812617), (0.03460045, -0.09581963, 1.28766046)),
             "to xyz": ((0.71650072, 0.10102057, 0.14677439), (0.25872824, 0.72468231, 0.01658944), (0.0, 0.05121182, 0.77389278))
         }, #+ Calculation should be the same as override
-        "transfer function": partial(tf.gamma_function, gamma=563/256)},  # gamma = 563/256 = 2.19921875 rounded to 2.2
+        "transfer function": partial(tf.gamma_function, gamma=2.19921875)},  # gamma=2 + 51/256 or 563/256
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
     ColorSpace.APPLE_RGB: {
@@ -296,7 +302,7 @@ COLOR_SPACES = {
 
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
     ColorSpace.DCI_P3: {
-        "illuminant": Illuminant.DCI_P3, # or D65: https://www.color.org/chardata/rgb/DCIP3.xalter (changes the white point too)
+        "illuminant": Illuminant.DCI_P3, # or D65: https://registry.color.org/rgb-registry/dcip3 (changes the white point too)
         "primaries": {
             "xr": 0.68,  "yr": 0.32,
             "xg": 0.265, "yg": 0.69,
@@ -462,7 +468,7 @@ COLOR_SPACES = {
         "transfer function": partial(tf.gamma_function, gamma=2.2)},
 
     # Source: https://registry.color.org/rgb-registry/erimmrgb
-    # Same primaries as ROMM: https://color.org/chardata/rgb/ROMMRGB.pdf
+    # Same primaries as ROMM: https://registry.color.org/rgb-registry/files/ROMMRGB.pdf
     ColorSpace.ERIMM: {
         "illuminant": Illuminant.D50,
         "primaries": {
@@ -627,7 +633,9 @@ COLOR_SPACES = {
         "transfer function": partial(tf.gamma_function, gamma=2.6)},
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
-    # Source: https://www.color.org/chardata/rgb/bt601.xalter
+    # Source: ITU-R BT.470-6, Table 2 (B, D, G, H, I, K, N/PAL and SECAM) and Annex 2, 7:
+    #   https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.470-6-199811-S!!PDF-E.pdf
+    # Source: https://registry.color.org/rgb-registry/bt601
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
     ColorSpace.PAL: {
         "illuminant": Illuminant.D65,
@@ -641,9 +649,10 @@ COLOR_SPACES = {
             "to rgb": ((3.06336109, -1.39339017, -0.47582374), (-0.96924364, 1.8759675, 0.04155506), (0.06786105, -0.22879927, 1.06908962)),
             "to xyz": ((0.43055381, 0.3415498, 0.17835231), (0.22200431, 0.70665477, 0.07134092), (0.02018221, 0.12955337, 0.93932217))
         }, #+ Calculation should be the same as override
-        "transfer function": partial(tf.gamma_function, gamma=2.8)},  # gamma = 2.4 tf | 2.8 wiki | 2.2 bruce
+        # BT.470-6, Table 2, item 2.3: 2.8 (Lindbloom uses 2.2, and the ICC registry's BT.601 entry 2.4)
+        "transfer function": partial(tf.gamma_function, gamma=2.8)},
 
-    # Source: https://color.org/chardata/rgb/ROMMRGB.pdf (ISO 22028-2)
+    # Source: https://registry.color.org/rgb-registry/files/ROMMRGB.pdf (ISO 22028-2)
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
     ColorSpace.PROPHOTO: {
         "illuminant": Illuminant.D50,
@@ -675,7 +684,7 @@ COLOR_SPACES = {
 
     # Source: ITU-R BT.601-7, item 2.6: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
     # Source: SMPTE RP 177 (the matrix derivation): https://pub.smpte.org/pub/rp177/rp0177-1993_stable2010.pdf
-    # Source: https://www.color.org/chardata/rgb/bt601.xalter
+    # Source: https://registry.color.org/rgb-registry/bt601
     # Source: https://en.wikipedia.org/wiki/Rec._601
     ColorSpace.REC_601_525: {
         "illuminant": Illuminant.D65,
@@ -830,7 +839,7 @@ COLOR_SPACES = {
             "xb": 0.0366, "yb": 0.0001
         },
         "whitepoint": (0.3457, 0.3585),
-        "override matrix": { # Same primaries as ROMM: https://color.org/chardata/rgb/ROMMRGB.pdf
+        "override matrix": { # Same primaries as ROMM: https://registry.color.org/rgb-registry/files/ROMMRGB.pdf
             "to rgb": ((1.346, -0.2556, -0.0511), (-0.5446, 1.5082, 0.0205), (0, 0, 1.2123)),
             "to xyz": ((0.7977, 0.1352, 0.0314), (0.2881, 0.7118, 0.0001), (0, 0, 0.8249))
         },  #+ Actual override matrix
