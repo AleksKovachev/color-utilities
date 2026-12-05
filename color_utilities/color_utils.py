@@ -4,8 +4,8 @@ import random
 from math import inf
 from . import internal_helpers as ih
 from . import converters as co
-from .constants import (RGBOut, HueOut, ScaleOut, BrightnessChange, BrightnessMethod, ColorModel, MixSpace,
-                        SRGB_SLOPE, SRGB_ENCODED_THRESHOLD)
+from . import transfer_functions as tf
+from .constants import RGBOut, HueOut, ScaleOut, BrightnessChange, BrightnessMethod, ColorModel, MixSpace, Negatives
 from .types import AnyColor, ColorSeq, HexOrTuple
 
 __all__ = [
@@ -94,21 +94,14 @@ def get_color_brightness(
         # https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
         case BrightnessMethod.LUMA_BT2020:
             brightness = (0.2627 * R) + (0.678 * G) + (0.0593 * B)
-        # Relative Luminance (Linear RGB)
-        case BrightnessMethod.RELATIVE_LUMINANCE:
-            # Apply gamma before doing calculations
-            # TODO: Use tf.srgb
-            R, G, B = (((i + 0.055) / 1.055) ** 2.4 if i > SRGB_ENCODED_THRESHOLD else i / SRGB_SLOPE
-                       for i in (R, G, B))
-            brightness = (0.2126 * R) + (0.7152 * G) + (0.0722 * B)
-        # L* from L*ab
-        case BrightnessMethod.CIE_LIGHTNESS:
-            # Apply gamma before doing calculations
-            # TODO: Use tf.srgb
-            R, G, B = (((i + 0.055) / 1.055) ** 2.4 if i > SRGB_ENCODED_THRESHOLD else i / SRGB_SLOPE
-                       for i in (R, G, B))
-            Y =(0.2126 * R) + (0.7152 * G) + (0.0722 * B)
-            brightness = (Y * (24389 / 27) if Y <= 216 / 24389 else Y ** (1 / 3) * 116 - 16) /100
+        # Relative luminance (Y) of the linear sRGB values, and L* (from L*ab) of that Y
+        case BrightnessMethod.RELATIVE_LUMINANCE | BrightnessMethod.CIE_LIGHTNESS:
+            R, G, B = tf.srgb((R, G, B), decode=True, depth=depth, negatives=Negatives.MIRROR)
+            Y = (0.2126 * R) + (0.7152 * G) + (0.0722 * B)
+            if method == BrightnessMethod.RELATIVE_LUMINANCE:
+                brightness = Y
+            else:
+                brightness = (Y * (24389 / 27) if Y <= 216 / 24389 else Y ** (1 / 3) * 116 - 16) / 100
         # Gray in PDF (ISO 32000-1, 10.3.2) and PostScript (PLRM 7.2.1), on the encoded values
         # https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf
         # https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf
@@ -214,122 +207,119 @@ def interpolate_color(
     mix = tuple(converted1[i] + percent * (converted2[i] - converted1[i]) for i in range(3))
     return ih.return_rgb(ih.space_to_srgb(mix, space, depth=depth), depth=depth, output=output)
 
-# TODO: Make it so that instead of passing color1 and color2, any number of colors can be passed and the function
-    #= would generate len(steps) number of colors between all input colors
 def get_gradient(
-    color1: ColorSeq,
-    color2: ColorSeq,
+    *colors: ColorSeq,
     depth: int = 8,
     steps: int = 4,
-    include_inputs: bool = False,
     space = MixSpace.SRGB,
     output = RGBOut.HEX) -> list[HexOrTuple]:
-    """### Calculates `steps` equally spaced RGB colors between color1 and color2
+    """### Calculates a gradient through the colors, with `steps` equally spaced colors between each pair
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color1, color2` (ColorSeq):
+        `colors` (ColorSeq): Two or more colors, each one as a separate argument, in any of these forms:
         *       `str`: Strings should be passed in the form of a hex color "c0ffee" or "#decaff"
         *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements
                                 are either int in range 0-255 or float in range 0-1
 
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `steps` (int, optional): The number of new colors to be generated, 1 or more. Defaults to 4
-        `include_inputs` (bool, optional): If true, the input colors will be included in the returned list.
-            `N/B`: Using this option will make the list's length `number of steps + 2`
+        `steps` (int, optional): The number of new colors between each pair of neighboring colors, 1 or more. \
+            Defaults to 4
         `space` (MixSpace, optional): The color space the colors are spaced evenly in, as in `get_mean_color`. \
             Defaults to SRGB, the gamma-encoded values as they are.
 
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
-        list: Returns a list with colors in one of the following formats:
+        list: The input colors with the new colors between them, (number of colors - 1) * (steps + 1) + 1 colors \
+            in one of the following formats:
         >>>   "decade" | "#facade" | (222, 202, 222) | (0.9803921, 0.7921568, 0.8705882)
+        >>> get_gradient("000000", "ffffff", "ff0000", steps=1)
+        ['000000', '808080', 'ffffff', 'ff8080', 'ff0000']
 
     ### Raises:
         TypeError: If `space` isn't a MixSpace member or `steps` isn't an int
-        ValueError: If `steps` is below 1
+        ValueError: If there are fewer than 2 colors or `steps` is below 1
     """
     steps, = ih.check_numbers((steps,), 1, "steps")
     if not isinstance(steps, int):
         raise TypeError(f"steps must be an int, got {steps}!")
     ih.check_limits((steps,), ((1, inf),), ("steps",))
+    if len(colors) < 2:
+        raise ValueError(f"get_gradient needs at least 2 colors, got {len(colors)}!")
 
     # Check color integrity, and convert to the space the colors are spaced in
-    RGB1 = ih.check_color(color1, depth=depth)
-    RGB2 = ih.check_color(color2, depth=depth)
-    converted1 = ih.srgb_to_space(RGB1, space, depth=depth)
-    converted2 = ih.srgb_to_space(RGB2, space, depth=depth)
+    inputs = [ih.check_color(color, depth=depth) for color in colors]
+    converted = [ih.srgb_to_space(RGB, space, depth=depth) for RGB in inputs]
+    parts = steps + 1  # The new colors split the way between each pair into steps + 1 parts
 
-    steps += 1  # The new colors split the way from color1 to color2 into steps + 1 parts
-
-    # The change of each component from one color to the next
-    delta = tuple((converted2[channel] - converted1[channel]) / steps for channel in range(3))
-
-    # Get all new colors in `space`, then convert them back
-    steps_in_space = [tuple(converted1[channel] + delta[channel] * step for channel in range(3))
-                      for step in range(1, steps)]
-    gradient = [ih.return_rgb(ih.space_to_srgb(color, space, depth=depth), depth=depth, output=output)
-                for color in steps_in_space]
-    # The inputs as they are, without a round trip through `space`
-    if include_inputs:
-        gradient.insert(0, ih.return_rgb(RGB1, depth=depth, output=output))
-        gradient.append(ih.return_rgb(RGB2, depth=depth, output=output))
+    # The inputs as they are, without a round trip through `space`, with the new colors between them
+    gradient = [ih.return_rgb(inputs[0], depth=depth, output=output)]
+    for start, end, RGB_end in zip(converted, converted[1:], inputs[1:]):
+        # The change of each component from one color to the next
+        delta = tuple((end[channel] - start[channel]) / parts for channel in range(3))
+        for step in range(1, parts):
+            color = tuple(start[channel] + delta[channel] * step for channel in range(3))
+            gradient.append(ih.return_rgb(ih.space_to_srgb(color, space, depth=depth), depth=depth, output=output))
+        gradient.append(ih.return_rgb(RGB_end, depth=depth, output=output))
 
     return gradient
 
 
 def get_gradient_alt(
-    color1: ColorSeq,
-    color2: ColorSeq,
+    *colors: ColorSeq,
     depth: int = 8,
     steps: int = 4,
-    include_inputs: bool = False,
     space = MixSpace.SRGB,
     output = RGBOut.HEX) -> list[HexOrTuple]:
-    """### Calculates `steps` equally spaced RGB colors between color1 and color2
+    """### Calculates a gradient through the colors, with `steps` equally spaced colors between each pair
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color1, color2` (ColorSeq):
+        `colors` (ColorSeq): Two or more colors, each one as a separate argument, in any of these forms:
         *       `str`: Strings should be passed in the form of a hex color "c0ffed" or "#dec1de"
         *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements
                                 are either int in range 0-255 or float in range 0-1
 
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `steps` (int, optional): The number of new colors to be generated, 1 or more. Defaults to 4
-        `include_inputs` (bool, optional): If true, the input colors will be included in the returned list.
-            `N/B`: Using this option will make the list's length `number of steps + 2`
+        `steps` (int, optional): The number of new colors between each pair of neighboring colors, 1 or more. \
+            Defaults to 4
         `space` (MixSpace, optional): The color space the colors are spaced evenly in, as in `get_mean_color`. \
             Defaults to SRGB, the gamma-encoded values as they are.
 
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
-        list: Returns a list with colors in one of the following formats:
+        list: The input colors with the new colors between them, (number of colors - 1) * (steps + 1) + 1 colors \
+            in one of the following formats:
         >>>   "c0ffee" | "#decaff" | (192, 255, 238) | (0.8705882, 0.7921568, 1.0)
+        >>> get_gradient_alt("000000", "ffffff", "ff0000", steps=1)
+        ['000000', '808080', 'ffffff', 'ff8080', 'ff0000']
 
     ### Raises:
         TypeError: If `space` isn't a MixSpace member or `steps` isn't an int
-        ValueError: If `steps` is below 1
+        ValueError: If there are fewer than 2 colors or `steps` is below 1
 
-    ### N/B: Although this function is much simpler than get_gradient, it runs ~2.8 times slower on average: \
-        from 2 times with 1 step to 3 times with 16 steps or more
+    ### N/B: Although this function is much simpler than get_gradient, it runs 1.6 to 2.7 times slower: \
+        1.6 to 2 times in SRGB, 2 to 2.3 times in SRGB_LINEAR and 2.5 to 2.7 times in LAB, more with more steps
     """
     steps, = ih.check_numbers((steps,), 1, "steps")
     if not isinstance(steps, int):
         raise TypeError(f"steps must be an int, got {steps}!")
     ih.check_limits((steps,), ((1, inf),), ("steps",))
+    if len(colors) < 2:
+        raise ValueError(f"get_gradient_alt needs at least 2 colors, got {len(colors)}!")
 
-    steps += 2  # Add 2 steps to compensate for input colors
-    factor = (1 / (steps - 1)) * 100
+    factor = 100 / (steps + 1)  # The percent of the way between each pair from one color to the next
 
-    grads = [interpolate_color(color1, color2, factor=min(factor * i, 100), depth=depth, space=space, output=output)
-             for i in range(steps)]
+    # Each pair gives its first color and the new colors, and the last pair gives the last color too
+    gradient = [interpolate_color(color1, color2, depth=depth, factor=factor * step, space=space, output=output)
+                for color1, color2 in zip(colors, colors[1:]) for step in range(steps + 1)]
+    gradient.append(interpolate_color(colors[-2], colors[-1], depth=depth, factor=100, space=space, output=output))
 
-    return grads if include_inputs else grads[1:-1]
+    return gradient
 
 
 def half_color(*color: AnyColor, depth: int = 8, operation = BrightnessChange.DARKEN, output = RGBOut.HEX) -> HexOrTuple:
