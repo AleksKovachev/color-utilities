@@ -1,7 +1,7 @@
 """A collection of useful functions for converting colors between different types,
 color representation, bit depth, color spaces, etc."""
 # pylint: disable=invalid-name, unpacking-non-sequence, too-many-lines
-from math import acos, atan, copysign, cos, degrees, exp, floor, inf, pi, radians, sin, sqrt, tan
+from math import acos, atan, copysign, cos, degrees, exp, floor, inf, isfinite, pi, radians, sin, sqrt, tan
 # import numpy  # For the commented-out matrix product in xyz_to_rgb
 
 from . import internal_helpers as ih
@@ -647,11 +647,14 @@ def rgb_to_hcl(
     ### Args:
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range 0-255
                 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `gamma` (int | float, optional): Non-linear lightness exponent matching Lightness, 0 or more. Defaults to 3.
-        `Y0` (int | float, optional): White reference luminance, above 0. Defaults to 100.
+        `gamma` (int | float, optional): The correction factor in Q = e^(gamma * Min / (Max * Y0)), which \
+            scales C and L up as the share of white grows, 0 or more. Defaults to 3, the paper's value.
+        `Y0` (int | float, optional): Divides `gamma` in Q, above 0: only gamma / Y0 matters. Defaults to 100, \
+            the paper's value.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `output` (HueOut, optional): The output format of H, see `HueOut`. C and L aren't scaled: their \
-            range depends on `gamma` and `Y0`, and only `ROUND` rounds them.
+            range depends on `gamma` and `Y0`, and only `ROUND` rounds them. With the defaults and 8 bits, \
+            C is up to 170 and L up to about 135.
 
     - Reference https://en.wikipedia.org/wiki/HCL_color_space
     - Reference https://web.archive.org/web/20190220074017/http://pdfs.semanticscholar.org/206c/a4c4bb4a5b6c7b614b8a8f4461c0c6b87710.pdf
@@ -665,7 +668,8 @@ def rgb_to_hcl(
 
     ### Raises:
         TypeError: If `gamma` or `Y0` isn't an int or a float
-        ValueError: If `gamma` is below 0 or `Y0` isn't above 0
+        ValueError: If `gamma` is below 0, `Y0` isn't above 0, or gamma / Y0 is so large that C or L \
+            overflows (from about 700 with 8 bits, a little less at higher depths)
 
     #### N/B : Don't compare the results with the colour science library! While the formula is the same, their return \
         value for Hue is in radians ~[-pi, pi] while this one is in degrees [0, 359]
@@ -687,7 +691,10 @@ def rgb_to_hcl(
     # Q = e^(alpha * gamma) with alpha = Min / Max / Y0 (eq. 1). Greys use it too: the paper puts
     # white's L at 135. Only black (Max = 0) needs a value; any alpha gives it L = C = 0.
     alpha = 0 if max_ == 0 else (min_ / max_) / Y0
-    Q = exp(alpha * gamma)
+    try:
+        Q = exp(alpha * gamma)
+    except OverflowError:
+        Q = inf  # The check of C and L below rejects it
 
     # Eq. 3. For R == G the angle is atan(+-inf) = +-90 degrees. Greys have no hue and get 0.
     if R != G:
@@ -710,6 +717,9 @@ def rgb_to_hcl(
     # Eq. 1 prints (1 - Q), but the paper's own range for Max = 255 (L from 128 to 135) needs (Q - 1),
     # which is also what the author's RGB2HCL code uses.
     L = float((Q * max_ + (Q - 1) * min_) / 2)
+    # No source limits gamma, but floats do: a grey with an infinite Q gives inf * 0 = NaN for C
+    if not (isfinite(C) and isfinite(L)):
+        raise ValueError(f"gamma / Y0 = {gamma / Y0} is too large for this color: C or L overflows!")
 
     # if min_ == 0 and 0 < max_ < 256:
         # 0 < L <= 128
@@ -749,8 +759,10 @@ def hcl_to_rgb(
     ### Args:
         `HCL` (NumericColor): Hue, Chroma, Luminance either H in int range 0-359, CL range 0-255, \
                 H in int range 0-359, CL float in range 0-1 or floats range 0-1 or a tuple/list with the same values.
-        `gamma` (int | float, optional): Non-linear lightness exponent matching Lightness, 0 or more. Defaults to 3.
-        `Y0` (int | float, optional): White reference luminance, above 0. Defaults to 100.
+        `gamma` (int | float, optional): The correction factor in Q = e^(gamma * Min / (Max * Y0)), which \
+            scales C and L up as the share of white grows, 0 or more. Defaults to 3, the paper's value.
+        `Y0` (int | float, optional): Divides `gamma` in Q, above 0: only gamma / Y0 matters. Defaults to 100, \
+            the paper's value.
         `exact` (bool, optional): Whether to find Q exactly (RGB -> HCL -> RGB returns the same color to \
             within 1e-12). False uses the author's one-step estimate, which takes about 40% less time but is \
             off by up to 0.055 of an 8-bit code. Defaults to True.
@@ -772,7 +784,8 @@ def hcl_to_rgb(
 
     ### Raises:
         TypeError: If `gamma` or `Y0` isn't an int or a float
-        ValueError: If `gamma` is below 0 or `Y0` isn't above 0
+        ValueError: If `gamma` is below 0, `Y0` isn't above 0, or gamma / Y0 is so large that Q overflows \
+            (from about 700)
     """
     gamma, Y0 = ih.check_numbers((gamma, Y0), 2, "gamma and Y0")
     ih.check_limits((gamma,), ((0, inf),), ("gamma",))
@@ -791,14 +804,19 @@ def hcl_to_rgb(
     # depends on them. The author estimates Min / Max as 1 - 3C / 4L, which is exact only for Q = 1
     # (off by up to 0.055 of an 8-bit code). With `exact`, iterate from that estimate to the exact Q.
     # With the defaults it takes at most 7 steps (12 for gamma = 30).
-    Q = exp((1 - (3*C) / (4*L)) * gamma/Y0)
-    for _ in range(100 if exact else 1):
-        min_ = (4*L - 3*C) / (4*Q - 2)
-        max_ = min_ + (3*C) / (2*Q)
-        Q_next = exp(min_ / max_ * gamma/Y0)
-        if abs(Q_next - Q) <= 1e-15:
-            break
-        Q = Q_next
+    # No source limits gamma, but floats do: near e^710, exp() overflows, or 4Q and 2Q become inf and
+    # give 0 / 0 for Min / Max
+    try:
+        Q = exp((1 - (3*C) / (4*L)) * gamma/Y0)
+        for _ in range(100 if exact else 1):
+            min_ = (4*L - 3*C) / (4*Q - 2)
+            max_ = min_ + (3*C) / (2*Q)
+            Q_next = exp(min_ / max_ * gamma/Y0)
+            if abs(Q_next - Q) <= 1e-15:
+                break
+            Q = Q_next
+    except (OverflowError, ZeroDivisionError):
+        raise ValueError(f"gamma / Y0 = {gamma / Y0} is too large for this color: Q overflows!") from None
 
     # Six 60 degree sectors of H, in radians (-pi < H <= pi)
     if 0 <= H <= radians(60):

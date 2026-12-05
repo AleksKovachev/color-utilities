@@ -363,8 +363,8 @@ def check_hcl(HCL: tuple | list, big_float: bool, depth: int) -> TupleTriplet:
             H *= 360
     else:
         raise TypeError(f"H, C and L must be all ints, all floats, or an int H with float C and L, got {HCL}!")
-    # Chroma range - 255 with defaults. # TODO: Test with different gamma and Y0
-    # Luminance range - 255 with defaults. # TODO: Test with different gamma and Y0
+    # C and L have no upper limit: they grow with gamma / Y0 (with the defaults and 8 bits,
+    # C is up to 170 and L up to about 135)
     # The hue can be any angle (see wrap_hue). In degrees (0-360, red at 0) to radians in (-pi, pi],
     # the range of the HCL equations.
     H = wrap_hue(H)

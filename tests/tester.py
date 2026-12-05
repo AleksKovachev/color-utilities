@@ -344,7 +344,8 @@ class TestChromaticAdaptation(unittest.TestCase):
         self.assertLess(numpy.abs(result - d50_10).max(), 1e-12)
 
     def test_errors(self):
-        """Test the arguments that aren't members of their enums, and an illuminant without 10° values"""
+        """Test the arguments that aren't members of their enums, an illuminant without 10° values, and the
+        whites and X, Y, Z values that aren't 3 finite numbers of the right range"""
         for call in (lambda: apply_chromatic_adaptation((0.4, 0.3, 0.2), "D65", Illuminant.D50),
                      lambda: apply_chromatic_adaptation((0.4, 0.3, 0.2), Illuminant.D65, Illuminant.D50, "bradford"),
                      lambda: get_adaptation_matrix(self.d65, self.d50, "bradford")):
@@ -352,6 +353,25 @@ class TestChromaticAdaptation(unittest.TestCase):
                 call()
         with self.assertRaises(ValueError):
             apply_chromatic_adaptation((0.4, 0.3, 0.2), Illuminant.D65, Illuminant.ACES, observer=Observer.DEG_10)
+        for white in ((0.95, 1.0), (0.95, 0.0, 1.09), (0.95, float("nan"), 1.09), (0.95, True, 1.09), "white"):
+            with self.subTest(white=white), self.assertRaises((TypeError, ValueError)):
+                get_adaptation_matrix(white, self.d50)
+        for XYZ in ((0.4, 0.3), (0.4, -0.1, 0.2), (0.4, float("inf"), 0.2), ("0.4", 0.3, 0.2)):
+            with self.subTest(XYZ=XYZ), self.assertRaises((TypeError, ValueError)):
+                apply_chromatic_adaptation(XYZ, Illuminant.D65, Illuminant.D50)
+
+    def test_white_scale(self):
+        """Test that the whites can be tuples, lists or arrays in any scale, and that the matrix takes
+        the source white to the target white as given"""
+        d65, d50 = numpy.array(self.d65), numpy.array(self.d50)
+        result = get_adaptation_matrix(tuple(d65 * 100), list(d50 * 100))
+        self.assertLess(numpy.abs(result - self.D65_TO_D50[Adaptation.BRADFORD]).max(), 1e-9)
+        result = get_adaptation_matrix(d65 * 2, d50)
+        self.assertLess(numpy.abs(result @ (d65 * 2) - d50).max(), 1e-12)
+        # Any scale of X, Y, Z
+        result = apply_chromatic_adaptation((40, 30, 20), Illuminant.D65, Illuminant.D50)
+        expected = apply_chromatic_adaptation((0.4, 0.3, 0.2), Illuminant.D65, Illuminant.D50) * 100
+        self.assertLess(numpy.abs(result - expected).max(), 1e-12)
 
 
 class TestDataTables(unittest.TestCase):
@@ -639,23 +659,45 @@ class TestColorChanges(unittest.TestCase):
                 self.assertTrue(all_close(result, (1.0, 0.5, 0.25), 1e-12), result)
 
     def test_color_change_errors(self):
-        """Test the operation and mode that aren't members of their enums"""
+        """Test the operation and mode that aren't members of their enums, and the values that aren't
+        numbers of 0 or more"""
         with self.assertRaises(TypeError):
             cu.color_change(*self.color, operation="darken")
         with self.assertRaises(TypeError):
             cu.color_change(*self.color, mode="hsl")
+        for value, error in ((-1, ValueError), (float("nan"), ValueError), ("5", TypeError), (True, TypeError)):
+            with self.subTest(value=value), self.assertRaises(error):
+                cu.color_change(*self.color, value=value)
+        result = cu.color_change(*self.color, value=2.5, output=RGBOut.DIRECT)
+        self.assertTrue(all_close(result, tuple(i - 2.5 for i in self.color), 1e-9), result)
 
     def test_saturate(self):
         """Test that the hue models add `value` percent to the saturation and keep the brightness, up to the
         most saturation the color can have, and that a gray stays gray"""
-        self.assertEqual(cu.saturate(200, 100, 100, value=10), (200, 80, 80))  # HSV S 50% -> 60%
-        self.assertEqual(cu.saturate(200, 100, 100, value=100), (200, 0, 0))
+        self.assertEqual(cu.saturate(200, 100, 100, value=10, output=self.R), (200, 80, 80))  # HSV S 50% -> 60%
+        self.assertEqual(cu.saturate(200, 100, 100, value=100, output=self.R), (200, 0, 0))
         # HSL S 47.6% -> 57.6% at L 58.8%: 0.588 +- 0.576 * (1 - |2L - 1|) / 2 is 210.5 and 89.5
-        self.assertEqual(cu.saturate(200, 100, 100, value=10, mode=ColorModel.HSL), (211, 90, 90))
-        self.assertEqual(cu.saturate(128, 128, 128, value=50), (128, 128, 128))
-        self.assertEqual(cu.saturate(200, 100, 100, value=0), (200, 100, 100))
+        self.assertEqual(cu.saturate(200, 100, 100, value=10, mode=ColorModel.HSL, output=self.R), (211, 90, 90))
+        self.assertEqual(cu.saturate(128, 128, 128, value=50, output=self.R), (128, 128, 128))
+        self.assertEqual(cu.saturate(200, 100, 100, value=0, output=self.R), (200, 100, 100))
+        # Both return hex by default
+        self.assertEqual(cu.saturate(200, 100, 100, value=10), "c85050")
         with self.assertRaises(TypeError):
             cu.saturate(*self.color, mode="hsv")
+
+    def test_saturate_negative(self):
+        """Test that a negative value does the opposite, and the limits of `value`"""
+        for mode in ColorModel:
+            with self.subTest(mode=mode):
+                self.assertEqual(cu.saturate(*self.color, value=-30, mode=mode),
+                                 cu.desaturate(*self.color, value=30, mode=mode))
+                self.assertEqual(cu.desaturate(*self.color, value=-30, mode=mode),
+                                 cu.saturate(*self.color, value=30, mode=mode))
+        self.assertEqual(cu.saturate(200, 100, 100, value=-100, output=self.R), (200, 200, 200))
+        for function, value, error in ((cu.saturate, -100.5, ValueError), (cu.desaturate, 101, ValueError),
+                                       (cu.saturate, "5", TypeError), (cu.desaturate, True, TypeError)):
+            with self.subTest(function=function.__name__, value=value), self.assertRaises(error):
+                function(*self.color, value=value)
 
     def test_saturate_rgb(self):
         """Test the RGB mode against the saturate() matrix of Filter Effects, 13.1.1, for an amount of 1.2:
@@ -1098,11 +1140,20 @@ class TestInputChecks(unittest.TestCase):
         black, white = (0, 0, 0), (255, 255, 255)
         for gradient in (cu.get_gradient, cu.get_gradient_alt):
             with self.subTest(function=gradient.__name__):
-                self.assertEqual(gradient(black, white, steps=0), [])
-                self.assertEqual(gradient(black, white, steps=0, include_inputs=True), ["000000", "ffffff"])
-                for steps, error in ((-1, ValueError), (2.0, TypeError), (True, TypeError), ("4", TypeError)):
+                self.assertEqual(gradient(black, white, steps=1), ["808080"])
+                self.assertEqual(gradient(black, white, steps=1, include_inputs=True), ["000000", "808080", "ffffff"])
+                for steps, error in ((0, ValueError), (-1, ValueError), (2.0, TypeError), (True, TypeError),
+                                     ("4", TypeError)):
                     with self.subTest(steps=steps), self.assertRaises(error):
                         gradient(black, white, steps=steps)
+        # The functions with their count's name and the highest count below their limit
+        for function, keyword, too_few in ((cu.monochrome_scheme, "new_colors", -1),
+                                           (cu.monochrome_scheme_alt, "new_colors", 0),
+                                           (cu.analogous_scheme, "output_colors", 0)):
+            for count, error in ((2.5, TypeError), ("3", TypeError), (too_few, ValueError)):
+                with self.subTest(function=function.__name__, count=count), self.assertRaises(error):
+                    function(255, 0, 0, **{keyword: count})
+        self.assertEqual(len(cu.monochrome_scheme(255, 0, 0, new_colors=numpy.int64(3))), 3)
         self.assertEqual(len(cu.triadic_scheme(255, 0, 0, angle=0)), 2)
         self.assertEqual(len(cu.tetradic_scheme(255, 0, 0, angle=-90.0)), 3)
         for function, angle in ((cu.triadic_scheme, 121), (cu.triadic_scheme, -1), (cu.triadic_scheme, float("nan")),
@@ -1117,6 +1168,13 @@ class TestInputChecks(unittest.TestCase):
             for kwargs in ({"gamma": -1}, {"Y0": 0}, {"Y0": -100}, {"gamma": True}, {"Y0": float("inf")}):
                 with self.subTest(function=function.__name__, **kwargs), self.assertRaises((TypeError, ValueError)):
                     function(*color, **kwargs)
+        # Only floats limit gamma / Y0: a white's L overflows from about 703 with 8 bits. Min 0 gives Q = 1.
+        self.assertEqual(rgb_to_hcl(255, 128, 0, gamma=1e6)[1:], (170.0, 127.5))
+        self.assertEqual(hcl_to_rgb(0, 0, 100, gamma=70000), (0, 0, 0))
+        for function, color, gamma in ((rgb_to_hcl, (255, 255, 255), 70500), (rgb_to_hcl, (255, 255, 255), 1e6),
+                                       (hcl_to_rgb, (0, 0, 100), 70900), (hcl_to_rgb, (0, 0, 100), 71000)):
+            with self.subTest(function=function.__name__, gamma=gamma), self.assertRaises(ValueError):
+                function(*color, gamma=gamma)
 
     def test_hue_wrap(self):
         """Test that a hue of any angle wraps to 0-360 (0-1 as a float), as CSS Color 4, 4.3 does"""

@@ -235,7 +235,7 @@ def get_gradient(
                                 are either int in range 0-255 or float in range 0-1
 
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `steps` (int, optional): The number of new colors to be generated, 0 or more. Defaults to 4
+        `steps` (int, optional): The number of new colors to be generated, 1 or more. Defaults to 4
         `include_inputs` (bool, optional): If true, the input colors will be included in the returned list.
             `N/B`: Using this option will make the list's length `number of steps + 2`
         `space` (MixSpace, optional): The color space the colors are spaced evenly in, as in `get_mean_color`. \
@@ -249,12 +249,12 @@ def get_gradient(
 
     ### Raises:
         TypeError: If `space` isn't a MixSpace member or `steps` isn't an int
-        ValueError: If `steps` is below 0
+        ValueError: If `steps` is below 1
     """
     steps, = ih.check_numbers((steps,), 1, "steps")
     if not isinstance(steps, int):
         raise TypeError(f"steps must be an int, got {steps}!")
-    ih.check_limits((steps,), ((0, inf),), ("steps",))
+    ih.check_limits((steps,), ((1, inf),), ("steps",))
 
     # Check color integrity, and convert to the space the colors are spaced in
     RGB1 = ih.check_color(color1, depth=depth)
@@ -299,7 +299,7 @@ def get_gradient_alt(
                                 are either int in range 0-255 or float in range 0-1
 
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `steps` (int, optional): The number of new colors to be generated, 0 or more. Defaults to 4
+        `steps` (int, optional): The number of new colors to be generated, 1 or more. Defaults to 4
         `include_inputs` (bool, optional): If true, the input colors will be included in the returned list.
             `N/B`: Using this option will make the list's length `number of steps + 2`
         `space` (MixSpace, optional): The color space the colors are spaced evenly in, as in `get_mean_color`. \
@@ -313,14 +313,15 @@ def get_gradient_alt(
 
     ### Raises:
         TypeError: If `space` isn't a MixSpace member or `steps` isn't an int
-        ValueError: If `steps` is below 0
+        ValueError: If `steps` is below 1
 
-    ### N/B: Although this function is much simpler than get_gradient, it runs ~3.23 times slower
+    ### N/B: Although this function is much simpler than get_gradient, it runs ~2.8 times slower on average: \
+        from 2 times with 1 step to 3 times with 16 steps or more
     """
     steps, = ih.check_numbers((steps,), 1, "steps")
     if not isinstance(steps, int):
         raise TypeError(f"steps must be an int, got {steps}!")
-    ih.check_limits((steps,), ((0, inf),), ("steps",))
+    ih.check_limits((steps,), ((1, inf),), ("steps",))
 
     steps += 2  # Add 2 steps to compensate for input colors
     factor = (1 / (steps - 1)) * 100
@@ -411,7 +412,7 @@ def get_hue(*color: AnyColor, depth: int = 8, output = ScaleOut.DIRECT) -> int |
 def color_change(
     *color: AnyColor,
     depth: int = 8,
-    value: int = 5,
+    value: int | float = 5,
     operation = BrightnessChange.DARKEN,
     mode = ColorModel.RGB,
     output = RGBOut.HEX) -> HexOrTuple:
@@ -423,8 +424,9 @@ def color_change(
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range 0-255 or
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `value` (int, optional): How much to brighten/darken the color. Defaults to 5.
-            The value should be in range 0-255 for RGB and in range 0-100 for the others
+        `value` (int | float, optional): How much to brighten/darken the color, 0 or more. Defaults to 5.
+            The value is in code values (0-255) for RGB and in percent (0-100) for the others. \
+            Larger values stop at the min/max.
         `operation` (BrightnessChange, optional): DARKEN or BRIGHTEN. Defaults to DARKEN.
         `mode` (ColorModel, optional): RGB, HSL, HSV, HSP or HSI. Defaults to RGB.
         *     RGB adds `value` to (or subtracts it from) R, G and B, stopping at the min/max
@@ -440,12 +442,16 @@ def color_change(
         >>>   "decade" | "#facade" | (222, 202, 222) | (0.9803921, 0.7921568, 0.8705882)
 
     ### Raises:
-        TypeError: If `operation` isn't a BrightnessChange member or `mode` isn't a ColorModel member
+        TypeError: If `operation` isn't a BrightnessChange member, `mode` isn't a ColorModel member \
+            or `value` isn't an int or a float
+        ValueError: If `value` is below 0
     """
     if not isinstance(operation, BrightnessChange):
         raise TypeError("operation must be a BrightnessChange member!")
     if not isinstance(mode, ColorModel):
         raise TypeError("mode must be a ColorModel member!")
+    value, = ih.check_numbers((value,), 1, "value")
+    ih.check_limits((value,), ((0, inf),), ("value",))
 
     darken = operation == BrightnessChange.DARKEN
 
@@ -464,7 +470,12 @@ def color_change(
     return from_model(H, S, W, depth=depth, output=output)
 
 
-def saturate(*color: AnyColor, depth: int = 8, value: int = 5, mode = ColorModel.HSV, output = RGBOut.ROUND) -> HexOrTuple:
+def saturate(
+    *color: AnyColor,
+    depth: int = 8,
+    value: int | float = 5,
+    mode = ColorModel.HSV,
+    output = RGBOut.HEX) -> HexOrTuple:
     """### Get a more saturated version of given color.
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -473,13 +484,15 @@ def saturate(*color: AnyColor, depth: int = 8, value: int = 5, mode = ColorModel
         `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either int in range 0-255 or
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `value` (int, optional): How much to saturate the color in range 0-100. Defaults to 5.
+        `value` (int | float, optional): How much to saturate the color, in percent: -100 or more. \
+                A negative value desaturates, as `desaturate` does. Defaults to 5.
         `mode` (ColorModel, optional): RGB, HSL, HSV, HSP or HSI. Defaults to HSV.
         *     HSL, HSV, HSP and HSI add `value` percent to the saturation and keep the lightness, value, \
-                perceived brightness or intensity. The saturation stops at the most the color can have \
-                inside the RGB range. A gray has no hue, so it stays gray.
+                perceived brightness or intensity. The saturation stops at 0 and at the most the color can \
+                have inside the RGB range. A gray has no hue, so it stays gray.
         *     RGB uses the saturate() filter of Filter Effects with an amount of 100 + `value` percent: \
                 it keeps the luminance and pushes R, G and B away from it, clamped to the min/max. \
+                -100 gives the gray of the same luminance. \
                 https://www.w3.org/TR/filter-effects-1/#funcdef-filter-saturate
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
@@ -488,54 +501,16 @@ def saturate(*color: AnyColor, depth: int = 8, value: int = 5, mode = ColorModel
         >>>   "c0ffee" | "#decaff" | (192, 255, 238) | (0.8705882, 0.7921568, 1.0)
 
     ### Raises:
-        TypeError: If `mode` isn't a ColorModel member
-    """
-    return _change_saturation(color, depth=depth, change=value / 100, mode=mode, output=output)
-
-
-def desaturate(*color: AnyColor, depth: int = 8, value: int = 5, mode = ColorModel.HSV, output = RGBOut.HEX) -> HexOrTuple:
-    """### Get a more desaturated version of a given color.
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
-
-    ### Args:
-        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range 0-255 or
-                float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `value` (int, optional): How much to desaturate the color in range 0-100. Defaults to 5.
-        `mode` (ColorModel, optional): RGB, HSL, HSV, HSP or HSI. Defaults to HSV.
-        *     HSL, HSV, HSP and HSI subtract `value` percent from the saturation and keep the lightness, \
-                value, perceived brightness or intensity
-        *     RGB uses the saturate() filter of Filter Effects with an amount of 100 - `value` percent: \
-                it keeps the luminance and pulls R, G and B toward it. 100 gives the gray of the same luminance. \
-                https://www.w3.org/TR/filter-effects-1/#funcdef-filter-saturate
-        `output` (RGBOut, optional): The output format, see `RGBOut`.
-
-    ### Returns:
-        HexOrTuple: The color in one of the following formats:
-        >>>   "c0ffed" | "#dec1de" | (192, 255, 237) | (0.8705882, 0.7568627, 0.8705882)
-
-    ### Raises:
-        TypeError: If `mode` isn't a ColorModel member
-    """
-    return _change_saturation(color, depth=depth, change=-value / 100, mode=mode, output=output)
-
-
-def _change_saturation(color: tuple, depth: int, change: float, mode: ColorModel, output: RGBOut) -> HexOrTuple:
-    """### Adds `change` (range -1 to 1) to the saturation of a color. Used by saturate and desaturate.
-
-    ### Args:
-        `color` (tuple): The color as `saturate` and `desaturate` take it
-        `depth` (int): The bit depth of the input RGB values
-        `change` (float): How much to add to the saturation, in range -1 to 1
-        `mode` (ColorModel): RGB, HSL, HSV, HSP or HSI, as in `saturate`
-        `output` (RGBOut): The output format, see `RGBOut`
-
-    ### Raises:
-        TypeError: If `mode` isn't a ColorModel member
+        TypeError: If `mode` isn't a ColorModel member or `value` isn't an int or a float
+        ValueError: If `value` is below -100
     """
     if not isinstance(mode, ColorModel):
         raise TypeError("mode must be a ColorModel member!")
+    value, = ih.check_numbers((value,), 1, "value")
+    # The filter's amount (100 + value percent) can't be negative
+    ih.check_limits((value,), ((-100, inf),), ("value",))
+    change = value / 100
+
     RGB = ih.check_color(color, normalized=True, depth=depth)
 
     if mode == ColorModel.RGB:
@@ -555,6 +530,42 @@ def _change_saturation(color: tuple, depth: int, change: float, mode: ColorModel
     # In HSP and HSI the most saturation a hue and brightness allow is below 1 (see ih.max_saturation)
     S = max(min(S + change, ih.max_saturation(H, W, mode)), 0.0)
     return from_model(H, S, W, depth=depth, output=output)
+
+
+def desaturate(
+    *color: AnyColor,
+    depth: int = 8,
+    value: int | float = 5,
+    mode = ColorModel.HSV,
+    output = RGBOut.HEX) -> HexOrTuple:
+    """### Get a more desaturated version of a given color.
+    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
+        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
+
+    ### Args:
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range 0-255 or
+                float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `value` (int | float, optional): How much to desaturate the color, in percent: 100 or less. \
+                A negative value saturates, as `saturate` does. Defaults to 5.
+        `mode` (ColorModel, optional): RGB, HSL, HSV, HSP or HSI. Defaults to HSV.
+        *     HSL, HSV, HSP and HSI subtract `value` percent from the saturation and keep the lightness, \
+                value, perceived brightness or intensity
+        *     RGB uses the saturate() filter of Filter Effects with an amount of 100 - `value` percent: \
+                it keeps the luminance and pulls R, G and B toward it. 100 gives the gray of the same luminance. \
+                https://www.w3.org/TR/filter-effects-1/#funcdef-filter-saturate
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
+
+    ### Returns:
+        HexOrTuple: The color in one of the following formats:
+        >>>   "c0ffed" | "#dec1de" | (192, 255, 237) | (0.8705882, 0.7568627, 0.8705882)
+
+    ### Raises:
+        TypeError: If `mode` isn't a ColorModel member or `value` isn't an int or a float
+        ValueError: If `value` is above 100
+    """
+    value, = ih.check_numbers((value,), 1, "value")
+    return saturate(*color, depth=depth, value=-value, mode=mode, output=output)
 
 
 def complementary_color(*color: AnyColor, depth: int = 8, output = RGBOut.HEX) -> HexOrTuple:
@@ -610,7 +621,7 @@ def monochrome_scheme(
         >>>   "add1c7" | "#AABBCC" | (173, 209, 199) | (0.9372549, 0.9960784, 0.7803921)
 
     ### Raises:
-        TypeError: If `mode` isn't a ColorModel member
+        TypeError: If `mode` isn't a ColorModel member or `new_colors` isn't an int
         ValueError: If `new_colors` is outside the range 0-95
     """
     if not isinstance(mode, ColorModel):
@@ -618,8 +629,10 @@ def monochrome_scheme(
 
     # The saturation and lightness of the new colors are picked without repeats from 5-99
     value_range = (5, 99)
-    if not 0 <= new_colors <= value_range[1] - value_range[0] + 1:
-        raise ValueError(f"new_colors must be in range 0-{value_range[1] - value_range[0] + 1}, got {new_colors}!")
+    new_colors, = ih.check_numbers((new_colors,), 1, "new_colors")
+    if not isinstance(new_colors, int):
+        raise TypeError(f"new_colors must be an int, got {new_colors}!")
+    ih.check_limits((new_colors,), ((0, value_range[1] - value_range[0] + 1),), ("new_colors",))
 
     RGB = ih.check_color(color, normalized=True, depth=depth)
     H = get_hue(*color, depth=depth, output=ScaleOut.NORMALIZED)
@@ -687,12 +700,15 @@ def monochrome_scheme_alt(
         >>>   "decade" | "#facade" | (222, 202, 222) | (0.9803921, 0.7921568, 0.8705882)
 
     ### Raises:
+        TypeError: If `new_colors` isn't an int
         ValueError: If `new_colors` is below 1, `step`, `step_variation` or `saturation_variation` is below 0, \
             `growth` isn't above 0, or `lightness_range` isn't (low, high) with 0 <= low <= high <= 1
     """
     low, high = lightness_range
-    if new_colors <= 0:
-        raise ValueError(f"new_colors must be at least 1, got {new_colors}!")
+    new_colors, = ih.check_numbers((new_colors,), 1, "new_colors")
+    if not isinstance(new_colors, int):
+        raise TypeError(f"new_colors must be an int, got {new_colors}!")
+    ih.check_limits((new_colors,), ((1, inf),), ("new_colors",))
     if step is not None and step < 0:
         raise ValueError(f"step must be 0 or more, got {step}!")
     if growth <= 0:
@@ -767,7 +783,7 @@ def analogous_scheme(
         >>>   "add1c7" | "#AABBCC" | (173, 209, 199) | (0.9372549, 0.9960784, 0.7803921)
 
     ### Raises:
-        TypeError: If `mode` isn't a ColorModel member, or a range isn't two ints
+        TypeError: If `mode` isn't a ColorModel member, a range isn't two ints or `output_colors` isn't an int
         ValueError: If a range is outside 0-100 or reversed, or `output_colors` is below 1 or needs more \
             values than a range has
     """
@@ -777,9 +793,12 @@ def analogous_scheme(
     # The lightness and saturation for the new colors is picked without repeats from these ranges
     lightness_range  = ih.check_percent_range(lightness_range, "lightness_range")
     saturation_range = ih.check_percent_range(saturation_range, "saturation_range")
+    # One more than the values in the smaller range: the input is one of the colors
     max_colors = min(high - low + 1 for low, high in (lightness_range, saturation_range)) + 1
-    if not 1 <= output_colors <= max_colors:
-        raise ValueError(f"output_colors must be in range 1-{max_colors} for these ranges, got {output_colors}!")
+    output_colors, = ih.check_numbers((output_colors,), 1, "output_colors")
+    if not isinstance(output_colors, int):
+        raise TypeError(f"output_colors must be an int, got {output_colors}!")
+    ih.check_limits((output_colors,), ((1, max_colors),), ("output_colors",))
 
     RGB = ih.check_color(color, normalized=True, depth=depth)
     H = get_hue(*color, depth=depth, output=ScaleOut.NORMALIZED)

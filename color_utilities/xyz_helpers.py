@@ -9,10 +9,12 @@ RGB <-> XYZ matrices of the color spaces. Their data is in the xyz_data module.
 
 
 from functools import lru_cache
+from math import inf
 
 import numpy
 from numpy.linalg import pinv
 
+from . import internal_helpers as ih
 from .color_spaces import COLOR_SPACES as CS
 from .constants import Adaptation, ColorSpace, Illuminant, Observer
 from .types import Triplet, TupleTriplet
@@ -40,12 +42,16 @@ def get_adaptation_matrix(
     http://brucelindbloom.com/Eqn_ChromAdapt.html
 
     ### Raises:
-        TypeError: If `adaptation` isn't an Adaptation member
+        TypeError: If `adaptation` isn't an Adaptation member, or a white isn't 3 numbers
+        ValueError: If a white doesn't have 3 values, or a value isn't a finite number greater than 0
 
     ### Returns:
         numpy.ndarray: 3x3 matrix for calculating values between illuminants
     """
     adaptation = refine_args(adaptation=adaptation)[3]
+    # Their scale stays: the matrix takes wp_src to wp_dst as given
+    wp_src = numpy.array(check_white(wp_src, normalize=False))
+    wp_dst = numpy.array(check_white(wp_dst, normalize=False))
 
     # Get the appropriate transformation matrix, [MsubA].
     Ma = ADAPTATION_MATRICES[adaptation]
@@ -93,9 +99,18 @@ def apply_chromatic_adaptation(
 
     The adaptation methods are described in the Adaptation enum.
 
+    ### Raises:
+        TypeError: If `XYZ` isn't 3 numbers, or an illuminant, the observer or the adaptation isn't a member \
+            of its enum
+        ValueError: If `XYZ` doesn't have 3 values, a value is NaN, infinite or below 0, or an illuminant has \
+            no values for the observer
+
     ### Returns:
         numpy.ndarray: An array of the 3 new X, Y, Z values
     """
+    # Any scale works (0-1 or 0-100), as the adaptation is linear
+    XYZ = ih.check_numbers((XYZ,), 3, "X, Y, Z")
+    ih.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
     illum_src, observer, _, adaptation, _ = refine_args(
         illuminant=illum_src, observer=observer, adaptation=adaptation)
     illum_dst = refine_args(illuminant=illum_dst, observer=observer)[0]
@@ -160,32 +175,29 @@ def refine_args(
     return illuminant, observer, color_space, adaptation, rgb_illum
 
 
-def check_white(white: Triplet) -> TupleTriplet:
-    """### Checks a white given as X, Y, Z values and scales it to Y = 1, the form of `xyz_data.ILLUMINANTS`
+def check_white(white: Triplet | numpy.ndarray, normalize: bool = True) -> TupleTriplet:
+    """### Checks a white given as X, Y, Z values and returns them as floats, scaled to Y = 1 by default
 
-    #### Only the chromaticity of a white is used, so any scale works: (95.047, 100, 108.883) and \
-        (0.95047, 1, 1.08883) are the same white.
+    #### Scaled to Y = 1, only the chromaticity of a white is kept, so any scale works: (95.047, 100, 108.883) \
+        and (0.95047, 1, 1.08883) are the same white.
 
     ### Args:
-        `white` (Triplet): The X, Y, Z values of the white, in any scale
+        `white` (Triplet | numpy.ndarray): The X, Y, Z values of the white, in any scale: a tuple, a list \
+            or a 1-D numpy array
+        `normalize` (bool, optional): True scales the white to Y = 1, the form of `xyz_data.ILLUMINANTS`. \
+            False keeps its scale. Defaults to True.
 
     ### Raises:
-        TypeError: If the white isn't a tuple/list of 3 int or float values
-        ValueError: If a value isn't a finite number greater than 0
+        TypeError: If the white isn't 3 numbers, or a value is a bool
+        ValueError: If there aren't 3 values, or a value isn't a finite number greater than 0
 
     ### Returns:
-        TupleTriplet: X, Y, Z of the white as floats, with Y = 1
+        TupleTriplet: X, Y, Z of the white as floats
     """
-    if not isinstance(white, (tuple, list)) or len(white) != 3:
-        raise TypeError("The white must be a tuple/list of 3 values: X, Y, Z")
-    if not all(isinstance(i, (int, float)) and not isinstance(i, bool) for i in white):
-        raise TypeError("The X, Y, Z values of the white must be int or float")
-    # NaN fails every comparison, so it's rejected here too
-    if not all(0 < i < float("inf") for i in white):
-        raise ValueError("The X, Y, Z values of the white must be finite and greater than 0")
-
-    X, Y, Z = white
-    return float(X / Y), 1.0, float(Z / Y)
+    X, Y, Z = (float(i) for i in ih.check_numbers((white,), 3, "The X, Y, Z of the white"))
+    if not all(i > 0 for i in (X, Y, Z)):
+        raise ValueError(f"The X, Y, Z of the white must be greater than 0, got {(X, Y, Z)}!")
+    return (X / Y, 1.0, Z / Y) if normalize else (X, Y, Z)
 
 
 def estimate_10_degrees(M, white: Triplet, adaptation = Adaptation.BRADFORD) -> numpy.ndarray:
@@ -301,7 +313,7 @@ def working_space_matrix_custom(
         observer=observer, color_space=color_space, adaptation=adaptation)
 
     # check_white returns a tuple, which the cache needs
-    return _working_space_matrix_custom(color_space, check_white(white), observer, adaptation, to_xyz)
+    return _working_space_matrix_custom(color_space, check_white(white, normalize=True), observer, adaptation, to_xyz)
 
 
 def _native_matrix(color_space: ColorSpace) -> numpy.ndarray:
