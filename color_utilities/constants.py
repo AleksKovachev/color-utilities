@@ -157,6 +157,10 @@ class ColorSpace(Enum):
     `REC_2100` uses the PQ transfer function, whose linear 1.0 is 10000 cd/m^2, so a 100 cd/m^2 white
     gives Y = 0.01 (Y = 1 in the 0-100 range).
 
+    `SCRGB` is the 16-bit encoding of scRGB (IEC 61966-2-2): sRGB's primaries and white, with the codes
+    0-65535 holding linear values from -0.5 to 7.4999. Pass `depth=16` for its codes. `Gamut.CLIP` clips to
+    that range. The float scRGB of Windows is `SRGB_LINEAR` with `Gamut.KEEP`, which has no range limit.
+
     Transfer function options: the converters that take a `color_space` pass their extra keyword
     arguments (`**kwargs`) to its transfer function, in the `transfer_functions` module. These color
     spaces have options (the transfer function in parentheses):
@@ -255,9 +259,11 @@ class ColorSpace(Enum):
     S_GAMUT                   = "S-GAMUT"
     S_GAMUT3                  = "S-GAMUT3"
     S_GAMUT3_CINE             = "S-GAMUT3.CINE"
+    SCRGB                     = "SCRGB"
     SHARP_RGB                 = "SHARP RGB"
     SMPTE_240M                = "SMPTE 240M"
     SRGB                      = "SRGB"
+    SRGB_LINEAR               = "SRGB LINEAR"
     V_GAMUT                   = "V-GAMUT"
     VENICE_S_GAMUT3           = "VENICE S-GAMUT3"
     VENICE_S_GAMUT3_CINE      = "VENICE S-GAMUT3.CINE"
@@ -273,8 +279,9 @@ class Gamut(Enum):
         them; `HEX`, `HEXP` and `ROUND` raise a ValueError for a value that doesn't round to a code in \
         their range, since they can't hold it.
 
-    The XYZ to RGB conversions clip in two places: linear values below 0 become 0 before the encoding, and \
-        the encoded values are clipped to 0-1. So linear values above 1, which scene-referred spaces (LogC3, \
+    The XYZ to RGB conversions clip in two places: linear values below 0 (-0.5 for `ColorSpace.SCRGB`) are \
+        raised to it before the encoding, and the encoded values are clipped to 0-1. So linear values above 1, \
+        which scene-referred spaces (LogC3, \
         S-Log3, ...) use for highlights, are clipped only where their encoding passes 1. With `KEEP`, the \
         transfer function encodes values below 0 as its `negatives` option says, see `Negatives`.
 
@@ -326,9 +333,21 @@ class Illuminant(Enum):
     * `FL10`: Ultralume 50, Philips TL85
     * `FL11`: Ultralume 40, Philips TL84
     * `FL12`: Ultralume 30, Philips TL83
-    * `CIE_D65`: D65 exactly as printed by CIE 015:2018
-    * `ICC_D50`: D50 exactly as printed by ICC.1:2022 (2° only)
-    * `CSS_D50`: D50 as CSS Color 4 defines it (2° only)
+    * `FL3_1`-`FL3_3`   : Standard halophosphate fluorescent
+    * `FL3_4`-`FL3_6`   : Deluxe fluorescent
+    * `FL3_7`-`FL3_11`  : Three-band fluorescent
+    * `FL3_12`-`FL3_14` : Multi-band fluorescent
+    * `FL3_15`          : Fluorescent D65 simulator
+    * `HP1`             : Standard high pressure sodium lamp
+    * `HP2`             : Color enhanced high pressure sodium lamp
+    * `HP3`-`HP5`       : High pressure metal halide lamps
+    * `LED_B1`-`LED_B5` : Phosphor-converted blue LEDs
+    * `LED_BH1`         : Phosphor-converted blue LED mixed with a red LED (blue-hybrid)
+    * `LED_RGB1`        : Red, green and blue LEDs mixed
+    * `LED_V1`, `LED_V2`: Phosphor-converted violet LEDs
+    * `CIE_D65`         : D65 exactly as printed by CIE 015:2018
+    * `ICC_D50`         : D50 exactly as printed by ICC.1:2022 (2° only)
+    * `CSS_D50`         : D50 as CSS Color 4 defines it (2° only)
     * `ACES`, `DCI_P3`, `BLACKMAGIC_WIDE_GAMUT`: the white points of those color spaces (2° only)
 
     `F1`-`F12` are aliases of `FL1`-`FL12`, their names before CIE 015:2018.
@@ -357,6 +376,35 @@ class Illuminant(Enum):
     FL10 = "FL10"
     FL11 = "FL11"
     FL12 = "FL12"
+    FL3_1 = "FL3.1"
+    FL3_2 = "FL3.2"
+    FL3_3 = "FL3.3"
+    FL3_4 = "FL3.4"
+    FL3_5 = "FL3.5"
+    FL3_6 = "FL3.6"
+    FL3_7 = "FL3.7"
+    FL3_8 = "FL3.8"
+    FL3_9 = "FL3.9"
+    FL3_10 = "FL3.10"
+    FL3_11 = "FL3.11"
+    FL3_12 = "FL3.12"
+    FL3_13 = "FL3.13"
+    FL3_14 = "FL3.14"
+    FL3_15 = "FL3.15"
+    HP1 = "HP1"
+    HP2 = "HP2"
+    HP3 = "HP3"
+    HP4 = "HP4"
+    HP5 = "HP5"
+    LED_B1 = "LED-B1"
+    LED_B2 = "LED-B2"
+    LED_B3 = "LED-B3"
+    LED_B4 = "LED-B4"
+    LED_B5 = "LED-B5"
+    LED_BH1 = "LED-BH1"
+    LED_RGB1 = "LED-RGB1"
+    LED_V1 = "LED-V1"
+    LED_V2 = "LED-V2"
     CIE_D65 = "CIE D65"
     ICC_D50 = "ICC D50"
     CSS_D50 = "CSS D50"

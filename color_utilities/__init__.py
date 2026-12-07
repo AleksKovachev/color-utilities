@@ -23,10 +23,9 @@ __all__ = [
     "rgb_to_yxy", "yxy_to_rgb", "srgb_to_adobe_rgb", "adobe_rgb_to_srgb"]
 
 # TODOs:
-# Include all illuminants from additionals.py in the code.
-# Make the CMYK calculations more accurate by going through XYZ values
-# Add YCbCr, CIE HCLab and the other one
-# Try PyTest. Do Unit Tests
+# Make the CMYK calculations more accurate by converting through XYZ with ICC profiles of the inks and
+#   paper (rendering intents, black point compensation)
+# Add LCh(ab) and LCh(uv)
 
 #* Combo functions
 def hsv_to_hsi(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
@@ -233,7 +232,7 @@ def rgb_to_lab(
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Returns:
-        TupleTriplet: L in range(0, 100), a* and b* with no fixed range
+        TupleTriplet: L* > 0 (white=100, more for brighter colors), a* and b* with no fixed range
     """
     white = {"illuminant": illuminant, "observer": observer, "adaptation": adaptation}
     xyz_val = rgb_to_xyz(*color, depth=depth, color_space=color_space, output=ScaleOut.DIRECT, **white, **kwargs)
@@ -254,8 +253,8 @@ def lab_to_rgb(
     """### Takes CIE L*ab color and returns its RGB values in any color space
 
     ### Args:
-        `LAB` (NumericColor): L*ab color in 3 consecutive int or float values in range
-            L* (0, 100), a* and b* (no fixed range) or list/tuple containing the same values
+        `LAB` (NumericColor): L*ab color in 3 consecutive int or float values, L* > 0 (white=100), \
+            a* and b* with no fixed range, or list/tuple containing the same values
         `depth` (int | None, optional): The bit depth of the output RGB values, as in `xyz_to_rgb`. \
             None gives 8-bit output. Defaults to None.
         `illuminant` (Illuminant, optional): The illuminant of the input L*ab color. Defaults to ICC_D50, \
@@ -367,7 +366,7 @@ def yxy_to_rgb(
     ### Args:
         `Yxy` (NumericColor): Y as an int(0, 100), float(0, 100) or float(0, 1), and x, y in range 0-1,
             in 3 consecutive values or a list/tuple containing the same
-        `big_float` (bool, optional): Whether a float Y is in range 0-100 (an int Y always is). Defaults to True.
+        `big_float` (bool, optional): Whether a float Y is on the 0-100 scale (an int Y always is). Defaults to True.
         `depth` (int | None, optional): The bit depth of the output RGB values, as in `xyz_to_rgb`. \
             None gives 8-bit output. Defaults to None.
         `illuminant` (Illuminant, optional): The illuminant of the input Yxy color. Defaults to D65.

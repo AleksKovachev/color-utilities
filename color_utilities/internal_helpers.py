@@ -10,9 +10,11 @@ from numpy.linalg import inv
 
 from . import converters as co
 from . import transfer_functions as tf
+from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, LabOut, ColorModel, Gamut, HueInterpolation, MixSpace, Adaptation,
-                        Illuminant, Negatives, Observer, YCbCrStandard, YCBCR_WEIGHTS)
+                        ColorSpace, Illuminant, Negatives, Observer, YCbCrStandard, YCBCR_WEIGHTS)
 from .types import ColorSeq, Triplet, TupleTriplet, HueTriplet, HexOrTuple
+from .xyz_data import ILLUMINANTS
 
 MATRIX_RGB_TO_YC1C2 = array((
     (0.2126, 0.7152, 0.0722),
@@ -153,6 +155,52 @@ def check_color(
         return R * max_value, G * max_value, B * max_value
 
     raise TypeError(f"R, G and B must all be ints (code values) or all floats (range 0-1), got {(R, G, B)}!")
+
+
+def check_rgba(color: ColorSeq, depth: int = 8) -> tuple[float, float, float, float]:
+    """### Checks a color with an alpha and returns R, G, B and the alpha as floats in range 0-1
+    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
+        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
+
+    The alpha is the 4th value, in the same form as R, G and B: as many more hex digits as each of R, G and B \
+        has ("ff800080" at 8 bits), an int in range 0-255 or a float in range 0-1. A color without one is \
+        fully opaque, as in CSS Color 4, 5.2: https://www.w3.org/TR/css-color-4/#hex-notation
+
+    ### Args:
+        `color` (ColorSeq): String "c0ffee", "#decaff80", or a tuple/list/1-D numpy array (R, G, B) or \
+            (R, G, B, A), as `check_color` takes it
+        `depth` (int | float): The bit depth of the input values. Defaults to 8-bit (range 0-255).
+
+    ### Raises:
+        TypeError: As `check_color`, or if the alpha and R, G, B aren't all ints or all floats
+        ValueError: As `check_color`, or if the alpha is outside 0-255 or 0-1
+
+    ### Returns:
+        tuple(R, G, B, A): The 4 values as floats in range 0-1
+    """
+    depth = check_depth(depth)
+    max_value = (2 ** depth) - 1
+
+    if isinstance(color, str):
+        # As many digits as one of R, G and B has at this depth
+        digits = len(f"{max_value:x}")
+        hex_digits = color.strip().strip("#").strip()
+        if len(hex_digits) == 4 * digits:
+            try:
+                color = tuple(int(hex_digits[i:i + digits], 16) for i in range(0, 4 * digits, digits))
+            except ValueError as error:
+                raise ValueError(f"{color!r} isn't a valid hex color!") from error
+
+    if not isinstance(color, (Sequence, ndarray)) or isinstance(color, str) or len(color) != 4:
+        return (*check_color(color, depth=depth, normalized=True), 1.0)
+
+    R, G, B, A = check_numbers(color, 4, "R, G, B, A")
+    RGB = check_color((R, G, B), depth=depth, normalized=True)
+    # The alpha has the same form as R, G and B
+    if isinstance(A, int) != isinstance(R, int):
+        raise TypeError(f"R, G, B and A must all be ints (code values) or all floats (range 0-1), got {(R, G, B, A)}!")
+    check_limits((A,), ((0, max_value if isinstance(A, int) else 1),), ("A",))
+    return (*RGB, A / max_value if isinstance(A, int) else A)
 
 
 def srgb_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet:
@@ -739,19 +787,20 @@ def check_percent(value: int | float) -> float:
 def check_xyz(XYZ, normalized: bool = False, big_float: bool = True) -> TupleTriplet:
     """### Checks XYZ values for errors and returns the requested type
 
-    #### Y is normalized to 0-100 (or 0-1). X and Z have no upper limit: they depend on the illuminant \
-        and the color space, e.g. the white of illuminant A has X = 109.85 and D75 has Z = 122.61 \
-        (CIE 015:2018, Table 9.1). All three must be non-negative.
+    #### Y is 100 (or 1) at the white. It can go above it, for colors brighter than white \
+        (e.g. HDR). X and Z depend on the illuminant and the color space, (e.g. the white of \
+        illuminant A has X = 109.85 and D75 has Z = 122.61 (CIE 015:2018, Table 9.1)). \
+        None of the three has an upper limit, and all three must be non-negative.
 
     ### Args:
         `XYZ` (tuple | list): X, Y, Z as 3 values or a tuple/list containing 1 tuple/list with the same, \
-            all ints (range 0-100) or all floats
-        `normalized` (bool, optional): Whether to return the result in range 0-1 rather than the default range 0-100
-        `big_float` (bool, optional): Whether the input XYZ values are floats in range 0-100
+            all ints (on the 0-100 scale) or all floats
+        `normalized` (bool, optional): Whether to return the result on the 0-1 scale rather than the default 0-100
+        `big_float` (bool, optional): Whether the input XYZ values are floats on the 0-100 scale
 
     ### Raises:
         TypeError: If a value isn't a number, or ints and floats are mixed
-        ValueError: If there aren't 3 values, or a value is NaN, infinite or out of range
+        ValueError: If there aren't 3 values, or a value is NaN, infinite or negative
 
     ### Returns:
         tuple: X, Y, Z as floats
@@ -764,7 +813,7 @@ def check_xyz(XYZ, normalized: bool = False, big_float: bool = True) -> TupleTri
     else:
         raise TypeError(f"X, Y and Z must be all ints or all floats, got {(X, Y, Z)}!")
 
-    check_limits((X, Y, Z), ((0, inf), (0, scale), (0, inf)), ("X", "Y", "Z"))
+    check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
     if normalized:
         return X / scale, Y / scale, Z / scale
     factor = 100 / scale
@@ -774,45 +823,47 @@ def check_xyz(XYZ, normalized: bool = False, big_float: bool = True) -> TupleTri
 def check_lab(LAB) -> TupleTriplet:
     """### Checks CIE L*a*b* values for errors and returns them as floats
 
-    L* is in range 0-100. a* and b* have no fixed range in CIELAB (CIE 015:2018, 8.2.1). Lab has no \
-        normalized form, so ints and floats are on the same scale and can be mixed.
+    L* is 100 at the white and can go above it for colors brighter than the white (Y above 1). a* and b* \
+        have no fixed range in CIELAB (CIE 015:2018, 8.2.1). Lab has no normalized form, so ints and floats \
+        are on the same scale and can be mixed.
 
     ### Args:
         `LAB` (tuple | list): L*, a*, b* as 3 values or a tuple/list containing 1 tuple/list with the same
 
     ### Raises:
         TypeError: If a value isn't a number
-        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is outside 0-100
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is negative
 
     ### Returns:
         TupleTriplet: L*, a*, b* as floats
     """
     L, A, B = check_numbers(LAB, 3, "L*, a*, b*")
-    check_limits((L,), ((0, 100),), ("L*",))
+    check_limits((L,), ((0, inf),), ("L*",))
     return float(L), float(A), float(B)
 
 
 def check_yxy(Yxy, big_float: bool = True) -> TupleTriplet:
-    """### Checks Yxy values for errors and returns them with Y in range 0-1
+    """### Checks Yxy values for errors and returns them with Y on the 0-1 scale
 
     ### Args:
-        `Yxy` (tuple | list): Y as an int(0, 100), float(0, 100) or float(0, 1), and x, y as chromaticity \
-            coordinates in range 0-1, or a tuple/list containing 1 tuple/list with the same
-        `big_float` (bool, optional): Whether a float Y is in range 0-100 (an int Y always is). Defaults to True.
+        `Yxy` (tuple | list): Y as an int or a float on the 0-100 scale or a float on the 0-1 scale (100 or 1 \
+            at the white, and higher for colors brighter than it), and x, y as chromaticity coordinates in \
+            range 0-1, or a tuple/list containing 1 tuple/list with the same
+        `big_float` (bool, optional): Whether a float Y is on the 0-100 scale (an int Y always is). Defaults to True.
 
     ### Raises:
         TypeError: If a value isn't an int or a float
-        ValueError: If there aren't 3 values, a value is out of range, x + y > 1, or y = 0 for a color \
-            that isn't black (y = 0 lies outside the spectral locus)
+        ValueError: If there aren't 3 values, Y is negative, x or y is outside 0-1, x + y > 1, or y = 0 for \
+            a color that isn't black (y = 0 lies outside the spectral locus)
 
     ### Returns:
-        TupleTriplet: Y, x, y as floats, all three in range 0-1
+        TupleTriplet: Y, x, y as floats, Y on the 0-1 scale and x, y in range 0-1
     """
     Y, x, y = check_numbers(Yxy, 3, "Y, x, y")
     if isinstance(Y, int) or big_float:
         Y /= 100
-    if not (0 <= Y <= 1 and 0 <= x <= 1 and 0 <= y <= 1 and x + y <= 1):
-        raise ValueError("Y must be in range 0-100 (or 0-1), x and y in range 0-1 with x + y <= 1")
+    if not (0 <= Y and 0 <= x <= 1 and 0 <= y <= 1 and x + y <= 1):
+        raise ValueError("Y must be 0 or more, x and y in range 0-1 with x + y <= 1")
     if y == 0 and Y != 0:
         raise ValueError("y can only be 0 for black (Y = 0)")
 
@@ -888,6 +939,55 @@ def check_ycbcr(YCbCr, depth: int = 8, legal: bool = True) -> TupleTriplet:
             raise ValueError("Float Y'CbCr values must be E'Y in range 0-1 and E'CB, E'CR in range -0.5 to 0.5")
         return Y, Cb, Cr
     raise TypeError("All Y'CbCr values must be the same type: int (code values) or float (normalized)")
+
+
+def check_colorimetry(
+    *,
+    illuminant: Illuminant | None = None,
+    observer: Observer | None = None,
+    color_space: ColorSpace | None = None,
+    adaptation: Adaptation | None = None) -> tuple:
+    """### Checks that the arguments are members of their enums, and that the illuminant has values \
+        for the observer
+
+    ### Args:
+        `illuminant` (Illuminant): The illuminant
+        `observer` (Observer): The observer
+        `color_space` (ColorSpace): The color space
+        `adaptation` (Adaptation): The adaptation method
+
+    ### All arguments default to None so the function can be used for any combination of them
+
+    ### Raises:
+        TypeError: If an argument isn't a member of its enum
+        ValueError: If the illuminant has no values for the observer
+
+    ### Returns:
+        tuple: Always 5 values: (illuminant, observer, color_space, adaptation, rgb_illum), where rgb_illum is
+        the illuminant of the chosen color_space. With the 10° observer, ICC_D50 and CSS_D50 become D50.
+        Arguments that weren't given (and rgb_illum without a color_space) are None.
+    """
+    if illuminant is not None and not isinstance(illuminant, Illuminant):
+        raise TypeError(f"Illuminant must be an Illuminant member, one of: {[i.name for i in Illuminant]}")
+    if observer is not None and not isinstance(observer, Observer):
+        raise TypeError(f"Observer must be an Observer member, one of: {[i.name for i in Observer]}")
+    if adaptation is not None and not isinstance(adaptation, Adaptation):
+        raise TypeError(f"Adaptation must be an Adaptation member, one of: {[i.name for i in Adaptation]}")
+    if color_space is not None and not isinstance(color_space, ColorSpace):
+        raise TypeError("Color space must be a ColorSpace member!")
+
+    if illuminant is not None:
+        # ICC_D50 and CSS_D50 are D50 rounded for the 2° observer. For 10°, use the 10° values of D50.
+        if observer is Observer.DEG_10 and illuminant in (Illuminant.ICC_D50, Illuminant.CSS_D50):
+            illuminant = Illuminant.D50
+        # Not every illuminant has values for the 10° observer. Without an observer, any illuminant
+        # passes (the 2° table has them all).
+        if illuminant not in ILLUMINANTS[observer or Observer.DEG_2]:
+            raise ValueError(f"Illuminant {illuminant.name} has no {observer.value}° values! "
+                             f"Please choose from:\n{[i.name for i in ILLUMINANTS[observer]]}")
+
+    rgb_illum = None if color_space is None else CS[color_space]["illuminant"]
+    return illuminant, observer, color_space, adaptation, rgb_illum
 
 
 def return_rgb(
@@ -1012,37 +1112,41 @@ def apply_curve(values: Triplet, curve, negatives: Negatives, linear_segment: bo
     return tuple(apply(value) for value in values)
 
 
-def return_alpha(alpha: float, output: RGBOut, depth: int = 8) -> str | int | float:
-    """### Returns an alpha in the same form as `return_rgb` returns one of R, G and B
+def return_rgba(RGBA: tuple | list, output: RGBOut, depth: int = 8) -> HexOrTuple:
+    """### Returns R, G, B and the alpha in the output format `output` asks for, the alpha in the same form \
+        as each of R, G and B
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. If you want \
         to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `alpha` (float): The alpha in range 0-1. Values outside it are clamped.
-        `output` (RGBOut): The output format, as for one of R, G and B, see `RGBOut`. `HEX` and `HEXP` \
-            both return the alpha's hex digits with no pound sign, "b8" for 0.72, since "#" marks a whole color.
+        `RGBA` (tuple | list): R, G, B and the alpha in range 0-1. Values outside it are clamped.
+        `output` (RGBOut): The output format, see `RGBOut`. `HEX` and `HEXP` add the alpha's hex digits at \
+            the end, "ff800080". The others give a tuple of 4 values, the alpha in range 0-255 for `ROUND` \
+            and `DIRECT` and 0-1 for `NORMALIZED`.
         `depth` (int | float): The bit depth of the output. Defaults to 8-bit (range 0-255)
 
     ### Raises:
         TypeError: If `output` is not an RGBOut member
 
     ### Returns:
-        str | int | float: The alpha in the requested form
+        HexOrTuple: A hex string, or a tuple (R, G, B, A): ints for `ROUND`, Python floats for the others
     """
-    max_value = (2 ** check_depth(depth)) - 1
-    alpha = max(min(float(alpha), 1.0), 0.0)
+    depth = check_depth(depth)
+    max_value = (2 ** depth) - 1
+    color = return_rgb(RGBA[:3], output, depth=depth, normalized_input=True)
+    alpha = max(min(float(RGBA[3]), 1.0), 0.0)
 
     match output:
         case RGBOut.HEX | RGBOut.HEXP:
             # As many digits as one of R, G and B has at this depth
             digits = len(f"{max_value:x}")
-            return f"{round_half_up(alpha * max_value):0{digits}x}"
+            return f"{color}{round_half_up(alpha * max_value):0{digits}x}"
         case RGBOut.ROUND:
-            return round_half_up(alpha * max_value)
+            return (*color, round_half_up(alpha * max_value))
         case RGBOut.NORMALIZED:
-            return alpha
+            return (*color, alpha)
         case RGBOut.DIRECT:
-            return alpha * max_value
+            return (*color, alpha * max_value)
         case _:
             raise TypeError("Wrong output type!")
 

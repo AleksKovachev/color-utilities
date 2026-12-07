@@ -13,7 +13,6 @@ __all__ = ["COLOR_SPACES"]
     #! for the desired color space and using the second row of the output res[1]
 # For reference and more info use additionals.py
 
-# The color spaces in UNCHECKED_COLOR_SPACES (at the end) don't work as RGB color spaces yet, so they have no ColorSpace member.
 # Note that 525-line and 625-line encodings were previously designated NTSC and PAL respectively in ITU-R BT.1700.
 #! An override matrix is one rounded by the color space inventor. It's different of the one calculated
 #! by any formula. Only its "to xyz" is used. "to rgb" is kept to complete the published data, but is
@@ -903,6 +902,29 @@ COLOR_SPACES = {
         }, #+ Calculation should be the same as override
         "transfer function": tf.slog3},
 
+    # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
+    # Source: https://en.wikipedia.org/wiki/ScRGB
+    # IEC 61966-2-2:2003, clause 4 (read in the free preview): sRGB's primaries and D65, XYZ with white Y = 1.
+    #   to xyz: equation 4 (the 4-decimal sRGB matrix), to rgb: equation 1.
+    #   https://cdn.standards.iteh.ai/samples/35876/24e0310d04e54233abf5d067e49a8eb7/IEC-61966-2-2-2003.pdf
+    #+ "linear minimum" (optional): the lowest linear value, where Gamut.CLIP clips the linear values before the encoding.
+    ColorSpace.SCRGB: {
+        "illuminant": Illuminant.D65,
+        "primaries": {
+            "xr": 0.64, "yr": 0.33,
+            "xg": 0.30, "yg": 0.60,
+            "xb": 0.15, "yb": 0.06,
+        },
+        "whitepoint": (0.3127, 0.329),
+        "override matrix": {
+            "to rgb": ((3.240625, -1.537208, -0.498629), (-0.968931, 1.875756, 0.041518), (0.05571, -0.204021, 1.056996)),
+            "to xyz": ((0.4124, 0.3576, 0.1805), (0.2126, 0.7152, 0.0722), (0.0193, 0.1192, 0.9505))
+        },  #+ Actual override matrix
+        # The 16-bit codes, 8192 x + 4096, hold linear values from -0.5 to 7.4999. The 12-bit scRGB-nl of
+        # Annex B isn't in the preview, so it isn't supported.
+        "linear minimum": -0.5,
+        "transfer function": tf.scrgb},
+
     ColorSpace.SHARP_RGB: {
         "illuminant": Illuminant.E,
         "primaries": {
@@ -949,6 +971,22 @@ COLOR_SPACES = {
         },  #+ Actual override matrix
         # The sRGB encoding: a 2.4 power with an offset and a linear segment near black, close to a 2.2 gamma
         "transfer function": tf.srgb},
+
+    # sRGB without its encoding. With Gamut.KEEP its values have no range limit, as the float scRGB of Windows:
+    # https://learn.microsoft.com/en-us/windows/win32/direct3darticles/high-dynamic-range
+    ColorSpace.SRGB_LINEAR: {
+        "illuminant": Illuminant.D65,
+        "primaries": {
+            "xr": 0.64, "yr": 0.33,
+            "xg": 0.30, "yg": 0.60,
+            "xb": 0.15, "yb": 0.06,
+        },
+        "whitepoint": (0.3127, 0.329),
+        "override matrix": {
+            "to rgb": ((3.2406255, -1.5372080, -0.4986286), (-0.9689307, 1.8757561, 0.0415175), (0.0557101, -0.2040211, 1.0569959)),
+            "to xyz": ((0.4124, 0.3576, 0.1805), (0.2126, 0.7152, 0.0722), (0.0193, 0.1192, 0.9505))
+        },  #+ Actual override matrix, the one of SRGB
+        "transfer function": tf.linear},
 
     ColorSpace.V_GAMUT: {  #~ PANASONIC
         "illuminant": Illuminant.D65,
@@ -1005,37 +1043,4 @@ COLOR_SPACES = {
             "to xyz": ((0.96429568, 0, 0), (0, 1, 0), (0, 0, 0.8251046))
         }, #+ Calculation should be the same as override
         "transfer function": partial(tf.gamma_function, gamma=2.2)},
-}
-
-# Color spaces that don't work as RGB color spaces in this library yet, kept for reference:
-# * DCDM: X'Y'Z', not RGB. Its transfer function gives absolute luminance (cd/m^2), so white decodes to
-#   X = Y = Z = 52.37 instead of 1.
-# * scRGB: linear sRGB that goes outside 0-1 (-0.5 to 7.4999), which the RGB checks of this library reject.
-#   Its matrix (IEC 61966-2-2) is not confirmed: this one is calculated from the primaries.
-UNCHECKED_COLOR_SPACES = {
-    "DCDM": {
-        "illuminant": Illuminant.E,
-        "primaries": {
-            "xr": 1,   "yr": 0,
-            "xg": 0,   "yg": 1,
-            "xb": 0,   "yb": 0
-        },
-        "whitepoint": (1/3, 1/3),
-        "override matrix": {
-            "to rgb": ((1, 0, 0), (0, 1, 0), (0, 0, 1)),
-            "to xyz": ((1, 0, 0), (0, 1, 0), (0, 0, 1))
-        }, #+ Calculation should be the same as override
-        "transfer function": tf.dcdm},  #TODO Implement in XYZ functions that this works with tristimulus rather than RGB values
-
-     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
-     # Source: https://en.wikipedia.org/wiki/ScRGB
-    "SCRGB": {
-        "illuminant": Illuminant.D65,
-        "primaries": {
-            "xr": 0.64, "yr": 0.33, # Either 16bits linear or 12bits non-linear
-            "xg": 0.30, "yg": 0.60, # 64bit = 16 bit + alpha, 48bit = 12bit + alpha
-            "xb": 0.15, "yb": 0.06, # scRGB range(-0.5, 7.4999). 16bit scRGB  encoding is linear RGB by 8192x + 4096
-        },                          # 5x + 1024 sRGB color = 12bit scRGB color, 12bit uses sRGB OETF for positive and
-        "whitepoint": (0.3127, 0.329),    # -f(-x), then converted by 1280x + 1024 for negative values
-        "transfer function": tf.linear},
 }

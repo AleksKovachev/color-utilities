@@ -20,7 +20,7 @@ __all__ = [
     "hsi_to_rgb", "rgb_to_hsp", "hsp_to_rgb", "rgb_to_hcl", "hcl_to_rgb", "rgb_to_ihls",
     "ihls_to_rgb", "srgb_to_xyz", "rgb_to_xyz", "rgb_to_xyz_custom", "xyz_to_rgb",
     "xyz_to_rgb_custom", "xyz_to_srgb", "xyz_to_lab", "lab_to_xyz", "xyz_to_yxy", "yxy_to_xyz",
-    "rgb_to_cmyk", "cmyk_to_rgb", "convert_range",  "rgb_to_ycbcr", "ycbcr_to_rgb"]
+    "xyz_to_dcdm", "dcdm_to_xyz", "rgb_to_cmyk", "cmyk_to_rgb", "convert_range",  "rgb_to_ycbcr", "ycbcr_to_rgb"]
 
 
 def rgb_to_web_safe(*color: AnyColor, output = RGBOut.ROUND) -> HexOrTuple:
@@ -964,7 +964,7 @@ def srgb_to_xyz(
     # Check color integrity. Values outside 0-1 are colors outside the gamut (see Gamut.KEEP).
     R, G, B = ih.check_color(color, depth=depth, normalized=True, limits=None)
     # Refine arguments to be the correct type and form
-    illuminant, observer, _, adaptation, _ = xh.refine_args(
+    illuminant, observer, _, adaptation, _ = ih.check_colorimetry(
         illuminant=illuminant, observer=observer, adaptation=adaptation)
 
     # Convert sRGB to Linear RGB
@@ -1031,7 +1031,7 @@ def rgb_to_xyz(
         TupleTriplet: X, Y, Z
     """
 
-    illuminant, observer, color_space, adaptation, _ = xh.refine_args(
+    illuminant, observer, color_space, adaptation, _ = ih.check_colorimetry(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
@@ -1100,7 +1100,7 @@ def rgb_to_xyz_custom(
     ### Returns:
         TupleTriplet: X, Y, Z
     """
-    _, observer, color_space, adaptation, _ = xh.refine_args(
+    _, observer, color_space, adaptation, _ = ih.check_colorimetry(
         observer=observer, color_space=color_space, adaptation=adaptation)
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
@@ -1182,7 +1182,7 @@ def xyz_to_rgb(
         HexOrTuple: Red, Green, Blue
     """
     # Refine arguments to be the correct type and form
-    illuminant, observer, color_space, adaptation, _ = xh.refine_args(
+    illuminant, observer, color_space, adaptation, _ = ih.check_colorimetry(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
         raise TypeError("gamut must be a Gamut member!")
@@ -1200,10 +1200,12 @@ def xyz_to_rgb(
     # Get the conversion matrix
     RGB = [(X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3)]
     # RGB = list(numpy.array(matrix) @ (X, Y, Z))
-    # CLIP: out-of-gamut values below 0 become 0 here, and the encoded values are clipped to 0-1 by
-    # apply_gamut, so linear values above 1 (the highlights of scene-referred spaces) are still encoded
+    # CLIP: out-of-gamut values below the color space's lowest linear value (0 for most) are raised
+    # to it here, and the encoded values are clipped to 0-1 by apply_gamut, so linear values above 1
+    # (the highlights of scene-referred spaces) are still encoded
     if gamut == Gamut.CLIP:
-        RGB = [max(c, 0.0) for c in RGB]
+        lowest = CS[color_space].get("linear minimum", 0.0)
+        RGB = [max(c, lowest) for c in RGB]
 
     # Apply gamma
     RGB = CS[color_space]["transfer function"](RGB, output=RGBOut.NORMALIZED, **kwargs)
@@ -1272,7 +1274,7 @@ def xyz_to_rgb_custom(
         HexOrTuple: Red, Green, Blue
     """
     # Refine arguments to be the correct type and form
-    _, observer, color_space, adaptation, _ = xh.refine_args(
+    _, observer, color_space, adaptation, _ = ih.check_colorimetry(
         observer=observer, color_space=color_space, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
         raise TypeError("gamut must be a Gamut member!")
@@ -1288,10 +1290,12 @@ def xyz_to_rgb_custom(
     matrix = xh.working_space_matrix_custom(color_space, white, observer, adaptation, to_xyz=False)
 
     RGB = [(X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3)]
-    # CLIP: out-of-gamut values below 0 become 0 here, and the encoded values are clipped to 0-1 by
-    # apply_gamut, so linear values above 1 (the highlights of scene-referred spaces) are still encoded
+    # CLIP: out-of-gamut values below the color space's lowest linear value (0 for most) are raised
+    # to it here, and the encoded values are clipped to 0-1 by apply_gamut, so linear values above 1
+    # (the highlights of scene-referred spaces) are still encoded
     if gamut == Gamut.CLIP:
-        RGB = [max(c, 0.0) for c in RGB]
+        lowest = CS[color_space].get("linear minimum", 0.0)
+        RGB = [max(c, lowest) for c in RGB]
 
     # Apply gamma
     RGB = CS[color_space]["transfer function"](RGB, output=RGBOut.NORMALIZED, **kwargs)
@@ -1341,7 +1345,7 @@ def xyz_to_srgb(
         HexOrTuple: Red, Green, Blue
     """
     # Refine arguments to be the correct type and form
-    illuminant, observer, _, adaptation, _ = xh.refine_args(
+    illuminant, observer, _, adaptation, _ = ih.check_colorimetry(
         illuminant=illuminant, observer=observer, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
         raise TypeError("gamut must be a Gamut member!")
@@ -1395,13 +1399,13 @@ def xyz_to_lab(
         TypeError: If `output` isn't a LabOut member
 
     ### Returns:
-        TupleTriplet: L in range(0, 100), a* and b* with no fixed range
+        TupleTriplet: L* > 0 (white=100, more for brighter colors), a* and b* with no fixed range
     """
     if not isinstance(output, LabOut):
         raise TypeError("Wrong output type!")
     # Refine arguments to be the correct type and form
-    xyz_illuminant, observer, *_ = xh.refine_args(illuminant=xyz_illuminant, observer=observer)
-    lab_illuminant = xh.refine_args(illuminant=lab_illuminant, observer=observer)[0]
+    xyz_illuminant, observer, *_ = ih.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
+    lab_illuminant = ih.check_colorimetry(illuminant=lab_illuminant, observer=observer)[0]
 
     # Check values integrity
     X, Y, Z = ih.check_xyz(XYZ, normalized=True, big_float=big_float)
@@ -1437,11 +1441,11 @@ def lab_to_xyz(
     adaptation = Adaptation.BRADFORD,
     output = ScaleOut.DIRECT) -> TupleTriplet:
     """### Converts CIE L*ab color to XYZ.
-    L* in range(0, 100), a* and b* with no fixed range
+    L* > 0 (white=100, more for brighter colors), a* and b* with no fixed range
 
     ### Args:
-        `LAB` (NumericColor): L*ab color in 3 consecutive int or float values in range
-            L* (0, 100), a* and b* (no fixed range) or list/tuple containing the same values
+        `LAB` (NumericColor): L*ab color in 3 consecutive int or float values, L* > 0 (white=100), \
+            a* and b* with no fixed range, or list/tuple containing the same values
         `lab_illuminant` (Illuminant, optional): The illuminant of the input L*ab color. Defaults to ICC_D50, \
             the ICC PCS white used by Photoshop and other ICC applications.
         `xyz_illuminant` (Illuminant, optional): The illuminant of the output XYZ color. Defaults to D65.
@@ -1451,17 +1455,17 @@ def lab_to_xyz(
 
     ### Raises:
         TypeError: If a value isn't a number
-        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is outside 0-100
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is negative
 
     ### Returns:
-        TupleTriplet: X, Y, Z in range 0-100 or 0-1
+        TupleTriplet: X, Y, Z on the 0-100 or 0-1 scale (Y above it for L* > 100)
     """
     # Check values integrity. a* and b* have no fixed range in CIELAB (CIE 015:2018, 8.2.1).
     L, A, B = ih.check_lab(LAB)
 
     # Refine arguments to be the correct type and form
-    xyz_illuminant, observer, *_ = xh.refine_args(illuminant=xyz_illuminant, observer=observer)
-    lab_illuminant = xh.refine_args(illuminant=lab_illuminant, observer=observer)[0]
+    xyz_illuminant, observer, *_ = ih.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
+    lab_illuminant = ih.check_colorimetry(illuminant=lab_illuminant, observer=observer)[0]
 
     # Calculate function of X, Y, Z. That's f(x), f(y), f(z)
     Y = (L + 16) / 116
@@ -1513,7 +1517,7 @@ def xyz_to_yxy(
         YxyTriplet: Y, x, y
     """
     X, Y, Z = ih.check_xyz(XYZ, big_float=big_float, normalized=True)
-    illuminant, observer, *_ = xh.refine_args(illuminant=illuminant, observer=observer)
+    illuminant, observer, *_ = ih.check_colorimetry(illuminant=illuminant, observer=observer)
 
     # x = X / (X + Y + Z) is undefined for black, so it gets the chromaticity of the reference white.
     # Xc, Yc, Zc are only for the chromaticity: Y stays as it is, since it's part of the output.
@@ -1531,7 +1535,7 @@ def yxy_to_xyz(*Yxy: NumericColor, big_float: bool = True, output = ScaleOut.DIR
     ### Args:
         `Yxy` (NumericColor): Y as an int(0, 100), float(0, 100) or float(0, 1), and x, y as \
             chromaticity coordinates in range 0-1, in 3 consecutive values or a list/tuple containing the same
-        `big_float` (bool, optional): Whether a float Y is in range 0-100 (an int Y always is). Defaults to True.
+        `big_float` (bool, optional): Whether a float Y is on the 0-100 scale (an int Y always is). Defaults to True.
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
 
     ### Returns:
@@ -1542,6 +1546,103 @@ def yxy_to_xyz(*Yxy: NumericColor, big_float: bool = True, output = ScaleOut.DIR
     # y can only be 0 for black, where X = Y = Z = 0
     X, Z = (x * Y / y, (1 - x - y) * Y / y) if y else (0.0, 0.0)
     return ih.return_scale((X, Y, Z), output)
+
+
+def xyz_to_dcdm(
+    *XYZ: NumericColor,
+    big_float: bool = True,
+    absolute: bool = False,
+    depth: int = 12,
+    output = RGBOut.ROUND) -> HexOrTuple:
+    """### Encodes XYZ values to the DCDM X'Y'Z' values of digital cinema
+
+    DCDM (Digital Cinema Distribution Master) stores CIE 1931 XYZ as it is, with no RGB primaries and no \
+        chromatic adaptation: X, Y and Z are each encoded with the DCDM curve, see `transfer_functions.dcdm`.
+
+    ### Args:
+        `XYZ` (NumericColor): X, Y, Z as 3 values or a list/tuple containing the same. Relative: as in the other \
+            XYZ functions, int(0, 100), float(0, 100) or float(0, 1). Absolute: ints or floats in cd/m^2.
+        `big_float` (bool, optional): Whether relative float XYZ values are in range 0-100. Defaults to True.
+        `absolute` (bool, optional): False reads the values as relative, with Y = 100 (or 1) at the reference \
+            white of cinema, 48 cd/m^2. True reads them in cd/m^2. Defaults to False.
+        `depth` (int | float): The bit depth of the output codes. Defaults to 12-bit (range 0-4095), the depth \
+            DCI requires.
+        `output` (RGBOut, optional): The output format, see `RGBOut`, for X', Y', Z' instead of R, G, B. \
+            Defaults to RGBOut.ROUND.
+
+    ### Raises:
+        TypeError: If `absolute` isn't a bool, or a value isn't a number
+        ValueError: If a value is below 0 or above 52.37 cd/m^2 (relative: above 109.1 or 1.091), the largest \
+            value the codes can hold
+
+    Reference 1 (ITU-T H.273, Table 3, value 17, which relates 1 to 48 cd/m^2): https://www.itu.int/rec/T-REC-H.273
+    Reference 2 (DCI Digital Cinema System Specification 1.5.1, 3.2.2.2, the 12-bit codes): \
+        https://documents.dcimovies.com/DCSS/release/1.5.1/
+
+    ### Returns:
+        HexOrTuple: X', Y', Z' in the form set by `output`
+        >>> xyz_to_dcdm(100, 100, 100)
+        (3960, 3960, 3960)
+    """
+    if not isinstance(absolute, bool):
+        raise TypeError(f"absolute must be a bool, got {absolute!r}!")
+    depth = ih.check_depth(depth)
+
+    # Check values integrity, and get them in cd/m^2
+    if absolute:
+        X, Y, Z = (float(i) for i in ih.check_numbers(XYZ, 3, "X, Y, Z"))
+    else:
+        # Relative values have 1 at the 48 cd/m^2 white
+        X, Y, Z = (48 * i for i in ih.check_xyz(XYZ, normalized=True, big_float=big_float))
+    # The codes leave room above the white: 48 cd/m^2 encodes to 3960 (at 12 bits), and the largest
+    # code, 4095, is 52.37 cd/m^2
+    ih.check_limits((X, Y, Z), ((0, 52.37),) * 3, ("X in cd/m^2", "Y in cd/m^2", "Z in cd/m^2"))
+
+    encoded = tf.dcdm((X, Y, Z), depth=depth, output=RGBOut.NORMALIZED)
+    return ih.return_rgb(encoded, depth=depth, normalized_input=True, clamp=False, output=output)
+
+
+def dcdm_to_xyz(*encoded: AnyColor, absolute: bool = False, depth: int = 12, output = ScaleOut.DIRECT) -> TupleTriplet:
+    """### Decodes the DCDM X'Y'Z' values of digital cinema to XYZ values
+
+    DCDM (Digital Cinema Distribution Master) stores CIE 1931 XYZ as it is, with no RGB primaries and no \
+        chromatic adaptation: X', Y' and Z' are each decoded with the DCDM curve, see `transfer_functions.dcdm`.
+
+    ### Args:
+        `encoded` (AnyColor): The encoded X', Y', Z' as a hex string, 3 values or a list/tuple containing the same: ints are \
+            codes in range 0-4095 (at 12 bits), floats are in range 0-1
+        `absolute` (bool, optional): False gives relative values, with Y = 100 (or 1) at the reference white of \
+            cinema, 48 cd/m^2. True gives them in cd/m^2. Defaults to False.
+        `depth` (int | float): The bit depth of the input codes. Defaults to 12-bit (range 0-4095), the depth \
+            DCI requires.
+        `output` (ScaleOut, optional): The output format, see `ScaleOut`. Relative values have the scale 0-100. \
+            Absolute values are in cd/m^2 for every output: `ROUND` rounds them, `NORMALIZED` and `DIRECT` \
+            give them as they are.
+
+    ### Raises:
+        TypeError: If `absolute` isn't a bool, or a value isn't a number
+        ValueError: If a value is outside 0-4095 (at 12 bits) or 0-1
+
+    Reference 1 (ITU-T H.273, Table 3, value 17, which relates 1 to 48 cd/m^2): https://www.itu.int/rec/T-REC-H.273
+    Reference 2 (DCI Digital Cinema System Specification 1.5.1, 3.2.2.2, the 12-bit codes): \
+        https://documents.dcimovies.com/DCSS/release/1.5.1/
+
+    ### Returns:
+        TupleTriplet: X, Y, Z. Relative values can pass 100 (or 1): the codes reach 52.37 cd/m^2.
+    """
+    if not isinstance(absolute, bool):
+        raise TypeError(f"absolute must be a bool, got {absolute!r}!")
+    depth = ih.check_depth(depth)
+
+    # Check values integrity
+    encoded = ih.check_color(encoded, depth=depth, normalized=True)
+    # Decode to cd/m^2
+    X, Y, Z = tf.dcdm(encoded, decode=True, depth=depth)
+
+    if absolute:
+        return ih.return_scale((X, Y, Z), output, scales=1)
+    # Relative values have 1 at the 48 cd/m^2 white
+    return ih.return_scale((X / 48, Y / 48, Z / 48), output)
 
 
 def rgb_to_cmyk(*color: AnyColor, depth: int = 8, formula = CMYKFormula.MULTIPLICATIVE,

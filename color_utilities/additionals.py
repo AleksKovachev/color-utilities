@@ -11,7 +11,6 @@ from . import converters as co
 from .color_spaces import COLOR_SPACES as CS
 from .constants import RGBOut, HueOut, ScaleOut, BrightnessChange, ColorModel, ColorSpace, HueInterpolation
 from .types import AnyColor, HexOrTuple, Triplet, TupleTriplet
-from .xyz_helpers import refine_args
 
 # pylint: disable=invalid-name, unpacking-non-sequence, unsubscriptable-object
 
@@ -205,6 +204,13 @@ ILLUMINANTS_CIE = {
 #   C: CIE_illum_C.csv (5 nm). No 1 nm rule exists for it, so it is summed at its own 5 nm points.
 #   FL1-FL12: CIE_illum_FLs_1nm.csv (1 nm, 380-780 nm). Rounded to 4 decimals, the 2° xy of all 12 match
 #     CIE 015:2018 Table 13.1.
+#   FL3.1-FL3.15: the same file. Rounded to 4 decimals, the 2° xy of all 15 match CIE 015:2018 Tables 13.2
+#     and 13.3.
+#   HP1-HP5: CIE_illum_HPs.csv (5 nm, 380-780 nm). Summed at its 5 nm points, as C.
+#   LED-B1 to LED-V2: CIE_illum_LEDs_1nm.csv (1 nm, 380-780 nm), from the spreadsheet of CIE 015:2018.
+#   Rounded to 4 decimals, the 2° xy of all 14 HP and LED illuminants match CIE 015:2018 Tables 14 and 15, except
+#     LED-V1: x 0.45474 against 0.4548. All of Table 15 matches a sum of the 5 nm data of Tables 12.1 and 12.2,
+#     which gives LED-V1 x 0.45476.
 #   E: equal energy. The result isn't exactly 1 because of the rounding in the colour-matching functions.
 # B isn't included: the CIE no longer publishes its spectral data.
 ILLUMINANTS_CALCULATED = {
@@ -228,6 +234,35 @@ ILLUMINANTS_CALCULATED = {
         'FL10': (0.9638474, 1.0, 0.8235474),
         'FL11': (1.0096101, 1.0, 0.6435058),
         'FL12': (1.0811681, 1.0, 0.3927629),
+        'FL3.1'   : (1.0926778, 1.0, 0.3868767),
+        'FL3.2'   : (1.0198715, 1.0, 0.6585377),
+        'FL3.3'   : (0.9168915, 1.0, 0.9912624),
+        'FL3.4'   : (1.0954324, 1.0, 0.3778338),
+        'FL3.5'   : (1.0210847, 1.0, 0.7025442),
+        'FL3.6'   : (0.9688990, 1.0, 0.8088736),
+        'FL3.7'   : (1.0837869, 1.0, 0.3882112),
+        'FL3.8'   : (0.9968632, 1.0, 0.6128808),
+        'FL3.9'   : (0.9742931, 1.0, 0.8105395),
+        'FL3.10'  : (0.9706506, 1.0, 0.8387230),
+        'FL3.11'  : (0.9450743, 1.0, 0.9672378),
+        'FL3.12'  : (1.0842479, 1.0, 0.3930441),
+        'FL3.13'  : (1.0284845, 1.0, 0.6564886),
+        'FL3.14'  : (0.9550758, 1.0, 0.8154906),
+        'FL3.15'  : (0.9510761, 1.0, 1.0907067),
+        'HP1'     : (1.2844841, 1.0, 0.1254260),
+        'HP2'     : (1.1489793, 1.0, 0.2557891),
+        'HP3'     : (1.0557385, 1.0, 0.3981468),
+        'HP4'     : (1.0038062, 1.0, 0.6296676),
+        'HP5'     : (1.0167908, 1.0, 0.6761012),
+        'LED-B1'  : (1.1180981, 1.0, 0.3340632),
+        'LED-B2'  : (1.0859893, 1.0, 0.4067001),
+        'LED-B3'  : (1.0089077, 1.0, 0.6771773),
+        'LED-B4'  : (0.9771865, 1.0, 0.8786075),
+        'LED-B5'  : (0.9634247, 1.0, 1.1264354),
+        'LED-BH1' : (1.1003957, 1.0, 0.3591382),
+        'LED-RGB1': (1.0821990, 1.0, 0.2926064),
+        'LED-V1'  : (1.1245075, 1.0, 0.3483431),
+        'LED-V2'  : (1.0016337, 1.0, 0.6475480),
     },
     "10": {
         'A'   : (1.1114394, 1.0, 0.3519994),
@@ -249,6 +284,35 @@ ILLUMINANTS_CALCULATED = {
         'FL10': (0.9895547, 1.0, 0.8327098),
         'FL11': (1.0386123, 1.0, 0.6559021),
         'FL12': (1.1147985, 1.0, 0.4034648),
+        'FL3.1'   : (1.1527358, 1.0, 0.4098423),
+        'FL3.2'   : (1.0578805, 1.0, 0.6761874),
+        'FL3.3'   : (0.9432555, 1.0, 0.9936145),
+        'FL3.4'   : (1.1285705, 1.0, 0.3899186),
+        'FL3.5'   : (1.0305344, 1.0, 0.6971171),
+        'FL3.6'   : (0.9747666, 1.0, 0.7946721),
+        'FL3.7'   : (1.1196652, 1.0, 0.4003612),
+        'FL3.8'   : (1.0299549, 1.0, 0.6274599),
+        'FL3.9'   : (1.0035157, 1.0, 0.8258295),
+        'FL3.10'  : (0.9842195, 1.0, 0.8329025),
+        'FL3.11'  : (0.9716627, 1.0, 0.9793452),
+        'FL3.12'  : (1.1022948, 1.0, 0.3901368),
+        'FL3.13'  : (1.0320479, 1.0, 0.6397276),
+        'FL3.14'  : (0.9466933, 1.0, 0.7795019),
+        'FL3.15'  : (0.9436855, 1.0, 1.0555072),
+        'HP1'     : (1.3406093, 1.0, 0.1267638),
+        'HP2'     : (1.1748513, 1.0, 0.2593302),
+        'HP3'     : (1.0921736, 1.0, 0.4153417),
+        'HP4'     : (1.0459387, 1.0, 0.6694186),
+        'HP5'     : (1.0373668, 1.0, 0.6902745),
+        'LED-B1'  : (1.1475567, 1.0, 0.3335541),
+        'LED-B2'  : (1.1147167, 1.0, 0.4065543),
+        'LED-B3'  : (1.0334444, 1.0, 0.6801366),
+        'LED-B4'  : (1.0095367, 1.0, 0.8883982),
+        'LED-B5'  : (0.9840190, 1.0, 1.1210037),
+        'LED-BH1' : (1.1318630, 1.0, 0.3680624),
+        'LED-RGB1': (1.0744028, 1.0, 0.2766469),
+        'LED-V1'  : (1.1391143, 1.0, 0.3722632),
+        'LED-V2'  : (1.0085806, 1.0, 0.6616981),
     }
 }
 
@@ -357,7 +421,7 @@ ILLUMINANT_WHITEPOINTS = { # According to colour science library: https://github
         "FL3.10":   ((0.34550, 0.35600), (0.349344792334400, 0.354984421140869)),
         "FL3.11":   ((0.32450, 0.34340), (0.329267975695120, 0.338865386643537)),
         "FL3.12":   ((0.43770, 0.40370), (0.442252080438001, 0.401220551071252)),
-        "FL3.13":   ((0.38300, 0.37240), (0.386275268780817, 0.374283190950586)),
+        "FL3.13":   ((0.38300, 0.37240), (0.386275268780817, 0.374283190950586)), # CIE 015:2018 prints x 0.3831
         "FL3.14":   ((0.34470, 0.36090), (0.347255078638291, 0.366808242504180)),
         "FL3.15":   ((0.31270, 0.32880), (0.314613997909246, 0.333377149377113)),
         "HP1":      ((0.53300, 0.4150), (0.543334600247307, 0.405289298480431)),
@@ -743,7 +807,7 @@ def convert_to_linear_legacy(RGB: Triplet, color_space: ColorSpace, **kwargs) ->
     ### Returns:
         TupleTriplet: Linear R, G, B values as floats
     """
-    color_space = refine_args(color_space=color_space)[2]
+    color_space = ih.check_colorimetry(color_space=color_space)[2]
     return CS[color_space]["transfer function"](RGB, decode=True, **kwargs)
 
 
@@ -761,7 +825,7 @@ def convert_linear_to_legacy(RGB: Triplet, color_space: ColorSpace, output = RGB
     ### Returns:
         HexOrTuple: The encoded values in the form set by `output`
     """
-    color_space = refine_args(color_space=color_space)[2]
+    color_space = ih.check_colorimetry(color_space=color_space)[2]
     return CS[color_space]["transfer function"](RGB, output=output, **kwargs)
 
 

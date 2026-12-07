@@ -919,14 +919,8 @@ def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: i
     return ih.return_rgb(rgb_color, depth=target_depth, output=output)
 
 
-def alpha_blend(
-    color1: ColorSeq,
-    color2: ColorSeq,
-    color1_alpha: int | float,
-    color2_alpha: int | float,
-    depth: int = 8,
-    output = RGBOut.HEX) -> tuple[HexOrTuple, str | int | float]:
-    """### Places color1 over color2 (alpha compositing) and returns the resulting color and its alpha
+def alpha_blend(color1: ColorSeq, color2: ColorSeq, depth: int = 8, output = RGBOut.HEX) -> HexOrTuple:
+    """### Places color1 over color2 (alpha compositing) and returns the resulting color with its alpha
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
@@ -934,31 +928,28 @@ def alpha_blend(
         https://www.w3.org/TR/compositing-1/#simplealphacompositing
 
     ### Args:
-        `color1, color2` (ColorSeq): color1 is placed over color2 (the backdrop)
-        *       `str`: Strings should be passed in the form of a hex color "c0ffee" or "#decaff"
-        *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements
+        `color1, color2` (ColorSeq): color1 is placed over color2 (the backdrop). The alpha (opacity) is the \
+            4th component, in the same form as R, G and B, and a color without one is fully opaque.
+        *       `str`: Strings should be passed in the form of a hex color "c0ffee" or "#decaff80"
+        *       `tuple | list`: These should be passed ordered as (R, G, B, A) or (R, G, B) where all elements
                                 are either int in range 0-255 or float in range 0-1
 
-        `color1_alpha, color2_alpha` (int | float): The opacity of each color, from 0 (fully transparent) to \
-            fully opaque: an int in range 0-100 or a float in range 0-1
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `output` (RGBOut, optional): The output format, see `RGBOut`. The alpha is returned in the same \
-            form as each of R, G and B: `HEX` and `HEXP` give it as hex digits with no pound sign, "b8".
+        `depth` (int | float): The bit depth of the input values. Defaults to 8-bit (range 0-255)
+        `output` (RGBOut, optional): The output format, see `RGBOut`. The alpha is the 4th component, in the \
+            same form as R, G and B: `HEX` and `HEXP` add its hex digits at the end, "ffe1c2d6".
 
     ### Returns:
-        tuple: The resulting color and its alpha. If both alphas are 0, nothing is visible: the color is black and \
-            the alpha is 0.
-        >>> alpha_blend((255, 128, 0), (255, 255, 255), 0.2, 0.8, output=RGBOut.ROUND)
-        ((255, 225, 194), 214)
-        >>> alpha_blend("ff8000", "ffffff", 20, 80)
-        ('ffe1c2', 'd6')
+        HexOrTuple: The resulting color with its alpha. If both alphas are 0, nothing is visible: the color is \
+            black and the alpha is 0.
+        >>> alpha_blend((255, 128, 0, 51), (255, 255, 255, 204), output=RGBOut.ROUND)
+        (255, 225, 194, 214)
+        >>> alpha_blend("ff800033", "ffffffcc")
+        'ffe1c2d6'
     """
     # The formulas use normalized values (in range[0, 1]) and W3C's names:
     # alpha_s: source (color1, on top), alpha_b: backdrop (color2, below), alpha_o: output.
-    RGB_s   = ih.check_color(color1, normalized=True, depth=depth)
-    RGB_b   = ih.check_color(color2, normalized=True, depth=depth)
-    alpha_s = ih.check_percent(color1_alpha)
-    alpha_b = ih.check_percent(color2_alpha)
+    *RGB_s, alpha_s = ih.check_rgba(color1, depth=depth)
+    *RGB_b, alpha_b = ih.check_rgba(color2, depth=depth)
 
     # The alpha of the result: color1 covers alpha_s, and color2 covers
     # its own alpha_b of what color1 leaves uncovered (1 - alpha_s).
@@ -969,19 +960,16 @@ def alpha_blend(
     premultiplied = [i * alpha_s + j * alpha_b * (1 - alpha_s) for i, j in zip(RGB_s, RGB_b)]
     new_color     = [i / alpha_o for i in premultiplied] if alpha_o else premultiplied
 
-    return (ih.return_rgb(new_color, normalized_input=True, depth=depth, output=output),
-            ih.return_alpha(alpha_o, depth=depth, output=output))
+    return ih.return_rgba((*new_color, alpha_o), depth=depth, output=output)
 
 
 def blend(
     color1: ColorSeq,
     color2: ColorSeq,
-    color1_alpha: int | float = 100,
-    color2_alpha: int | float = 100,
     percent: int | float = 50,
     depth: int = 8,
-    output = RGBOut.HEX) -> tuple[HexOrTuple, str | int | float]:
-    """### Mixes color1 and color2, each with its alpha, and returns the resulting color and its alpha
+    output = RGBOut.HEX) -> HexOrTuple:
+    """### Mixes color1 and color2, each with its alpha, and returns the resulting color with its alpha
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
@@ -991,29 +979,27 @@ def blend(
         https://www.w3.org/TR/css-color-4/#interpolation-alpha
 
     ### Args:
-        `color1, color2` (ColorSeq):
-        *       `str`: Strings should be passed in the form of a hex color "c0ffee" or "#decaff"
-        *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements
+        `color1, color2` (ColorSeq): The alpha (opacity) is the 4th component, in the same form as R, G and B, \
+            and a color without one is fully opaque.
+        *       `str`: Strings should be passed in the form of a hex color "c0ffee" or "#decaff80"
+        *       `tuple | list`: These should be passed ordered as (R, G, B, A) or (R, G, B) where all elements
                                 are either int in range 0-255 or float in range 0-1
 
-        `color1_alpha, color2_alpha` (int | float, optional): The opacity of each color, from 0 (fully \
-            transparent) to fully opaque: an int in range 0-100 or a float in range 0-1. \
-            Defaults to 100 (fully opaque).
         `percent` (int | float, optional): How far the mix goes from color1 to color2: 0 gives color1 and 100 \
             gives color2. An int in range 0-100 or a float in range 0-1. Defaults to 50 (equal parts).
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `output` (RGBOut, optional): The output format, see `RGBOut`. The alpha is returned in the same \
-            form as each of R, G and B: `HEX` and `HEXP` give it as hex digits with no pound sign, "b8".
+        `depth` (int | float): The bit depth of the input values. Defaults to 8-bit (range 0-255)
+        `output` (RGBOut, optional): The output format, see `RGBOut`. The alpha is the 4th component, in the \
+            same form as R, G and B: `HEX` and `HEXP` add its hex digits at the end, "bf8066ff".
 
     ### Returns:
-        tuple: The resulting color and its alpha. If the mixed alpha is 0, nothing is visible: the color is black \
-            and the alpha is 0.
+        HexOrTuple: The resulting color with its alpha. If the mixed alpha is 0, nothing is visible: the color \
+            is black and the alpha is 0.
         >>> blend((0.5, 0.0, 0.2), (1.0, 1.0, 0.6), output=RGBOut.NORMALIZED)
-        ((0.75, 0.5, 0.4), 1.0)
+        (0.75, 0.5, 0.4, 1.0)
     """
-    RGB1 = ih.check_color(color1, normalized=True, depth=depth)
-    RGB2 = ih.check_color(color2, normalized=True, depth=depth)
-    alpha1, alpha2, weight = (ih.check_percent(i) for i in (color1_alpha, color2_alpha, percent))
+    *RGB1, alpha1 = ih.check_rgba(color1, depth=depth)
+    *RGB2, alpha2 = ih.check_rgba(color2, depth=depth)
+    weight = ih.check_percent(percent)
 
     # Mix the alphas and the premultiplied colors
     alpha = alpha1 + weight * (alpha2 - alpha1)
@@ -1021,5 +1007,4 @@ def blend(
     # Undo the premultiplication. With alpha 0 the premultiplied value is kept as it is (it is 0).
     new_color = [i / alpha for i in premultiplied] if alpha else premultiplied
 
-    return (ih.return_rgb(new_color, normalized_input=True, depth=depth, output=output),
-            ih.return_alpha(alpha, depth=depth, output=output))
+    return ih.return_rgba((*new_color, alpha), depth=depth, output=output)

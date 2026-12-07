@@ -105,10 +105,10 @@ FUJI F-Gamut, Filmlight E-Gamut, ITU-T H.273 - 22 Unspecified, ITU-T H.273 - Gen
 MAX RGB, Nikon N-Gamut, NTSC 1953 (BT.470 525 lines), NTSC 1987 (SMPTE-C, BO.786, MUSE, Hi-Vision), P3-D65,
 PAL (SECAM, BT.470 625 lines, Rec. 601 625 lines), ProPhoto (ROMM RGB), Protune Native, Rec. 601 525 lines (BT.601),
 Rec. 709 (BT.709), Rec. 2020 (BT.2020), Rec. 2100 (BT.2100, with PQ), REDCOLOR, REDCOLOR2, REDCOLOR3, REDCOLOR4,
-Red Wide Gamut RGB, RIMM, Russell RGB, Sony S-Gamut, Sony S-Gamut 3, Sony S-Gamut 3 Cine, SHARP RGB, SMPTE 240M,
-sRGB, Panasonic V-Gamut, Venice S-Gamut 3, Venice S-Gamut 3 Cine, XTREME RGB
+Red Wide Gamut RGB, RIMM, Russell RGB, Sony S-Gamut, Sony S-Gamut 3, Sony S-Gamut 3 Cine, scRGB (16-bit codes),
+SHARP RGB, SMPTE 240M, sRGB, sRGB linear, Panasonic V-Gamut, Venice S-Gamut 3, Venice S-Gamut 3 Cine, XTREME RGB
 
-DCDM and scRGB are in development, in `UNCHECKED_COLOR_SPACES`.
+DCDM, which is X'Y'Z' rather than RGB, has its own functions, `xyz_to_dcdm` and `dcdm_to_xyz`.
 
 
 ### **transfer_functions**
@@ -117,7 +117,7 @@ convert a color in both directions - to linear and to a given color space. It co
 
 srgb, rec709, rec2020, pq, hlg, romm, eci, rimm, erimm, blackmagic_film_gen5, davinci_intermediate, dcdm, slog, slog2,
 slog3, vlog, flog, nlog, dji_dlog, filmlight_tlog, arri_log_c3, arri_log_c4, red_log, red_log_film, log3_g10, log3_g12,
-acescc, acescct, acesproxy, protune, smpte240m, gamma_function, linear.
+acescc, acescct, acesproxy, protune, smpte240m, gamma_function, linear, scrgb.
 
 Some of these are used for more than one color space since the calculations are the same (`rec709` also covers
 Rec. 601). gamma_function is used for typical gamma encoding/decoding using the gamma of a given color space and is
@@ -168,6 +168,7 @@ instead, so float outputs stay exact and round trips through wide color spaces l
 | **`rgb_to_xyz_custom`** & **`xyz_to_rgb_custom`** | The same as `rgb_to_xyz` and `xyz_to_rgb`, with a white given as X, Y, Z values instead of an illuminant, such as a measured white. |
 | **`xyz_to_lab`** & **`lab_to_xyz`** | Converts an XYZ color to its CIE L*ab representation and vice-versa. |
 | **`xyz_to_yxy`** & **`yxy_to_xyz`** | Converts between XYZ and Yxy colors. |
+| **`xyz_to_dcdm`** & **`dcdm_to_xyz`** | Converts between XYZ and the DCDM X'Y'Z' codes of digital cinema, with XYZ relative to the 48 cd/m^2 cinema white or in cd/m^2. |
 ___
 #### **`rgb_to_cmyk`** & **`cmyk_to_rgb`**
 Converts an RGB color to its CMYK (Cyan, Magenta, Yellow, Key) representation and vice-versa, with the
@@ -200,7 +201,7 @@ It contains the following functions:
 | **`triadic_scheme`** | Takes an RGB color and returns two new colors forming a triad or a split complementary with the input color. |
 | **`tetradic_scheme`** | Takes an RGB color and returns three new colors forming a tetrad with the input color. |
 | **`convert_bit_depth`** | Takes an RGB color in given bit depth and returns it in the desired bit depth. |
-| **`blend`** & **`alpha_blend`** | These two take 2 colors, each with its own alpha, and return the new color and its alpha. `alpha_blend` places the first color over the second (W3C Compositing Level 1), and `blend` mixes the two by a percentage (CSS Color 4). |
+| **`blend`** & **`alpha_blend`** | These two take 2 RGBA colors (an RGB color is fully opaque) and return the new RGBA color. `alpha_blend` places the first color over the second (W3C Compositing Level 1), and `blend` mixes the two by a percentage (CSS Color 4). |
 
 
 ### **xyz_data**
@@ -221,7 +222,6 @@ It contains the following functions:
 | --- | --- |
 | **`get_adaptation_matrix`** | Takes the tristimulus values of the source and target whitepoints and the desired adaptation method and returns an adaptation matrix to be used with X, Y, Z values. |
 | **`apply_chromatic_adaptation`** | Takes an X, Y, Z color and uses `get_adaptation_matrix()` to apply chromatic adaptation to it. |
-| **`refine_args`** | Takes any of (illuminant, observer, color space, adaptation) and checks them. Also returns the illuminant of the input color space. |
 | **`check_white`** | Checks a white given as X, Y, Z values and returns it scaled to Y = 1. |
 | **`estimate_10_degrees`** | Turns an RGB -> XYZ matrix for the 2° observer into an estimate for the 10° observer (ICC White Paper 55). |
 | **`working_space_matrix`** & **`working_space_matrix_custom`** | Create a matrix for converting between R, G, B and X, Y, Z colors in various color spaces and illuminants, or, in the custom version, for a white given as X, Y, Z values. |  

@@ -12,7 +12,7 @@ __all__ = [
     "srgb", "rec709", "rec2020", "pq", "hlg", "romm", "eci", "rimm", "erimm", "blackmagic_film_gen5",
     "davinci_intermediate", "dcdm", "slog", "slog2", "slog3", "vlog", "flog", "nlog", "dji_dlog",
     "filmlight_tlog", "arri_log_c3", "arri_log_c4", "red_log", "red_log_film", "log3_g10", "log3_g12",
-    "acescc", "acescct", "acesproxy", "protune", "smpte240m", "linear", "gamma_function"]
+    "acescc", "acescct", "acesproxy", "protune", "smpte240m", "linear", "scrgb", "gamma_function"]
 
 
 def srgb(
@@ -1465,6 +1465,44 @@ def linear(RGB: Triplet, decode: bool = False, depth: int = 8, output = RGBOut.N
     RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
     if decode:
         return tuple(RGB)
+    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+
+
+def scrgb(RGB: Triplet, decode: bool = False, depth: int = 16, output = RGBOut.NORMALIZED) -> HexOrTuple:
+    """### Converts between linear and encoded scRGB values \
+        This is the 16-bit encoding of scRGB (IEC 61966-2-2), which is linear: a code is 8192 x + 4096, so the \
+        codes 0-65535 hold linear values from -0.5 to 7.4999, with white (1.0) at 12288.
+
+    ### Args:
+        `RGB` (Triplet): The R, G, B values to be converted: encoded values as 16-bit codes or floats in range \
+            0-1 (the codes divided by 65535), linear values as floats
+        `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
+        `depth` (int | float): The bit depth of the encoded values. Only 16 is allowed, the only depth the \
+            standard defines. Defaults to 16.
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with 65535 as \
+            the largest value. `ROUND` and `DIRECT` aren't clamped: a linear value outside -0.5 to 7.4999 gives \
+            a value outside their range. Defaults to RGBOut.NORMALIZED.
+
+    ### Raises:
+        ValueError: If `depth` isn't 16
+        TypeError: If encoding and `output` is not an RGBOut member
+        ValueError: If encoding to hex/hexp and an encoded value is outside 0-65535
+
+    Reference (IEC 61966-2-2:2003, 4.2 and 4.3, read in the free preview): \
+        https://cdn.standards.iteh.ai/samples/35876/24e0310d04e54233abf5d067e49a8eb7/IEC-61966-2-2-2003.pdf
+
+    ### Returns:
+        HexOrTuple: When decoding, linear values as floats in range -0.5 to 7.4999. \
+            When encoding, the encoded values in the form set by `output`
+    """
+    depth = ih.check_depth(depth, allowed=(16,))
+    max_value = (2 ** depth) - 1
+    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+
+    # The standard's codes are 8192 x + 4096; the values here are those codes divided by 65535
+    if decode:
+        return tuple(i * max_value / 8192 - 0.5 for i in RGB)
+    RGB = ((i + 0.5) * 8192 / max_value for i in RGB)
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
