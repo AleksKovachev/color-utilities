@@ -1,7 +1,7 @@
 """A collection of useful functions for converting colors between different types,
 color representation, bit depth, color spaces, etc."""
 # pylint: disable=invalid-name, unpacking-non-sequence, too-many-lines
-from math import acos, atan, copysign, cos, degrees, exp, floor, inf, isfinite, pi, radians, sin, sqrt, tan
+from math import acos, atan, atan2, copysign, cos, degrees, exp, floor, inf, isfinite, pi, radians, sin, sqrt, tan
 # import numpy  # For the commented-out matrix product in xyz_to_rgb
 
 from . import internal_helpers as ih
@@ -9,18 +9,19 @@ from . import transfer_functions as tf
 from . import color_utils as cu
 from . import xyz_helpers as xh
 from .color_spaces import COLOR_SPACES as CS
-from .constants import (RGBOut, HueOut, ScaleOut, LabOut, Adaptation, CMYKFormula, ColorSpace, Gamut, Illuminant,
-                        Negatives, Observer, YCbCrStandard, CIE_E, CIE_K)
-from .xyz_data import ILLUMINANTS
+from .constants import (RGBOut, HueOut, ScaleOut, LabOut, Adaptation, CMYKFormula, ColorSpace, Gamut, GamutMapping,
+                        Illuminant, Negatives, Observer, YCbCrStandard, CIE_E, CIE_K)
+from .xyz_data import ILLUMINANTS, OKLAB_MATRICES
 from .types import AnyColor, HexOrTuple, HueTriplet, NumericColor, Triplet, TupleTriplet, YxyTriplet, CMYKColor
 
 __all__ = [
-    "rgb_to_web_safe", "hex_to_rgb", "rgb_to_hex", "rgb_to_hsl", "rgb_to_hls", "hls_to_rgb",
-    "hsl_to_rgb", "rgb_to_hsv", "hsv_to_rgb", "hsv_to_hsl", "hsl_to_hsv", "rgb_to_hsi",
-    "hsi_to_rgb", "rgb_to_hsp", "hsp_to_rgb", "rgb_to_hcl", "hcl_to_rgb", "rgb_to_ihls",
-    "ihls_to_rgb", "srgb_to_xyz", "rgb_to_xyz", "rgb_to_xyz_custom", "xyz_to_rgb",
-    "xyz_to_rgb_custom", "xyz_to_srgb", "xyz_to_lab", "lab_to_xyz", "xyz_to_yxy", "yxy_to_xyz",
-    "xyz_to_dcdm", "dcdm_to_xyz", "rgb_to_cmyk", "cmyk_to_rgb", "convert_range",  "rgb_to_ycbcr", "ycbcr_to_rgb"]
+    "rgb_to_web_safe", "hex_to_rgb", "rgb_to_hex", "rgb_to_hsl", "rgb_to_hls", "hls_to_rgb", "hsl_to_rgb", "rgb_to_hsv",
+    "hsv_to_rgb", "hsv_to_hsl", "hsl_to_hsv", "rgb_to_hsi", "hsi_to_rgb", "rgb_to_hsp", "hsp_to_rgb", "rgb_to_hcl",
+    "hcl_to_rgb", "rgb_to_ihls", "ihls_to_rgb", "srgb_to_xyz", "rgb_to_xyz", "rgb_to_xyz_custom", "xyz_to_rgb",
+    "xyz_to_rgb_custom", "xyz_to_srgb", "xyz_to_lab", "lab_to_xyz", "lab_to_lchab", "lchab_to_lab", "xyz_to_luv",
+    "luv_to_xyz", "luv_to_lchuv", "lchuv_to_luv", "xyz_to_oklab", "oklab_to_xyz", "oklab_to_oklch", "oklch_to_oklab",
+    "xyz_to_yxy", "yxy_to_xyz", "xyz_to_dcdm", "dcdm_to_xyz", "rgb_to_cmyk", "cmyk_to_rgb", "convert_range",
+    "rgb_to_ycbcr", "ycbcr_to_rgb"]
 
 
 def rgb_to_web_safe(*color: AnyColor, output = RGBOut.ROUND) -> HexOrTuple:
@@ -464,7 +465,12 @@ def rgb_to_hsi(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
     return ih.return_hsw((H, S, I), normalized_input=True, output=output)
 
 
-def hsi_to_rgb(*HSI: NumericColor, depth: int = 8, gamut = Gamut.CLIP, output = RGBOut.ROUND) -> HexOrTuple:
+def hsi_to_rgb(
+    *HSI: NumericColor,
+    depth: int = 8,
+    gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
+    output = RGBOut.ROUND) -> HexOrTuple:
     """### Converts HSI values to RGB
     #### Reference: https://en.wikipedia.org/wiki/HSL_and_HSV#HSI_to_RGB
 
@@ -477,17 +483,22 @@ def hsi_to_rgb(*HSI: NumericColor, depth: int = 8, gamut = Gamut.CLIP, output = 
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `gamut` (Gamut, optional): What to do with a color brighter than R, G and B allow, see `Gamut`. \
             Not every intensity fits every hue and saturation: (0, 1.0, 0.9) needs R = 2.7. Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Raises:
+        TypeError: If `mapping` isn't a GamutMapping member
         ValueError: With `Gamut.KEEP`, for a color outside the RGB range and a `HEX`, `HEXP` or `ROUND` output
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
     """
     depth = ih.check_depth(depth)
+    if not isinstance(mapping, GamutMapping):
+        raise TypeError("mapping must be a GamutMapping member!")
 
     # Check values integrity
     H, S, I = ih.check_hsw(HSI, output=HueOut.NORMALIZED)
@@ -512,7 +523,11 @@ def hsi_to_rgb(*HSI: NumericColor, depth: int = 8, gamut = Gamut.CLIP, output = 
 
     # Calculate R, G, B
     m = I * (1 - S)
-    RGB = ih.apply_gamut((R + m, G + m, B + m), gamut, output, depth=depth)
+    RGB = (R + m, G + m, B + m)
+    # MAP takes the values as sRGB
+    if gamut == Gamut.MAP:
+        RGB = ih.map_encoded_srgb(RGB, mapping)
+    RGB = ih.apply_gamut(RGB, gamut, output, depth=depth)
 
     return ih.return_rgb(RGB, normalized_input=True, depth=depth, clamp=False, output=output)
 
@@ -647,9 +662,9 @@ def rgb_to_hcl(
     ### Args:
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range 0-255
                 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `gamma` (int | float, optional): The correction factor in Q = e^(gamma * Min / (Max * Y0)), which \
-            scales C and L up as the share of white grows, 0 or more. Defaults to 3, the paper's value.
-        `Y0` (int | float, optional): Divides `gamma` in Q, above 0: only gamma / Y0 matters. Defaults to 100, \
+        `gamma` (int | float, optional): The paper's correction factor, which scales C and L up as the share \
+            of white grows, 0 or more. Defaults to 3, the paper's value.
+        `Y0` (int | float, optional): Divides `gamma`, above 0: only gamma / Y0 matters. Defaults to 100, \
             the paper's value.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `output` (HueOut, optional): The output format of H, see `HueOut`. C and L aren't scaled: their \
@@ -759,9 +774,9 @@ def hcl_to_rgb(
     ### Args:
         `HCL` (NumericColor): Hue, Chroma, Luminance either H in int range 0-359, CL range 0-255, \
                 H in int range 0-359, CL float in range 0-1 or floats range 0-1 or a tuple/list with the same values.
-        `gamma` (int | float, optional): The correction factor in Q = e^(gamma * Min / (Max * Y0)), which \
-            scales C and L up as the share of white grows, 0 or more. Defaults to 3, the paper's value.
-        `Y0` (int | float, optional): Divides `gamma` in Q, above 0: only gamma / Y0 matters. Defaults to 100, \
+        `gamma` (int | float, optional): The paper's correction factor, which scales C and L up as the share \
+            of white grows, 0 or more. Defaults to 3, the paper's value.
+        `Y0` (int | float, optional): Divides `gamma`, above 0: only gamma / Y0 matters. Defaults to 100, \
             the paper's value.
         `exact` (bool, optional): Whether to find Q exactly (RGB -> HCL -> RGB returns the same color to \
             within 1e-12). False uses the author's one-step estimate, which takes about 40% less time but is \
@@ -891,7 +906,12 @@ def rgb_to_ihls(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueT
     return ih.return_hsw((degrees(H), Y*100, S*100), output=output)
 
 
-def ihls_to_rgb(*HYS: NumericColor, depth: int = 8, gamut = Gamut.CLIP, output = RGBOut.ROUND) -> HexOrTuple:
+def ihls_to_rgb(
+    *HYS: NumericColor,
+    depth: int = 8,
+    gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
+    output = RGBOut.ROUND) -> HexOrTuple:
     """### Converts IHLS (Improved HLS: Hue, Luminance, Saturation) values to RGB
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -902,6 +922,8 @@ def ihls_to_rgb(*HYS: NumericColor, depth: int = 8, gamut = Gamut.CLIP, output =
         `depth` (int, optional): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `gamut` (Gamut, optional): What to do with a combination outside the RGB range, see `Gamut`. \
             Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
@@ -910,12 +932,15 @@ def ihls_to_rgb(*HYS: NumericColor, depth: int = 8, gamut = Gamut.CLIP, output =
     Reference 2 https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
 
     ### Raises:
+        TypeError: If `mapping` isn't a GamutMapping member
         ValueError: With `Gamut.KEEP`, for a color outside the RGB range and a `HEX`, `HEXP` or `ROUND` output
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
     """
     depth = ih.check_depth(depth)
+    if not isinstance(mapping, GamutMapping):
+        raise TypeError("mapping must be a GamutMapping member!")
     # Check values integrity
     H, Y, S = ih.check_hsw(HYS, output=HueOut.HALF_NORMALIZED)
     H = radians(H)
@@ -926,7 +951,11 @@ def ihls_to_rgb(*HYS: NumericColor, depth: int = 8, gamut = Gamut.CLIP, output =
     C1 = C * cos(H)
     C2 = -C * sin(H)
 
-    RGB = ih.apply_gamut(ih.MATRIX_YC1C2_TO_RGB @ (Y, C1, C2), gamut, output, depth=depth)
+    RGB = ih.MATRIX_YC1C2_TO_RGB @ (Y, C1, C2)
+    # MAP takes the values as sRGB
+    if gamut == Gamut.MAP:
+        RGB = ih.map_encoded_srgb(RGB, mapping)
+    RGB = ih.apply_gamut(RGB, gamut, output, depth=depth)
     return ih.return_rgb(RGB, normalized_input=True, depth=depth, clamp=False, output=output)
 
 
@@ -1016,6 +1045,8 @@ def rgb_to_xyz(
             * FILMLIGHT_E_GAMUT: `w`, `g`, `o`
             * RIMM: `exposure`
             * ERIMM: `exp_min`, `exp_max`
+            * SRGB and DISPLAY_P3: `pure_gamma`
+            * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
             * The color spaces with a power curve (the transfer functions `srgb`, `rec709`, `rec2020`, `pq`,
               `romm`, `eci`, `smpte240m` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
@@ -1089,6 +1120,8 @@ def rgb_to_xyz_custom(
             * FILMLIGHT_E_GAMUT: `w`, `g`, `o`
             * RIMM: `exposure`
             * ERIMM: `exp_min`, `exp_max`
+            * SRGB and DISPLAY_P3: `pure_gamma`
+            * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
             * The color spaces with a power curve (the transfer functions `srgb`, `rec709`, `rec2020`, `pq`,
               `romm`, `eci`, `smpte240m` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
@@ -1129,6 +1162,7 @@ def xyz_to_rgb(
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
     gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
     **kwargs) -> HexOrTuple:
     """### Takes XYZ color and returns its RGB values in any color space
@@ -1149,6 +1183,8 @@ def xyz_to_rgb(
         `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
         `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
             Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
         `kwargs`: The options of the color space's transfer function, described in the \
@@ -1162,6 +1198,8 @@ def xyz_to_rgb(
             * FILMLIGHT_E_GAMUT: `w`, `g`, `o`
             * RIMM: `exposure`
             * ERIMM: `exp_min`, `exp_max`
+            * SRGB and DISPLAY_P3: `pure_gamma`
+            * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
             * The color spaces with a power curve (the transfer functions `srgb`, `rec709`, `rec2020`, `pq`,
               `romm`, `eci`, `smpte240m` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
@@ -1174,9 +1212,9 @@ def xyz_to_rgb(
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Raises:
-        TypeError: If `gamut` isn't a Gamut member
+        TypeError: If `gamut` isn't a Gamut member or `mapping` isn't a GamutMapping member
         ValueError: With `Gamut.KEEP`, for a color outside the color space's range and a `HEX`, `HEXP` or \
-            `ROUND` output
+            `ROUND` output. With `GamutMapping.EDGE_SEEKER`, for a color space it can't map into.
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
@@ -1186,6 +1224,8 @@ def xyz_to_rgb(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
         raise TypeError("gamut must be a Gamut member!")
+    if not isinstance(mapping, GamutMapping):
+        raise TypeError("mapping must be a GamutMapping member!")
     # None gives 8-bit output and leaves the transfer function its own default depth
     if depth is not None:
         depth = ih.check_depth(depth)
@@ -1207,8 +1247,8 @@ def xyz_to_rgb(
         lowest = CS[color_space].get("linear minimum", 0.0)
         RGB = [max(c, lowest) for c in RGB]
 
-    # Apply gamma
-    RGB = CS[color_space]["transfer function"](RGB, output=RGBOut.NORMALIZED, **kwargs)
+    # Apply gamma. MAP maps the linear values first.
+    RGB = ih.encode_linear_rgb(RGB, color_space, gamut, mapping, adaptation, **kwargs)
     RGB = ih.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return ih.return_rgb(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -1223,6 +1263,7 @@ def xyz_to_rgb_custom(
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
     gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
     **kwargs) -> HexOrTuple:
     """### Takes XYZ color for a white given as X, Y, Z values and returns its RGB values in any color space
@@ -1244,6 +1285,8 @@ def xyz_to_rgb_custom(
         `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
         `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
             Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
         `kwargs`: The options of the color space's transfer function, described in the \
@@ -1257,6 +1300,8 @@ def xyz_to_rgb_custom(
             * FILMLIGHT_E_GAMUT: `w`, `g`, `o`
             * RIMM: `exposure`
             * ERIMM: `exp_min`, `exp_max`
+            * SRGB and DISPLAY_P3: `pure_gamma`
+            * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
             * The color spaces with a power curve (the transfer functions `srgb`, `rec709`, `rec2020`, `pq`,
               `romm`, `eci`, `smpte240m` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
@@ -1266,9 +1311,9 @@ def xyz_to_rgb_custom(
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Raises:
-        TypeError: If `gamut` isn't a Gamut member
+        TypeError: If `gamut` isn't a Gamut member or `mapping` isn't a GamutMapping member
         ValueError: With `Gamut.KEEP`, for a color outside the color space's range and a `HEX`, `HEXP` or \
-            `ROUND` output
+            `ROUND` output. With `GamutMapping.EDGE_SEEKER`, for a color space it can't map into.
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
@@ -1278,6 +1323,8 @@ def xyz_to_rgb_custom(
         observer=observer, color_space=color_space, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
         raise TypeError("gamut must be a Gamut member!")
+    if not isinstance(mapping, GamutMapping):
+        raise TypeError("mapping must be a GamutMapping member!")
     # None gives 8-bit output and leaves the transfer function its own default depth
     if depth is not None:
         depth = ih.check_depth(depth)
@@ -1297,8 +1344,8 @@ def xyz_to_rgb_custom(
         lowest = CS[color_space].get("linear minimum", 0.0)
         RGB = [max(c, lowest) for c in RGB]
 
-    # Apply gamma
-    RGB = CS[color_space]["transfer function"](RGB, output=RGBOut.NORMALIZED, **kwargs)
+    # Apply gamma. MAP maps the linear values first.
+    RGB = ih.encode_linear_rgb(RGB, color_space, gamut, mapping, adaptation, **kwargs)
     RGB = ih.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return ih.return_rgb(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -1312,6 +1359,7 @@ def xyz_to_srgb(
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND) -> HexOrTuple:
     """### Takes XYZ color and returns its sRGB values
 
@@ -1327,6 +1375,8 @@ def xyz_to_srgb(
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
         `gamut` (Gamut, optional): What a color outside the sRGB range gets, see `Gamut`. With `KEEP`, values \
             below 0 are encoded with `Negatives.MIRROR`. Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     The illuminants and observers are described in the Illuminant and Observer enums.
@@ -1338,7 +1388,7 @@ def xyz_to_srgb(
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Raises:
-        TypeError: If `gamut` isn't a Gamut member
+        TypeError: If `gamut` isn't a Gamut member or `mapping` isn't a GamutMapping member
         ValueError: With `Gamut.KEEP`, for a color outside the sRGB range and a `HEX`, `HEXP` or `ROUND` output
 
     ### Returns:
@@ -1349,6 +1399,8 @@ def xyz_to_srgb(
         illuminant=illuminant, observer=observer, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
         raise TypeError("gamut must be a Gamut member!")
+    if not isinstance(mapping, GamutMapping):
+        raise TypeError("mapping must be a GamutMapping member!")
 
     # Check values integrity
     X, Y, Z = ih.check_xyz(XYZ, normalized=True, big_float=big_float)
@@ -1363,8 +1415,9 @@ def xyz_to_srgb(
     if gamut == Gamut.CLIP:
         RGB = [max(c, 0.0) for c in RGB]
 
-    # Apply gamma
-    RGB = tf.srgb(RGB, depth=depth, negatives=Negatives.MIRROR, output=RGBOut.NORMALIZED)
+    # Apply gamma. MAP maps the linear values first.
+    RGB = ih.encode_linear_rgb(
+        RGB, ColorSpace.SRGB, gamut, mapping, adaptation, depth=depth, negatives=Negatives.MIRROR)
     RGB = ih.apply_gamut(RGB, gamut, output, depth=depth)
 
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
@@ -1492,6 +1545,386 @@ def lab_to_xyz(
     return ih.return_scale((X, Y, Z), output)
 
 
+def lab_to_lchab(*LAB: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
+    """### Converts a CIE L*a*b* color to CIE LCh(ab): lightness, chroma and hue angle
+
+    The color keeps the illuminant and observer of its L*a*b* values.
+    A chroma of 0.0015 or less gives the hue 0. CSS Color 4 makes the hue powerless (`none`) there, with the \
+        same limit in its sample code.
+
+    ### Args:
+        `LAB` (NumericColor): L*a*b* color in 3 consecutive int or float values, L* > 0 (white=100), \
+            a* and b* with no fixed range, or list/tuple containing the same values
+        `output` (LabOut, optional): The output format, see `LabOut`. `ROUND` gives the hue in range 0-359. \
+            Defaults to DIRECT.
+
+    ### Raises:
+        TypeError: If a value isn't a number, or `output` isn't a LabOut member
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is negative
+
+    Reference 1 (CIE 015:2018, 8.2.1.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+    Reference 2 (CSS Color 4, 9.5, the powerless hue): https://www.w3.org/TR/css-color-4/#lab-to-lch
+    Reference 3 (CSS Color 4, the chroma limit in the sample code, section 19): \
+        https://www.w3.org/TR/css-color-4/#color-conversion-code
+
+    ### Returns:
+        TupleTriplet: L* (the same as the input's), C*ab (0 or more) and hab in degrees (0-360, 360 excluded)
+    """
+    if not isinstance(output, LabOut):
+        raise TypeError("Wrong output type!")
+    L, A, B = ih.check_lab(LAB)
+
+    # C*ab = (a*^2 + b*^2)^(1/2) and hab = arctan(b*/a*), in degrees from 0 to 360
+    C = sqrt(A ** 2 + B ** 2)
+    # atan2 picks the quadrant from the signs of a* and b*
+    H = ih.wrap_hue(degrees(atan2(B, A))) if C > 0.0015 else 0.0
+    if output == LabOut.ROUND:
+        H = ih.wrap_hue(ih.round_half_up(H)) # 359.6 rounds to 360, which is 0
+    return ih.return_scale((L, C, H), ScaleOut.ROUND if output == LabOut.ROUND else ScaleOut.DIRECT, scales=1)
+
+
+def lchab_to_lab(*LCH: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
+    """### Converts a CIE LCh(ab) color (lightness, chroma, hue angle) to CIE L*a*b*, the inverse of `lab_to_lchab`
+
+    ### Args:
+        `LCH` (NumericColor): L*, C*ab and hab in 3 consecutive int or float values, or list/tuple containing \
+            the same: L* 0 or more (white=100), C*ab 0 or more, and hab in degrees (any angle)
+        `output` (LabOut, optional): The output format, see `LabOut`. Defaults to DIRECT.
+
+    ### Raises:
+        TypeError: If a value isn't a number, or `output` isn't a LabOut member
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* or C*ab is negative
+
+    Reference (CIE 015:2018, 8.2.1.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+
+    ### Returns:
+        TupleTriplet: L*, a* and b*
+    """
+    if not isinstance(output, LabOut):
+        raise TypeError("Wrong output type!")
+    L, C, H = ih.check_numbers(LCH, 3, "L*, C*, h")
+    ih.check_limits((L, C), ((0, inf), (0, inf)), ("L*", "C*"))
+
+    # a* = C*ab * cos(hab) and b* = C*ab * sin(hab)
+    H = radians(H)
+    return ih.return_scale(
+        (L, C * cos(H), C * sin(H)), ScaleOut.ROUND if output == LabOut.ROUND else ScaleOut.DIRECT, scales=1)
+
+
+def xyz_to_luv(
+    *XYZ: NumericColor,
+    big_float: bool = True,
+    xyz_illuminant = Illuminant.D65,
+    luv_illuminant = Illuminant.D65,
+    observer = Observer.DEG_2,
+    adaptation = Adaptation.BRADFORD,
+    output = LabOut.DIRECT) -> TupleTriplet:
+    """### Takes an XYZ color and returns its CIE L*u*v* (CIELUV) values
+
+    L* is the same as CIELAB's. u* and v* come from the CIE 1976 UCS chromaticity (u', v') of the color and of \
+        the white of `luv_illuminant`.
+
+    ### Args:
+        `XYZ` (NumericColor): XYZ color in 3 consecutive int(0, 100), float(0, 100) or float(0, 1) or \
+            list/tuple containing the same
+        `big_float` (bool, optional): Whether the input XYZ values are floats in range 0-100. Defaults to True.
+        `xyz_illuminant` (Illuminant, optional): The illuminant of the input XYZ color. Defaults to D65.
+        `luv_illuminant` (Illuminant, optional): The illuminant of the output L*u*v* color. Defaults to D65.
+        `observer` (Observer, optional): The observer of the XYZ and L*u*v* colors. Defaults to DEG_2.
+        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `output` (LabOut, optional): The output format, see `LabOut`. Defaults to DIRECT.
+
+    ### Raises:
+        TypeError: If a value isn't a number, or `output` isn't a LabOut member
+        ValueError: If there aren't 3 values, or a value is NaN or infinite
+
+    Reference (CIE 015:2018, 8.1 and 8.2.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+
+    ### Returns:
+        TupleTriplet: L* 0 or more (white=100, more for brighter colors), u* and v* with no fixed range. \
+            Black gives (0, 0, 0).
+    """
+    if not isinstance(output, LabOut):
+        raise TypeError("Wrong output type!")
+    xyz_illuminant, observer, *_ = ih.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
+    luv_illuminant = ih.check_colorimetry(illuminant=luv_illuminant, observer=observer)[0]
+    X, Y, Z = ih.check_xyz(XYZ, normalized=True, big_float=big_float)
+
+    if xyz_illuminant != luv_illuminant:
+        X, Y, Z = xh.apply_chromatic_adaptation((X, Y, Z), xyz_illuminant, luv_illuminant, observer, adaptation)
+
+    u_prime, v_prime = ih.ucs_chromaticity(X, Y, Z)
+    u_white, v_white = ih.ucs_chromaticity(*ILLUMINANTS[observer][luv_illuminant])
+
+    # The same L* as CIELAB: 116 * f(Y/Yn) - 16, which is CIE_K * Y/Yn near black
+    Y /= ILLUMINANTS[observer][luv_illuminant][1]
+    L = 116 * Y ** (1 / 3) - 16 if Y > CIE_E else CIE_K * Y
+
+    # u* = 13 * L* * (u' - u'n) and v* = 13 * L* * (v' - v'n). Black gives 0, since L* is 0.
+    return ih.return_scale((L, 13 * L * (u_prime - u_white), 13 * L * (v_prime - v_white)),
+                           ScaleOut.ROUND if output == LabOut.ROUND else ScaleOut.DIRECT, scales=1)
+
+
+def luv_to_xyz(
+    *LUV: NumericColor,
+    luv_illuminant = Illuminant.D65,
+    xyz_illuminant = Illuminant.D65,
+    observer = Observer.DEG_2,
+    adaptation = Adaptation.BRADFORD,
+    output = ScaleOut.DIRECT) -> TupleTriplet:
+    """### Converts a CIE L*u*v* (CIELUV) color to XYZ, the inverse of `xyz_to_luv`
+
+    ### Args:
+        `LUV` (NumericColor): L*u*v* color in 3 consecutive int or float values, L* 0 or more (white=100), \
+            u* and v* with no fixed range, or list/tuple containing the same values
+        `luv_illuminant` (Illuminant, optional): The illuminant of the input L*u*v* color. Defaults to D65.
+        `xyz_illuminant` (Illuminant, optional): The illuminant of the output XYZ color. Defaults to D65.
+        `observer` (Observer, optional): The observer of the L*u*v* and XYZ colors. Defaults to DEG_2.
+        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
+
+    ### Raises:
+        TypeError: If a value isn't a number, or `output` isn't a ScaleOut member
+        ValueError: If there aren't 3 values, a value is NaN or infinite, L* is negative, or u*, v* give the \
+            chromaticity v' = 0, which no color has
+
+    Reference (CIE 015:2018, 8.1 and 8.2.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+
+    ### Returns:
+        TupleTriplet: X, Y, Z on the 0-100 or 0-1 scale (Y above it for L* > 100). u*, v* outside the colors \
+            that exist can give negative values.
+    """
+    L, U, V = ih.check_numbers(LUV, 3, "L*, u*, v*")
+    ih.check_limits((L,), ((0, inf),), ("L*",))
+    xyz_illuminant, observer, *_ = ih.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
+    luv_illuminant = ih.check_colorimetry(illuminant=luv_illuminant, observer=observer)[0]
+
+    white = ILLUMINANTS[observer][luv_illuminant]
+    if L == 0:
+        X = Y = Z = 0.0
+    else:
+        # u' = u* / (13 * L*) + u'n and v' = v* / (13 * L*) + v'n
+        u_white, v_white = ih.ucs_chromaticity(*white)
+        u_prime = U / (13 * L) + u_white
+        v_prime = V / (13 * L) + v_white
+        if v_prime == 0:
+            raise ValueError(f"L*, u*, v* = {(L, U, V)} give the chromaticity v' = 0, which no color has!")
+
+        # The inverse of L* = 116 * f(Y/Yn) - 16. CIE_K * CIE_E is 8, the L* where the two parts meet.
+        Y = (((L + 16) / 116) ** 3 if L > CIE_K * CIE_E else L / CIE_K) * white[1]
+        # From u' = 4X / (X + 15Y + 3Z) and v' = 9Y / (X + 15Y + 3Z)
+        X = Y * 9 * u_prime / (4 * v_prime)
+        Z = Y * (12 - 3 * u_prime - 20 * v_prime) / (4 * v_prime)
+
+    if xyz_illuminant != luv_illuminant:
+        X, Y, Z = xh.apply_chromatic_adaptation((X, Y, Z), luv_illuminant, xyz_illuminant, observer, adaptation)
+    return ih.return_scale((X, Y, Z), output)
+
+
+def luv_to_lchuv(*LUV: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
+    """### Converts a CIE L*u*v* color to CIE LCh(uv): lightness, chroma and hue angle
+
+    The color keeps the illuminant and observer of its L*u*v* values.
+    A chroma of 0.0015 or less gives the hue 0, the same limit as `lab_to_lchab`: C*uv is on the scale of C*ab.
+
+    ### Args:
+        `LUV` (NumericColor): L*u*v* color in 3 consecutive int or float values, L* 0 or more (white=100), \
+            u* and v* with no fixed range, or list/tuple containing the same values
+        `output` (LabOut, optional): The output format, see `LabOut`. `ROUND` gives the hue in range 0-359. \
+            Defaults to DIRECT.
+
+    ### Raises:
+        TypeError: If a value isn't a number, or `output` isn't a LabOut member
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is negative
+
+    Reference (CIE 015:2018, 8.2.2.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+
+    ### Returns:
+        TupleTriplet: L* (the same as the input's), C*uv (0 or more) and huv in degrees (0-360, 360 excluded)
+    """
+    if not isinstance(output, LabOut):
+        raise TypeError("Wrong output type!")
+    L, U, V = ih.check_numbers(LUV, 3, "L*, u*, v*")
+    ih.check_limits((L,), ((0, inf),), ("L*",))
+
+    # C*uv = (u*^2 + v*^2)^(1/2) and huv = arctan(v*/u*), in degrees from 0 to 360
+    C = sqrt(U ** 2 + V ** 2)
+    # atan2 picks the quadrant from the signs of u* and v*
+    H = ih.wrap_hue(degrees(atan2(V, U))) if C > 0.0015 else 0.0
+    if output == LabOut.ROUND:
+        H = ih.wrap_hue(ih.round_half_up(H)) # 359.6 rounds to 360, which is 0
+    return ih.return_scale(
+        (float(L), C, H), ScaleOut.ROUND if output == LabOut.ROUND else ScaleOut.DIRECT, scales=1)
+
+
+def lchuv_to_luv(*LCH: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
+    """### Converts a CIE LCh(uv) color (lightness, chroma, hue angle) to CIE L*u*v*, the inverse of `luv_to_lchuv`
+
+    ### Args:
+        `LCH` (NumericColor): L*, C*uv and huv in 3 consecutive int or float values, or list/tuple containing \
+            the same: L* 0 or more (white=100), C*uv 0 or more, and huv in degrees (any angle)
+        `output` (LabOut, optional): The output format, see `LabOut`. Defaults to DIRECT.
+
+    ### Raises:
+        TypeError: If a value isn't a number, or `output` isn't a LabOut member
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* or C*uv is negative
+
+    Reference (CIE 015:2018, 8.2.2.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+
+    ### Returns:
+        TupleTriplet: L*, u* and v*
+    """
+    if not isinstance(output, LabOut):
+        raise TypeError("Wrong output type!")
+    L, C, H = ih.check_numbers(LCH, 3, "L*, C*, h")
+    ih.check_limits((L, C), ((0, inf), (0, inf)), ("L*", "C*"))
+
+    # u* = C*uv * cos(huv) and v* = C*uv * sin(huv)
+    H = radians(H)
+    return ih.return_scale(
+        (L, C * cos(H), C * sin(H)), ScaleOut.ROUND if output == LabOut.ROUND else ScaleOut.DIRECT, scales=1)
+
+
+def xyz_to_oklab(
+    *XYZ: NumericColor,
+    big_float: bool = True,
+    xyz_illuminant = Illuminant.D65,
+    adaptation = Adaptation.BRADFORD) -> TupleTriplet:
+    """### Takes an XYZ color and returns its Oklab values (Ottosson 2020), as CSS Color 4 computes them
+
+    Oklab's white is `Illuminant.CSS_D65`, D65 from sRGB's xy (0.3127, 0.3290), which gives exactly L = 1 and \
+        a = b = 0. XYZ values of another white are adapted to it first. Oklab is defined for the 2° observer.
+
+    ### Args:
+        `XYZ` (NumericColor): XYZ color in 3 consecutive int(0, 100), float(0, 100) or float(0, 1) or \
+            list/tuple containing the same
+        `big_float` (bool, optional): Whether the input XYZ values are floats in range 0-100. Defaults to True.
+        `xyz_illuminant` (Illuminant, optional): The illuminant of the input XYZ color. Defaults to D65.
+        `adaptation` (Adaptation, optional): The adaptation method from `xyz_illuminant` to Oklab's white. \
+            Defaults to BRADFORD.
+
+    ### Raises:
+        TypeError: If a value isn't a number, or `xyz_illuminant` or `adaptation` isn't a member of its enum
+        ValueError: If there aren't 3 values, or a value is NaN or infinite
+
+    Reference 1 (Ottosson, "A perceptual color space for image processing", 2020): \
+        https://bottosson.github.io/posts/oklab/
+    Reference 2 (CSS Color 4, 9.2 and the sample code of section 19): https://www.w3.org/TR/css-color-4/#ok-lab
+
+    ### Returns:
+        TupleTriplet: L, a, b as floats: L is 0 at black and 1 at white, a and b are about -0.4 to 0.4 for real \
+            colors
+    """
+    xyz_illuminant, _, _, adaptation, _ = ih.check_colorimetry(
+        illuminant=xyz_illuminant, observer=Observer.DEG_2, adaptation=adaptation)
+    X, Y, Z = ih.check_xyz(XYZ, normalized=True, big_float=big_float)
+
+    if xyz_illuminant != Illuminant.CSS_D65:
+        X, Y, Z = xh.apply_chromatic_adaptation(
+            (X, Y, Z), xyz_illuminant, Illuminant.CSS_D65, Observer.DEG_2, adaptation)
+
+    # The cone responses (LMS) and their cube roots. The roots keep the sign, as CSS's Math.cbrt does:
+    # XYZ values outside the spectral locus can give a negative response.
+    LMS = [row[0] * X + row[1] * Y + row[2] * Z for row in OKLAB_MATRICES["xyz to lms"]]
+    LMS = [copysign(abs(i) ** (1 / 3), i) for i in LMS]
+    L, A, B = (row[0] * LMS[0] + row[1] * LMS[1] + row[2] * LMS[2] for row in OKLAB_MATRICES["lms to lab"])
+    return float(L), float(A), float(B)
+
+
+def oklab_to_xyz(
+    *OKLAB: NumericColor,
+    xyz_illuminant = Illuminant.D65,
+    adaptation = Adaptation.BRADFORD,
+    output = ScaleOut.DIRECT) -> TupleTriplet:
+    """### Converts an Oklab color to XYZ, the inverse of `xyz_to_oklab`
+
+    ### Args:
+        `OKLAB` (NumericColor): L, a, b in 3 consecutive int or float values, or list/tuple containing the same: \
+            L 0 or more (0 at black, 1 at white), a and b with no fixed range
+        `xyz_illuminant` (Illuminant, optional): The illuminant of the output XYZ color. The values are \
+            adapted to it from Oklab's white, `Illuminant.CSS_D65`. Defaults to D65.
+        `adaptation` (Adaptation, optional): The adaptation method. Defaults to BRADFORD.
+        `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
+
+    ### Raises:
+        TypeError: If a value isn't a number, `xyz_illuminant` or `adaptation` isn't a member of its enum, or \
+            `output` isn't a ScaleOut member
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L is negative
+
+    ### Returns:
+        TupleTriplet: X, Y, Z on the 0-100 or 0-1 scale. Oklab values outside the colors that exist can give \
+            negative values.
+    """
+    L, A, B = ih.check_numbers(OKLAB, 3, "L, a, b")
+    ih.check_limits((L,), ((0, inf),), ("L",))
+    xyz_illuminant, _, _, adaptation, _ = ih.check_colorimetry(
+        illuminant=xyz_illuminant, observer=Observer.DEG_2, adaptation=adaptation)
+
+    # The cube roots of the cone responses (LMS), then the responses
+    LMS = [row[0] * L + row[1] * A + row[2] * B for row in OKLAB_MATRICES["lab to lms"]]
+    LMS = [i ** 3 for i in LMS]
+    X, Y, Z = (row[0] * LMS[0] + row[1] * LMS[1] + row[2] * LMS[2] for row in OKLAB_MATRICES["lms to xyz"])
+
+    if xyz_illuminant != Illuminant.CSS_D65:
+        X, Y, Z = xh.apply_chromatic_adaptation(
+            (X, Y, Z), Illuminant.CSS_D65, xyz_illuminant, Observer.DEG_2, adaptation)
+    return ih.return_scale((X, Y, Z), output)
+
+
+def oklab_to_oklch(*OKLAB: NumericColor) -> TupleTriplet:
+    """### Converts an Oklab color to OkLCh: lightness, chroma and hue angle
+
+    A chroma of 0.000004 or less gives the hue 0: CSS Color 4 makes the hue powerless (`none`) there, with the \
+        same limit in its sample code.
+
+    ### Args:
+        `OKLAB` (NumericColor): L, a, b in 3 consecutive int or float values, or list/tuple containing the same: \
+            L 0 or more (0 at black, 1 at white), a and b with no fixed range
+
+    ### Raises:
+        TypeError: If a value isn't a number
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L is negative
+
+    Reference 1 (CSS Color 4, 9.5, the powerless hue): https://www.w3.org/TR/css-color-4/#lab-to-lch
+    Reference 2 (CSS Color 4, the chroma limit in the sample code, section 19): \
+        https://www.w3.org/TR/css-color-4/#color-conversion-code
+
+    ### Returns:
+        TupleTriplet: L, C, h as floats: L as in the input, C 0 or more (about 0.4 at most for real colors), and \
+            h in degrees (0-360, 360 excluded)
+    """
+    L, A, B = ih.check_numbers(OKLAB, 3, "L, a, b")
+    ih.check_limits((L,), ((0, inf),), ("L",))
+
+    # C = (a^2 + b^2)^(1/2) and h = arctan(b/a), in degrees from 0 to 360, as for CIE LCh(ab)
+    C = sqrt(A ** 2 + B ** 2)
+    # atan2 picks the quadrant from the signs of a and b
+    H = ih.wrap_hue(degrees(atan2(B, A))) if C > 0.000004 else 0.0
+    return float(L), C, H
+
+
+def oklch_to_oklab(*OKLCH: NumericColor) -> TupleTriplet:
+    """### Converts an OkLCh color (lightness, chroma, hue angle) to Oklab, the inverse of `oklab_to_oklch`
+
+    ### Args:
+        `OKLCH` (NumericColor): L, C and h in 3 consecutive int or float values, or list/tuple containing the \
+            same: L 0 or more (0 at black, 1 at white), C 0 or more, and h in degrees (any angle)
+
+    ### Raises:
+        TypeError: If a value isn't a number
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L or C is negative
+
+    ### Returns:
+        TupleTriplet: L, a, b as floats
+    """
+    L, C, H = ih.check_numbers(OKLCH, 3, "L, C, h")
+    ih.check_limits((L, C), ((0, inf), (0, inf)), ("L", "C"))
+
+    # a = C * cos(h) and b = C * sin(h), as for CIE LCh(ab)
+    H = radians(H)
+    return float(L), C * cos(H), C * sin(H)
+
+
 def xyz_to_yxy(
     *XYZ: NumericColor,
     big_float: bool = True,
@@ -1500,8 +1933,8 @@ def xyz_to_yxy(
     output = ScaleOut.DIRECT) -> YxyTriplet:
     """### Converts XYZ color to Yxy
 
-    #### x and y are chromaticity coordinates (fractions in range 0-1) in every output. Only Y follows \
-        the output scale.
+    #### x and y are chromaticity coordinates (fractions, in range 0-1 for real colors) in every \
+        output. Only Y follows the output scale.
 
     ### Args:
         `XYZ` (NumericColor): XYZ values in 3 consecutive int(0, 100), float(0, 100) or float(0, 1) or \
@@ -1511,7 +1944,11 @@ def xyz_to_yxy(
             which has no chromaticity of its own and gets the x, y of this illuminant's white. Defaults to D65.
         `observer` (Observer, optional): The observer for the illuminant's white. Defaults to DEG_2.
         `output` (ScaleOut, optional): The output format of Y, see `ScaleOut`. The scale is 0-100. \
-            x and y are always in range 0-1, and aren't rounded.
+            x and y aren't rounded. They are in range 0-1 for colors inside the spectral locus.
+
+    ### Raises:
+        ValueError: If X + Y + Z is 0 for a color that isn't black (a color outside the spectral locus with \
+            no chromaticity)
 
     ### Returns:
         YxyTriplet: Y, x, y
@@ -1523,6 +1960,8 @@ def xyz_to_yxy(
     # Xc, Yc, Zc are only for the chromaticity: Y stays as it is, since it's part of the output.
     Xc, Yc, Zc = X, Y, Z
     if X + Y + Z == 0:
+        if (X, Y, Z) != (0, 0, 0):
+            raise ValueError(f"X, Y, Z = {(X, Y, Z)} add up to 0, so they have no chromaticity!")
         Xc, Yc, Zc = ILLUMINANTS[observer][illuminant]
     x, y = Xc / (Xc + Yc + Zc), Yc / (Xc + Yc + Zc)
     # Only Y has the 0-100 scale; x and y are fractions and are never rounded

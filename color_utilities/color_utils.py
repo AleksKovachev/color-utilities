@@ -1,18 +1,22 @@
 """A collection of useful functions for working with colors"""
 # pylint: disable=invalid-name, unpacking-non-sequence, unsubscriptable-object
 import random
-from math import inf
+from math import atan2, cos, degrees, dist, exp, inf, radians, sin, sqrt
 from . import internal_helpers as ih
 from . import converters as co
 from . import transfer_functions as tf
-from .constants import RGBOut, HueOut, ScaleOut, BrightnessChange, BrightnessMethod, ColorModel, MixSpace, Negatives
-from .types import AnyColor, ColorSeq, HexOrTuple
+from . import xyz_helpers as xh
+from .color_spaces import COLOR_SPACES as CS
+from .constants import (RGBOut, HueOut, ScaleOut, Adaptation, BrightnessChange, BrightnessMethod, ColorModel,
+                        ColorSpace, Gamut, GamutMapping, Illuminant, MixSpace, Negatives, Observer)
+from .types import AnyColor, ColorSeq, HexOrTuple, NumericColor
 
 __all__ = [
     "get_color_brightness", "get_mean_color", "interpolate_color", "get_gradient", "get_gradient_alt",
-    "half_color", "get_hue", "color_change", "saturate", "desaturate", "complementary_color",
-    "monochrome_scheme", "monochrome_scheme_alt", "analogous_scheme", "triadic_scheme",
-    "tetradic_scheme", "convert_bit_depth", "alpha_blend", "blend"]
+    "half_color", "get_hue", "get_luv_saturation", "get_delta_e_2000", "get_delta_e_ok", "is_in_gamut",
+    "map_into_gamut", "get_max_chroma", "color_change", "saturate", "desaturate", "complementary_color",
+    "monochrome_scheme", "monochrome_scheme_alt", "analogous_scheme", "triadic_scheme", "tetradic_scheme",
+    "convert_bit_depth", "alpha_blend", "blend"]
 
 
 def get_color_brightness(
@@ -204,7 +208,7 @@ def interpolate_color(
     converted2 = ih.srgb_to_space(ih.check_color(color2, depth=depth), space, depth=depth)
 
     percent = factor / 100  # Get the factor as e percentage value
-    mix = tuple(converted1[i] + percent * (converted2[i] - converted1[i]) for i in range(3))
+    mix = tuple((1 - percent) * converted1[i] + percent * converted2[i] for i in range(3))
     return ih.return_rgb(ih.space_to_srgb(mix, space, depth=depth), depth=depth, output=output)
 
 def get_gradient(
@@ -397,6 +401,284 @@ def get_hue(*color: AnyColor, depth: int = 8, output = ScaleOut.DIRECT) -> int |
     # same hue as 0. Wrap in the output's own scale.
     H = ih.return_scale((ih.wrap_hue(H) / 360,), output, scales=360)[0]
     return ih.wrap_hue(H, 1) if output == ScaleOut.NORMALIZED else ih.wrap_hue(H)
+
+
+def get_luv_saturation(*LUV: NumericColor) -> float:
+    """### Returns the CIE 1976 u,v saturation (s_uv) of a CIE L*u*v* color
+
+    Saturation is chroma relative to lightness: colors of the same chromaticity have the same s_uv at any \
+        lightness. Black (L* = 0) has no chromaticity and gives 0.
+
+    ### Args:
+        `LUV` (NumericColor): L*u*v* color in 3 consecutive int or float values, L* 0 or more (white=100), \
+            u* and v* with no fixed range, or list/tuple containing the same values
+
+    ### Raises:
+        TypeError: If a value isn't a number
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is negative
+
+    Reference (CIE 015:2018, 8.2.2.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+
+    ### Returns:
+        float: s_uv, 0 or more (0 for white and grays)
+    """
+    L, U, V = ih.check_numbers(LUV, 3, "L*, u*, v*")
+    ih.check_limits((L,), ((0, inf),), ("L*",))
+
+    # s_uv = 13 * ((u' - u'n)^2 + (v' - v'n)^2)^(1/2), and C*uv = L* * s_uv, so s_uv = C*uv / L*
+    return sqrt(U ** 2 + V ** 2) / L if L > 0 else 0.0
+
+
+def get_delta_e_2000(
+    LAB1: NumericColor,
+    LAB2: NumericColor,
+    kL: int | float = 1,
+    kC: int | float = 1,
+    kH: int | float = 1) -> float:
+    """### Returns the CIEDE2000 color difference (delta E00) of two CIE L*a*b* colors
+
+    How different the two colors look: 0 for the same color, and more the more they differ. \
+        CSS Color 4 takes 2 as a difference just big enough to see. The order of the colors doesn't \
+        matter. Both colors need the same illuminant and observer.
+
+    ### Args:
+        `LAB1` (NumericColor): The first L*a*b* color, a tuple/list of 3 int or float values: L* 0 or more \
+            (white=100), a* and b* with no fixed range
+        `LAB2` (NumericColor): The second L*a*b* color, in the same form
+        `kL` (int | float, optional): The weight of the lightness difference, above 0. A larger value makes it \
+            count less, for an industry that judges lightness differences differently. Defaults to 1.
+        `kC` (int | float, optional): The same for the chroma difference, above 0. Defaults to 1.
+        `kH` (int | float, optional): The same for the hue difference, above 0. Defaults to 1.
+
+    ### Raises:
+        TypeError: If a value isn't a number
+        ValueError: If a color doesn't have 3 values, a value is NaN or infinite, an L* is negative, or a \
+            weight isn't above 0
+
+    Reference 1 (CIE 015:2018, 8.3.1): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+    Reference 2 (Sharma, Wu and Dalal 2005, the implementation notes and test data): \
+        https://hajim.rochester.edu/ece/sites/gsharma/ciede2000/
+
+    ### Returns:
+        float: The difference, 0 or more
+    """
+    L1, A1, B1 = ih.check_lab(LAB1)
+    L2, A2, B2 = ih.check_lab(LAB2)
+    weights = ih.check_numbers((kL, kC, kH), 3, "kL, kC, kH")
+    if not all(i > 0 for i in weights):
+        raise ValueError(f"kL, kC and kH must be above 0, got {weights}!")
+    kL, kC, kH = weights
+
+    # a' = (1 + G) * a*, with G = 0.5 * (1 - (C^7 / (C^7 + 25^7))^(1/2)) for the mean C*ab of the two
+    # colors. It stretches the a* axis near gray. L' = L* and b' = b*.
+    mean_chroma = (sqrt(A1 ** 2 + B1 ** 2) + sqrt(A2 ** 2 + B2 ** 2)) / 2
+    G = 0.5 * (1 - sqrt(mean_chroma ** 7 / (mean_chroma ** 7 + 25 ** 7)))
+    A1, A2 = (1 + G) * A1, (1 + G) * A2
+    C1, C2 = sqrt(A1 ** 2 + B1 ** 2), sqrt(A2 ** 2 + B2 ** 2)
+    # h' in degrees from 0 to 360, and 0 for a chroma of 0
+    H1 = ih.wrap_hue(degrees(atan2(B1, A1))) if C1 > 0 else 0.0
+    H2 = ih.wrap_hue(degrees(atan2(B2, A2))) if C2 > 0 else 0.0
+
+    # The hue change dh' is h2' - h1' on the shorter arc (-180 to 180), and 0 when a chroma is 0.
+    # The hue difference dH' = 2 * (C1' * C2')^(1/2) * sin(dh' / 2)
+    hue_change = H2 - H1
+    if C1 * C2 == 0:
+        hue_change = 0.0
+    elif hue_change > 180:
+        hue_change -= 360
+    elif hue_change < -180:
+        hue_change += 360
+    delta_L, delta_C = L2 - L1, C2 - C1
+    delta_H = 2 * sqrt(C1 * C2) * sin(radians(hue_change) / 2)
+
+    # The means of L', C' and h'. The mean hue is on the shorter arc, and the sum of the hues when a chroma is 0.
+    mean_L, mean_C = (L1 + L2) / 2, (C1 + C2) / 2
+    if C1 * C2 == 0:
+        mean_H = H1 + H2
+    elif abs(H1 - H2) <= 180:
+        mean_H = (H1 + H2) / 2
+    elif H1 + H2 < 360:
+        mean_H = (H1 + H2 + 360) / 2
+    else:
+        mean_H = (H1 + H2 - 360) / 2
+
+    # The weighting functions:
+    # SL = 1 + 0.015 * (L' - 50)^2 / (20 + (L' - 50)^2)^(1/2), SC = 1 + 0.045 * C', SH = 1 + 0.015 * C' * T, with
+    # T = 1 - 0.17 * cos(h' - 30) + 0.24 * cos(2h') + 0.32 * cos(3h' + 6) - 0.20 * cos(4h' - 63)
+    T = (1 - 0.17 * cos(radians(mean_H - 30)) + 0.24 * cos(radians(2 * mean_H))
+         + 0.32 * cos(radians(3 * mean_H + 6)) - 0.20 * cos(radians(4 * mean_H - 63)))
+    S_L = 1 + 0.015 * (mean_L - 50) ** 2 / sqrt(20 + (mean_L - 50) ** 2)
+    S_C = 1 + 0.045 * mean_C
+    S_H = 1 + 0.015 * mean_C * T
+    # The rotation term for blues: RT = -sin(2 * d_theta) * RC, with d_theta = 30 * exp(-((h' - 275) / 25)^2)
+    # degrees and RC = 2 * (C'^7 / (C'^7 + 25^7))^(1/2)
+    rotation = 30 * exp(-((mean_H - 275) / 25) ** 2)
+    R_T = -sin(radians(2 * rotation)) * 2 * sqrt(mean_C ** 7 / (mean_C ** 7 + 25 ** 7))
+
+    # delta E00 = (l^2 + c^2 + h^2 + RT * c * h)^(1/2), with the weighted differences
+    # l = dL' / (kL * SL), c = dC' / (kC * SC) and h = dH' / (kH * SH)
+    lightness, chroma, hue = delta_L / (kL * S_L), delta_C / (kC * S_C), delta_H / (kH * S_H)
+    return sqrt(lightness ** 2 + chroma ** 2 + hue ** 2 + R_T * chroma * hue)
+
+
+def get_delta_e_ok(OKLAB1: NumericColor, OKLAB2: NumericColor) -> float:
+    """### Returns the deltaEOK color difference of two Oklab colors, as CSS Color 4 defines it
+
+    How different the two colors look: 0 for the same color, and about 0.02 for a difference just \
+        big enough to see (CSS's gamut mapping uses that). The order of the colors doesn't matter.
+
+    ### Args:
+        `OKLAB1` (NumericColor): The first Oklab color, a tuple/list of 3 int or float values: L 0 or more (0 at \
+            black, 1 at white), a and b with no fixed range
+        `OKLAB2` (NumericColor): The second Oklab color, in the same form
+
+    ### Raises:
+        TypeError: If a value isn't a number
+        ValueError: If a color doesn't have 3 values, a value is NaN or infinite, or an L is negative
+
+    Reference (CSS Color 4, 20.3): https://www.w3.org/TR/css-color-4/#color-difference-OK
+
+    ### Returns:
+        float: The difference, 0 or more
+    """
+    OKLAB1 = ih.check_numbers(OKLAB1, 3, "L, a, b")
+    OKLAB2 = ih.check_numbers(OKLAB2, 3, "L, a, b")
+    ih.check_limits((OKLAB1[0], OKLAB2[0]), ((0, inf), (0, inf)), ("L", "L"))
+
+    # deltaEOK = (dL^2 + da^2 + db^2)^(1/2), the Euclidean distance in Oklab
+    return dist(OKLAB1, OKLAB2)
+
+
+def is_in_gamut(
+    *XYZ: NumericColor,
+    big_float: bool = True,
+    illuminant = Illuminant.D65,
+    observer = Observer.DEG_2,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    **kwargs) -> bool:
+    """### Checks whether an XYZ color is inside the gamut of an RGB color space
+
+    #### Inside means what `Gamut.CLIP` leaves unchanged: linear values from the color space's \
+        lowest one up (0 for most, -0.5 for scRGB), encoded inside 0-1. Float noise up to 1e-12 \
+        counts as inside: a white that comes back from XYZ with R = 1.0000000000000004 is inside.
+
+    ### Args:
+        `XYZ` (NumericColor): XYZ value in 3 consecutive int(0, 100), float(0, 100) or float(0, 1) \
+            or list/tuple containing the same
+        `big_float` (bool, optional): Whether the input XYZ values are floats in range 0-100. Defaults to True.
+        `illuminant` (Illuminant, optional): The illuminant of the input XYZ color. Defaults to D65.
+        `observer` (Observer, optional): The observer of the input XYZ color. Defaults to DEG_2.
+        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `color_space` (ColorSpace, optional): The RGB color space. List available in the \
+            ColorSpace enum in `constants.py`. Defaults to SRGB.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace`'s docstring
+
+    ### Raises:
+        TypeError: If a value isn't a number, or an argument isn't a member of its enum
+        ValueError: If there aren't 3 values, or a value is NaN or infinite
+
+    ### Returns:
+        bool: Whether the color is inside the gamut
+    """
+    illuminant, observer, color_space, adaptation, _ = ih.check_colorimetry(
+        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    X, Y, Z = ih.check_xyz(XYZ, normalized=True, big_float=big_float)
+
+    # The linear values, as xyz_to_rgb computes them
+    matrix = xh.working_space_matrix(color_space, illuminant, observer, adaptation, to_xyz=False)
+    linear = [(X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3)]
+    return ih.rgb_gamut(color_space, adaptation, tuple(sorted(kwargs.items()))).in_gamut(linear)
+
+
+def map_into_gamut(
+    *RGB: NumericColor,
+    depth: int | None = None,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    mapping = GamutMapping.BINARY_SEARCH,
+    output = RGBOut.ROUND,
+    **kwargs) -> HexOrTuple:
+    """### Maps R, G, B values outside the gamut of their color space into it, as `Gamut.MAP` does.
+
+    #### For values `Gamut.KEEP` kept outside 0-1, for example to average or mix them first: the \
+        color is mapped only at the end. Colors inside the gamut come back unchanged, apart from \
+        float inside of a decoding and an encoding (about 1e-16).
+
+    ### Args:
+        `RGB` (NumericColor): R, G, B as floats on the 0-1 scale, possibly outside it, in 3 consecutive values \
+            or a tuple/list containing the same
+        `depth` (int | None, optional): The bit depth of the output RGB values, also passed to the transfer \
+            function, as in `xyz_to_rgb`. None gives 8-bit output. Defaults to None.
+        `adaptation` (Adaptation): The adaptation method from the color space's white to Oklab's white \
+            (`Illuminant.CSS_D65`). Defaults to BRADFORD.
+        `color_space` (ColorSpace, optional): The color space of the values. List available in the \
+            ColorSpace enum in `constants/py`. Defaults to SRGB.
+        `mapping` (GamutMapping, optional): The algorithm, see `GamutMapping`. Defaults to BINARY_SEARCH.
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring. \
+            Use the ones the values were encoded with, `negatives` included.
+
+    ### Raises:
+        TypeError: If a value isn't a float, or an argument isn't a member of its enum
+        ValueError: If there aren't 3 values, or a value is NaN or infinite. With `GamutMapping.EDGE_SEEKER`, \
+            for a color space it can't map into.
+
+    ### Returns:
+        HexOrTuple: Red, Green, Blue
+    """
+    _, _, color_space, adaptation, _ = ih.check_colorimetry(color_space=color_space, adaptation=adaptation)
+    if not isinstance(mapping, GamutMapping):
+        raise TypeError("mapping must be a GamutMapping member!")
+    # None gives 8-bit output and leaves the transfer function its own default depth
+    if depth is not None:
+        depth = ih.check_depth(depth)
+        kwargs["depth"] = depth
+    RGB = ih.check_numbers(RGB, 3, "R, G, B")
+    if not all(isinstance(i, float) for i in RGB):
+        raise TypeError(f"R, G and B must be floats on the 0-1 scale, got {RGB}!")
+
+    # The values are mapped in linear light
+    linear = CS[color_space]["transfer function"](RGB, decode=True, **kwargs)
+    RGB = ih.map_gamut(linear, color_space, adaptation, mapping, **kwargs)
+    RGB = ih.apply_gamut(RGB, Gamut.MAP, output, depth=8 if depth is None else depth)
+
+    return ih.return_rgb(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
+
+
+def get_max_chroma(
+    L: int | float,
+    h: int | float,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    **kwargs) -> float:
+    """### Returns the largest OkLCh chroma an RGB color space can show at an OkLCh lightness and hue
+
+    #### For OkLCh color pickers and palettes. The result is exact. Near a few hues (just past sRGB's blue, \
+        and more in color spaces with imaginary primaries), some chromas below it are outside the gamut.
+
+    ### Args:
+        `L` (int | float): The OkLCh lightness: 0 at black and 1 at white (the white of a scene-referred \
+            color space, such as ARRI LogC3, is lighter)
+        `h` (int | float): The OkLCh hue in degrees
+        `adaptation` (Adaptation): The adaptation method from the color space's white to Oklab's white \
+            (`Illuminant.CSS_D65`). Defaults to BRADFORD.
+        `color_space` (ColorSpace, optional): The RGB color space. Defaults to SRGB.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+
+    ### Raises:
+        TypeError: If L or h isn't a number, or an argument isn't a member of its enum
+        ValueError: If L or h is NaN or infinite
+
+    ### Returns:
+        float: The chroma. Black, the white and any lightness outside them give 0.
+    """
+    _, _, color_space, adaptation, _ = ih.check_colorimetry(color_space=color_space, adaptation=adaptation)
+    L, h = ih.check_numbers((L, h), 2, "L, h")
+    space = ih.rgb_gamut(color_space, adaptation, tuple(sorted(kwargs.items())))
+    if not 0 < L < space.white_lightness:
+        return 0.0
+    return space.find_edge_chroma(L, radians(h))
 
 
 def color_change(

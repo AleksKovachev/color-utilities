@@ -14,11 +14,11 @@ __all__ = ["COLOR_SPACES"]
 # For reference and more info use additionals.py
 
 # Note that 525-line and 625-line encodings were previously designated NTSC and PAL respectively in ITU-R BT.1700.
-#! An override matrix is one rounded by the color space inventor. It's different of the one calculated
-#! by any formula. Only its "to xyz" is used. "to rgb" is kept to complete the published data, but is
-#! calculated as the inverse of "to xyz" at full precision in xyz_helpers.working_space_matrix. The
-#! published one is rounded, so RGB -> XYZ -> RGB round trips with it don't return the starting color
-#! exactly. Display gamma = EOTF!
+#! A published matrix is the one printed by the color space's standard or inventor, usually rounded.
+#! It's kept for reference only: xyz_helpers.working_space_matrix always calculates the matrix from the
+#! primaries and the white point at full precision, and its inverse exactly. The published matrices
+#! differ from the calculated ones by up to 2.1e-4, and two color spaces with the same primaries
+#! (sRGB and Rec. 709) would give different XYZ with them. Display gamma = EOTF!
 #+ Some transfer functions take options (EI, reflection, ...), which the converters pass on from
 #+ their **kwargs. The ColorSpace docstring lists them for each color space.
 COLOR_SPACES = {
@@ -30,10 +30,10 @@ COLOR_SPACES = {
             "xb": 0.0001, "yb": -0.077,
         },
         "whitepoint": (0.32168, 0.33767),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.04981102, 0.0, -0.00009748), (-0.49590302, 1.37331305, 0.09824004), (0.0, 0.0, 0.99125202)),
             "to xyz": ((0.9525524, 0.0,  0.00009368), (0.34396645, 0.7281661, -0.07213255), (0.0, 0.0, 1.00882518))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.linear},  # http://j.mp/TB-2014-004
 
     ColorSpace.ACESCC: {
@@ -44,10 +44,10 @@ COLOR_SPACES = {
             "xb": 0.128, "yb": 0.044,
         },
         "whitepoint": (0.32168, 0.33767),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.64102338, -0.32480329, -0.2364247), (-0.66366286, 1.61533159, 0.01675635), (0.01172189, -0.00828444, 0.98839486)),
             "to xyz": ((0.66245418, 0.13400421, 0.15618769), (0.27222872, 0.67408177, 0.05368952), (-0.00557465, 0.00406073, 1.0103391))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.acescc},
 
     ColorSpace.ACESCCT: {
@@ -58,10 +58,10 @@ COLOR_SPACES = {
             "xb": 0.128, "yb": 0.044,
         },
         "whitepoint": (0.32168, 0.33767),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.64102338, -0.32480329, -0.2364247), (-0.66366286, 1.61533159, 0.01675635), (0.01172189, -0.00828444, 0.98839486)),
             "to xyz": ((0.66245418, 0.13400421, 0.15618769), (0.27222872, 0.67408177, 0.05368952), (-0.00557465, 0.00406073, 1.0103391))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.acescct},
 
     ColorSpace.ACESCG: {
@@ -72,10 +72,10 @@ COLOR_SPACES = {
             "xb": 0.128, "yb": 0.044,
         },
         "whitepoint": (0.32168, 0.33767),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.64102338, -0.32480329, -0.2364247), (-0.66366286, 1.61533159, 0.01675635), (0.01172189, -0.00828444, 0.98839486)),
             "to xyz": ((0.66245418, 0.13400421, 0.15618769), (0.27222872, 0.67408177, 0.05368952), (-0.00557465, 0.00406073, 1.0103391))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.linear},  # http://j.mp/S-2014-004
 
     ColorSpace.ACESPROXY: {
@@ -86,10 +86,10 @@ COLOR_SPACES = {
             "xb": 0.128, "yb": 0.044,
         },
         "whitepoint": (0.32168, 0.33767),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.64102338, -0.32480329, -0.2364247), (-0.66366286, 1.61533159, 0.01675635), (0.01172189, -0.00828444, 0.98839486)),
             "to xyz": ((0.66245418, 0.13400421, 0.15618769), (0.27222872, 0.67408177, 0.05368952), (-0.00557465, 0.00406073, 1.0103391))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.acesproxy},
 
     ColorSpace.ARRI_WIDE_GAMUT_3: {
@@ -100,11 +100,11 @@ COLOR_SPACES = {
             "xb": 0.0861, "yb": -0.102,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {  # "to aces" adapts the D65 white to the ACES white with CAT02
+        "published matrix": {  # "to aces" adapts the D65 white to the ACES white with CAT02
             "to rgb": ((1.789066, -0.482534, -0.200076), (-0.639849, 1.3964, 0.194432), (-0.041532, 0.082335, 0.878868)),
             "to xyz": ((0.638008, 0.214704, 0.097744), (0.291954, 0.823841, -0.115795), (0.002798, -0.067034, 1.153294)),
             "to aces": ((0.680205, 0.236137, 0.083658), (0.085415, 1.017471, -0.102886), (0.002057, -0.062563, 1.060506))
-        }, #+ Actual override matrix
+        }, #+ Actual published matrix
         "transfer function": tf.arri_log_c3},
 
     ColorSpace.ARRI_WIDE_GAMUT_4: {
@@ -115,7 +115,7 @@ COLOR_SPACES = {
             "xb": 0.0991, "yb": -0.0308,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {  # "to aces" adapts the D65 white to the ACES white with CAT02
+        "published matrix": {  # "to aces" adapts the D65 white to the ACES white with CAT02
             "to rgb": ((1.50921547, -0.25059735, -0.16881148), (-0.49154545, 1.36124555, 0.09728294), (0.0, 0.0, 0.91822495)),
             "to xyz": ((0.704858320407232064, 0.129760295170463003, 0.115837311473976537),
                         (0.254524176404027025, 0.781477732712002049, -0.036001909116029039),
@@ -123,7 +123,7 @@ COLOR_SPACES = {
             "to aces": ((0.750957362824734131, 0.144422786709757084, 0.104619850465508965),
                         (0.000821837079380207, 1.007397584885003194, -0.008219421964383583),
                         (-0.000499952143533471, -0.000854177231436971, 1.001354129374970370))
-        }, #+ Actual override matrix
+        }, #+ Actual published matrix
         "transfer function": tf.arri_log_c4},
 
     # Source: Adobe RGB (1998) Color Image Encoding, version 2005-05, 4.3.1 (primaries, white point and gamma),
@@ -137,13 +137,13 @@ COLOR_SPACES = {
             "xb": 0.15, "yb": 0.06,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {  # As printed in the Adobe RGB (1998) specification and on Wikipedia
+        "published matrix": {  # As printed in the Adobe RGB (1998) specification and on Wikipedia
             "to rgb": ((2.04159, -0.56501, -0.34473), (-0.96924, 1.87597, 0.04156), (0.01344, -0.11836, 1.01517)),
             "to xyz": ((0.57667, 0.18556, 0.18823), (0.29734, 0.62736, 0.07529), (0.02703, 0.07069, 0.99134)),
             # Lindbloom
             # "to rgb": ((2.0413690, -0.5649464, -0.3446944), (-0.9692660, 1.8760108, 0.0415560), (0.0134474, -0.1183897, 1.0154096)),
             # "to xyz": ((0.5767309, 0.1855540, 0.1881852), (0.2973769, 0.6273491, 0.0752741), (0.0270343, 0.0706872, 0.9911085))
-        }, #+ Actual override matrix
+        }, #+ Actual published matrix
         "transfer function": partial(tf.gamma_function, gamma=2.19921875)}, # gamma=2 + 51/256 or 563/256
 
     # Source: Adobe's "Wide Gamut RGB" ICC profile (WideGamutRGB.icc, Copyright 2000 Adobe Systems, installed with
@@ -159,10 +159,10 @@ COLOR_SPACES = {
             "xb": 0.1566, "yb": 0.0177,
         },
         "whitepoint": (0.3457, 0.3585),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.46230418, -0.18452564, -0.27338105), (-0.52286828, 1.4479884, 0.06812617), (0.03460045, -0.09581963, 1.28766046)),
             "to xyz": ((0.71650072, 0.10102057, 0.14677439), (0.25872824, 0.72468231, 0.01658944), (0.0, 0.05121182, 0.77389278))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": partial(tf.gamma_function, gamma=2.19921875)},  # gamma=2 + 51/256 or 563/256
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
@@ -174,10 +174,10 @@ COLOR_SPACES = {
             "xb": 0.155, "yb": 0.07,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((2.95197848, -1.2896043, -0.47391531), (-1.08508357, 1.99080934, 0.03720168), (0.08547221, -0.26942971, 1.09102767)),
             "to xyz": ((0.44966162, 0.31625612, 0.18453819), (0.24461592, 0.67204425, 0.08333983), (0.02518105, 0.14118577, 0.92269093))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": partial(tf.gamma_function, gamma=1.8)},
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
@@ -190,11 +190,11 @@ COLOR_SPACES = {
             "xb": 0.13,   "yb": 0.035,   # "xb": 0.13012295, "yb": 0.03483607,
         },
         "whitepoint": (0.3457, 0.3585), # 0.3457029, 0.3585386
-        "override matrix": {
+        "published matrix": {
             # Calculated from the rounded primaries and the whitepoint above
             "to rgb": ((1.75498002, -0.48360143, -0.25295970), (-0.54415727, 1.50694440, 0.02155376), (0.00634756, -0.01757840, 1.22585364)),
             "to xyz": ((0.63277056, 0.20454691, 0.12697821), (0.22849330, 0.73732026, 0.03418644), (0.0, 0.00951381, 0.81559079))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": partial(tf.gamma_function, gamma=2.2)},
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
@@ -206,10 +206,10 @@ COLOR_SPACES = {
             "xb": 0.1265, "yb": 0.0352,
         },
         "whitepoint": (0.3457, 0.3585),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.68297071, -0.42817109, -0.23598255), (-0.77107152, 1.70666472, 0.04469277), (0.04000653, -0.08854917, 1.27253082)),
             "to xyz": ((0.6713559, 0.17457238, 0.11836739), (0.30331875, 0.66374423, 0.03293701), (0.0, 0.04069839, 0.78440621))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": partial(tf.gamma_function, gamma=2.2)},
 
     # Source: https://drive.google.com/file/d/1FF5WO2nvI9GEWb4_EntrBoV9ZIuFToZd/view
@@ -221,10 +221,10 @@ COLOR_SPACES = {
             "xb": 0.1005841, "yb": -0.0820452,
         },
         "whitepoint": (0.312717, 0.3290312),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.866382, -0.518397, -0.23461), (-0.600342, 1.378149, 0.176732), (0.002452, 0.0864, 0.836943)),
             "to xyz": ((0.60653, 0.220408, 0.123479), (0.267989, 0.832731, -0.10072), (-0.029442, -0.086611, 1.204861))
-        }, #+ Actual override matrix. Don't USE!
+        }, #+ Actual published matrix. Don't USE!
         "transfer function": tf.blackmagic_film_gen5},
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
@@ -250,10 +250,10 @@ COLOR_SPACES = {
             "xb": 0.16657843, "yb": 0.00885836,
         },
         "whitepoint": (1/3, 1/3),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((2.36460640, -0.89653975, -0.46806665), (-0.51515436, 1.42640680, 0.08874757), (0.00520358, -0.01440815, 1.00920457)),
             "to xyz": ((0.49, 0.31, 0.2), (0.17696609, 0.81239824, 0.01063566), (0.0, 0.01, 0.99))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.linear},  # CIE RGB is a linear colorimetric system with no transfer curve
 
     ColorSpace.CINEMA_GAMUT: {
@@ -264,10 +264,10 @@ COLOR_SPACES = {
             "xb": 0.08, "yb": -0.1,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.48981827, -0.2608959, -0.14242652), (-0.45816657, 1.26162778, 0.15962363), (-0.07034967, 0.22155767, 0.7761816)),
             "to xyz": ((0.71604965, 0.12968348, 0.1047228), (0.26126136, 0.86964215, -0.1309035), (-0.00967635, -0.23648164, 1.33521573))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.linear},
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
@@ -279,10 +279,10 @@ COLOR_SPACES = {
             "xb": 0.15,  "yb": 0.075,
         },
         "whitepoint": (0.3457, 0.3585),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((2.64164976, -1.22313179, -0.39291946), (-1.11207173, 2.05919502, 0.01596275), (0.08218196, -0.28076676, 1.45620209)),
             "to xyz": ((0.5094668, 0.32087954, 0.13394933), (0.27495034, 0.658075, 0.06697467), (0.02426032, 0.10877273, 0.69207155))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": partial(tf.gamma_function, gamma=1.8)},
 
     ColorSpace.DAVINCI_WIDE_GAMUT: {
@@ -293,10 +293,10 @@ COLOR_SPACES = {
             "xb": 0.079,  "yb": -0.1155
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.51667204, -0.28147805, -0.14696363), (-0.4649171, 1.25142378, 0.17488461), (0.06484905, 0.10913934, 0.76141462)),
             "to xyz": ((0.70062239, 0.14877482, 0.10105872), (0.27411851, 0.8736319, -0.14775041), (-0.09896291, -0.13789533, 1.32591599))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.davinci_intermediate},
 
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
@@ -308,10 +308,10 @@ COLOR_SPACES = {
             "xb": 0.15,  "yb": 0.06
         },
         "whitepoint": (0.314, 0.351),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((2.72539403, -1.01800301, -0.4401632), (-0.79516803, 1.68973205, 0.02264719), (0.04124189, -0.08763902, 1.10092938)),
             "to xyz": ((0.44516982, 0.27713441, 0.17228267), (0.20949168, 0.72159525, 0.06891307), (-0, 0.04706056, 0.90735539))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": partial(tf.gamma_function, gamma=2.6)},
 
     ColorSpace.DCI_P3_P: {
@@ -322,10 +322,10 @@ COLOR_SPACES = {
             "xb": 0.09, "yb": -0.09
         },
         "whitepoint": (0.314, 0.351),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.99040349, -0.56139586, -0.22966194), (-0.45849279, 1.262346, 0.15487549), (0.01563207, -0.00440904, 1.03772867)),
             "to xyz": ((0.55907356, 0.24893595, 0.08657739), (0.2039863, 0.88259109, -0.08657739), (-0.00755505, 0, 0.961971))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": partial(tf.gamma_function, gamma=2.6)},
 
     # Source: https://dl.djicdn.com/downloads/zenmuse+x7/20171010/D-Log_D-Gamut_Whitepaper.pdf
@@ -339,12 +339,12 @@ COLOR_SPACES = {
             "xb": 0.09, "yb": -0.08
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.7257, -0.4314, -0.1917), (-0.6025, 1.3906, 0.1671), (-0.0156, 0.0905, 0.8489)),
             "to xyz": ((0.6482, 0.194, 0.1082), (0.283, 0.8132, -0.0962), (-0.0183, -0.0832, 1.1903)),
             "d to rec709": ((1.6746, -0.5797, -0.0949), (-0.0981, 1.3340, -0.2359), (-0.0410, -0.2430, 1.2840)),
             "rec709 to d": ((0.6163, 0.2857, 0.0980), (0.0505, 0.7990, 0.1505), (0.0292, 0.1604, 0.8104))
-        }, #+ Actual override matrix
+        }, #+ Actual published matrix
         "transfer function": tf.dji_dlog},
 
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
@@ -356,11 +356,11 @@ COLOR_SPACES = {
             "xb": 0.15,  "yb": 0.06
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((2.49349691, -0.93138362, -0.40271078), (-0.82948897, 1.76266406, 0.02362469), (0.03584583, -0.07617239, 0.95688452)),
             "to xyz": ((0.48657095, 0.26566769, 0.19821729), (0.22897456, 0.69173852, 0.07928691), (0, 0.04511338, 1.04394437))
-        }, #+ Calculation should be the same as override
-        "transfer function": tf.srgb},  # gamma = 2.2 | decoding gamma = 2.4
+        }, #+ Calculation should be the same as published
+        "transfer function": tf.srgb},  # The sRGB curve, or a pure 2.2 power with pure_gamma=True
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
     ColorSpace.DON_RGB: {
@@ -371,10 +371,10 @@ COLOR_SPACES = {
             "xb": 0.12993763, "yb": 0.03534304,
         },
         "whitepoint": (0.3457, 0.3585),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.75819127, -0.48659205, -0.25308814), (-0.7112839, 1.65225302, 0.04076449), (0.00717743, -0.03459953, 1.24551283)),
             "to xyz": ((0.64631888, 0.19296024, 0.12501655), (0.27813723, 0.68785827, 0.0340045), (0.00400197, 0.01799629, 0.80310634))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": partial(tf.gamma_function, gamma=2.2)},
 
     # Source: https://github.com/colour-science/colour/blob/develop/colour/models/rgb/datasets/red.py
@@ -387,10 +387,10 @@ COLOR_SPACES = {
             "xb": 0.0859616,  "yb": -0.04587944,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((2.41407671, -1.00664042, -0.26429553), (-0.61715986, 1.45087355, 0.12461203), (0.12073206, -0.04669048, 0.85573054)),
             "to xyz": ((0.49831915, 0.34905932, 0.10307746), (0.21699218, 0.83802234, -0.05501452), (-0.05846657, -0.00352329, 1.15104761))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.red_log_film},
 
     # Source: https://github.com/colour-science/colour/blob/develop/colour/models/rgb/datasets/red.py
@@ -403,10 +403,10 @@ COLOR_SPACES = {
             "xb": 0.14416873, "yb": 0.05035738,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((2.72655873, -1.13744045, -0.41690486), (-0.71770143, 1.654923, 0.02499461), (0.12073281, -0.04669036, 0.85572978)),
             "to xyz": ((0.43856251, 0.30720212, 0.2046913), (0.19097146, 0.73753094, 0.0714976), (-0.05145591, -0.0031012, 1.14361486))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.red_log_film},
 
     ColorSpace.EBU_TECH_3213_E: {
@@ -417,10 +417,10 @@ COLOR_SPACES = {
             "xb": 0.15, "yb": 0.06
         },
         "whitepoint": (0.313, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((3.05350675, -1.38890786, -0.47429309), (-0.97013781, 1.87769818, 0.04159339), (0.06792306, -0.22900835, 1.07006656)),
             "to xyz": ((0.43194331, 0.341235, 0.17818948), (0.22272077, 0.70600344, 0.07127579), (0.02024734, 0.12943396, 0.93846459))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.linear},
 
     # Source: https://registry.color.org/rgb-registry/ecirgb (ISO 22028-4)
@@ -435,7 +435,7 @@ COLOR_SPACES = {
             "xb": 0.14, "yb": 0.08  # 0.140061791967044, 0.080329557157570
         },
         "whitepoint": (0.3457, 0.3585),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.78244, -0.496857, -0.268967), (-0.959417, 1.947907, -0.027587), (0.08594, -0.174487, 1.323003)),
             "to xyz": ((0.65031,  0.178051,  0.13592 ), ( 0.320302, 0.602029,  0.077669), (0      ,  0.067834, 0.75727 )),
             # Source: https://registry.color.org/rgb-registry/files/eciRGB.pdf (the first ECI RGB, gamma 1.8)
@@ -443,7 +443,7 @@ COLOR_SPACES = {
             # Bradford adaptation from the ICC D50 white to D65, to 1.6e-4.
             # For D50, XYZ are normalized Y=1, RGB values outside 0-1 range are clipped. RGB = i**(1/1.8) for i in ReGeBe
             "d50 to regebe": ((1.8951, -0.5943, -0.2824), (-0.9666, 1.9783, -0.0561), (0.0768, -0.1523, 1.3072))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.eci},
 
     # Source: https://www.josephholmes.com/profiles/my-spaces-and-sets (gamma 2.2)
@@ -460,10 +460,10 @@ COLOR_SPACES = {
             "xb": 0.11,  "yb": 0.005,
         },
         "whitepoint": (0.3457, 0.3585),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((2.0040931, -0.7302771, -0.2449678), (-0.7110486, 1.6202234, 0.0792475), (0.0381377, -0.0869020, 1.2730303)),
             "to xyz": ((0.5939636,  0.2729340,  0.0973053), ( 0.2606659, 0.7349243, 0.0044098), (0.0,        0.0419922, 0.7829132))
-        }, #+ Actual override matrix
+        }, #+ Actual published matrix
         "transfer function": partial(tf.gamma_function, gamma=2.2)},
 
     # Source: https://registry.color.org/rgb-registry/erimmrgb
@@ -476,10 +476,10 @@ COLOR_SPACES = {
             "xb": 0.0366, "yb": 0.0001,
         },
         "whitepoint": (0.3457, 0.3585),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.346, -0.2556, -0.0511), (-0.5446, 1.5082, 0.0205), (0, 0, 1.2123)),
             "to xyz": ((0.7977, 0.1352, 0.0314), (0.2881, 0.7118, 0.0001), (0, 0, 0.8249))
-        }, #+ Actual override matrix
+        }, #+ Actual published matrix
         "transfer function": tf.erimm},
 
     ColorSpace.F_GAMUT: {  #~ FUJI
@@ -490,10 +490,10 @@ COLOR_SPACES = {
             "xb": 0.131, "yb": 0.046,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.71665119, -0.35567078, -0.25336628), (-0.66668435, 1.61648124, 0.01576855), (0.01763986, -0.04277061, 0.94210312)),
             "to xyz": ((0.63695805, 0.1446169, 0.16888098), (0.26270021, 0.67799807, 0.05930172), (0, 0.02807269, 1.06098506))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.flog},
 
     ColorSpace.FILMLIGHT_E_GAMUT: {
@@ -504,10 +504,10 @@ COLOR_SPACES = {
             "xb": 0.065, "yb": -0.0805,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.52505277, -0.31591351, -0.12265826), (-0.50915256, 1.33332741, 0.13828437), (0.09571535, 0.05089744, 0.78795577)),
             "to xyz": ((0.70539685, 0.16404133, 0.08101775), (0.28013072, 0.82020664, -0.10033737), (-0.10378151, -0.07290726, 1.26574652))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.filmlight_tlog},
 
     ColorSpace.ITU_T_H273_22_UNSPECIFIED: {
@@ -518,10 +518,10 @@ COLOR_SPACES = {
             "xb": 0.155, "yb": 0.077,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((3.13288278, -1.44707454, -0.48720324), (-1.08850877, 2.01538781, 0.01762239), (0.05941301, -0.20297883, 1.05275352)),
             "to xyz": ((0.42942013, 0.3277917, 0.1932441), (0.23175055, 0.67225077, 0.09599868), (0.02044858, 0.11111583, 0.95749334))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.linear},
 
     ColorSpace.ITU_T_H273_GENERIC_FILM: {
@@ -532,10 +532,10 @@ COLOR_SPACES = {
             "xb": 0.145, "yb": 0.049,
         },
         "whitepoint": (0.31, 0.316),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((2.19248548, -0.73706449, -0.34962064), (-0.82433417, 1.75978548, 0.04131385), (0.04690337, -0.10012914, 0.89064375)),
             "to xyz": ((0.54135308, 0.23820172, 0.20145785), (0.25358536, 0.67833578, 0.06807886), (-0, 0.06371651, 1.11982779))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.linear},
 
     # Source: ITU-R BO.650-2, Table 2 (C-, D- and D2-MAC/packet), items 2.6 to 2.8:
@@ -561,10 +561,10 @@ COLOR_SPACES = {
             "xb": 0.03621495, "yb": 0
         },
         "whitepoint": (0.3457, 0.3585),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.2169928, -0.13580933, -0.04572942), (-0.54704638, 1.51055387, 0.02055568), (0, 0, 1.21196755)),
             "to xyz": ((0.85630404, 0.07698771, 0.03100393), (0.31011011, 0.68988989, 0), (0, 0, 0.8251046))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": partial(tf.gamma_function, gamma=2.2)},
 
     ColorSpace.N_GAMUT: {  #~ NIKON
@@ -575,10 +575,10 @@ COLOR_SPACES = {
             "xb": 0.131, "yb": 0.046,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.71665119, -0.35567078, -0.25336628), (-0.66668435, 1.61648124, 0.01576855), (0.01763986, -0.04277061, 0.94210312)),
             "to xyz": ((0.63695805, 0.1446169, 0.16888098), (0.26270021, 0.67799807, 0.05930172), (0, 0.02807269, 1.06098506))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.nlog},
 
     # Source: ITU-R BT.470-6, Table 2 (M/NTSC) and Annex 2: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.470-6-199811-S!!PDF-E.pdf
@@ -592,11 +592,11 @@ COLOR_SPACES = {
             "xb": 0.14, "yb": 0.08,
         },
         "whitepoint": (0.310, 0.316),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.90967543, -0.53236476, -0.28816074), (-0.98496488, 1.99977719, -0.02831678), (0.05824071, -0.11824630, 0.89655404)),
             "to xyz": ((0.60699283, 0.17344853, 0.20057130), (0.29896662, 0.58642121, 0.11461217),
                        (0.0, 0.06607563, 1.11746867))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         # BT.470-6 gives 2.2 for M/NTSC; 2.8 is the value for the 625-line PAL and SECAM systems
         "transfer function": partial(tf.gamma_function, gamma=2.2)},
 
@@ -610,10 +610,10 @@ COLOR_SPACES = {
             "xb": 0.155, "yb": 0.07,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((3.50600328, -1.73979073, -0.54405827), (-1.06904756, 1.97777888, 0.03517142), (0.05630659, -0.19697565, 1.04995233)),
             "to xyz": ((0.3935209, 0.36525808, 0.19167695), (0.21237636, 0.70105986, 0.08656378), (0.01873909, 0.11193393, 0.95838473))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": partial(tf.gamma_function, gamma=2.2)},
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
@@ -625,10 +625,10 @@ COLOR_SPACES = {
             "xb": 0.15,  "yb": 0.06,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((2.49349691, -0.93138362, -0.40271078), (-0.82948897, 1.76266406, 0.02362469), (0.03584583, -0.07617239, 0.95688452)),
             "to xyz": ((0.48657095, 0.26566769, 0.19821729), (0.22897456, 0.69173852, 0.07928691), (-0, 0.04511338, 1.04394437))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": partial(tf.gamma_function, gamma=2.6)},
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
@@ -644,10 +644,10 @@ COLOR_SPACES = {
             "xb": 0.15, "yb": 0.06,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((3.06336109, -1.39339017, -0.47582374), (-0.96924364, 1.8759675, 0.04155506), (0.06786105, -0.22879927, 1.06908962)),
             "to xyz": ((0.43055381, 0.3415498, 0.17835231), (0.22200431, 0.70665477, 0.07134092), (0.02018221, 0.12955337, 0.93932217))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         # BT.470-6, Table 2, item 2.3: 2.8 (Lindbloom uses 2.2, and the ICC registry's BT.601 entry 2.4)
         "transfer function": partial(tf.gamma_function, gamma=2.8)},
 
@@ -661,10 +661,10 @@ COLOR_SPACES = {
             "xb": 0.0366, "yb": 0.0001,
         },
         "whitepoint": (0.3457, 0.3585),
-        "override matrix": { # Both as printed in ROMMRGB.pdf. They aren't exact inverses of each other.
+        "published matrix": { # Both as printed in ROMMRGB.pdf. They aren't exact inverses of each other.
             "to rgb": ((1.346, -0.2556, -0.0511), (-0.5446, 1.5082, 0.0205), (0, 0, 1.2123)),
             "to xyz": ((0.7977, 0.1352, 0.0314), (0.2881, 0.7118, 0.0001), (0, 0, 0.8249))
-        }, #+ Actual override matrix
+        }, #+ Actual published matrix
         "transfer function": tf.romm},  # gamma = 1.8
 
     ColorSpace.PROTUNE_NATIVE: {  #~ GoPro
@@ -675,10 +675,10 @@ COLOR_SPACES = {
             "xb": 0.10844263, "yb": -0.03467857,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((2.2668965, -0.83163359, -0.29654225), (-0.35733783, 1.24337315, 0.08838899), (-0.21823445, 0.34417515, 0.79265501)),
             "to xyz": ((0.50225719, 0.29296671, 0.15523203), (0.13879976, 0.91084146, -0.04964122), (0.07801426, -0.31483251, 1.325876))
-        },#+ Calculation should be the same as override
+        },#+ Calculation should be the same as published
         "transfer function": tf.protune},
 
     # Source: ITU-R BT.601-7, item 2.6: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
@@ -693,11 +693,11 @@ COLOR_SPACES = {
             "xb": 0.155, "yb": 0.07,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {  # No matrix is published: calculated with SMPTE RP 177, the same as NTSC 1987
+        "published matrix": {  # No matrix is published: calculated with SMPTE RP 177, the same as NTSC 1987
             "to rgb": ((3.50600328, -1.73979073, -0.54405827), (-1.06904756, 1.97777888, 0.03517142), (0.05630659, -0.19697565, 1.04995233)),
             "to xyz": ((0.3935209, 0.36525808, 0.19167695), (0.21237636, 0.70105986, 0.08656378), (0.01873909, 0.11193393, 0.95838473))
-        }, #+ Calculation should be the same as override
-        "transfer function": tf.rec709},  # gamma = 2.4
+        }, #+ Calculation should be the same as published
+        "transfer function": tf.rec709},  # The camera OETF (BT.709's), or the BT.1886 display EOTF with bt1886=True
 
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
     ColorSpace.REC_709: {
@@ -708,11 +708,11 @@ COLOR_SPACES = {
             "xb": 0.15, "yb": 0.06,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((3.24096994, -1.53738318, -0.49861076), (-0.96924364, 1.8759675, 0.04155506), (0.05563008, -0.20397696, 1.05697151)),
             "to xyz": ((0.4123908, 0.35758434, 0.18048079), (0.21263901, 0.71516868, 0.07219232), (0.01933082, 0.11919478, 0.95053215))
-        }, #+ Calculation should be the same as override
-        "transfer function": tf.rec709},  # gamma = 2.4 | decoding gamma = 20/9
+        }, #+ Calculation should be the same as published
+        "transfer function": tf.rec709},  # The camera OETF, or the BT.1886 display EOTF with bt1886=True
 
     # Source: http://www.russellcottrell.com/photo/matrixCalculator.htm
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces (UHDTV)
@@ -724,11 +724,11 @@ COLOR_SPACES = {
             "xb": 0.131, "yb": 0.046, # "xb": 0.129244, "yb": 0.049140
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.71665119, -0.35567078, -0.25336628), (-0.66668435, 1.61648124, 0.01576855), (0.01763986, -0.04277061, 0.94210312)),
             "to xyz": ((0.63695805, 0.1446169, 0.16888098), (0.26270021, 0.67799807, 0.05930172), (0, 0.02807269, 1.06098506))
-        }, #+ Calculation should be the same as override
-        "transfer function": tf.rec2020},   # Color component transfer function: C'= C1/2.4 | gamma = 2.4
+        }, #+ Calculation should be the same as published
+        "transfer function": tf.rec2020},  # The camera OETF, or the BT.1886 display EOTF with bt1886=True
 
     # Source: https://en.wikipedia.org/wiki/Rec._2100
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces (UHDTV)
@@ -740,10 +740,10 @@ COLOR_SPACES = {
             "xb": 0.131, "yb": 0.046,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.71665119, -0.35567078, -0.25336628), (-0.66668435, 1.61648124, 0.01576855), (0.01763986, -0.04277061, 0.94210312)),
             "to xyz": ((0.63695805, 0.1446169, 0.16888098), (0.26270021, 0.67799807, 0.05930172), (0, 0.02807269, 1.06098506))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         # Rec. 2100 defines two HDR transfer functions: perceptual quantization (PQ) and
         # hybrid log-gamma (HLG). HLG's display light also depends on the display's peak luminance
         # (system gamma 1.2 at 1000 cd/m^2), so PQ is used here.
@@ -757,10 +757,10 @@ COLOR_SPACES = {
             "xb": 0.13503868, "yb": 0.03526178,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((2.99433635, -1.37906534, -0.42873703), (-0.79472663, 1.69283865, 0.0574019), (0.12764085, -0.17911636, 0.97129776)),
             "to xyz": ((0.42302331, 0.36210731, 0.16532531), (0.19923335, 0.75759632, 0.04317033), (-0.01885014, 0.09212233, 1.01578557))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.red_log_film},
 
     ColorSpace.REDCOLOR2: {
@@ -771,10 +771,10 @@ COLOR_SPACES = {
             "xb": 0.09979951, "yb": -0.02300051,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((2.55060735, -1.09426927, -0.30298724), (-0.48063394, 1.36324834, 0.0859211), (0.2572561, -0.13431523, 0.81704083)),
             "to xyz": ((0.44957762, 0.3734296, 0.12744871), (0.16571026, 0.86366248, -0.02937275), (-0.11431396, 0.02440023, 1.17897148))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.red_log_film},
 
     # Source: https://github.com/colour-science/colour/blob/develop/colour/models/rgb/datasets/red.py
@@ -787,10 +787,10 @@ COLOR_SPACES = {
             "xb": 0.11109053, "yb": -0.00433232,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((2.58673915, -1.10240102, -0.32705386), (-0.74762558, 1.6008681, 0.10074495), (0.06405867, -0.04645456, 0.90497461)),
             "to xyz": ((0.47986312, 0.33439883, 0.13619398), (0.22551123, 0.77980008, -0.00531131), (-0.02239109, 0.01635861, 1.09509023))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.red_log_film},
 
     # Source: https://github.com/colour-science/colour/blob/develop/colour/models/rgb/datasets/red.py
@@ -802,10 +802,10 @@ COLOR_SPACES = {
             "xb": 0.14445924, "yb": 0.05083772,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((2.78855329, -1.18687705, -0.42561558), (-0.81255797, 1.73265028, 0.03640786), ( 0.06405707, -0.04645378, 0.90497530)),
             "to xyz": ((0.44431783,  0.30962925,  0.19650885), ( 0.20880659, 0.72203852, 0.06915489), (-0.02073188,  0.0151468,  1.09464284))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.red_log_film},
 
     ColorSpace.REDWIDEGAMUTRGB: {
@@ -816,7 +816,7 @@ COLOR_SPACES = {
             "xb": 0.095612, "yb": -0.084589,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.41280661, -0.17752237, -0.15177038), (-0.48620319, 1.29069621, 0.15740028), (-0.03713878, 0.28637576, 0.68767961)),
             "to xyz": ((0.735275, 0.068609, 0.146571), (0.286694, 0.842979, -0.129673), (-0.079681, -0.347343, 1.516082)),
             "rwg to aces ap0": ((0.785043, 0.083844, 0.131118), (0.023172, 1.087892, -0.111055), (-0.073769, -0.314639, 1.388537)),
@@ -825,7 +825,7 @@ COLOR_SPACES = {
             "rec709 to rwg": ((0.541973, 0.360148, 0.097891), (0.076993, 0.767969, 0.155019), (0.058875, 0.273495, 0.667533)),
             "rwg to rec2020": ((1.180431, -0.094040, -0.086391), (-0.028017, 1.311442, -0.283425), (-0.074360, -0.362078, 1.436437)),
             "rec2020 to rwg":((0.853263, 0.079695, 0.067042), (0.029375, 0.809195, 0.161430), (0.051575, 0.208097, 0.740329))
-        },  #+ Actual override matrix
+        },  #+ Actual published matrix
         "transfer function": tf.log3_g10},
 
     # Source: https://registry.color.org/rgb-registry/rimmrgb
@@ -838,10 +838,10 @@ COLOR_SPACES = {
             "xb": 0.0366, "yb": 0.0001
         },
         "whitepoint": (0.3457, 0.3585),
-        "override matrix": { # Same primaries as ROMM: https://registry.color.org/rgb-registry/files/ROMMRGB.pdf
+        "published matrix": { # Same primaries as ROMM: https://registry.color.org/rgb-registry/files/ROMMRGB.pdf
             "to rgb": ((1.346, -0.2556, -0.0511), (-0.5446, 1.5082, 0.0205), (0, 0, 1.2123)),
             "to xyz": ((0.7977, 0.1352, 0.0314), (0.2881, 0.7118, 0.0001), (0, 0, 0.8249))
-        },  #+ Actual override matrix
+        },  #+ Actual published matrix
         "transfer function": tf.rimm},  # gamma =  2.222 | 20/9
 
     ColorSpace.RUSSELL_RGB: {
@@ -852,10 +852,10 @@ COLOR_SPACES = {
             "xb": 0.1,  "yb": 0.02
         },
         "whitepoint": (0.33243, 0.34744),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.58699918, -0.35980738, -0.17216338), (-0.75352154, 1.67719311, 0.04750942), (0.03704107, -0.08244626, 1.13632451)),
             "to xyz": ((0.70158375, 0.15541622, 0.09979833), (0.31520429, 0.66483604, 0.01995967), (0, 0.04317117, 0.87822533))
-        },  #+ Actual override matrix
+        },  #+ Actual published matrix
         "transfer function": partial(tf.gamma_function, gamma=2.2)},
 
     ColorSpace.S_GAMUT: {  #~ SONY
@@ -866,10 +866,10 @@ COLOR_SPACES = {
             "xb": 0.1,  "yb": -0.05,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.5073999, -0.24582214, -0.17161168), (-0.51815173, 1.35539124, 0.12587867), (0.0155117, -0.00787277, 0.91191637)),
             "to xyz": ((0.70648271, 0.12880105, 0.11517216), (0.27097967, 0.78660641, -0.05758608), (-0.00967785, 0.00460004, 1.09413556))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.slog2},
 
     ColorSpace.S_GAMUT3: {  #~ SONY
@@ -880,10 +880,10 @@ COLOR_SPACES = {
             "xb": 0.1,  "yb": -0.05,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.5073999, -0.24582214, -0.17161168), (-0.51815173, 1.35539124, 0.12587867), (0.0155117, -0.00787277, 0.91191637)),
             "to xyz": ((0.70648271, 0.12880105, 0.11517216), (0.27097967, 0.78660641, -0.05758608), (-0.00967785, 0.00460004, 1.09413556))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.slog3},
 
     # Source: https://github.com/aces-aswf/aces-core/blob/710ecbe52c87ce9f4a1e02c8ddf7ea0d6b611cc8/transforms/ctl/idt/vendorSupplied/sony/IDT.Sony.SLog3_SGamut3Cine.ctl
@@ -896,10 +896,10 @@ COLOR_SPACES = {
             "xb": 0.089, "yb": -0.087,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.84677897, -0.52598612, -0.21054521), (-0.44415326, 1.2594429, 0.14939997), (0.04085542, 0.01564089, 0.86820725)),
             "to xyz": ((0.59908392, 0.24892552, 0.10244649), (0.21507582, 0.8850685, -0.10014432), (-0.03206585, -0.02765839, 1.14878199))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.slog3},
 
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
@@ -916,10 +916,10 @@ COLOR_SPACES = {
             "xb": 0.15, "yb": 0.06,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((3.240625, -1.537208, -0.498629), (-0.968931, 1.875756, 0.041518), (0.05571, -0.204021, 1.056996)),
             "to xyz": ((0.4124, 0.3576, 0.1805), (0.2126, 0.7152, 0.0722), (0.0193, 0.1192, 0.9505))
-        },  #+ Actual override matrix
+        },  #+ Actual published matrix
         # The 16-bit codes, 8192 x + 4096, hold linear values from -0.5 to 7.4999. The 12-bit scRGB-nl of
         # Annex B isn't in the preview, so it isn't supported.
         "linear minimum": -0.5,
@@ -933,10 +933,10 @@ COLOR_SPACES = {
             "xb": 0.1166, "yb": 0.0374,
         },
         "whitepoint": (1/3, 1/3),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.26941888, -0.09883024, -0.17058864), (-0.83638581, 1.80071706, 0.03566876), (0.02973006, -0.03147126, 1.0017412)),
             "to xyz": ((0.8156226, 0.0471626, 0.1372148), (0.37907887, 0.57690884, 0.04401229), (-0.01229701, 0.01672478, 0.99557223))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.linear},
 
     ColorSpace.SMPTE_240M: {
@@ -947,10 +947,10 @@ COLOR_SPACES = {
             "xb": 0.155, "yb": 0.07,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((3.50600328, -1.73979073, -0.54405827), (-1.06904756, 1.97777888, 0.03517142), (0.05630659, -0.19697565, 1.04995233)),
             "to xyz": ((0.3935209, 0.36525808, 0.19167695), (0.21237636, 0.70105986, 0.08656378), (0.01873909, 0.11193393, 0.95838473))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.smpte240m},
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
@@ -965,11 +965,12 @@ COLOR_SPACES = {
             "xb": 0.15, "yb": 0.06,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((3.2406255, -1.5372080, -0.4986286), (-0.9689307, 1.8757561, 0.0415175), (0.0557101, -0.2040211, 1.0569959)),
             "to xyz": ((0.4124, 0.3576, 0.1805), (0.2126, 0.7152, 0.0722), (0.0193, 0.1192, 0.9505))
-        },  #+ Actual override matrix
-        # The sRGB encoding: a 2.4 power with an offset and a linear segment near black, close to a 2.2 gamma
+        },  #+ Actual published matrix
+        # The sRGB encoding: a 2.4 power with an offset and a linear segment near black, close to a 2.2 gamma.
+        # pure_gamma=True uses the pure 2.2 power instead.
         "transfer function": tf.srgb},
 
     # sRGB without its encoding. With Gamut.KEEP its values have no range limit, as the float scRGB of Windows:
@@ -982,10 +983,10 @@ COLOR_SPACES = {
             "xb": 0.15, "yb": 0.06,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((3.2406255, -1.5372080, -0.4986286), (-0.9689307, 1.8757561, 0.0415175), (0.0557101, -0.2040211, 1.0569959)),
             "to xyz": ((0.4124, 0.3576, 0.1805), (0.2126, 0.7152, 0.0722), (0.0193, 0.1192, 0.9505))
-        },  #+ Actual override matrix, the one of SRGB
+        },  #+ Actual published matrix, the one of SRGB
         "transfer function": tf.linear},
 
     ColorSpace.V_GAMUT: {  #~ PANASONIC
@@ -996,10 +997,10 @@ COLOR_SPACES = {
             "xb": 0.1,   "yb": -0.03,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.589012, -0.313204, -0.180965), (-0.534053, 1.396011, 0.102458), (0.011179, 0.003194, 0.905535)),
             "to xyz": ((0.679644, 0.152211, 0.1186), (0.260686, 0.774894, -0.03558), (-0.00931, -0.004612, 1.10298))
-        },  #+ Actual override matrix
+        },  #+ Actual published matrix
         "transfer function": tf.vlog},
 
     ColorSpace.VENICE_S_GAMUT3: {
@@ -1010,10 +1011,10 @@ COLOR_SPACES = {
             "xb": 0.11048824, "yb": -0.05257933,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.39026398, -0.13557353, -0.17061639), (-0.49777193, 1.32876782, 0.13253885), (0.03205319, -0.02043803, 0.9090178)),
             "to xyz": ((0.74422299, 0.07790652, 0.12832642), (0.28078248, 0.78028572, -0.0610682), (-0.01992929, 0.01479657, 1.09419047))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.slog3},
 
     ColorSpace.VENICE_S_GAMUT3_CINE: {
@@ -1024,10 +1025,10 @@ COLOR_SPACES = {
             "xb": 0.10133738, "yb": -0.08918752,
         },
         "whitepoint": (0.3127, 0.329),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.70701129, -0.39308248, -0.21060088), (-0.42750858, 1.23694441, 0.1555323), (0.05417788, 0.00580601, 0.86561094)),
             "to xyz": ((0.63226084, 0.20037001, 0.11782508), (0.22368436, 0.88001406, -0.10369842), (-0.04107303, -0.01844361, 1.14857439))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": tf.slog3},
 
     ColorSpace.XTREME_RGB: {
@@ -1038,9 +1039,9 @@ COLOR_SPACES = {
             "xb": 0, "yb": 0,
         },
         "whitepoint": (0.3457, 0.3585),
-        "override matrix": {
+        "published matrix": {
             "to rgb": ((1.03702632, 0, 0), (0, 1, 0), (0, 0, 1.21196755)),
             "to xyz": ((0.96429568, 0, 0), (0, 1, 0), (0, 0, 0.8251046))
-        }, #+ Calculation should be the same as override
+        }, #+ Calculation should be the same as published
         "transfer function": partial(tf.gamma_function, gamma=2.2)},
 }

@@ -19,6 +19,7 @@ def srgb(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 8,
+    pure_gamma: bool = False,
     negatives = Negatives.MIRROR,
     output = RGBOut.NORMALIZED) -> HexOrTuple:
     """### Converts between Linear and Gamma-corrected sRGB values. \
@@ -28,8 +29,12 @@ def srgb(
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `pure_gamma` (bool, optional): Use a pure 2.2 power instead of the piecewise sRGB curve. \
+            IEC 61966-2-1 defines the piecewise curve, while the 1996 sRGB proposal pairs it with a reference \
+            CRT of gamma 2.2, and many displays decode sRGB that way. The two differ mostly in the shadows: \
+            0.02 decodes to 0.00155 (piecewise) or 0.00018 (pure 2.2). Defaults to False.
         `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
-            Defaults to MIRROR.
+            With `pure_gamma`, the curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
@@ -39,6 +44,7 @@ def srgb(
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     Reference (IEC 61966-2-1, as quoted by the ICC): https://registry.color.org/rgb-registry/files/sRGB.pdf
+    Reference (the 1996 sRGB proposal, Stokes et al.): https://www.w3.org/Graphics/Color/sRGB.html
 
     ### Returns:
         HexOrTuple: When decoding, linear values as floats, in range 0-1 for encoded values in range 0-1. \
@@ -47,11 +53,18 @@ def srgb(
     RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
     if decode: # EOTF
         # Linear values have no standard digital range, so they stay on the 0-1 scale
+        if pure_gamma:
+            # Encoded V to linear L: L = V ** 2.2
+            return ih.apply_curve(RGB, lambda i: i ** 2.2, negatives, False)
         return ih.apply_curve(
             RGB, lambda i: ((i + 0.055) / 1.055) ** 2.4 if i > SRGB_ENCODED_THRESHOLD else i / SRGB_SLOPE, negatives)
     # Inverse EOTF
-    RGB = ih.apply_curve(
-        RGB, lambda i: 1.055 * (i ** (1 / 2.4)) - 0.055 if i > SRGB_LINEAR_THRESHOLD else i * SRGB_SLOPE, negatives)
+    if pure_gamma:
+        # Linear L to encoded V: V = L ** (1 / 2.2)
+        RGB = ih.apply_curve(RGB, lambda i: i ** (1 / 2.2), negatives, False)
+    else:
+        RGB = ih.apply_curve(
+            RGB, lambda i: 1.055 * (i ** (1 / 2.4)) - 0.055 if i > SRGB_LINEAR_THRESHOLD else i * SRGB_SLOPE, negatives)
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -60,45 +73,71 @@ def rec709(
     decode: bool = False,
     depth: int = 8,
     negatives = Negatives.MIRROR,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    output = RGBOut.NORMALIZED,
+    **kwargs) -> HexOrTuple:
     """### Converts between Linear and Gamma-corrected Rec. 709 / Rec. 601 values \
         This is the Rec. 709 opto-electronic transfer function (OETF) and its inverse. \
-        Rec. 601 defines the same OETF (BT.601-7 item 2.6.4), so this function covers both.
+        Rec. 601 defines the same OETF (BT.601-7 item 2.6.4), so this function covers both. \
+        With `bt1886=True`, it's the reference display EOTF of ITU-R BT.1886 and its inverse instead.
 
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
-            Defaults to MIRROR.
+            With `bt1886`, the curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
+        `kwargs`: The options of the BT.1886 display curve:
+            * `bt1886` (bool): Use the EOTF of ITU-R BT.1886 instead of the \
+                camera OETF: the light a reference display shows for the signal, rather than the light the \
+                camera saw. BT.709 defines only the OETF. BT.1886 is the EOTF of the displays BT.709 signals \
+                are mastered on, and BT.601 and BT.2020 name it for their reference monitors too. \
+                Defaults to False.
+            * `LW` (int | float): Only with `bt1886`: the screen luminance for white. Linear values are on its \
+                scale: 1 gives relative values (white = 1), as the converters with a `color_space` take them. \
+                Defaults to 1.
+            * `LB` (int | float): Only with `bt1886`: the screen luminance for black, on the scale of `LW` and \
+                below it. With 0, the curve is a pure 2.4 power. A 100 cd/m^2 display with a 0.005 cd/m^2 \
+                black is `LW=1, LB=0.00005` in relative values. Defaults to 0.
+
     ### Raises:
-        TypeError: If `negatives` isn't a Negatives member, or encoding and `output` is not an RGBOut member
-        ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
+        TypeError: If `negatives` isn't a Negatives member, an option isn't one of the above (or is `LW` or \
+            `LB` without `bt1886`), `LW` or `LB` isn't a number, or encoding and `output` is not an RGBOut member
+        ValueError: If `LB` is below 0 or `LW` isn't above it, or encoding to hex/hexp and an encoded value is \
+            outside 0-(2^depth - 1)
 
     Reference 1 https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.709-6-201506-I!!PDF-E.pdf
     Reference 2 http://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
     Reference 3 https://en.wikipedia.org/wiki/Rec._709
     Reference 4 https://registry.color.org/rgb-registry/bt601
+    Reference 5 (BT.1886) https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.1886-0-201103-I!!PDF-E.pdf
 
-    NOTE: BT.709 item 3.4 quantizes the encoded values as D = INT[(219 * E' + 16) * 2^(n - 8)], \
-        which puts 8-bit black at 16 and white at 235 (narrow range). This function uses full-range \
-        values (0-(2^depth - 1)) and doesn't apply that mapping.
+    NOTE: BT.709 item 3.4 quantizes the encoded values to narrow-range codes, with 8-bit black at 16 and \
+        white at 235. This function uses full-range values (0-(2^depth - 1)) and doesn't apply that mapping.
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats, in range 0-1 for encoded values in range 0-1. \
-            When encoding, the encoded values in the form set by `output`
+        HexOrTuple: When decoding, linear values as floats, in range 0-1 for encoded values in range 0-1 \
+            (`LB`-`LW` with `bt1886`). When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
-    if decode: # Inverse OETF
+    bt1886 = kwargs.pop("bt1886", False)
+    if kwargs and not bt1886:
+        raise TypeError(f"Unexpected options {list(kwargs)}: rec709 takes bt1886, and LW and LB with bt1886=True!")
+    if decode:
+        if bt1886: # EOTF
+            return ih.apply_bt1886(RGB, negatives, decode=True, **kwargs)
+        # Inverse OETF
         # 0.08124794403514046 = rec709((0.018, 0.018, 0.018))[0], the encoded breakpoint
         return ih.apply_curve(
             RGB, lambda i: i / 4.5 if i < 0.08124794403514046 else ((i + 0.099) / 1.099) ** (1 / 0.45), negatives)
-    # OETF
-    RGB = ih.apply_curve(RGB, lambda i: i * 4.5 if i < 0.018 else 1.099 * i ** 0.45 - 0.099, negatives)
+    if bt1886: # Inverse EOTF
+        RGB = ih.apply_bt1886(RGB, negatives, decode=False, **kwargs)
+    else: # OETF
+        RGB = ih.apply_curve(RGB, lambda i: i * 4.5 if i < 0.018 else 1.099 * i ** 0.45 - 0.099, negatives)
+    # Full range: BT.709's narrow-range codes, D = INT[(219 * E' + 16) * 2^(n - 8)], aren't applied
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -107,9 +146,11 @@ def rec2020(
     decode: bool = False,
     depth: int = 10,
     negatives = Negatives.MIRROR,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    output = RGBOut.NORMALIZED,
+    **kwargs) -> HexOrTuple:
     """### Converts between Linear and Gamma-corrected Rec.2020 SDR values \
         This is the Rec. 2020 opto-electronic transfer function (OETF) and its inverse. \
+        With `bt1886=True`, it's the reference display EOTF of ITU-R BT.1886 and its inverse instead. \
         For HDR, use PQ (SMPTE ST 2084) or HLG (BT.2100).
 
     ### Args:
@@ -117,38 +158,61 @@ def rec2020(
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
         `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
-            Defaults to MIRROR.
+            With `bt1886`, the curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
+        `kwargs`: The options of the BT.1886 display curve, as in `rec709`:
+            * `bt1886` (bool): Use the EOTF of ITU-R BT.1886 instead of the \
+                camera OETF: the light a reference display shows for the signal, rather than the light the \
+                camera saw. Defaults to False.
+            * `LW` (int | float): Only with `bt1886`: the screen luminance for white. Linear values are on its \
+                scale: 1 gives relative values (white = 1). Defaults to 1.
+            * `LB` (int | float): Only with `bt1886`: the screen luminance for black, on the scale of `LW` and \
+                below it. With 0, the curve is a pure 2.4 power. Defaults to 0.
+
     ### Raises:
-        TypeError: If `negatives` isn't a Negatives member, or encoding and `output` is not an RGBOut member
-        ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
+        TypeError: If `negatives` isn't a Negatives member, an option isn't one of the above (or is `LW` or \
+            `LB` without `bt1886`), `LW` or `LB` isn't a number, or encoding and `output` is not an RGBOut member
+        ValueError: If `LB` is below 0 or `LW` isn't above it, or encoding to hex/hexp and an encoded value is \
+            outside 0-(2^depth - 1)
 
     Reference 1 https://en.wikipedia.org/wiki/Rec._2020
     Reference 2 https://registry.color.org/rgb-registry/bt2020
+    Reference 3 (BT.1886) https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.1886-0-201103-I!!PDF-E.pdf
+    Reference 4 (BT.2087) https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2087-0-201510-I!!PDF-E.pdf
 
-    NOTE: The reference electro-optical transfer function (EOTF) for a Rec.2020 display is defined in ITU-R BT.1886.
-    Some implementors use the inverse of the (OETF) as defined in BT.2020 (BT.2087 case #2) in place of ITU-R BT.1886.
+    NOTE: BT.2020-2 names the BT.1886 EOTF as the decoding of the reference monitor, which `bt1886` gives. \
+        The inverse OETF gives the light the camera saw instead. BT.2087 converts BT.709 to BT.2020 with \
+        approximations of both: a 2.4 power (BT.1886) to keep the colors seen on a display (case #1), and \
+        a 2.0 power (the inverse OETF) to match a direct camera output (case #2).
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats, in range 0-1 for encoded values in range 0-1. \
-            When encoding, the encoded values in the form set by `output`
+        HexOrTuple: When decoding, linear values as floats, in range 0-1 for encoded values in range 0-1 \
+            (`LB`-`LW` with `bt1886`). When encoding, the encoded values in the form set by `output`
     """
     depth = ih.check_depth(depth, allowed=(10, 12))
     RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    bt1886 = kwargs.pop("bt1886", False)
+    if kwargs and not bt1886:
+        raise TypeError(f"Unexpected options {list(kwargs)}: rec2020 takes bt1886, and LW and LB with bt1886=True!")
 
     # BT.2020-2 defines alpha and beta for 12-bit precision as follows
     beta = 0.018053968510807
     alpha = 1 + 5.5 * beta # ~1.099296826809442 # 10 * BETA ** 0.55
 
-    if decode: # Inverse OETF
+    if decode:
+        if bt1886: # EOTF
+            return ih.apply_bt1886(RGB, negatives, decode=True, **kwargs)
+        # Inverse OETF
         # 0.0812428582986352 = rec2020((beta, beta, beta))[0], the encoded breakpoint
         return ih.apply_curve(
             RGB, lambda E: E / 4.5 if E < 0.0812428582986352 else ((E + (alpha - 1)) / alpha) ** (1 / 0.45), negatives)
-    # OETF
-    RGB = ih.apply_curve(RGB, lambda E: E * 4.5 if E < beta else alpha * (E ** 0.45) - (alpha - 1), negatives)
+    if bt1886: # Inverse EOTF
+        RGB = ih.apply_bt1886(RGB, negatives, decode=False, **kwargs)
+    else: # OETF
+        RGB = ih.apply_curve(RGB, lambda E: E * 4.5 if E < beta else alpha * (E ** 0.45) - (alpha - 1), negatives)
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -175,7 +239,7 @@ def pq(
 
     ### Raises:
         TypeError: If `negatives` isn't a Negatives member, or encoding and `output` is not an RGBOut member
-        ValueError: If decoding an encoded value of (c2 / c3)^m2 (about 1.99) or more, which no linear value \
+        ValueError: If decoding an encoded value of about 1.99 or more, which no linear value \
             encodes to
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
@@ -1060,7 +1124,7 @@ def red_log(
     output = RGBOut.NORMALIZED) -> HexOrTuple:
     """### Converts between Linear and Red Log values \
         This is the REDlog opto-electronic transfer function (OETF) and its inverse.
-    #### This is an older RED curve (1023 + 511 * log10), different from Cineon. For Cineon, use `red_log_film`
+    #### This is an older RED curve, different from Cineon. For Cineon, use `red_log_film`
 
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
@@ -1080,7 +1144,7 @@ def red_log(
         https://github.com/imageworks/OpenColorIO-Configs/blob/master/nuke-default/make.py
 
     Below linear 0 the curve continues as a straight line with its slope at 0, and decoding below the code of 0 \
-        inverts that line. The published formula only reaches -black_offset / (1 - black_offset). The line is \
+        inverts that line. The published formula stops a little below linear 0. The line is \
         this library's extension (RED's Log3G10 version 3 has one too), so colors outside the gamut stay exact \
         with `Gamut.KEEP`.
 
@@ -1089,15 +1153,17 @@ def red_log(
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
-    # The code of linear 0 and the curve's slope there, for the straight line below 0
+    # The code of linear 0 and the curve's slope there, for the straight line below 0. The published
+    # formula only reaches linear -black_offset / (1 - black_offset), where log10 gets 0.
     black = (1023 + 511 * log10(black_offset)) / 1023
     gradient = 511 * (1 - black_offset) / (1023 * log(10) * black_offset)
 
     if decode:  # Decoding: inverse OETF
+        # Encoded V to linear L: L = (10 ** ((1023 * V - 1023) / 511) - black_offset) / (1 - black_offset)
         return tuple(((10 ** ((1023 * i - 1023) / 511)) - black_offset) / (1 - black_offset) if i >= black
                      else (i - black) / gradient for i in RGB)
 
-    # Encoding: OETF
+    # Encoding: OETF. Linear L to encoded V: V = (1023 + 511 * log10(L * (1 - black_offset) + black_offset)) / 1023
     RGB = ((1023 + 511 * log10(i * (1 - black_offset) + black_offset)) / 1023 if i >= 0 else black + gradient * i
            for i in RGB)
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
@@ -1111,7 +1177,7 @@ def red_log_film(
     output = RGBOut.NORMALIZED) -> HexOrTuple:
     """### Converts between Linear and Red Log Film values \
         This is the REDlogFilm opto-electronic transfer function (OETF) and its inverse.
-    #### This is the same curve as Cineon log (685 + 300 * log10)
+    #### This is the same curve as Cineon log
 
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
@@ -1136,7 +1202,7 @@ def red_log_film(
         ADX16 keeps a fixed density per code instead.
 
     Below linear 0 the curve continues as a straight line with its slope at 0, and decoding below the code of 0 \
-        inverts that line. The published formula only reaches -black_offset / (1 - black_offset). The line is \
+        inverts that line. The published formula stops a little below linear 0. The line is \
         this library's extension (RED's Log3G10 version 3 has one too), so colors outside the gamut stay exact \
         with `Gamut.KEEP`.
 
@@ -1145,15 +1211,17 @@ def red_log_film(
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
-    # The code of linear 0 and the curve's slope there, for the straight line below 0
+    # The code of linear 0 and the curve's slope there, for the straight line below 0. The published formula
+    # only reaches linear -black_offset / (1 - black_offset), where log10 gets 0.
     black = (685 + 300 * log10(black_offset)) / 1023
     gradient = 300 * (1 - black_offset) / (1023 * log(10) * black_offset)
 
     if decode:  # Decoding: inverse OETF
+        # Encoded V to linear L: L = (10 ** ((1023 * V - 685) / 300) - black_offset) / (1 - black_offset)
         return tuple((10 ** ((1023 * i - 685) / 300) - black_offset) / (1 - black_offset) if i >= black
                      else (i - black) / gradient for i in RGB)
 
-    # Encoding: OETF
+    # Encoding: OETF. Linear L to encoded V: V = (685 + 300 * log10(L * (1 - black_offset) + black_offset)) / 1023
     RGB = ((685 + 300 * log10(i * (1 - black_offset) + black_offset)) / 1023 if i >= 0 else black + gradient * i
            for i in RGB)
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
@@ -1384,8 +1452,8 @@ def protune(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut
         OCIO config (2016): \
         https://github.com/hpd/OpenColorIO-Configs/blob/master/aces_1.0.3/python/aces_ocio/colorspaces/gopro.py
 
-    Below 0 the curve continues as a straight line with its slope at 0, 112 / ln(113), in both directions. The \
-        published formula only reaches -1/112. The line is this library's extension (RED's Log3G10 version 3 \
+    Below 0 the curve continues as a straight line with its slope at 0, in both directions. The published \
+        formula only reaches -1/112. The line is this library's extension (RED's Log3G10 version 3 \
         has one too), so colors outside the gamut stay exact with `Gamut.KEEP`.
 
     ### Returns:
@@ -1393,12 +1461,12 @@ def protune(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
-    # Linear 0 encodes to 0, and the curve's slope there gives the straight line below 0
+    # Linear 0 encodes to 0, and the curve's slope there, 112 / ln(113), gives the straight line below 0
     gradient = 112 / log(113)
 
-    if decode:  # Decoding: inverse OETF
+    if decode:  # Decoding: inverse OETF, encoded V to linear L: L = (113 ** V - 1) / 112
         return tuple((113**i - 1) / 112 if i >= 0 else i / gradient for i in RGB)
-    # Encoding: OETF
+    # Encoding: OETF, linear L to encoded V: V = ln(1 + 112 * L) / ln(113)
     RGB = (log1p(i * 112) / log(113) if i >= 0 else i * gradient for i in RGB)
     return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
@@ -1514,8 +1582,8 @@ def gamma_function(
     negatives = Negatives.MIRROR,
     output = RGBOut.NORMALIZED) -> HexOrTuple:
     """### Converts between Linear and Gamma-corrected RGB values. \
-        This is a pure power-law transfer function. Decoding applies `V ** gamma`, which is the \
-        electro-optical transfer function (EOTF) of spaces like Adobe RGB, and encoding applies its inverse.
+        This is a pure power-law transfer function. Decoding raises the values to the power `gamma`, which is \
+        the electro-optical transfer function (EOTF) of spaces like Adobe RGB, and encoding applies its inverse.
 
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
@@ -1537,8 +1605,8 @@ def gamma_function(
             When encoding, the encoded values in the form set by `output`
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
-    if decode:  # Linearize
+    if decode:  # Linearize, encoded V to linear L: L = V ** gamma
         return ih.apply_curve(RGB, lambda i: i ** gamma, negatives, False)
-    # Apply gamma
+    # Apply gamma, linear L to encoded V: V = L ** (1 / gamma)
     RGB = ih.apply_curve(RGB, lambda i: i ** (1 / gamma), negatives, False)
     return ih.return_rgb(RGB, normalized_input=True, depth=depth, clamp=False, output=output)

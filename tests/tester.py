@@ -12,7 +12,8 @@ from color_utilities.additionals import (
     ILLUMINANTS_CALCULATED, interpolate_hsl_legacy, darker_color_legacy, brighter_color_legacy)
 from color_utilities.color_spaces import COLOR_SPACES
 from color_utilities.internal_helpers import (
-    check_color, check_depth, check_hsw, check_lab, check_rgba, check_xyz, return_rgb, return_rgba, return_scale)
+    check_color, check_depth, check_hsw, check_lab, check_rgba, check_xyz, map_gamut, return_rgb, return_rgba,
+    return_scale)
 from .constants import *
 
 
@@ -191,19 +192,20 @@ class TestCMYKConverters(unittest.TestCase):
 class TestXYZConverters(unittest.TestCase):
     """Tests for the RGB<->XYZ and XYZ->L*ab conversions
 
-    The expected values are calculated independently of the library: sRGB decoding/encoding and the
-    4-decimal RGB<->XYZ matrices of IEC 61966-2-1, and Bradford adaptation to D50 (from xyz_data.ILLUMINANTS)
-    starting from the white of the 4-decimal matrix itself (its row sums: 0.9505, 1, 1.089)"""
+    The expected values are calculated independently of the library: sRGB decoding/encoding of
+    IEC 61966-2-1, the RGB<->XYZ matrix calculated from its primaries and the xy white (0.3127, 0.3290),
+    and Bradford adaptation to D50 (from xyz_data.ILLUMINANTS) starting from the white of that matrix
+    (its row sums: 0.9504559, 1, 1.0890578)"""
 
     def test_rgb_to_xyz(self):
         """Test RGB->XYZ conversion, with srgb_to_xyz and with rgb_to_xyz for sRGB"""
         res = srgb_to_xyz('7838d5', illuminant=Illuminant.D50)
-        expected = (19.23500868928713, 11.047476515482826, 48.16743592110229)
+        expected = (19.233534358618137, 11.047520279601853, 48.16692125219864)
         self.assertTrue(all_close(res, expected, 1e-9), res)
         self.assertEqual(rgb_to_xyz('7838d5', illuminant=Illuminant.D50, color_space=ColorSpace.SRGB), res)
 
         res = srgb_to_xyz(254/255, 220/255, 145/255, output=ScaleOut.DIRECT)
-        expected = (71.57708482784744, 74.30156364676806, 37.35718135133769)
+        expected = (71.57450814706772, 74.30297029704606, 37.36077258089662)
         self.assertTrue(all_close(res, expected, 1e-9), res)
 
     def test_xyz_to_rgb(self):
@@ -211,7 +213,7 @@ class TestXYZConverters(unittest.TestCase):
         self.assertEqual(xyz_to_srgb(21, 12, 64), (117, 62, 213))
         self.assertEqual(xyz_to_rgb(21, 12, 64, color_space=ColorSpace.SRGB), (117, 62, 213))
 
-        res = xyz_to_srgb(71.57919445658126, 74.30465989427253, 37.35442174882148)
+        res = xyz_to_srgb(71.57450814706772, 74.30297029704606, 37.36077258089662)
         self.assertEqual(res, (254, 220, 145))
 
     def test_custom_white(self):
@@ -267,11 +269,14 @@ class TestXYZConverters(unittest.TestCase):
                          rgb_to_ycbcr('7838d5', standard=YCbCrStandard.BT_601))
 
     def test_10_degree_whites(self):
-        """Test the 10° observer: ICC D50 and CSS D50 use the 10° D50, the 2°-only whites raise"""
+        """Test the 10° observer: ICC D50 and CSS D50 use the 10° D50, CSS D65 the 10° D65, the 2°-only
+        whites raise"""
         res = rgb_to_xyz('7838d5', illuminant=Illuminant.D50, observer=Observer.DEG_10)
         for white in (Illuminant.ICC_D50, Illuminant.CSS_D50):
             with self.subTest(illuminant=white):
                 self.assertEqual(rgb_to_xyz('7838d5', illuminant=white, observer=Observer.DEG_10), res)
+        res = rgb_to_xyz('7838d5', illuminant=Illuminant.D65, observer=Observer.DEG_10)
+        self.assertEqual(rgb_to_xyz('7838d5', illuminant=Illuminant.CSS_D65, observer=Observer.DEG_10), res)
         for white in (Illuminant.ACES, Illuminant.DCI_P3, Illuminant.BLACKMAGIC_WIDE_GAMUT):
             with self.subTest(illuminant=white), self.assertRaises(ValueError):
                 rgb_to_xyz('7838d5', illuminant=white, observer=Observer.DEG_10)
@@ -279,7 +284,7 @@ class TestXYZConverters(unittest.TestCase):
     def test_rec_2100(self):
         """Test that Rec. 2100 has the primaries, white and matrix of Rec. 2020, with PQ"""
         rec_2020, rec_2100 = COLOR_SPACES[ColorSpace.REC_2020], COLOR_SPACES[ColorSpace.REC_2100]
-        for key in ("illuminant", "primaries", "whitepoint", "override matrix"):
+        for key in ("illuminant", "primaries", "whitepoint", "published matrix"):
             self.assertEqual(rec_2100[key], rec_2020[key])
         self.assertIs(rec_2100["transfer function"], pq)
 
@@ -321,6 +326,270 @@ class TestXYZConverters(unittest.TestCase):
             xyz_to_dcdm(1, 1, 1, absolute=1)
         with self.assertRaises(TypeError):
             dcdm_to_xyz(1, 1, 1, absolute=None)
+
+
+class TestOklabAndLCh(unittest.TestCase):
+    """Tests for Oklab, OkLCh and CIE LCh(ab)"""
+
+    def test_ottosson_pairs(self):
+        """Test the XYZ and Oklab pairs Ottosson provides to test implementations, to his 3 decimals:
+        https://bottosson.github.io/posts/oklab/ (XYZ relative to D65, here CSS_D65)"""
+        pairs = (((0.950, 1.000, 1.089), (1.000, 0.000, 0.000)), ((1.000, 0.000, 0.000), (0.450, 1.236, -0.019)),
+                 ((0.000, 1.000, 0.000), (0.922, -0.671, 0.263)), ((0.000, 0.000, 1.000), (0.153, -1.415, -0.449)))
+        for xyz, expected in pairs:
+            with self.subTest(xyz=xyz):
+                oklab = xyz_to_oklab(xyz, big_float=False, xyz_illuminant=Illuminant.CSS_D65)
+                self.assertTrue(all_close(oklab, expected, 5e-4), oklab)
+                back = oklab_to_xyz(oklab, xyz_illuminant=Illuminant.CSS_D65, output=ScaleOut.NORMALIZED)
+                self.assertTrue(all_close(back, xyz, 1e-12), back)
+
+    def test_css_primaries(self):
+        """Test the sRGB primaries against CSS Color 4's sample code (its exact sRGB matrix, computed with
+        mpmath). The library's sRGB matrix is IEC 61966-2-1's, rounded to 4 decimals, so they differ by up to
+        about 4e-5."""
+        expected = {(255, 0, 0): (0.6279553639, 0.2248630684, 0.1258462773),
+                    (0, 255, 0): (0.8664396175, -0.2338875809, 0.1794984452),
+                    (0, 0, 255): (0.4520137182, -0.03245697517, -0.3115281657)}
+        for color, oklab in expected.items():
+            with self.subTest(color=color):
+                self.assertTrue(all_close(rgb_to_oklab(color), oklab, 1e-4), rgb_to_oklab(color))
+
+    def test_neutral_colors(self):
+        """Test that white and grays have no chroma and the hue 0: Oklab's white is CSS_D65"""
+        self.assertTrue(all_close(rgb_to_oklab(255, 255, 255), (1.0, 0.0, 0.0), 1e-12), rgb_to_oklab(255, 255, 255))
+        self.assertTrue(all_close(xyz_to_oklab(95.047, 100.0, 108.883), (1.0, 0.0, 0.0), 1e-12))
+        for gray in ((0, 0, 0), (128, 128, 128), (255, 255, 255)):
+            with self.subTest(gray=gray):
+                _, C, h = rgb_to_oklch(gray)
+                self.assertLess(C, 1e-12)
+                self.assertEqual(h, 0.0)
+                self.assertEqual(rgb_to_lchab(gray)[2], 0.0)
+        css_d65 = ILLUMINANTS[Observer.DEG_2][Illuminant.CSS_D65]
+        self.assertTrue(all_close(css_d65, (0.3127 / 0.3290, 1.0, (1 - 0.3127 - 0.3290) / 0.3290), 1e-15))
+        self.assertNotIn(Illuminant.CSS_D65, ILLUMINANTS[Observer.DEG_10])
+
+    def test_lch(self):
+        """Test the CIE 015:2018, 8.2.1.2 polar form: the hue in each quadrant, the powerless hue and rounding"""
+        for lab, hue in (((50, 3, 4), 53.13010235415598), ((50, -3, 4), 126.86989764584402),
+                         ((50, -3, -4), 233.13010235415598), ((50, 3, -4), 306.86989764584405)):
+            with self.subTest(lab=lab):
+                self.assertTrue(all_close(lab_to_lchab(lab), (50.0, 5.0, hue), 1e-12), lab_to_lchab(lab))
+                self.assertTrue(all_close(lchab_to_lab(lab_to_lchab(lab)), lab, 1e-12))
+                self.assertTrue(all_close(oklch_to_oklab(oklab_to_oklch(0.5, lab[1] / 100, lab[2] / 100)),
+                                          (0.5, lab[1] / 100, lab[2] / 100), 1e-15))
+        # Any angle is a hue
+        self.assertTrue(all_close(lchab_to_lab(50, 5, 53.13010235415598 - 360), (50, 3, 4), 1e-12))
+        # A chroma of 0.0015 or less has no hue (CSS's limit), and 359.6 rounds to 0
+        self.assertEqual(lab_to_lchab(50, 0.001, 0.001)[2], 0.0)
+        self.assertEqual(lab_to_lchab(50, 3, -0.02, output=LabOut.ROUND), (50, 3, 0))
+        for call, error in ((lambda: lab_to_lchab(50, 3, 4, output="round"), TypeError),
+                            (lambda: lchab_to_lab(50, -1, 0), ValueError), (lambda: lchab_to_lab(-1, 1, 0), ValueError),
+                            (lambda: oklch_to_oklab(0.5, -0.1, 0), ValueError),
+                            (lambda: oklab_to_oklch(-0.1, 0, 0), ValueError),
+                            (lambda: xyz_to_oklab(50, 50, 50, xyz_illuminant="D65"), TypeError)):
+            with self.subTest(call=call), self.assertRaises(error):
+                call()
+
+    def test_round_trips(self):
+        """Test RGB -> Oklab, OkLCh and LCh -> RGB in sRGB, Display P3 (another white path) and 10-bit Rec. 2020"""
+        cases = (('7838d5', {}, RGBOut.HEX),
+                 ((0.2, 0.7, 0.4), {"color_space": ColorSpace.DISPLAY_P3}, RGBOut.NORMALIZED),
+                 ((100, 600, 900), {"color_space": ColorSpace.REC_2020, "depth": 10}, RGBOut.ROUND))
+        for color, options, output in cases:
+            for to_space, from_space in ((rgb_to_oklab, oklab_to_rgb), (rgb_to_oklch, oklch_to_rgb),
+                                         (rgb_to_lchab, lchab_to_rgb)):
+                with self.subTest(color=color, function=to_space.__name__):
+                    result = from_space(to_space(color, **options), output=output, **options)
+                    if output == RGBOut.NORMALIZED:
+                        self.assertTrue(all_close(result, color, 1e-9), result)
+                    else:
+                        self.assertEqual(result, color)
+
+    def test_oklab_mixing(self):
+        """Test MixSpace.OKLAB: a color is its own mean, and grays mix to grays"""
+        self.assertEqual(cu.get_mean_color('7838d5', '7838d5', space=MixSpace.OKLAB), '7838d5')
+        for gray in cu.get_gradient('000000', 'ffffff', steps=5, space=MixSpace.OKLAB, output=RGBOut.ROUND):
+            with self.subTest(gray=gray):
+                self.assertEqual(len(set(gray)), 1)
+
+
+class TestCIELUV(unittest.TestCase):
+    """Tests for CIE L*u*v* (CIELUV) and LCh(uv)"""
+
+    def test_colour_science_example(self):
+        """Test the XYZ_to_Luv and Luv_to_XYZ examples of colour-science's documentation, to their printed digits:
+        https://colour.readthedocs.io/en/latest/generated/colour.XYZ_to_Luv.html (D65 at xy 0.3127, 0.3290,
+        here CSS_D65)"""
+        css_d65 = {"xyz_illuminant": Illuminant.CSS_D65, "luv_illuminant": Illuminant.CSS_D65}
+        luv = xyz_to_luv(0.20654008, 0.12197225, 0.05136952, big_float=False, **css_d65)
+        self.assertTrue(all_close(luv, (41.5278752, 96.8362605, 17.7521014), 1e-7), luv)
+        xyz = luv_to_xyz(41.52787529, 96.83626054, 17.75210149, output=ScaleOut.NORMALIZED, **css_d65)
+        self.assertTrue(all_close(xyz, (0.2065400, 0.1219722, 0.0513695), 1e-7), xyz)
+
+    def test_white_and_black(self):
+        """Test that the white is (100, 0, 0) and black (0, 0, 0) both ways, and grays have no chroma"""
+        for illuminant in (Illuminant.D65, Illuminant.ICC_D50, Illuminant.A):
+            with self.subTest(illuminant=illuminant):
+                white = ILLUMINANTS[Observer.DEG_2][illuminant]
+                luv = xyz_to_luv(white, big_float=False, xyz_illuminant=illuminant, luv_illuminant=illuminant)
+                self.assertTrue(all_close(luv, (100.0, 0.0, 0.0), 1e-12), luv)
+        self.assertEqual(xyz_to_luv(0, 0, 0), (0.0, 0.0, 0.0))
+        self.assertEqual(luv_to_xyz(0, 10, -10), (0.0, 0.0, 0.0))
+        for gray in ((0, 0, 0), (128, 128, 128), (255, 255, 255)):
+            with self.subTest(gray=gray):
+                _, C, h = rgb_to_lchuv(gray, illuminant=Illuminant.CSS_D65)
+                self.assertLess(C, 1e-12)
+                self.assertEqual(h, 0.0)
+
+    def test_lch(self):
+        """Test the CIE 015:2018, 8.2.2.2 polar form: the hue in each quadrant, the powerless hue and rounding"""
+        for luv, hue in (((50, 3, 4), 53.13010235415598), ((50, -3, 4), 126.86989764584402),
+                         ((50, -3, -4), 233.13010235415598), ((50, 3, -4), 306.86989764584405)):
+            with self.subTest(luv=luv):
+                self.assertTrue(all_close(luv_to_lchuv(luv), (50.0, 5.0, hue), 1e-12), luv_to_lchuv(luv))
+                self.assertTrue(all_close(lchuv_to_luv(luv_to_lchuv(luv)), luv, 1e-12))
+        self.assertTrue(all_close(lchuv_to_luv(50, 5, 53.13010235415598 - 360), (50, 3, 4), 1e-12))
+        self.assertEqual(luv_to_lchuv(50, 0.001, 0.001)[2], 0.0)
+        self.assertEqual(luv_to_lchuv(50, 3, -0.02, output=LabOut.ROUND), (50, 3, 0))
+
+    def test_saturation(self):
+        """Test s_uv against CIE 015:2018, 8.2.2.2: 13 times the distance from the white's u', v'. The same
+        chromaticity at another luminance has the same saturation, and white, grays and black have none."""
+        def u_v(X, Y, Z):
+            return 4 * X / (X + 15 * Y + 3 * Z), 9 * Y / (X + 15 * Y + 3 * Z)
+
+        u_white, v_white = u_v(*ILLUMINANTS[Observer.DEG_2][Illuminant.D65])
+        for xyz in ((20.5, 10.25, 60.0), (41.0, 20.5, 120.0), (0.5, 0.4, 0.3), (60.0, 70.0, 5.0)):
+            with self.subTest(xyz=xyz):
+                u_prime, v_prime = u_v(*xyz)
+                expected = 13 * math.hypot(u_prime - u_white, v_prime - v_white)
+                result = get_luv_saturation(xyz_to_luv(xyz))
+                self.assertTrue(math.isclose(result, expected, rel_tol=1e-12), result)
+        for luv in ((100, 0, 0), (50, 0, 0), (0, 0, 0)):
+            with self.subTest(luv=luv):
+                self.assertEqual(get_luv_saturation(luv), 0.0)
+        self.assertEqual(get_luv_saturation(50, 30, 40), 1.0)
+
+    def test_round_trips(self):
+        """Test RGB -> L*u*v* and LCh(uv) -> RGB, and XYZ -> L*u*v* -> XYZ across illuminants"""
+        cases = (('7838d5', {}, RGBOut.HEX),
+                 ((0.2, 0.7, 0.4), {"color_space": ColorSpace.DISPLAY_P3, "illuminant": Illuminant.ICC_D50},
+                  RGBOut.NORMALIZED),
+                 ((100, 600, 900), {"color_space": ColorSpace.REC_2020, "depth": 10}, RGBOut.ROUND))
+        for color, options, output in cases:
+            for to_space, from_space in ((rgb_to_luv, luv_to_rgb), (rgb_to_lchuv, lchuv_to_rgb)):
+                with self.subTest(color=color, function=to_space.__name__):
+                    result = from_space(to_space(color, **options), output=output, **options)
+                    if output == RGBOut.NORMALIZED:
+                        self.assertTrue(all_close(result, color, 1e-9), result)
+                    else:
+                        self.assertEqual(result, color)
+        # L* below 8 uses the linear part of the lightness
+        for xyz in ((20.5, 10.25, 60.0), (0.5, 0.4, 0.3), (95.0, 120.0, 90.0)):
+            with self.subTest(xyz=xyz):
+                luv = xyz_to_luv(xyz, xyz_illuminant=Illuminant.D65, luv_illuminant=Illuminant.ICC_D50)
+                back = luv_to_xyz(luv, luv_illuminant=Illuminant.ICC_D50, xyz_illuminant=Illuminant.D65)
+                self.assertTrue(all_close(back, xyz, 1e-9), back)
+
+    def test_errors(self):
+        """Test the checks of the CIELUV functions"""
+        X_white, Y_white, Z_white = ILLUMINANTS[Observer.DEG_2][Illuminant.D65]
+        v_white = 9 * Y_white / (X_white + 15 * Y_white + 3 * Z_white)  # v'n, so v' is 0 below
+        for call, error in ((lambda: xyz_to_luv(50, 50, 50, output=ScaleOut.DIRECT), TypeError),
+                            (lambda: luv_to_xyz(-1, 0, 0), ValueError),
+                            (lambda: luv_to_xyz(50, 0, -13 * 50 * v_white), ValueError),
+                            (lambda: luv_to_lchuv(50, 3, 4, output="round"), TypeError),
+                            (lambda: lchuv_to_luv(50, -1, 0), ValueError),
+                            (lambda: lchuv_to_luv(-1, 1, 0), ValueError),
+                            (lambda: get_luv_saturation(-1, 1, 0), ValueError)):
+            with self.subTest(call=call), self.assertRaises(error):
+                call()
+
+
+class TestColorDifference(unittest.TestCase):
+    """Tests for the CIEDE2000 and deltaEOK color differences"""
+
+    # Sharma, Wu and Dalal 2005, the test data: L*a*b* 1, L*a*b* 2 and the difference to 4 decimals:
+    # https://hajim.rochester.edu/ece/sites/gsharma/ciede2000/dataNprograms/ciede2000testdata.txt
+    SHARMA_DATA = (
+        (50.0000, 2.6772, -79.7751, 50.0000, 0.0000, -82.7485, 2.0425),
+        (50.0000, 3.1571, -77.2803, 50.0000, 0.0000, -82.7485, 2.8615),
+        (50.0000, 2.8361, -74.0200, 50.0000, 0.0000, -82.7485, 3.4412),
+        (50.0000, -1.3802, -84.2814, 50.0000, 0.0000, -82.7485, 1.0000),
+        (50.0000, -1.1848, -84.8006, 50.0000, 0.0000, -82.7485, 1.0000),
+        (50.0000, -0.9009, -85.5211, 50.0000, 0.0000, -82.7485, 1.0000),
+        (50.0000, 0.0000, 0.0000, 50.0000, -1.0000, 2.0000, 2.3669),
+        (50.0000, -1.0000, 2.0000, 50.0000, 0.0000, 0.0000, 2.3669),
+        (50.0000, 2.4900, -0.0010, 50.0000, -2.4900, 0.0009, 7.1792),
+        (50.0000, 2.4900, -0.0010, 50.0000, -2.4900, 0.0010, 7.1792),
+        (50.0000, 2.4900, -0.0010, 50.0000, -2.4900, 0.0011, 7.2195),
+        (50.0000, 2.4900, -0.0010, 50.0000, -2.4900, 0.0012, 7.2195),
+        (50.0000, -0.0010, 2.4900, 50.0000, 0.0009, -2.4900, 4.8045),
+        (50.0000, -0.0010, 2.4900, 50.0000, 0.0010, -2.4900, 4.8045),
+        (50.0000, -0.0010, 2.4900, 50.0000, 0.0011, -2.4900, 4.7461),
+        (50.0000, 2.5000, 0.0000, 50.0000, 0.0000, -2.5000, 4.3065),
+        (50.0000, 2.5000, 0.0000, 73.0000, 25.0000, -18.0000, 27.1492),
+        (50.0000, 2.5000, 0.0000, 61.0000, -5.0000, 29.0000, 22.8977),
+        (50.0000, 2.5000, 0.0000, 56.0000, -27.0000, -3.0000, 31.9030),
+        (50.0000, 2.5000, 0.0000, 58.0000, 24.0000, 15.0000, 19.4535),
+        (50.0000, 2.5000, 0.0000, 50.0000, 3.1736, 0.5854, 1.0000),
+        (50.0000, 2.5000, 0.0000, 50.0000, 3.2972, 0.0000, 1.0000),
+        (50.0000, 2.5000, 0.0000, 50.0000, 1.8634, 0.5757, 1.0000),
+        (50.0000, 2.5000, 0.0000, 50.0000, 3.2592, 0.3350, 1.0000),
+        (60.2574, -34.0099, 36.2677, 60.4626, -34.1751, 39.4387, 1.2644),
+        (63.0109, -31.0961, -5.8663, 62.8187, -29.7946, -4.0864, 1.2630),
+        (61.2901, 3.7196, -5.3901, 61.4292, 2.2480, -4.9620, 1.8731),
+        (35.0831, -44.1164, 3.7933, 35.0232, -40.0716, 1.5901, 1.8645),
+        (22.7233, 20.0904, -46.6940, 23.0331, 14.9730, -42.5619, 2.0373),
+        (36.4612, 47.8580, 18.3852, 36.2715, 50.5065, 21.2231, 1.4146),
+        (90.8027, -2.0831, 1.4410, 91.1528, -1.6435, 0.0447, 1.4441),
+        (90.9257, -0.5406, -0.9208, 88.6381, -0.8985, -0.7239, 1.5381),
+        (6.7747, -0.2908, -2.4247, 5.8714, -0.0985, -2.2286, 0.6377),
+        (2.0776, 0.0795, -1.1350, 0.9033, -0.0636, -0.5514, 0.9082))
+
+    def test_sharma_data(self):
+        """Test CIEDE2000 against the 34 pairs of Sharma's test data, in both orders"""
+        for row in self.SHARMA_DATA:
+            with self.subTest(row=row):
+                self.assertEqual(round(get_delta_e_2000(row[0:3], row[3:6]), 4), row[6])
+                self.assertEqual(round(get_delta_e_2000(row[3:6], row[0:3]), 4), row[6])
+
+    def test_color_js(self):
+        """Test CIEDE2000 against Color.js 0.7.1's deltaE2000, for colors far apart and near gray"""
+        for lab1, lab2, expected in (
+                ((9.661652850760918, 80.15871057294248, 107.4485994444455),
+                 (3.5878594981449936, -117.22899522503326, -107.72274713391566), 72.93686475946642),
+                ((47.968300128340864, -112.27138314036252, -65.13644007273784),
+                 (4.938207289640888, 111.4798007865808, -38.98817993653388), 115.89751729034694),
+                ((72.63943090692136, 0.05491515763798471, -1.0409455783855845),
+                 (63.79440122460686, 2.5500829180470124, 1.24360361613501), 8.09298190285677),
+                ((50, 0, 0), (60, 10, -10), 15.92276474758564)):
+            with self.subTest(lab1=lab1):
+                self.assertTrue(math.isclose(get_delta_e_2000(lab1, lab2), expected, abs_tol=1e-12))
+
+    def test_weights_and_same_color(self):
+        """Test that the same color gives 0, and kL, kC, kH divide their difference"""
+        self.assertEqual(get_delta_e_2000((50, 20, -30), (50, 20, -30)), 0.0)
+        self.assertEqual(get_delta_e_2000((40, 0, 0), (60, 0, 0), kL=2),
+                         get_delta_e_2000((40, 0, 0), (60, 0, 0)) / 2)
+        self.assertLess(get_delta_e_2000((50, 20, 0), (50, 40, 0), kC=2), get_delta_e_2000((50, 20, 0), (50, 40, 0)))
+
+    def test_delta_e_ok(self):
+        """Test deltaEOK, the Euclidean distance in Oklab"""
+        self.assertEqual(get_delta_e_ok((1, 0, 0), (0, 0, 0)), 1.0)
+        self.assertTrue(math.isclose(get_delta_e_ok((0.5, 0.03, 0.04), (0.5, 0, 0)), 0.05, abs_tol=1e-15))
+        self.assertEqual(get_delta_e_ok((0.5, 0.1, -0.1), (0.5, 0.1, -0.1)), 0.0)
+
+    def test_errors(self):
+        """Test the checks of the color difference functions"""
+        for call, error in ((lambda: get_delta_e_2000((50, 0), (50, 0, 0)), ValueError),
+                            (lambda: get_delta_e_2000((-1, 0, 0), (50, 0, 0)), ValueError),
+                            (lambda: get_delta_e_2000((50, 0, 0), (50, 0, 0), kL=0), ValueError),
+                            (lambda: get_delta_e_2000((50, 0, 0), (50, 0, 0), kH="1"), TypeError),
+                            (lambda: get_delta_e_ok((0.5, 0, 0), (-0.1, 0, 0)), ValueError),
+                            (lambda: get_delta_e_ok((0.5, 0, "0"), (0.5, 0, 0)), TypeError)):
+            with self.subTest(call=call), self.assertRaises(error):
+                call()
 
 
 class TestChromaticAdaptation(unittest.TestCase):
@@ -396,9 +665,13 @@ class TestChromaticAdaptation(unittest.TestCase):
         for white in ((0.95, 1.0), (0.95, 0.0, 1.09), (0.95, float("nan"), 1.09), (0.95, True, 1.09), "white"):
             with self.subTest(white=white), self.assertRaises((TypeError, ValueError)):
                 get_adaptation_matrix(white, self.d50)
-        for XYZ in ((0.4, 0.3), (0.4, -0.1, 0.2), (0.4, float("inf"), 0.2), ("0.4", 0.3, 0.2)):
+        for XYZ in ((0.4, 0.3), (0.4, float("inf"), 0.2), ("0.4", 0.3, 0.2)):
             with self.subTest(XYZ=XYZ), self.assertRaises((TypeError, ValueError)):
                 apply_chromatic_adaptation(XYZ, Illuminant.D65, Illuminant.D50)
+        # Negative values are colors outside the spectral locus, and adapt like any other
+        result = apply_chromatic_adaptation((0.4, -0.1, 0.2), Illuminant.D65, Illuminant.D50)
+        back = apply_chromatic_adaptation(result, Illuminant.D50, Illuminant.D65)
+        self.assertLess(numpy.abs(back - (0.4, -0.1, 0.2)).max(), 1e-12)
 
     def test_white_scale(self):
         """Test that the whites can be tuples, lists or arrays in any scale, and that the matrix takes
@@ -429,7 +702,7 @@ class TestDataTables(unittest.TestCase):
         Illuminant.FL7: (0.3129, 0.3292), Illuminant.FL8: (0.3458, 0.3586), Illuminant.FL9: (0.3741, 0.3727),
         Illuminant.FL10: (0.3458, 0.3588), Illuminant.FL11: (0.3805, 0.3769), Illuminant.FL12: (0.4370, 0.4042),
         Illuminant.ICC_D50: (0.3457, 0.3585), Illuminant.CSS_D50: (0.3457, 0.3585),
-        Illuminant.ACES: (0.32168, 0.33767), Illuminant.DCI_P3: (0.314, 0.351),
+        Illuminant.CSS_D65: (0.3127, 0.3290), Illuminant.ACES: (0.32168, 0.33767), Illuminant.DCI_P3: (0.314, 0.351),
         Illuminant.BLACKMAGIC_WIDE_GAMUT: (0.312717, 0.3290312),
     }
     # The same for the 10° observer, without the FL illuminants: CIE 015 prints their xy for 2° only
@@ -527,18 +800,27 @@ class TestDataTables(unittest.TestCase):
                 self.assertTrue(all_close(data["whitepoint"], (X / (X + Y + Z), Y / (X + Y + Z)), 5e-4))
                 self.assertTrue(callable(data["transfer function"]))
 
-    def test_override_matrices(self):
+    def test_published_matrices(self):
         """Test that every published "to xyz" is the matrix of the primaries and the white point within
         3e-4 (the farthest, ROMM RGB's with 4 decimals, is off by 2.1e-4), and "to rgb" its inverse
         within 2e-4"""
         for space, data in COLOR_SPACES.items():
-            override = data.get("override matrix")
-            if not override:
+            published = data.get("published matrix")
+            if not published:
                 continue
             with self.subTest(space=space):
-                to_xyz = numpy.array(override["to xyz"])
+                to_xyz = numpy.array(published["to xyz"])
                 self.assertLess(numpy.abs(to_xyz - self.primaries_matrix(data)).max(), 3e-4)
-                self.assertLess(numpy.abs(numpy.linalg.inv(to_xyz) - override["to rgb"]).max(), 2e-4)
+                self.assertLess(numpy.abs(numpy.linalg.inv(to_xyz) - published["to rgb"]).max(), 2e-4)
+
+    def test_calculated_matrices(self):
+        """Test that the conversions use the matrix calculated from the primaries and the white point, not
+        the published one, so sRGB and Rec. 709 (same primaries and white) give the same XYZ"""
+        for space, data in COLOR_SPACES.items():
+            with self.subTest(space=space):
+                matrix = numpy.array(working_space_matrix(space))
+                self.assertLess(numpy.abs(matrix - self.primaries_matrix(data)).max(), 1e-15)
+        self.assertEqual(working_space_matrix(ColorSpace.SRGB), working_space_matrix(ColorSpace.REC_709))
 
     def test_conversion_matrices(self):
         """Test the published matrices between two color spaces against the conversion through XYZ, with the
@@ -561,7 +843,7 @@ class TestDataTables(unittest.TestCase):
                 illuminant = COLOR_SPACES[target]["illuminant"]
                 from_xyz = numpy.array(working_space_matrix(target, illuminant=illuminant, to_xyz=False))
                 to_xyz = numpy.array(working_space_matrix(source, illuminant=illuminant, adaptation=adaptation))
-                published = COLOR_SPACES[owner]["override matrix"][key]
+                published = COLOR_SPACES[owner]["published matrix"][key]
                 self.assertLess(numpy.abs(from_xyz @ to_xyz - published).max(), tolerance)
 
     def test_eci_regebe(self):
@@ -571,7 +853,7 @@ class TestDataTables(unittest.TestCase):
         d65 = (0.3127 / 0.3290, 1.0, (1 - 0.3127 - 0.3290) / 0.3290)
         icc_d50 = ILLUMINANTS[Observer.DEG_2][Illuminant.ICC_D50]
         expected = numpy.linalg.inv(self.primaries_matrix(eci_d65)) @ get_adaptation_matrix(icc_d50, d65)
-        published = COLOR_SPACES[ColorSpace.ECI_RGB]["override matrix"]["d50 to regebe"]
+        published = COLOR_SPACES[ColorSpace.ECI_RGB]["published matrix"]["d50 to regebe"]
         self.assertLess(numpy.abs(expected - published).max(), 2e-4)
 
 
@@ -605,6 +887,9 @@ class TestTransferFunctions(unittest.TestCase):
         (log3_g10, 0.18, 0.33333291202599184, {}),          # 18% grey is about 1/3
         (dcdm, 48., 0.96704267531793354, {}),               # 48 cd/m^2 is code value 3960
         (gamma_function, 0.18, 0.18 ** (1 / 2.2), {'gamma': 2.2}),
+        (srgb, 0.18, 0.18 ** (1 / 2.2), {'pure_gamma': True}),
+        (rec709, 0.18, 0.18 ** (1 / 2.4), {'bt1886': True}),   # BT.1886 with LB = 0 is a pure 2.4 power
+        (rec2020, 0.18, 0.18 ** (1 / 2.4), {'bt1886': True}),
     )
 
     def test_encoding(self):
@@ -667,6 +952,43 @@ class TestTransferFunctions(unittest.TestCase):
                 with self.subTest(function=repr(func), linear=lin):
                     res = func(func((lin, lin, lin)), decode=True)
                     self.assertTrue(all_close(res, (lin, lin, lin), tol), res)
+
+    def test_bt1886(self):
+        """Test the BT.1886 EOTF (Annex 1) with a black level: V = 0 gives LB, V = 1 gives LW, and a mid
+        value matches the formula, computed with mpmath for LW = 100 and LB = 0.1 cd/m^2"""
+        display = {"bt1886": True, "LW": 100, "LB": 0.1}
+        for func in (rec709, rec2020):
+            with self.subTest(function=func.__name__):
+                res = func((0.0, 0.5, 1.0), decode=True, **display)
+                self.assertTrue(all_close(res, (0.1, 21.604911167389364, 100.0), 1e-12), res)
+                res = func((0.1, 21.604911167389364, 100.0), **display)
+                self.assertTrue(all_close(res, (0.0, 0.5, 1.0), 1e-12), res)
+                # Scaling LW and LB together keeps the curve relative to white
+                res = func((0.5, 0.5, 0.5), decode=True, bt1886=True, LW=1, LB=0.001)
+                self.assertTrue(all_close(res, (0.21604911167389364,) * 3, 1e-12), res)
+        for options, error in (({"LW": 1, "LB": 1}, ValueError), ({"LB": -0.1}, ValueError),
+                               ({"LW": "1"}, TypeError), ({"LW": float("nan")}, ValueError)):
+            with self.subTest(options=options), self.assertRaises(error):
+                rec709((0.5, 0.5, 0.5), decode=True, bt1886=True, **options)
+        # LW and LB work only with bt1886, and the curves take no other options
+        for options in ({"LW": 100}, {"LB": 0.1}, {"bt1866": True}, {"bt1886": True, "LX": 100}):
+            for func in (rec709, rec2020):
+                with self.subTest(function=func.__name__, options=options), self.assertRaises(TypeError):
+                    func((0.5, 0.5, 0.5), decode=True, **options)
+
+    def test_display_curves_in_converters(self):
+        """Test that the converters pass pure_gamma and bt1886 to the transfer function: the shadows get darker,
+        and the round trips stay exact"""
+        self.assertAlmostEqual(srgb((0.02,) * 3, decode=True, pure_gamma=True)[0], 0.02 ** 2.2, delta=1e-15)
+        for space, option in ((ColorSpace.SRGB, {"pure_gamma": True}), (ColorSpace.DISPLAY_P3, {"pure_gamma": True}),
+                              (ColorSpace.REC_709, {"bt1886": True}), (ColorSpace.REC_601_525, {"bt1886": True}),
+                              (ColorSpace.REC_2020, {"bt1886": True, "LB": 0.001})):
+            depth = 10 if space == ColorSpace.REC_2020 else 8
+            with self.subTest(color_space=space.name):
+                plain = rgb_to_xyz((40, 60, 80), depth=depth, color_space=space)
+                display = rgb_to_xyz((40, 60, 80), depth=depth, color_space=space, **option)
+                self.assertLess(display[1], plain[1])
+                self.assertEqual(xyz_to_rgb(display, depth=depth, color_space=space, **option), (40, 60, 80))
 
     def test_encoding_output(self):
         """Test the output types when encoding"""
@@ -1499,14 +1821,16 @@ class TestGamut(unittest.TestCase):
         self.assertTrue(all_close(result, (0.4, 0.5, 0.6), 1e-12), result)
 
     def test_adobe_rgb(self):
-        """Test that KEEP makes sRGB -> Adobe RGB -> sRGB exact, while CLIP loses sRGB red's G = -0.000076"""
+        """Test that KEEP makes Adobe RGB -> sRGB -> Adobe RGB exact, while CLIP loses Adobe RGB green's
+        negative R and B in sRGB (-0.398 and -0.043 linear)"""
         normalized = RGBOut.NORMALIZED
-        adobe = srgb_to_adobe_rgb(1.0, 0.0, 0.0, gamut=Gamut.KEEP, output=normalized)
-        self.assertLess(adobe[1], 0)
-        result = adobe_rgb_to_srgb(adobe, gamut=Gamut.KEEP, output=normalized)
-        self.assertTrue(all_close(result, (1.0, 0.0, 0.0), 1e-12), result)
-        clipped = adobe_rgb_to_srgb(srgb_to_adobe_rgb(1.0, 0.0, 0.0, output=normalized), output=normalized)
-        self.assertFalse(all_close(clipped, (1.0, 0.0, 0.0), 1e-4), clipped)
+        in_srgb = adobe_rgb_to_srgb(0.0, 1.0, 0.0, gamut=Gamut.KEEP, output=normalized)
+        self.assertLess(max(in_srgb[0], in_srgb[2]), 0)
+        result = srgb_to_adobe_rgb(in_srgb, gamut=Gamut.KEEP, output=normalized)
+        # Adobe RGB's pure power curve encodes a float error of 1e-16 at 0 as about 1e-7
+        self.assertTrue(all_close(result, (0.0, 1.0, 0.0), 1e-6), result)
+        clipped = srgb_to_adobe_rgb(adobe_rgb_to_srgb(0.0, 1.0, 0.0, output=normalized), output=normalized)
+        self.assertFalse(all_close(clipped, (0.0, 1.0, 0.0), 1e-4), clipped)
 
     def test_lab_and_yxy(self):
         """Test the gamut argument of lab_to_rgb and yxy_to_rgb"""
@@ -1517,12 +1841,216 @@ class TestGamut(unittest.TestCase):
         kept = yxy_to_rgb(0.2, 0.17, 0.7, big_float=False, gamut=Gamut.KEEP, output=normalized)
         self.assertLess(min(kept), 0)
 
+    def test_map_color_js(self):
+        """Test MAP against Color.js 0.7.1's toGamut with the "css" method (CSS Color 4, 14.2.2), to sRGB and
+        Display P3. The colors are Display P3 and Rec. 2020 primaries and OkLCh colors."""
+        css_d65 = Illuminant.CSS_D65
+        options = {"big_float": False, "illuminant": css_d65, "gamut": Gamut.MAP, "output": RGBOut.NORMALIZED}
+        for space, color, in_srgb, in_p3 in (
+                (ColorSpace.DISPLAY_P3, (0.0, 1.0, 0.0), (0.0, 0.9857637107710325, 0.1597424439734371), None),
+                (ColorSpace.DISPLAY_P3, (0.0, 0.0, 1.0), (0.0, 0.0, 1.0), None),
+                (ColorSpace.REC_2020, (0.0, 1.0, 0.0), (0.0, 0.9473440908897225, 0.44628054350229934),
+                 (0.0, 0.9740718107126568, 0.3744480224385998)),
+                (ColorSpace.REC_2020, (1.0, 0.0, 1.0), (1.0, 0.33719950539850413, 0.9070299145450834),
+                 (1.0, 0.1971251195806204, 0.9435567218434088)),
+                ("oklch", (0.9, 0.3, 260), (0.7665252943794596, 0.8767424821461589, 1.0),
+                 (0.7816394082408229, 0.8732903485614475, 1.0)),
+                ("oklch", (0.2, 0.25, 300), (0.1319889959654002, 0.0, 0.27332753469520815),
+                 (0.11600138189484419, 0.0, 0.266860567205872)),
+                ("oklch", (0.97, 0.2, 100), (1.0, 0.97002650262781, 0.44777975184150526),
+                 (1.0, 0.9728906808129062, 0.4944115538739097)),
+                ("oklch", (0.8, 0.15, 180), (0.0, 0.864120378540414, 0.758197679044292),
+                 (0.3722703573672423, 0.8509916579939606, 0.7606098186189265))):
+            if space == "oklch":
+                XYZ = oklab_to_xyz(oklch_to_oklab(color), xyz_illuminant=css_d65, output=ScaleOut.NORMALIZED)
+            else:
+                XYZ = rgb_to_xyz(color, color_space=space, illuminant=css_d65, output=ScaleOut.NORMALIZED)
+            with self.subTest(space=space, color=color):
+                result = xyz_to_rgb(XYZ, color_space=ColorSpace.SRGB, **options)
+                self.assertTrue(all_close(result, in_srgb, 1e-12), result)
+                self.assertEqual(xyz_to_srgb(XYZ, **options), result)
+                if in_p3 is not None:
+                    result = xyz_to_rgb(XYZ, color_space=ColorSpace.DISPLAY_P3, **options)
+                    self.assertTrue(all_close(result, in_p3, 1e-12), result)
+
+    def test_map_outside_the_locus(self):
+        """Test MAP for colors whose XYZ is negative, against Color.js: Display P3 red (Z = -3e-17) and
+        OkLCh (0.7, 0.4, 30) (Z = -0.058)"""
+        normalized = RGBOut.NORMALIZED
+        XYZ = rgb_to_xyz(1.0, 0.0, 0.0, color_space=ColorSpace.DISPLAY_P3, illuminant=Illuminant.CSS_D65,
+                         output=ScaleOut.NORMALIZED)
+        result = xyz_to_rgb(XYZ, big_float=False, illuminant=Illuminant.CSS_D65, gamut=Gamut.MAP, output=normalized)
+        self.assertTrue(all_close(result, (1.0, 0.04456951620418833, 0.04593161114017428), 1e-12), result)
+        result = oklab_to_rgb(oklch_to_oklab(0.7, 0.4, 30), gamut=Gamut.MAP, output=normalized)
+        self.assertTrue(all_close(result, (1.0, 0.345135078748321, 0.26457511225176483), 1e-12), result)
+
+    def test_map_inside_white_and_black(self):
+        """Test that MAP doesn't change colors inside the gamut, and gives white above the white's lightness
+        and black at Oklab lightness 0 or less"""
+        options = {"big_float": False, "output": RGBOut.NORMALIZED}
+        for color in ((0.2, 0.5, 0.7), (0.0, 0.0, 0.0), (1.0, 0.0, 0.0)):
+            with self.subTest(color=color):
+                XYZ = rgb_to_xyz(color, output=ScaleOut.NORMALIZED)
+                self.assertEqual(xyz_to_rgb(XYZ, gamut=Gamut.MAP, **options),
+                                 xyz_to_rgb(XYZ, gamut=Gamut.KEEP, **options))
+        # sRGB white comes back from XYZ with float noise, up to 4e-16 above 1: it counts as inside, as with
+        # CLIP. DCI-P3-P yellow is lighter in Oklab than its white, and stays yellow.
+        white = rgb_to_xyz(1.0, 1.0, 1.0, output=ScaleOut.NORMALIZED)
+        self.assertEqual(xyz_to_rgb(white, gamut=Gamut.MAP, **options), xyz_to_rgb(white, **options))
+        p3_p = {"color_space": ColorSpace.DCI_P3_P, "illuminant": Illuminant.CSS_D65}
+        yellow = rgb_to_xyz(1.0, 1.0, 0.0, output=ScaleOut.NORMALIZED, **p3_p)
+        self.assertEqual(xyz_to_rgb(yellow, gamut=Gamut.MAP, output=RGBOut.ROUND, big_float=False, **p3_p),
+                         (255, 255, 0))
+        # The D65 white of the table is G = 1.0000097 in sRGB, outside: it gives the white
+        self.assertEqual(xyz_to_rgb(95.047, 100.0, 108.883, gamut=Gamut.MAP, output=RGBOut.NORMALIZED),
+                         (1.0, 1.0, 1.0))
+        for mapping in GamutMapping:
+            with self.subTest(mapping=mapping):
+                self.assertEqual(map_gamut((2.0, 1.5, 1.5), ColorSpace.SRGB, Adaptation.BRADFORD, mapping),
+                                 (1.0, 1.0, 1.0))
+                self.assertEqual(map_gamut((-0.1, -0.1, -0.1), ColorSpace.SRGB, Adaptation.BRADFORD, mapping),
+                                 (0.0, 0.0, 0.0))
+
+    def test_map_hsi_and_ihls(self):
+        """Test MAP in hsi_to_rgb and ihls_to_rgb, which take their R, G, B as sRGB, against Color.js. Colors
+        inside the RGB range are the same as with CLIP."""
+        normalized = RGBOut.NORMALIZED
+        for hsi, expected in (((0.0, 1.0, 0.5), (1.0, 0.7171440955906974, 0.664665925394912)),
+                              ((0.6, 0.8, 0.6), (0.24154138058745056, 0.5524102224840541, 1.0))):
+            with self.subTest(hsi=hsi):
+                result = hsi_to_rgb(hsi, gamut=Gamut.MAP, output=normalized)
+                self.assertTrue(all_close(result, expected, 1e-12), result)
+        result = ihls_to_rgb(0.3, 0.4, 0.9, gamut=Gamut.MAP, output=normalized)
+        self.assertTrue(all_close(result, (0.21593258834933615, 0.5935046772239663, 0.0), 1e-12), result)
+        self.assertEqual(hsi_to_rgb(0.5, 0.5, 0.5, gamut=Gamut.MAP, output=normalized),
+                         hsi_to_rgb(0.5, 0.5, 0.5, output=normalized))
+        # Lighter than white, the brightest HSI red gives white
+        self.assertEqual(hsi_to_rgb(0.0, 1.0, 0.9, gamut=Gamut.MAP), (255, 255, 255))
+        self.assertEqual(ihls_to_rgb(0.3, 0.4, 0.9, gamut=Gamut.MAP, output=RGBOut.HEX), "379700")
+
+    def test_map_scene_referred(self):
+        """Test MAP in a log space: linear values above 1 that encode inside 0-1 are inside its gamut"""
+        options = {"color_space": ColorSpace.ARRI_WIDE_GAMUT_3, "EI": 800}
+        XYZ = rgb_to_xyz(0.4, 0.5, 0.6, output=ScaleOut.NORMALIZED, **options)
+        result = xyz_to_rgb(XYZ, big_float=False, gamut=Gamut.MAP, output=RGBOut.NORMALIZED, **options)
+        self.assertTrue(all_close(result, (0.4, 0.5, 0.6), 1e-12), result)
+        # A bright color outside the gamut keeps its lightness instead of becoming white
+        for mapping in (GamutMapping.BINARY_SEARCH, GamutMapping.RAY_TRACE):
+            with self.subTest(mapping=mapping):
+                result = map_gamut((4.0, -0.3, 4.0), ColorSpace.ARRI_WIDE_GAMUT_3, Adaptation.BRADFORD, mapping, EI=800)
+                self.assertTrue(all(0 <= i <= 1 for i in result) and result != (1.0, 1.0, 1.0), result)
+
+    def test_map_ray_trace_color_js(self):
+        """Test GamutMapping.RAY_TRACE against Color.js 0.7.1's toGamut with the "raytrace" method (CSS Color 4,
+        14.2.6), for OkLCh colors to sRGB and Display P3"""
+        options = {"gamut": Gamut.MAP, "mapping": GamutMapping.RAY_TRACE, "output": RGBOut.NORMALIZED}
+        for oklch, in_srgb, in_p3 in (
+                ((0.7, 0.4, 30), (0.9999999999999997, 0.3962424693560374, 0.31821473116208315),
+                 (0.9999999999999994, 0.34975571215655454, 0.258413047061154)),
+                ((0.5, 0.3, 264), (0.01085516665679075, 0.24693882007911389, 0.9999999999999999),
+                 (0.06983979694992934, 0.20764433989274284, 0.9999999999999997)),
+                ((0.3, 0.25, 150), (-4.258399188827866e-16, 0.2221823944687869, 0.08339846534133413),
+                 (-6.219504078419646e-16, 0.23047798199755254, 0.0567782990769456)),
+                ((0.45, 0.35, 280), (0.29561558569431917, 3.0032920594891265e-15, 0.8955852637936332),
+                 (0.2683336014683445, 1.3447576385772208e-16, 0.8672287892917223)),
+                ((0.2, 0.2, 20), (0.19509346397892885, -1.7684963736497307e-17, 0.023319168174449553),
+                 (0.18519564274277303, 6.7412980579717454e-18, 0.021102541151283502)),
+                ((0.65, 0.3, 140), (0.20311680612030797, 0.6715601453131461, 2.4205637494389974e-15),
+                 (0.2982329456862383, 0.6758579132532673, 1.5240586570541835e-15))):
+            with self.subTest(oklch=oklch):
+                result = oklch_to_rgb(oklch, color_space=ColorSpace.SRGB, **options)
+                self.assertTrue(all_close(result, in_srgb, 1e-12), result)
+                result = oklch_to_rgb(oklch, color_space=ColorSpace.DISPLAY_P3, **options)
+                self.assertTrue(all_close(result, in_p3, 1e-12), result)
+
+    def test_map_edge_seeker(self):
+        """Test GamutMapping.EDGE_SEEKER: the table's cusps are the primaries and secondaries, so a color of their
+        lightness and hue with more chroma gives them back. Other colors come close to RAY_TRACE's results."""
+        options = {"gamut": Gamut.MAP, "mapping": GamutMapping.EDGE_SEEKER, "output": RGBOut.NORMALIZED}
+        for space in (ColorSpace.SRGB, ColorSpace.DISPLAY_P3, ColorSpace.REC_2020):
+            for color in ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0),
+                          (1.0, 1.0, 0.0), (0.0, 1.0, 1.0), (1.0, 0.0, 1.0)):
+                with self.subTest(space=space, color=color):
+                    L, C, H = rgb_to_oklch(color, color_space=space)
+                    result = oklch_to_rgb(L, 1.5 * C, H, color_space=space, **options)
+                    # sRGB blue is at a hue fold of the table: it comes back to 5e-10
+                    self.assertTrue(all_close(result, color, 1e-9), result)
+        ray_trace = options | {"mapping": GamutMapping.RAY_TRACE}
+        for oklch in ((0.7, 0.4, 30), (0.9, 0.3, 100), (0.6, 0.37, 330), (0.8, 0.2, 200), (0.45, 0.35, 280)):
+            with self.subTest(oklch=oklch):
+                result = rgb_to_oklab(oklch_to_rgb(oklch, **options))
+                self.assertLess(get_delta_e_ok(result, rgb_to_oklab(oklch_to_rgb(oklch, **ray_trace))), 0.001)
+
+    def test_map_errors(self):
+        """Test that EDGE_SEEKER raises for the color spaces its table can't be built for, even for a color
+        inside the gamut, and that `mapping` must be a GamutMapping member"""
+        for space in (ColorSpace.PROPHOTO, ColorSpace.ACES2065_1, ColorSpace.ARRI_WIDE_GAMUT_3):
+            with self.subTest(space=space), self.assertRaises(ValueError):
+                xyz_to_rgb(50, 50, 50, color_space=space, gamut=Gamut.MAP, mapping=GamutMapping.EDGE_SEEKER)
+        with self.assertRaises(TypeError):
+            xyz_to_rgb(50, 50, 50, gamut=Gamut.MAP, mapping="ray trace")
+        with self.assertRaises(TypeError):
+            hsi_to_rgb(0.0, 1.0, 0.9, gamut=Gamut.MAP, mapping=2)
+
+    def test_is_in_gamut(self):
+        """Test is_in_gamut: float noise at the white counts as inside, and wider primaries are outside"""
+        normalized = {"big_float": False}
+        self.assertTrue(is_in_gamut(rgb_to_xyz(1.0, 1.0, 1.0, output=ScaleOut.NORMALIZED), **normalized))
+        green = rgb_to_xyz(0.0, 1.0, 0.0, color_space=ColorSpace.DISPLAY_P3, output=ScaleOut.NORMALIZED)
+        self.assertFalse(is_in_gamut(green, **normalized))
+        self.assertTrue(is_in_gamut(green, color_space=ColorSpace.DISPLAY_P3, **normalized))
+        self.assertTrue(is_in_gamut(green, color_space=ColorSpace.ARRI_WIDE_GAMUT_3, EI=800, **normalized))
+
+    def test_map_into_gamut(self):
+        """Test map_into_gamut: values kept outside 0-1 map as Gamut.MAP maps the XYZ color, and colors inside
+        the gamut come back unchanged"""
+        XYZ = oklab_to_xyz(oklch_to_oklab(0.7, 0.4, 30), output=ScaleOut.NORMALIZED)
+        options = {"big_float": False, "output": RGBOut.NORMALIZED}
+        kept = xyz_to_rgb(XYZ, gamut=Gamut.KEEP, **options)
+        for mapping in GamutMapping:
+            with self.subTest(mapping=mapping):
+                self.assertEqual(map_into_gamut(kept, mapping=mapping, output=RGBOut.NORMALIZED),
+                                 xyz_to_rgb(XYZ, gamut=Gamut.MAP, mapping=mapping, **options))
+        result = map_into_gamut(0.2, 0.5, 0.7, output=RGBOut.NORMALIZED)
+        self.assertTrue(all_close(result, (0.2, 0.5, 0.7), 1e-15), result)
+        self.assertEqual(map_into_gamut(kept, output=RGBOut.HEX), xyz_to_rgb(XYZ, big_float=False, gamut=Gamut.MAP,
+                                                                              output=RGBOut.HEX))
+        with self.assertRaises(TypeError):
+            map_into_gamut(1, 0, 0)
+        with self.assertRaises(TypeError):
+            map_into_gamut(kept, mapping="ray trace")
+        with self.assertRaises(ValueError):
+            map_into_gamut(kept, color_space=ColorSpace.PROPHOTO, mapping=GamutMapping.EDGE_SEEKER)
+
+    def test_get_max_chroma(self):
+        """Test get_max_chroma: the primaries are the largest chromas at their lightness and hue, the result is
+        the edge (inside, and a little more chroma is outside), also past a hue fold, and black and white give 0"""
+        for color in ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)):
+            with self.subTest(color=color):
+                L, C, H = rgb_to_oklch(color)
+                self.assertAlmostEqual(get_max_chroma(L, H), C, delta=1e-12)
+        # Just past sRGB blue, the chromas 0.2404 to 0.2806 are outside, and 0.2806 to 0.2820 inside again
+        for L, H, space, expected in ((0.407, 264.0708, ColorSpace.SRGB, 0.2819702692258381),
+                                      (0.5, 150, ColorSpace.DISPLAY_P3, None), (0.04, 195, ColorSpace.PROPHOTO, None)):
+            with self.subTest(L=L, H=H, space=space):
+                chroma = get_max_chroma(L, H, color_space=space)
+                if expected is not None:
+                    self.assertAlmostEqual(chroma, expected, delta=1e-12)
+                for factor, inside in ((1.0, True), (1.000001, False)):
+                    XYZ = oklab_to_xyz(oklch_to_oklab(L, chroma * factor, H), xyz_illuminant=Illuminant.CSS_D65,
+                                       output=ScaleOut.NORMALIZED)
+                    self.assertEqual(is_in_gamut(XYZ, big_float=False, illuminant=Illuminant.CSS_D65,
+                                                 color_space=space), inside)
+        for L in (0.0, 1.0, -0.1, 1.5):
+            with self.subTest(L=L):
+                self.assertEqual(get_max_chroma(L, 30), 0.0)
+
 
 class TestScRGB(unittest.TestCase):
     """Tests for scRGB: the 16-bit codes of IEC 61966-2-2 (code = 8192 x + 4096, clause 4) and the float form
     (SRGB_LINEAR with Gamut.KEEP)"""
 
-    # Rec. 2020 green, which is (-0.5876, 1.1328, -0.1006) in linear sRGB
+    # Rec. 2020 green, which is (-0.5876, 1.1329, -0.1006) in linear sRGB
     green_2020 = rgb_to_xyz((0.0, 1.0, 0.0), color_space=ColorSpace.REC_2020, output=ScaleOut.NORMALIZED)
 
     def test_codes(self):
@@ -1537,15 +2065,16 @@ class TestScRGB(unittest.TestCase):
 
     def test_white(self):
         """Test that the white of the matrix (its row sums) is code 12288, and code 12288 is that white"""
-        result = xyz_to_rgb((0.9505, 1.0, 1.089), big_float=False, color_space=ColorSpace.SCRGB, depth=16)
+        white = (0.9504559270516717, 1.0, 1.0890577507598784)
+        result = xyz_to_rgb(white, big_float=False, color_space=ColorSpace.SCRGB, depth=16)
         self.assertEqual(result, (12288,) * 3)
         result = rgb_to_xyz((12288,) * 3, color_space=ColorSpace.SCRGB, depth=16, output=ScaleOut.NORMALIZED)
-        self.assertTrue(all_close(result, (0.9505, 1.0, 1.089), 1e-12), result)
+        self.assertTrue(all_close(result, white, 1e-12), result)
 
     def test_clip_to_the_range(self):
         """Test that CLIP clips scRGB to -0.5 to 7.4999 and linear sRGB to 0-1, and KEEP keeps both"""
-        expected = (-0.5875727, 1.1328007, -0.1005965)
-        for space, gamut, linear_ in ((ColorSpace.SCRGB, Gamut.CLIP, (-0.5, 1.1328007, -0.1005965)),
+        expected = (-0.5876411, 1.1328999, -0.1005789)
+        for space, gamut, linear_ in ((ColorSpace.SCRGB, Gamut.CLIP, (-0.5, 1.1328999, -0.1005789)),
                                       (ColorSpace.SCRGB, Gamut.KEEP, expected),
                                       (ColorSpace.SRGB_LINEAR, Gamut.CLIP, (0.0, 1.0, 0.0)),
                                       (ColorSpace.SRGB_LINEAR, Gamut.KEEP, expected)):
@@ -1590,9 +2119,23 @@ class TestScRGB(unittest.TestCase):
         self.assertTrue(all_close(result, XYZ, 1e-9), result)
         result = yxy_to_xyz(xyz_to_yxy(XYZ))
         self.assertTrue(all_close(result, XYZ, 1e-9), result)
-        for call in (lambda: check_xyz((50, -1, 50)), lambda: xyz_to_yxy(-1.0, 50.0, 50.0)):
-            with self.subTest(), self.assertRaises(ValueError):
-                call()
+
+    def test_negative_xyz(self):
+        """Test XYZ values below 0, which RGB spaces with imaginary primaries give: ACEScg red has Z < 0, and
+        ACES2065-1 blue Y < 0. They go back to the same RGB, and X + Y + Z = 0 has no chromaticity."""
+        normalized = {"big_float": False, "gamut": Gamut.KEEP, "output": RGBOut.NORMALIZED}
+        for space, color in ((ColorSpace.ACESCG, (1.0, 0.0, 0.0)), (ColorSpace.ACES2065_1, (0.0, 0.0, 1.0))):
+            with self.subTest(space=space):
+                XYZ = rgb_to_xyz(color, color_space=space, output=ScaleOut.NORMALIZED)
+                self.assertLess(min(XYZ), 0)
+                result = xyz_to_rgb(XYZ, color_space=space, **normalized)
+                self.assertTrue(all_close(result, color, 1e-12), result)
+        self.assertEqual(check_xyz((50, -1, 50)), (50.0, -1.0, 50.0))
+        # x = X / (X + Y + Z) = -1 / 99 and y = 50 / 99
+        result = xyz_to_yxy(-1.0, 50.0, 50.0)
+        self.assertTrue(all_close(result, (50.0, -1 / 99, 50 / 99), 1e-12), result)
+        with self.assertRaises(ValueError):
+            xyz_to_yxy(1.0, -1.0, 0.0)
 
 
 class TestNegatives(unittest.TestCase):

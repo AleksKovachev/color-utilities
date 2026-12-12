@@ -19,6 +19,20 @@ enum's docstring describes its members. The custom types of the function signatu
 `HexOrTuple`, ...) are in the `types` module. Get acquainted with both modules first: they tell you
 what every function takes and returns.
 
+### **RGB <-> XYZ matrices are calculated**
+Every RGB color space's matrix is calculated from its primaries and white point at full precision, the
+way CSS Color 4's sRGB matrix is. The matrices printed in the standards are rounded, often to 4 decimals,
+and are only kept for reference (`"published matrix"` in `color_spaces`). So results can differ slightly
+from tools that use the printed matrices:
+* Up to about 2e-4 in XYZ (0-1 scale), a dE*ab under 0.06 for the common spaces
+* In 8-bit output, a few percent of colors change by 1 code (up to 3 near black in spaces with a pure
+  power curve, such as Adobe RGB)
+* The differences don't build up over a chain of conversions: each XYZ -> RGB matrix is the exact inverse
+  of its RGB -> XYZ matrix, so a chain that returns to its first color space gives the starting color
+  back. Rounding to 8 bits at every step does drift, with any matrices.
+
+In return, two color spaces with the same primaries (sRGB and Rec. 709) always give the same XYZ.
+
 
 ## **Contents**
 
@@ -51,10 +65,11 @@ Contains the constants and the enums used throughout the library.
 | `CMYKFormula` | the multiplicative or the PostScript/PDF formula for RGB <-> CMYK |
 | `ColorModel` | RGB, HSL, HSV, HSP or HSI, for the functions that work in a color model |
 | `ColorSpace` | the RGB color spaces of the `color_spaces` module, with their other names as aliases |
-| `Gamut` | what a conversion does with a color outside the RGB range: clip it or keep its values |
+| `Gamut` | what a conversion does with a color outside the RGB range: clip it, keep its values or map it |
+| `GamutMapping` | the algorithms `Gamut.MAP` can use: binary search (the default), EdgeSeeker or Ray Trace, as in CSS Color 4 |
 | `HueInterpolation` | the ways from one hue to another (shorter, longer, increasing, decreasing), as in CSS Color 4 |
 | `Illuminant` | the illuminants and other reference whites |
-| `MixSpace` | the spaces colors are averaged or mixed in (encoded sRGB, linear sRGB or CIE Lab) |
+| `MixSpace` | the spaces colors are averaged or mixed in (encoded sRGB, linear sRGB, CIE Lab or Oklab) |
 | `Negatives` | how the power curves (sRGB, gamma, PQ, ...) encode values below 0: mirror, linear or clamp |
 | `Observer` | the CIE 1931 (2°) and CIE 1964 (10°) standard observers |
 | `RGBOut`, `HueOut` and `ScaleOut` | the output forms of different color values: **hex**, **rounded**, **normalized** or **direct**. |
@@ -90,6 +105,11 @@ as some combo functions, each made of two converters:
 | **`hsl_to_hsp`** & **`hsp_to_hsl`** | Convert HSL color to HSP and vice-versa. |
 | **`hsi_to_hsp`** & **`hsp_to_hsi`** | Convert HSI color to HSP and vice-versa. |
 | **`rgb_to_lab`** & **`lab_to_rgb`** | Convert an RGB color in any color space to CIE L*ab and vice-versa. |
+| **`rgb_to_lchab`** & **`lchab_to_rgb`** | Convert an RGB color in any color space to CIE LCh(ab) and vice-versa. |
+| **`rgb_to_luv`** & **`luv_to_rgb`** | Convert an RGB color in any color space to CIE L*u*v* (CIELUV) and vice-versa. |
+| **`rgb_to_lchuv`** & **`lchuv_to_rgb`** | Convert an RGB color in any color space to CIE LCh(uv) and vice-versa. |
+| **`rgb_to_oklab`** & **`oklab_to_rgb`** | Convert an RGB color in any color space to Oklab and vice-versa. |
+| **`rgb_to_oklch`** & **`oklch_to_rgb`** | Convert an RGB color in any color space to OkLCh and vice-versa. |
 | **`rgb_to_yxy`** & **`yxy_to_rgb`** | Converts an RGB color in any color space to Yxy and vice-versa. |
 | **`srgb_to_adobe_rgb`** & **`adobe_rgb_to_srgb`** | Convert a color from sRGB to Adobe RGB and vice-versa. |
 
@@ -124,6 +144,8 @@ Rec. 601). gamma_function is used for typical gamma encoding/decoding using the 
 being used for multiple color spaces.
 The power curves (srgb, rec709, rec2020, pq, hlg, romm, eci, smpte240m, gamma_function) take values outside 0-1
 and a `negatives` option (`Negatives`): mirrored (the default), the linear segment continued, or clamped.
+Display curves: `srgb` can use a pure 2.2 power (`pure_gamma`), and `rec709` and `rec2020` the reference display
+EOTF of ITU-R BT.1886 (`bt1886`), instead of their usual curves.
 
 
 ### **converters**
@@ -162,11 +184,19 @@ Some color spaces' transfer functions take options (such as `EI` for ARRI LogC3)
 A color outside the target color space is clipped by default. `gamut=Gamut.KEEP` keeps its values outside 0-1
 instead, so float outputs stay exact and round trips through wide color spaces lose nothing. The power curves
 (sRGB, gamma, Rec. 709, PQ, ...) then encode values below 0 as their `negatives` option says (`Negatives`).
+`gamut=Gamut.MAP` lowers the chroma in OkLCh at the same lightness and hue until the color fits, as CSS Color 4's
+gamut mapping does. `mapping` picks its algorithm (`GamutMapping`): CSS's binary search by default, EdgeSeeker or
+Ray Trace.
 |  |  |
 | --- | --- |
 **`srgb_to_xyz`** & **`xyz_to_srgb`** | The same as `rgb_to_xyz` and `xyz_to_rgb`, for sRGB only. |
 | **`rgb_to_xyz_custom`** & **`xyz_to_rgb_custom`** | The same as `rgb_to_xyz` and `xyz_to_rgb`, with a white given as X, Y, Z values instead of an illuminant, such as a measured white. |
 | **`xyz_to_lab`** & **`lab_to_xyz`** | Converts an XYZ color to its CIE L*ab representation and vice-versa. |
+| **`lab_to_lchab`** & **`lchab_to_lab`** | Converts a CIE L*ab color to CIE LCh(ab) (lightness, chroma, hue angle) and vice-versa (CIE 015:2018). |
+| **`xyz_to_luv`** & **`luv_to_xyz`** | Converts an XYZ color to CIE L*u*v* (CIELUV) and vice-versa (CIE 015:2018). |
+| **`luv_to_lchuv`** & **`lchuv_to_luv`** | Converts a CIE L*u*v* color to CIE LCh(uv) (lightness, chroma, hue angle) and vice-versa. |
+| **`xyz_to_oklab`** & **`oklab_to_xyz`** | Converts an XYZ color to Oklab (Ottosson 2020, with CSS Color 4's matrices) and vice-versa. |
+| **`oklab_to_oklch`** & **`oklch_to_oklab`** | Converts an Oklab color to OkLCh (lightness, chroma, hue angle) and vice-versa. |
 | **`xyz_to_yxy`** & **`yxy_to_xyz`** | Converts between XYZ and Yxy colors. |
 | **`xyz_to_dcdm`** & **`dcdm_to_xyz`** | Converts between XYZ and the DCDM X'Y'Z' codes of digital cinema, with XYZ relative to the 48 cd/m^2 cinema white or in cd/m^2. |
 ___
@@ -187,11 +217,17 @@ It contains the following functions:
 | Function | Description |
 | --- | --- |
 | **`get_color_brightness`** | Takes an RGB color and returns its brightness based on the chosen calculation method. There are 13 methods, CIE L* (perceived lightness) by default. |
-| **`get_mean_color`** | Takes an unlimited number of colors and returns the mean (average) color of all, mixed in encoded sRGB (the default), linear sRGB or CIE Lab, as in [CSS Color 4](https://www.w3.org/TR/css-color-4/#interpolation-space). |
+| **`get_mean_color`** | Takes an unlimited number of colors and returns the mean (average) color of all, mixed in encoded sRGB (the default), linear sRGB, CIE Lab or Oklab, as in [CSS Color 4](https://www.w3.org/TR/css-color-4/#interpolation-space). |
 | **`interpolate_color`** | Takes two colors and returns a color between them based on a factor, mixed in the same spaces. |
 | **`get_gradient`** & **`get_gradient_alt`** | Takes two or more colors and returns a gradient through them, with the desired amount of equally spaced colors between each pair. The alt version does the same, except that it uses the interpolate_color function to do so, which makes it 1.6 to 2.7 times slower. |
 | **`half_color`** | Takes an RGB color and makes it darker or brighter by half. There are 2 alternative calculation methods commented inside. They may be included as a "method" parameter in the future. |
 | **`get_hue`** | Takes an RGB color and returns its Hue. This function is used by most of the functions converting to/from representations that include Hue. This makes the other functions a bit slower but the code a lot cleaner. |
+| **`get_luv_saturation`** | Returns the CIE 1976 u,v saturation (s_uv) of a CIE L*u*v* color. |
+| **`get_delta_e_2000`** | Returns the CIEDE2000 color difference of two CIE L*a*b* colors (CIE 015:2018). |
+| **`get_delta_e_ok`** | Returns the deltaEOK color difference of two Oklab colors (CSS Color 4). |
+| **`is_in_gamut`** | Checks whether an XYZ color is inside the gamut of an RGB color space. |
+| **`map_into_gamut`** | Maps R, G, B values outside the gamut (as `Gamut.KEEP` gives them) into it, as `Gamut.MAP` does. |
+| **`get_max_chroma`** | Returns the largest OkLCh chroma an RGB color space can show at an OkLCh lightness and hue. |
 | **`color_change`** | Takes an RGB color and brightens/darkens it based on a value and mode (RGB, HSL, HSV, HSP or HSI). |
 | **`saturate`** & **`desaturate`** | Takes an RGB color and saturates/desaturates it based on a value and mode (RGB, HSL, HSV, HSP or HSI). A negative value does the opposite. The RGB mode uses the `saturate()` filter of [Filter Effects](https://www.w3.org/TR/filter-effects-1/#funcdef-filter-saturate). |
 | **`complementary_color`** | Takes an RGB color and returns its complementary color. |
@@ -212,6 +248,7 @@ Contains the data for working with XYZ colors, with the sources in comments.
 | **`ILLUMINANTS`** | A dictionary containing tristimulus values for various illuminants in both observer angles. |
 | **`ADAPTATION_MATRICES`** | A dictionary with various CATs (Chromatic Adaptation Transforms). |
 | **`MAT_D65_10_TO_D50_2`** | The ICC White Paper 55 transform from D65/10° to D50/2°, used to estimate 10° values for RGB colors. |
+| **`OKLAB_MATRICES`** | A dictionary with the Oklab matrices of CSS Color 4: XYZ to LMS, LMS to Lab and their inverses. |
 
 
 ### **xyz_helpers**

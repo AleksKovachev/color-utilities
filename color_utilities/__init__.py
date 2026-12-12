@@ -20,12 +20,13 @@ __all__ = [
     *constants.__all__, *types.__all__,
     "hsv_to_hsi", "hsv_to_hsp", "hsl_to_hsi", "hsl_to_hsp", "hsi_to_hsv", "hsi_to_hsl",
     "hsi_to_hsp", "hsp_to_hsv", "hsp_to_hsl", "hsp_to_hsi", "rgb_to_lab", "lab_to_rgb",
+    "rgb_to_lchab", "lchab_to_rgb", "rgb_to_luv", "luv_to_rgb", "rgb_to_lchuv", "lchuv_to_rgb",
+    "rgb_to_oklab", "oklab_to_rgb", "rgb_to_oklch", "oklch_to_rgb",
     "rgb_to_yxy", "yxy_to_rgb", "srgb_to_adobe_rgb", "adobe_rgb_to_srgb"]
 
 # TODOs:
 # Make the CMYK calculations more accurate by converting through XYZ with ICC profiles of the inks and
 #   paper (rendering intents, black point compensation)
-# Add LCh(ab) and LCh(uv)
 
 #* Combo functions
 def hsv_to_hsi(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
@@ -222,6 +223,8 @@ def rgb_to_lab(
             * FILMLIGHT_E_GAMUT: `w`, `g`, `o`
             * RIMM: `exposure`
             * ERIMM: `exp_min`, `exp_max`
+            * SRGB and DISPLAY_P3: `pure_gamma`
+            * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
             * The color spaces with a power curve (the transfer functions `srgb`, `rec709`, `rec2020`, `pq`,
               `romm`, `eci`, `smpte240m` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
@@ -248,6 +251,7 @@ def lab_to_rgb(
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
     gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
     **kwargs) -> HexOrTuple:
     """### Takes CIE L*ab color and returns its RGB values in any color space
@@ -264,6 +268,8 @@ def lab_to_rgb(
         `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
         `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
             Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
         `kwargs`: The options of the color space's transfer function, described in the \
@@ -277,6 +283,8 @@ def lab_to_rgb(
             * FILMLIGHT_E_GAMUT: `w`, `g`, `o`
             * RIMM: `exposure`
             * ERIMM: `exp_min`, `exp_max`
+            * SRGB and DISPLAY_P3: `pure_gamma`
+            * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
             * The color spaces with a power curve (the transfer functions `srgb`, `rec709`, `rec2020`, `pq`,
               `romm`, `eci`, `smpte240m` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
@@ -293,7 +301,343 @@ def lab_to_rgb(
     white = {"observer": observer, "adaptation": adaptation}
     xyz_val = lab_to_xyz(*LAB, lab_illuminant=illuminant, xyz_illuminant=illuminant, **white)
     return xyz_to_rgb(xyz_val, depth=depth, illuminant=illuminant, color_space=color_space, gamut=gamut,
+                      mapping=mapping, output=output, **white, **kwargs)
+
+
+def rgb_to_lchab(
+    *color: AnyColor,
+    depth: int | None = None,
+    illuminant = Illuminant.ICC_D50,
+    observer = Observer.DEG_2,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    output = LabOut.DIRECT,
+    **kwargs) -> TupleTriplet:
+    """### Takes an RGB color in any color space and returns its CIE LCh(ab) values (lightness, chroma, hue)
+
+    ### Args:
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either
+                in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
+        `depth` (int | None, optional): The bit depth of the input RGB values, as in `rgb_to_xyz`. \
+            None reads ints as 8-bit. Defaults to None.
+        `illuminant` (Illuminant, optional): The illuminant of the output LCh color. Defaults to ICC_D50, \
+            as in `rgb_to_lab`.
+        `observer` (Observer, optional): The observer of the output LCh color. Defaults to DEG_2.
+        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
+        `output` (LabOut, optional): The output format, see `LabOut`. `ROUND` gives the hue in range 0-359.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+
+    ### Returns:
+        TupleTriplet: L* (white=100), C*ab (0 or more) and hab in degrees (0-360, 360 excluded). See `lab_to_lchab`.
+    """
+    white = {"illuminant": illuminant, "observer": observer, "adaptation": adaptation}
+    lab = rgb_to_lab(*color, depth=depth, color_space=color_space, output=LabOut.DIRECT, **white, **kwargs)
+    return lab_to_lchab(lab, output=output)
+
+
+def lchab_to_rgb(
+    *LCH: NumericColor,
+    depth: int | None = None,
+    illuminant = Illuminant.ICC_D50,
+    observer = Observer.DEG_2,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
+    output = RGBOut.ROUND,
+    **kwargs) -> HexOrTuple:
+    """### Takes a CIE LCh(ab) color and returns its RGB values in any color space
+
+    ### Args:
+        `LCH` (NumericColor): L*, C*ab and hab in 3 consecutive int or float values, or list/tuple containing \
+            the same: L* 0 or more (white=100), C*ab 0 or more, and hab in degrees (any angle)
+        `depth` (int | None, optional): The bit depth of the output RGB values, as in `xyz_to_rgb`. \
+            None gives 8-bit output. Defaults to None.
+        `illuminant` (Illuminant, optional): The illuminant of the input LCh color. Defaults to ICC_D50, \
+            as in `lab_to_rgb`.
+        `observer` (Observer, optional): The observer of the input LCh color. Defaults to DEG_2.
+        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
+        `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
+            Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+
+    ### Returns:
+        HexOrTuple: Red, Green, Blue
+    """
+    lab = lchab_to_lab(*LCH, output=LabOut.DIRECT)
+    return lab_to_rgb(lab, depth=depth, illuminant=illuminant, observer=observer, adaptation=adaptation,
+                      color_space=color_space, gamut=gamut, mapping=mapping, output=output, **kwargs)
+
+
+def rgb_to_luv(
+    *color: AnyColor,
+    depth: int | None = None,
+    illuminant = Illuminant.D65,
+    observer = Observer.DEG_2,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    output = LabOut.DIRECT,
+    **kwargs) -> TupleTriplet:
+    """### Takes an RGB color in any color space and returns its CIE L*u*v* (CIELUV) values
+
+    ### Args:
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either
+                in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
+        `depth` (int | None, optional): The bit depth of the input RGB values, as in `rgb_to_xyz`. \
+            None reads ints as 8-bit. Defaults to None.
+        `illuminant` (Illuminant, optional): The illuminant of the output L*u*v* color. Defaults to D65.
+        `observer` (Observer, optional): The observer of the output L*u*v* color. Defaults to DEG_2.
+        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
+        `output` (LabOut, optional): The output format, see `LabOut`.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+
+    ### Returns:
+        TupleTriplet: L* (white=100), u* and v* with no fixed range. See `xyz_to_luv`.
+    """
+    white = {"illuminant": illuminant, "observer": observer, "adaptation": adaptation}
+    xyz_val = rgb_to_xyz(*color, depth=depth, color_space=color_space, output=ScaleOut.DIRECT, **white, **kwargs)
+    return xyz_to_luv(xyz_val, xyz_illuminant=illuminant, luv_illuminant=illuminant, observer=observer,
+                      adaptation=adaptation, output=output)
+
+
+def luv_to_rgb(
+    *LUV: NumericColor,
+    depth: int | None = None,
+    illuminant = Illuminant.D65,
+    observer = Observer.DEG_2,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
+    output = RGBOut.ROUND,
+    **kwargs) -> HexOrTuple:
+    """### Takes a CIE L*u*v* (CIELUV) color and returns its RGB values in any color space
+
+    ### Args:
+        `LUV` (NumericColor): L*u*v* color in 3 consecutive int or float values, L* 0 or more (white=100), \
+            u* and v* with no fixed range, or list/tuple containing the same values
+        `depth` (int | None, optional): The bit depth of the output RGB values, as in `xyz_to_rgb`. \
+            None gives 8-bit output. Defaults to None.
+        `illuminant` (Illuminant, optional): The illuminant of the input L*u*v* color. Defaults to D65.
+        `observer` (Observer, optional): The observer of the input L*u*v* color. Defaults to DEG_2.
+        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
+        `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
+            Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+
+    ### Returns:
+        HexOrTuple: Red, Green, Blue
+    """
+    # The L*u*v* values are relative to the white of `illuminant`, so decode them with that white
+    white = {"observer": observer, "adaptation": adaptation}
+    xyz_val = luv_to_xyz(*LUV, luv_illuminant=illuminant, xyz_illuminant=illuminant, **white)
+    return xyz_to_rgb(xyz_val, depth=depth, illuminant=illuminant, color_space=color_space, gamut=gamut,
+                      mapping=mapping, output=output, **white, **kwargs)
+
+
+def rgb_to_lchuv(
+    *color: AnyColor,
+    depth: int | None = None,
+    illuminant = Illuminant.D65,
+    observer = Observer.DEG_2,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    output = LabOut.DIRECT,
+    **kwargs) -> TupleTriplet:
+    """### Takes an RGB color in any color space and returns its CIE LCh(uv) values (lightness, chroma, hue)
+
+    ### Args:
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either
+                in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
+        `depth` (int | None, optional): The bit depth of the input RGB values, as in `rgb_to_xyz`. \
+            None reads ints as 8-bit. Defaults to None.
+        `illuminant` (Illuminant, optional): The illuminant of the output LCh color. Defaults to D65, \
+            as in `rgb_to_luv`.
+        `observer` (Observer, optional): The observer of the output LCh color. Defaults to DEG_2.
+        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
+        `output` (LabOut, optional): The output format, see `LabOut`. `ROUND` gives the hue in range 0-359.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+
+    ### Returns:
+        TupleTriplet: L* (white=100), C*uv (0 or more) and huv in degrees (0-360, 360 excluded). See `luv_to_lchuv`.
+    """
+    white = {"illuminant": illuminant, "observer": observer, "adaptation": adaptation}
+    luv = rgb_to_luv(*color, depth=depth, color_space=color_space, output=LabOut.DIRECT, **white, **kwargs)
+    return luv_to_lchuv(luv, output=output)
+
+
+def lchuv_to_rgb(
+    *LCH: NumericColor,
+    depth: int | None = None,
+    illuminant = Illuminant.D65,
+    observer = Observer.DEG_2,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
+    output = RGBOut.ROUND,
+    **kwargs) -> HexOrTuple:
+    """### Takes a CIE LCh(uv) color and returns its RGB values in any color space
+
+    ### Args:
+        `LCH` (NumericColor): L*, C*uv and huv in 3 consecutive int or float values, or list/tuple containing \
+            the same: L* 0 or more (white=100), C*uv 0 or more, and huv in degrees (any angle)
+        `depth` (int | None, optional): The bit depth of the output RGB values, as in `xyz_to_rgb`. \
+            None gives 8-bit output. Defaults to None.
+        `illuminant` (Illuminant, optional): The illuminant of the input LCh color. Defaults to D65, \
+            as in `luv_to_rgb`.
+        `observer` (Observer, optional): The observer of the input LCh color. Defaults to DEG_2.
+        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
+        `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
+            Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+
+    ### Returns:
+        HexOrTuple: Red, Green, Blue
+    """
+    luv = lchuv_to_luv(*LCH, output=LabOut.DIRECT)
+    return luv_to_rgb(luv, depth=depth, illuminant=illuminant, observer=observer, adaptation=adaptation,
+                      color_space=color_space, gamut=gamut, mapping=mapping, output=output, **kwargs)
+
+
+def rgb_to_oklab(
+    *color: AnyColor,
+    depth: int | None = None,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    **kwargs) -> TupleTriplet:
+    """### Takes an RGB color in any color space and returns its Oklab values
+
+    ### Args:
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either
+                in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
+        `depth` (int | None, optional): The bit depth of the input RGB values, as in `rgb_to_xyz`. \
+            None reads ints as 8-bit. Defaults to None.
+        `adaptation` (Adaptation): The adaptation method from the color space's white to Oklab's white \
+            (`Illuminant.CSS_D65`). For the D65 color spaces, it only bridges the rounding of D65's values. \
+            Defaults to BRADFORD.
+        `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+
+    ### Returns:
+        TupleTriplet: L, a, b as floats: L is 0 at black and 1 at white. See `xyz_to_oklab`.
+    """
+    # Oklab is relative to CSS_D65 and the 2° observer
+    white = {"illuminant": Illuminant.CSS_D65, "observer": Observer.DEG_2, "adaptation": adaptation}
+    xyz_val = rgb_to_xyz(*color, depth=depth, color_space=color_space, output=ScaleOut.NORMALIZED, **white, **kwargs)
+    return xyz_to_oklab(xyz_val, big_float=False, xyz_illuminant=Illuminant.CSS_D65, adaptation=adaptation)
+
+
+def oklab_to_rgb(
+    *OKLAB: NumericColor,
+    depth: int | None = None,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
+    output = RGBOut.ROUND,
+    **kwargs) -> HexOrTuple:
+    """### Takes an Oklab color and returns its RGB values in any color space
+
+    ### Args:
+        `OKLAB` (NumericColor): L, a, b in 3 consecutive int or float values, or list/tuple containing the same: \
+            L 0 or more (0 at black, 1 at white), a and b with no fixed range
+        `depth` (int | None, optional): The bit depth of the output RGB values, as in `xyz_to_rgb`. \
+            None gives 8-bit output. Defaults to None.
+        `adaptation` (Adaptation): The adaptation method from Oklab's white (`Illuminant.CSS_D65`) to the \
+            color space's white. For the D65 color spaces, it only bridges the rounding of D65's values. \
+            Defaults to BRADFORD.
+        `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
+        `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
+            Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+
+    ### Returns:
+        HexOrTuple: Red, Green, Blue
+    """
+    white = {"illuminant": Illuminant.CSS_D65, "observer": Observer.DEG_2, "adaptation": adaptation}
+    xyz_val = oklab_to_xyz(*OKLAB, xyz_illuminant=Illuminant.CSS_D65, adaptation=adaptation, output=ScaleOut.NORMALIZED)
+    return xyz_to_rgb(xyz_val, big_float=False, depth=depth, color_space=color_space, gamut=gamut, mapping=mapping,
                       output=output, **white, **kwargs)
+
+
+def rgb_to_oklch(
+    *color: AnyColor,
+    depth: int | None = None,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    **kwargs) -> TupleTriplet:
+    """### Takes an RGB color in any color space and returns its OkLCh values (lightness, chroma, hue)
+
+    ### Args:
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either
+                in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
+        `depth` (int | None, optional): The bit depth of the input RGB values, as in `rgb_to_xyz`. \
+            None reads ints as 8-bit. Defaults to None.
+        `adaptation` (Adaptation): The adaptation method from the color space's white to Oklab's white \
+            (`Illuminant.CSS_D65`). For the D65 color spaces, it only bridges the rounding of D65's values. \
+            Defaults to BRADFORD.
+        `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+
+    ### Returns:
+        TupleTriplet: L, C, h as floats: L is 0 at black and 1 at white, h in degrees. See `oklab_to_oklch`.
+    """
+    oklab = rgb_to_oklab(*color, depth=depth, adaptation=adaptation, color_space=color_space, **kwargs)
+    return oklab_to_oklch(oklab)
+
+
+def oklch_to_rgb(
+    *OKLCH: NumericColor,
+    depth: int | None = None,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
+    output = RGBOut.ROUND,
+    **kwargs) -> HexOrTuple:
+    """### Takes an OkLCh color and returns its RGB values in any color space
+
+    ### Args:
+        `OKLCH` (NumericColor): L, C and h in 3 consecutive int or float values, or list/tuple containing the \
+            same: L 0 or more (0 at black, 1 at white), C 0 or more, and h in degrees (any angle)
+        `depth` (int | None, optional): The bit depth of the output RGB values, as in `xyz_to_rgb`. \
+            None gives 8-bit output. Defaults to None.
+        `adaptation` (Adaptation): The adaptation method from Oklab's white (`Illuminant.CSS_D65`) to the \
+            color space's white. For the D65 color spaces, it only bridges the rounding of D65's values. \
+            Defaults to BRADFORD.
+        `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
+        `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
+            Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+
+    ### Returns:
+        HexOrTuple: Red, Green, Blue
+    """
+    oklab = oklch_to_oklab(*OKLCH)
+    return oklab_to_rgb(oklab, depth=depth, adaptation=adaptation, color_space=color_space, gamut=gamut,
+                        mapping=mapping, output=output, **kwargs)
 
 
 def rgb_to_yxy(
@@ -330,6 +674,8 @@ def rgb_to_yxy(
             * FILMLIGHT_E_GAMUT: `w`, `g`, `o`
             * RIMM: `exposure`
             * ERIMM: `exp_min`, `exp_max`
+            * SRGB and DISPLAY_P3: `pure_gamma`
+            * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
             * The color spaces with a power curve (the transfer functions `srgb`, `rec709`, `rec2020`, `pq`,
               `romm`, `eci`, `smpte240m` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
@@ -359,6 +705,7 @@ def yxy_to_rgb(
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
     gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
     **kwargs) -> HexOrTuple:
     """### Takes a Yxy color and returns its RGB values in any color space
@@ -375,6 +722,8 @@ def yxy_to_rgb(
         `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
         `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
             Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
         `kwargs`: The options of the color space's transfer function, described in the \
@@ -388,6 +737,8 @@ def yxy_to_rgb(
             * FILMLIGHT_E_GAMUT: `w`, `g`, `o`
             * RIMM: `exposure`
             * ERIMM: `exp_min`, `exp_max`
+            * SRGB and DISPLAY_P3: `pure_gamma`
+            * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
             * The color spaces with a power curve (the transfer functions `srgb`, `rec709`, `rec2020`, `pq`,
               `romm`, `eci`, `smpte240m` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
@@ -412,11 +763,16 @@ def yxy_to_rgb(
         adaptation=adaptation,
         color_space=color_space,
         gamut=gamut,
+        mapping=mapping,
         output=output,
         **kwargs)
 
 
-def srgb_to_adobe_rgb(*color: AnyColor, gamut = Gamut.CLIP, output = RGBOut.ROUND) -> HexOrTuple:
+def srgb_to_adobe_rgb(
+    *color: AnyColor,
+    gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
+    output = RGBOut.ROUND) -> HexOrTuple:
     """### Takes an sRGB color and returns its Adobe RGB representation
 
     ### Args:
@@ -425,6 +781,8 @@ def srgb_to_adobe_rgb(*color: AnyColor, gamut = Gamut.CLIP, output = RGBOut.ROUN
         `gamut` (Gamut, optional): What a color outside the Adobe RGB range gets, see `Gamut`. Some sRGB \
             colors are just outside it (red has G = -0.000076), so `KEEP` with a float output keeps \
             sRGB -> Adobe RGB -> sRGB exact. Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
@@ -433,17 +791,23 @@ def srgb_to_adobe_rgb(*color: AnyColor, gamut = Gamut.CLIP, output = RGBOut.ROUN
     # Both color spaces have the D65 white, so no adaptation takes place
     white = {"illuminant": Illuminant.D65, "observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
     xyz_val = srgb_to_xyz(*color, output=ScaleOut.NORMALIZED, **white)
-    return xyz_to_rgb(
-        xyz_val, big_float=False, color_space=ColorSpace.ADOBE_RGB, gamut=gamut, output=output, **white)
+    return xyz_to_rgb(xyz_val, big_float=False, color_space=ColorSpace.ADOBE_RGB, gamut=gamut, mapping=mapping,
+                      output=output, **white)
 
 
-def adobe_rgb_to_srgb(*color: AnyColor, gamut = Gamut.CLIP, output = RGBOut.ROUND) -> HexOrTuple:
+def adobe_rgb_to_srgb(
+    *color: AnyColor,
+    gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
+    output = RGBOut.ROUND) -> HexOrTuple:
     """### Takes an Adobe RGB color and returns its sRGB representation
 
     ### Args:
         `color` (AnyColor): String "add1c7", "#effec7", consecutive values either int in range 0-255 or
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `gamut` (Gamut, optional): What a color outside the sRGB range gets, see `Gamut`. Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
@@ -452,4 +816,4 @@ def adobe_rgb_to_srgb(*color: AnyColor, gamut = Gamut.CLIP, output = RGBOut.ROUN
     # Both color spaces have the D65 white, so no adaptation takes place
     white = {"illuminant": Illuminant.D65, "observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
     xyz_val = rgb_to_xyz(*color, color_space=ColorSpace.ADOBE_RGB, output=ScaleOut.NORMALIZED, **white)
-    return xyz_to_srgb(xyz_val, big_float=False, gamut=gamut, output=output, **white)
+    return xyz_to_srgb(xyz_val, big_float=False, gamut=gamut, mapping=mapping, output=output, **white)

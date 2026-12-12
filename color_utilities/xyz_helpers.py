@@ -9,7 +9,6 @@ RGB <-> XYZ matrices of the color spaces. Their data is in the xyz_data module.
 
 
 from functools import lru_cache
-from math import inf
 
 import numpy
 from numpy.linalg import pinv
@@ -102,15 +101,15 @@ def apply_chromatic_adaptation(
     ### Raises:
         TypeError: If `XYZ` isn't 3 numbers, or an illuminant, the observer or the adaptation isn't a member \
             of its enum
-        ValueError: If `XYZ` doesn't have 3 values, a value is NaN, infinite or below 0, or an illuminant has \
-            no values for the observer
+        ValueError: If `XYZ` doesn't have 3 values, a value is NaN or infinite, or an illuminant has no values \
+            for the observer
 
     ### Returns:
         numpy.ndarray: An array of the 3 new X, Y, Z values
     """
-    # Any scale works (0-1 or 0-100), as the adaptation is linear
+    # Any scale works (0-1 or 0-100), as the adaptation is linear. Negative values are colors
+    # outside the spectral locus (see check_xyz).
     XYZ = ih.check_numbers((XYZ,), 3, "X, Y, Z")
-    ih.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
     illum_src, observer, _, adaptation, _ = ih.check_colorimetry(
         illuminant=illum_src, observer=observer, adaptation=adaptation)
     illum_dst = ih.check_colorimetry(illuminant=illum_dst, observer=observer)[0]
@@ -185,12 +184,12 @@ def working_space_matrix(
     """### Returns the RGB <-> XYZ matrix of a color space, adapted to the requested illuminant
 
     #### How the matrix is found
-    * A color space with an "override matrix" uses its published "to xyz" as is
-    * Otherwise it's calculated from the color space's "primaries" and "whitepoint"
-    * If `illuminant` isn't the color space's own illuminant, the matrix (published or calculated)
-        is chromatically adapted to it with `adaptation`
-    * The XYZ -> RGB matrix is always the inverse of that matrix, at full precision. The published
-        "to rgb" matrices are rounded examples that give offsets in a round trip.
+    * It's calculated from the color space's "primaries" and "whitepoint" at full precision. The
+        "published matrix" of a color space is only kept for reference: it's rounded, so two color
+        spaces with the same primaries would give different XYZ.
+    * If `illuminant` isn't the color space's own illuminant, the matrix is chromatically adapted to it
+        with `adaptation`
+    * The XYZ -> RGB matrix is always the exact inverse of that matrix
     * For the 2° observer, the adaptation starts from the white the matrix itself gives, so RGB
         white becomes exactly the requested illuminant's white
     * For the 10° observer, the matrix is an estimate made with `estimate_10_degrees` (ICC White
@@ -269,12 +268,8 @@ def working_space_matrix_custom(
 
 def _native_matrix(color_space: ColorSpace) -> numpy.ndarray:
     """Returns the RGB -> XYZ matrix of a color space for its own white and the 2° observer"""
-    # A published "to xyz", when the color space has one, is used as is. The published "to rgb" is
-    # only kept for reference and calculated by the callers as the exact inverse of "to xyz".
-    override = CS[color_space].get("override matrix")
-    if override:
-        return numpy.array(override["to xyz"])
-
+    # Always calculated, even when the color space has a "published matrix": the published ones are
+    # rounded, so two color spaces with the same primaries would give different XYZ.
     # Normalized primary matrix from the primaries and the color space's own white point:
     # M = P @ diag(inv(P) @ W). P holds the primaries as (x, y, z) columns, so there's no
     # division by a primary's y, which can be 0.
@@ -290,8 +285,8 @@ def _adapt_matrix(M: numpy.ndarray, white: tuple, observer: Observer, adaptation
     if observer is Observer.DEG_10:
         return estimate_10_degrees(M, white, adaptation)
     # Start from the white the matrix itself gives (RGB 1, 1, 1 = the row sums), so RGB white
-    # lands exactly on the requested white. Published matrices may use a slightly different
-    # white than the table, like ICC D50 (0.9642, 1, 0.8249) for D50.
+    # lands exactly on the requested white. The color space's xy white point can differ slightly
+    # from the table's white for the same illuminant.
     return get_adaptation_matrix(M.sum(axis=1), white, adaptation) @ M
 
 
@@ -307,10 +302,6 @@ def _working_space_matrix(
     rgb_illum: Illuminant,
     to_xyz: bool) -> tuple[tuple[float, ...], ...]:
     """Calculates the matrix for `working_space_matrix`, with its arguments already checked"""
-    override = CS[color_space].get("override matrix")
-    if override and to_xyz and illuminant is rgb_illum and observer is Observer.DEG_2:
-        return override["to xyz"]
-
     M = _native_matrix(color_space)
     if observer is Observer.DEG_10 or illuminant is not rgb_illum:
         M = _adapt_matrix(M, ILLUMINANTS[observer][illuminant], observer, adaptation)

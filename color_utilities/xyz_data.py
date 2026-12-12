@@ -1,7 +1,7 @@
 """
 This module contains the data for converting to and from XYZ: the tristimulus values of the illuminants,
-the chromatic adaptation matrices and the ICC D65/10° to D50/2° transform. It imports nothing else from the
-package, so every module can use it.
+the chromatic adaptation matrices, the ICC D65/10° to D50/2° transform and the Oklab matrices. It imports
+nothing else from the package, so every module can use it.
 """
 # pylint: disable=invalid-name
 
@@ -9,7 +9,7 @@ import numpy
 
 from .constants import Adaptation, Illuminant, Observer
 
-__all__ = ["ILLUMINANTS", "ADAPTATION_MATRICES", "MAT_D65_10_TO_D50_2"]
+__all__ = ["ILLUMINANTS", "ADAPTATION_MATRICES", "MAT_D65_10_TO_D50_2", "OKLAB_MATRICES"]
 
 # Tristimulus values (Y = 1) of the illuminants, per observer.
 # A, C, D50, D55, D65, D75, FL2, FL7 and FL11: ASTM E308 white points, the only illuminants
@@ -33,6 +33,8 @@ __all__ = ["ILLUMINANTS", "ADAPTATION_MATRICES", "MAT_D65_10_TO_D50_2"]
 # CSS_D50: D50 as CSS Color 4 defines it (2° only), from the 4-figure xy (0.3457, 0.3585) of section 2,
 #   https://www.w3.org/TR/css-color-4/#d50, with X = x / y and Z = (1 - x - y) / y as its sample code
 #   (section 19) computes them: https://www.w3.org/TR/css-color-4/#color-conversion-code
+# CSS_D65: D65 as CSS Color 4 defines it (2° only), from the xy (0.3127, 0.3290) of sRGB, computed as CSS_D50.
+#   It's the white of Oklab: CSS's Oklab matrices give it exactly L = 1, a = b = 0.
 # ACES, DCI_P3 and BLACKMAGIC_WIDE_GAMUT: from the xy their standards define (2° only):
 #   ACES (0.32168, 0.33767), SMPTE ST 2065-1; DCI-P3 (0.314, 0.351), SMPTE RP 431-2, both as used in
 #   https://github.com/ampas/aces-dev/blob/master/transforms/ctl/lib/ACESlib.Utilities_Color.ctl
@@ -50,6 +52,7 @@ ILLUMINANTS = {
         Illuminant.D55     : (0.95682, 1.00000, 0.92149),
         Illuminant.D65     : (0.95047, 1.00000, 1.08883),
         Illuminant.CIE_D65 : (0.9504,  1.00000, 1.0888),
+        Illuminant.CSS_D65 : (0.3127 / 0.3290, 1.00000, (1 - 0.3127 - 0.3290) / 0.3290),
         Illuminant.D75     : (0.94972, 1.00000, 1.22638),
         Illuminant.E       : (1.00000, 1.00000, 1.00000),
         Illuminant.FL1     : (0.92868, 1.00000, 1.03775),
@@ -222,3 +225,26 @@ MAT_D65_10_TO_D50_2 = numpy.array((
     ( 1.2584, -0.1616, -0.0626),
     ( 0.1537,  0.9438, -0.0834),
     (-0.0906,  0.1071,  0.7486)))
+
+# Oklab (Ottosson 2020): https://bottosson.github.io/posts/oklab/
+# XYZ (relative to CSS_D65) -> LMS -> cube root -> Oklab, and back. These are the matrices of CSS Color 4's sample
+# code (section 19), Ottosson's M1 recalculated for its D65 white and all four at 64-bit precision:
+# https://www.w3.org/TR/css-color-4/#color-conversion-code
+OKLAB_MATRICES = {
+    "xyz to lms": numpy.array((
+        (0.8190224379967030, 0.3619062600528904, -0.1288737815209879),
+        (0.0329836539323885, 0.9292868615863434,  0.0361446663506424),
+        (0.0481771893596242, 0.2642395317527308,  0.6335478284694309))),
+    "lms to lab": numpy.array((
+        (0.2104542683093140,  0.7936177747023054, -0.0040720430116193),
+        (1.9779985324311684, -2.4285922420485799,  0.4505937096174110),
+        (0.0259040424655478,  0.7827717124575296, -0.8086757549230774))),
+    "lab to lms": numpy.array((
+        (1.0000000000000000,  0.3963377773761749,  0.2158037573099136),
+        (1.0000000000000000, -0.1055613458156586, -0.0638541728258133),
+        (1.0000000000000000, -0.0894841775298119, -1.2914855480194092))),
+    "lms to xyz": numpy.array((
+        ( 1.2268798758459243, -0.5578149944602171,  0.2813910456659647),
+        (-0.0405757452148008,  1.1122868032803170, -0.0717110580655164),
+        (-0.0763729366746601, -0.4214933324022432,  1.5869240198367816)))
+}

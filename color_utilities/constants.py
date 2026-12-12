@@ -6,8 +6,8 @@ from typing import Final
 __all__ = [
     "SRGB_SLOPE", "SRGB_ENCODED_THRESHOLD", "SRGB_LINEAR_THRESHOLD", "CIE_E", "CIE_K", "ROMM_LINEAR_THRESHOLD",
     "REDLOG_BLACK_OFFSET", "REDLOGFILM_BLACK_OFFSET", "Adaptation", "BrightnessChange", "BrightnessMethod",
-    "CMYKFormula", "ColorModel", "ColorSpace", "Gamut", "HueInterpolation", "Illuminant", "MixSpace", "Negatives",
-    "Observer", "RGBOut", "HueOut", "ScaleOut", "LabOut", "YCbCrStandard", "YCBCR_WEIGHTS"]
+    "CMYKFormula", "ColorModel", "ColorSpace", "Gamut", "GamutMapping", "HueInterpolation", "Illuminant", "MixSpace",
+    "Negatives", "Observer", "RGBOut", "HueOut", "ScaleOut", "LabOut", "YCbCrStandard", "YCBCR_WEIGHTS"]
 
 # sRGB transfer function constants from IEC 61966-2-1, as quoted in the ICC sRGB specification:
 # https://registry.color.org/rgb-registry/files/sRGB.pdf
@@ -114,22 +114,22 @@ class BrightnessMethod(Enum):
 
 
 class CMYKFormula(Enum):
-    """Formulas for converting between RGB and CMYK without an ICC profile. Both start from
-    K = 1 - max(R, G, B), so K is the same; they differ in C, M and Y.
+    """Formulas for converting between RGB and CMYK without an ICC profile. Both take K from the
+    largest of R, G and B, so K is the same; they differ in C, M and Y.
 
-    * `MULTIPLICATIVE`: C = (1 - R - K) / (1 - K), back with R = (1 - C)(1 - K). C, M and Y are relative to
-        the part of the color that isn't black, so dark colors keep their full hue in them.
-    * `POSTSCRIPT`: C = (1 - R) - K, back with R = 1 - min(1, C + K). C, M and Y are the ink left after black
-        replaces the grey part (black generation and undercolor removal both equal to K). PDF uses the same
-        formulas. The black generation and undercolor removal functions are device settings; returning K
+    * `MULTIPLICATIVE`: C, M and Y are relative to the part of the color that isn't black, so dark
+        colors keep their full hue in them.
+    * `POSTSCRIPT`: C, M and Y are the ink left after black replaces the grey part (black generation
+        and undercolor removal both equal to K). PDF uses the same formulas. The black generation
+        and undercolor removal functions are device settings; returning K
         unchanged is one of the choices both documents allow.
         - Adobe PostScript Language Reference, 3rd edition, 7.2.3 and 7.2.4:
             https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf
         - ISO 32000-1:2008 (PDF 1.7), 10.3.4 and 10.3.5:
             https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf
     """
-    MULTIPLICATIVE = 0
-    POSTSCRIPT = 1
+    MULTIPLICATIVE = 0 # C = (1 - R - K) / (1 - K), back with R = (1 - C)(1 - K).
+    POSTSCRIPT = 1     # C = (1 - R) - K          , back with R = 1 - min(1, C + K).
 
 
 class ColorModel(Enum):
@@ -179,6 +179,11 @@ class ColorSpace(Enum):
         * RIMM (`rimm`): `exposure`, the maximum exposure level (default 2)
         * ERIMM (`erimm`): `exp_min` and `exp_max`, the minimum and maximum exposure (defaults 0.001
           and 316.2)
+        * SRGB and DISPLAY_P3 (`srgb`): `pure_gamma`, True to use a pure 2.2 power instead of the
+          piecewise sRGB curve (default False)
+        * REC_601_525, REC_709 (`rec709`) and REC_2020 (`rec2020`): `bt1886`, True to use the
+          reference display EOTF of ITU-R BT.1886 instead of the camera OETF (default False); `LW` and
+          `LB`, its white and black luminance (defaults 1 and 0, a pure 2.4 power)
         * The color spaces with a power curve (`srgb`, `rec709`, `rec2020`, `pq`, `romm`, `eci`,
           `smpte240m` and `gamma_function`): `negatives`, what values below 0 encode and decode to, a
           `Negatives` member (default MIRROR). It matters only with `Gamut.KEEP`.
@@ -278,6 +283,11 @@ class Gamut(Enum):
     * `KEEP`: the values stay as they are, so the color is exact. `NORMALIZED` and `DIRECT` outputs return \
         them; `HEX`, `HEXP` and `ROUND` raise a ValueError for a value that doesn't round to a code in \
         their range, since they can't hold it.
+    * `MAP`: the chroma is lowered in OkLCh, at the same lightness and hue, until the color fits, as CSS Color \
+        4's gamut mapping does, with the algorithm the `mapping` argument picks (see `GamutMapping`). Colors \
+        inside the range don't change. A color at least as light as the space's white gives the white, and \
+        one of Oklab lightness 0 or less gives black. `hsi_to_rgb` and `ihls_to_rgb` take their R, G, B as \
+        sRGB for it.
 
     The XYZ to RGB conversions clip in two places: linear values below 0 (-0.5 for `ColorSpace.SCRGB`) are \
         raised to it before the encoding, and the encoded values are clipped to 0-1. So linear values above 1, \
@@ -287,26 +297,51 @@ class Gamut(Enum):
 
     CSS Color 4, 14.1.1 calls clipping "the simplest and least acceptable method", and keeps out-of-range \
         values in intermediate calculations: https://www.w3.org/TR/css-color-4/#gamut-mapping
+    Reference (CSS Color 4, 14.2, the gamut mapping `MAP` follows): \
+        https://www.w3.org/TR/css-color-4/#css-gamut-mapping
     """
     CLIP = 0
     KEEP = 1
+    MAP = 2
+
+
+class GamutMapping(Enum):
+    """The algorithms `Gamut.MAP` can use, from CSS Color 4, 14.2. All three lower the chroma in OkLCh, at the \
+        same lightness and hue, until the color fits, and their results are close. They differ in how they \
+        find the edge of the gamut:
+
+    * `BINARY_SEARCH`: halves the range of chromas until clipping the color changes it by less than a just \
+        noticeable difference, and returns the clipped color. The default, as in Color.js.
+    * `EDGE_SEEKER`: reads the edge from a lookup table of the most colorful color of each hue. The table is \
+        built once per color space (and transfer function options), on first use, and kept. It can't be \
+        built for the color spaces whose primaries are far outside the real colors, such as ProPhoto RGB, \
+        ACES2065-1 and most camera gamuts: they raise a ValueError.
+    * `RAY_TRACE`: in linear RGB, where the gamut is a cube, finds where a line from the gray of the same \
+        lightness and hue to the color leaves the cube. It corrects that point's lightness and hue and \
+        repeats, four times at most.
+
+    Reference: https://www.w3.org/TR/css-color-4/#css-gamut-mapping
+    """
+    BINARY_SEARCH = 0  # Stops at a deltaEOK of 0.02 (the JND) between the color and its clipped version
+    EDGE_SEEKER = 1    # Cusps from HSL (h, 100%, 50%); above them, arcs through HSL (h, 100%, 75%)
+    RAY_TRACE = 2      # The slab method of ray tracing, from the chroma 0 anchor to the color
 
 
 class HueInterpolation(Enum):
     """The ways to go from one hue to another when interpolating, CSS Color 4, 13.6:
         https://www.w3.org/TR/css-color-4/#hue-interpolation
 
-    The hues are angles on a circle, so there are two arcs between them. With h1 and h2 in degrees:
+    The hues are angles on a circle, so there are two arcs between them:
 
-    * `SHORTER`   : the shorter arc (CSS's default). If h2 - h1 > 180, h1 += 360; if h2 - h1 < -180, h2 += 360.
-    * `LONGER`    : the longer arc. If 0 < h2 - h1 < 180, h1 += 360; if -180 < h2 - h1 <= 0, h2 += 360.
-    * `INCREASING`: the arc of growing angles. If h2 < h1, h2 += 360.
-    * `DECREASING`: the arc of falling angles. If h1 < h2, h1 += 360.
+    * `SHORTER`   : the shorter arc (CSS's default)
+    * `LONGER`    : the longer arc
+    * `INCREASING`: the arc of growing angles
+    * `DECREASING`: the arc of falling angles
     """
-    SHORTER = 0
-    LONGER = 1
-    INCREASING = 2
-    DECREASING = 3
+    SHORTER = 0    # If h2 - h1 > 180, h1 += 360; if h2 - h1 < -180, h2 += 360.
+    LONGER = 1     # If 0 < h2 - h1 < 180, h1 += 360; if -180 < h2 - h1 <= 0, h2 += 360.
+    INCREASING = 2 # If h2 < h1, h2 += 360.
+    DECREASING = 3 # If h1 < h2, h1 += 360.
 
 
 class Illuminant(Enum):
@@ -348,13 +383,14 @@ class Illuminant(Enum):
     * `CIE_D65`         : D65 exactly as printed by CIE 015:2018
     * `ICC_D50`         : D50 exactly as printed by ICC.1:2022 (2° only)
     * `CSS_D50`         : D50 as CSS Color 4 defines it (2° only)
+    * `CSS_D65`         : D65 as CSS Color 4 defines it, from sRGB's xy (2° only). The white of Oklab.
     * `ACES`, `DCI_P3`, `BLACKMAGIC_WIDE_GAMUT`: the white points of those color spaces (2° only)
 
     `F1`-`F12` are aliases of `FL1`-`FL12`, their names before CIE 015:2018.
 
-    With the 10° observer, `ICC_D50` and `CSS_D50` use the 10° values of `D50`: they are D50,
-    rounded for the 2° observer. `ACES`, `DCI_P3` and `BLACKMAGIC_WIDE_GAMUT` are chromaticities
-    defined for 2° only, with no 10° values, so they raise.
+    With the 10° observer, `ICC_D50` and `CSS_D50` use the 10° values of `D50`, and `CSS_D65` those of
+    `D65`: they are D50 and D65, rounded for the 2° observer. `ACES`, `DCI_P3` and `BLACKMAGIC_WIDE_GAMUT`
+    are chromaticities defined for 2° only, with no 10° values, so they raise.
     """
     A = "A"
     B = "B"
@@ -408,6 +444,7 @@ class Illuminant(Enum):
     CIE_D65 = "CIE D65"
     ICC_D50 = "ICC D50"
     CSS_D50 = "CSS D50"
+    CSS_D65 = "CSS D65"
     ACES = "ACES"
     DCI_P3 = "DCI-P3"
     BLACKMAGIC_WIDE_GAMUT = "BLACKMAGIC WIDE GAMUT"
@@ -433,10 +470,12 @@ class MixSpace(Enum):
     * `SRGB`       : the gamma-encoded sRGB values as they are.
     * `SRGB_LINEAR`: linear-light sRGB, which mixes colors as colored lights physically mix
     * `LAB`        : CIE L*a*b* with the CSS D50 white, as in CSS, for mixes that look evenly spaced
+    * `OKLAB`      : Oklab, CSS's default interpolation space, more even than L*a*b* in hue and in the blues
     """
     SRGB = 0
     SRGB_LINEAR = 1
     LAB = 2
+    OKLAB = 3
 
 
 class Negatives(Enum):
@@ -522,7 +561,7 @@ class ScaleOut(Enum):
 
 class LabOut(Enum):
     """Output formats of the functions that return CIE L*a*b* values. L* is in range 0-100, and a* and b*
-    have no fixed range, so there is no normalized form.
+    have no fixed range, so there is no normalized form. CIE L*u*v*, LCh(ab) and LCh(uv) use it too.
 
     * `ROUND` : a tuple (L*, a*, b*) of ints
     * `DIRECT`: a tuple (L*, a*, b*) of floats
