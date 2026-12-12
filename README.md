@@ -206,7 +206,7 @@ multiplicative or the PostScript/PDF formula. These are device CMYK formulas wit
 the results differ from those of applications like Adobe Photoshop, which convert through an ICC profile.
 |  |  |
 | --- | --- |
-| **`rgb_to_ycbcr`** & **`ycbcr_to_rgb`** | Converts an R'G'B' color to Y'CbCr (luma and color differences) and vice-versa, for the BT.601, BT.709, BT.2020, BT.470-6 and SMPTE 240M standards, at any bit depth, with legal (video) or full range codes (ITU-T H.273). BT.601 with full range codes at 8 bits is JPEG's Y'CbCr. |
+| **`rgb_to_ycbcr`** & **`ycbcr_to_rgb`** | Converts an R'G'B' color to Y'CbCr (luma and color differences) and vice-versa, for the BT.601, BT.709, BT.2020, BT.470-6 and SMPTE 240M standards, at any bit depth (input and output depths can differ), with legal (video) or full range codes (ITU-T H.273). BT.601 with full range codes at 8 bits is JPEG's Y'CbCr. |
 | **`convert_range`** | Converts a number in a given range to the same position in a new range. |
 
 
