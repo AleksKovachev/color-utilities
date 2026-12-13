@@ -11,6 +11,7 @@ from . import xyz_helpers as xh
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, LabOut, Adaptation, CMYKFormula, ColorSpace, Gamut, GamutMapping,
                         Illuminant, Negatives, Observer, YCbCrStandard, CIE_E, CIE_K)
+from .settings import settings
 from .xyz_data import ILLUMINANTS, OKLAB_MATRICES
 from .types import AnyColor, HexOrTuple, HueTriplet, NumericColor, Triplet, TupleTriplet, YxyTriplet, CMYKColor
 
@@ -1494,11 +1495,12 @@ def lab_to_xyz(
     adaptation = Adaptation.BRADFORD,
     output = ScaleOut.DIRECT) -> TupleTriplet:
     """### Converts CIE L*ab color to XYZ.
-    L* > 0 (white=100, more for brighter colors), a* and b* with no fixed range
+    L* 0 or more (white=100, more for brighter colors), a* and b* with no fixed range
 
     ### Args:
-        `LAB` (NumericColor): L*ab color in 3 consecutive int or float values, L* > 0 (white=100), \
-            a* and b* with no fixed range, or list/tuple containing the same values
+        `LAB` (NumericColor): L*ab color in 3 consecutive int or float values, L* 0 or more \
+            (white=100; below 0 only for imaginary colors), a* and b* with no fixed range, or \
+            list/tuple containing the same values
         `lab_illuminant` (Illuminant, optional): The illuminant of the input L*ab color. Defaults to ICC_D50, \
             the ICC PCS white used by Photoshop and other ICC applications.
         `xyz_illuminant` (Illuminant, optional): The illuminant of the output XYZ color. Defaults to D65.
@@ -1508,7 +1510,8 @@ def lab_to_xyz(
 
     ### Raises:
         TypeError: If a value isn't a number
-        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is negative
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is below 0 while \
+            `settings.allow_imaginary_colors` is False
 
     ### Returns:
         TupleTriplet: X, Y, Z on the 0-100 or 0-1 scale (Y above it for L* > 100)
@@ -1553,14 +1556,16 @@ def lab_to_lchab(*LAB: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
         same limit in its sample code.
 
     ### Args:
-        `LAB` (NumericColor): L*a*b* color in 3 consecutive int or float values, L* > 0 (white=100), \
-            a* and b* with no fixed range, or list/tuple containing the same values
+        `LAB` (NumericColor): L*a*b* color in 3 consecutive int or float values, L* 0 or more (white=100; \
+            below 0 only for imaginary colors), a* and b* with no fixed range, or list/tuple containing the same \
+            values
         `output` (LabOut, optional): The output format, see `LabOut`. `ROUND` gives the hue in range 0-359. \
             Defaults to DIRECT.
 
     ### Raises:
         TypeError: If a value isn't a number, or `output` isn't a LabOut member
-        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is negative
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is below 0 while \
+            `settings.allow_imaginary_colors` is False
 
     Reference 1 (CIE 015:2018, 8.2.1.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     Reference 2 (CSS Color 4, 9.5, the powerless hue): https://www.w3.org/TR/css-color-4/#lab-to-lch
@@ -1588,12 +1593,14 @@ def lchab_to_lab(*LCH: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
 
     ### Args:
         `LCH` (NumericColor): L*, C*ab and hab in 3 consecutive int or float values, or list/tuple containing \
-            the same: L* 0 or more (white=100), C*ab 0 or more, and hab in degrees (any angle)
+            the same: L* 0 or more (white=100; below 0 only for imaginary colors), C*ab 0 or more, and hab in \
+            degrees (any angle)
         `output` (LabOut, optional): The output format, see `LabOut`. Defaults to DIRECT.
 
     ### Raises:
         TypeError: If a value isn't a number, or `output` isn't a LabOut member
-        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* or C*ab is negative
+        ValueError: If there aren't 3 values, a value is NaN or infinite, C*ab is negative, or L* is below 0 \
+            while `settings.allow_imaginary_colors` is False
 
     Reference (CIE 015:2018, 8.2.1.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
 
@@ -1603,7 +1610,9 @@ def lchab_to_lab(*LCH: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
     if not isinstance(output, LabOut):
         raise TypeError("Wrong output type!")
     L, C, H = ih.check_numbers(LCH, 3, "L*, C*, h")
-    ih.check_limits((L, C), ((0, inf), (0, inf)), ("L*", "C*"))
+    ih.check_limits((C,), ((0, inf),), ("C*",))
+    if not settings.allow_imaginary_colors:
+        ih.check_limits((L,), ((0, inf),), ("L*",))
 
     # a* = C*ab * cos(hab) and b* = C*ab * sin(hab)
     H = radians(H)
@@ -1675,8 +1684,9 @@ def luv_to_xyz(
     """### Converts a CIE L*u*v* (CIELUV) color to XYZ, the inverse of `xyz_to_luv`
 
     ### Args:
-        `LUV` (NumericColor): L*u*v* color in 3 consecutive int or float values, L* 0 or more (white=100), \
-            u* and v* with no fixed range, or list/tuple containing the same values
+        `LUV` (NumericColor): L*u*v* color in 3 consecutive int or float values, L* 0 or more (white=100; \
+            below 0 only for imaginary colors), u* and v* with no fixed range, or list/tuple containing the same \
+            values
         `luv_illuminant` (Illuminant, optional): The illuminant of the input L*u*v* color. Defaults to D65.
         `xyz_illuminant` (Illuminant, optional): The illuminant of the output XYZ color. Defaults to D65.
         `observer` (Observer, optional): The observer of the L*u*v* and XYZ colors. Defaults to DEG_2.
@@ -1685,8 +1695,8 @@ def luv_to_xyz(
 
     ### Raises:
         TypeError: If a value isn't a number, or `output` isn't a ScaleOut member
-        ValueError: If there aren't 3 values, a value is NaN or infinite, L* is negative, or u*, v* give the \
-            chromaticity v' = 0, which no color has
+        ValueError: If there aren't 3 values, a value is NaN or infinite, L* is below 0 while \
+            `settings.allow_imaginary_colors` is False, or u*, v* give the chromaticity v' = 0, which no color has
 
     Reference (CIE 015:2018, 8.1 and 8.2.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
 
@@ -1695,7 +1705,8 @@ def luv_to_xyz(
             that exist can give negative values.
     """
     L, U, V = ih.check_numbers(LUV, 3, "L*, u*, v*")
-    ih.check_limits((L,), ((0, inf),), ("L*",))
+    if not settings.allow_imaginary_colors:
+        ih.check_limits((L,), ((0, inf),), ("L*",))
     xyz_illuminant, observer, *_ = ih.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
     luv_illuminant = ih.check_colorimetry(illuminant=luv_illuminant, observer=observer)[0]
 
@@ -1728,14 +1739,16 @@ def luv_to_lchuv(*LUV: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
     A chroma of 0.0015 or less gives the hue 0, the same limit as `lab_to_lchab`: C*uv is on the scale of C*ab.
 
     ### Args:
-        `LUV` (NumericColor): L*u*v* color in 3 consecutive int or float values, L* 0 or more (white=100), \
-            u* and v* with no fixed range, or list/tuple containing the same values
+        `LUV` (NumericColor): L*u*v* color in 3 consecutive int or float values, L* 0 or more (white=100; \
+            below 0 only for imaginary colors), u* and v* with no fixed range, or list/tuple containing the same \
+            values
         `output` (LabOut, optional): The output format, see `LabOut`. `ROUND` gives the hue in range 0-359. \
             Defaults to DIRECT.
 
     ### Raises:
         TypeError: If a value isn't a number, or `output` isn't a LabOut member
-        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is negative
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is below 0 while \
+            `settings.allow_imaginary_colors` is False
 
     Reference (CIE 015:2018, 8.2.2.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
 
@@ -1745,7 +1758,8 @@ def luv_to_lchuv(*LUV: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
     if not isinstance(output, LabOut):
         raise TypeError("Wrong output type!")
     L, U, V = ih.check_numbers(LUV, 3, "L*, u*, v*")
-    ih.check_limits((L,), ((0, inf),), ("L*",))
+    if not settings.allow_imaginary_colors:
+        ih.check_limits((L,), ((0, inf),), ("L*",))
 
     # C*uv = (u*^2 + v*^2)^(1/2) and huv = arctan(v*/u*), in degrees from 0 to 360
     C = sqrt(U ** 2 + V ** 2)
@@ -1762,12 +1776,14 @@ def lchuv_to_luv(*LCH: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
 
     ### Args:
         `LCH` (NumericColor): L*, C*uv and huv in 3 consecutive int or float values, or list/tuple containing \
-            the same: L* 0 or more (white=100), C*uv 0 or more, and huv in degrees (any angle)
+            the same: L* 0 or more (white=100; below 0 only for imaginary colors), C*uv 0 or more, and huv in \
+            degrees (any angle)
         `output` (LabOut, optional): The output format, see `LabOut`. Defaults to DIRECT.
 
     ### Raises:
         TypeError: If a value isn't a number, or `output` isn't a LabOut member
-        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* or C*uv is negative
+        ValueError: If there aren't 3 values, a value is NaN or infinite, C*uv is negative, or L* is below 0 \
+            while `settings.allow_imaginary_colors` is False
 
     Reference (CIE 015:2018, 8.2.2.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
 
@@ -1777,7 +1793,9 @@ def lchuv_to_luv(*LCH: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
     if not isinstance(output, LabOut):
         raise TypeError("Wrong output type!")
     L, C, H = ih.check_numbers(LCH, 3, "L*, C*, h")
-    ih.check_limits((L, C), ((0, inf), (0, inf)), ("L*", "C*"))
+    ih.check_limits((C,), ((0, inf),), ("C*",))
+    if not settings.allow_imaginary_colors:
+        ih.check_limits((L,), ((0, inf),), ("L*",))
 
     # u* = C*uv * cos(huv) and v* = C*uv * sin(huv)
     H = radians(H)
@@ -1840,7 +1858,7 @@ def oklab_to_xyz(
 
     ### Args:
         `OKLAB` (NumericColor): L, a, b in 3 consecutive int or float values, or list/tuple containing the same: \
-            L 0 or more (0 at black, 1 at white), a and b with no fixed range
+            L 0 or more (0 at black, 1 at white; below 0 only for imaginary colors), a and b with no fixed range
         `xyz_illuminant` (Illuminant, optional): The illuminant of the output XYZ color. The values are \
             adapted to it from Oklab's white, `Illuminant.CSS_D65`. Defaults to D65.
         `adaptation` (Adaptation, optional): The adaptation method. Defaults to BRADFORD.
@@ -1849,14 +1867,16 @@ def oklab_to_xyz(
     ### Raises:
         TypeError: If a value isn't a number, `xyz_illuminant` or `adaptation` isn't a member of its enum, or \
             `output` isn't a ScaleOut member
-        ValueError: If there aren't 3 values, a value is NaN or infinite, or L is negative
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L is below 0 while \
+            `settings.allow_imaginary_colors` is False
 
     ### Returns:
         TupleTriplet: X, Y, Z on the 0-100 or 0-1 scale. Oklab values outside the colors that exist can give \
             negative values.
     """
     L, A, B = ih.check_numbers(OKLAB, 3, "L, a, b")
-    ih.check_limits((L,), ((0, inf),), ("L",))
+    if not settings.allow_imaginary_colors:
+        ih.check_limits((L,), ((0, inf),), ("L",))
     xyz_illuminant, _, _, adaptation, _ = ih.check_colorimetry(
         illuminant=xyz_illuminant, observer=Observer.DEG_2, adaptation=adaptation)
 
@@ -1879,11 +1899,12 @@ def oklab_to_oklch(*OKLAB: NumericColor) -> TupleTriplet:
 
     ### Args:
         `OKLAB` (NumericColor): L, a, b in 3 consecutive int or float values, or list/tuple containing the same: \
-            L 0 or more (0 at black, 1 at white), a and b with no fixed range
+            L 0 or more (0 at black, 1 at white; below 0 only for imaginary colors), a and b with no fixed range
 
     ### Raises:
         TypeError: If a value isn't a number
-        ValueError: If there aren't 3 values, a value is NaN or infinite, or L is negative
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L is below 0 while \
+            `settings.allow_imaginary_colors` is False
 
     Reference 1 (CSS Color 4, 9.5, the powerless hue): https://www.w3.org/TR/css-color-4/#lab-to-lch
     Reference 2 (CSS Color 4, the chroma limit in the sample code, section 19): \
@@ -1894,7 +1915,8 @@ def oklab_to_oklch(*OKLAB: NumericColor) -> TupleTriplet:
             h in degrees (0-360, 360 excluded)
     """
     L, A, B = ih.check_numbers(OKLAB, 3, "L, a, b")
-    ih.check_limits((L,), ((0, inf),), ("L",))
+    if not settings.allow_imaginary_colors:
+        ih.check_limits((L,), ((0, inf),), ("L",))
 
     # C = (a^2 + b^2)^(1/2) and h = arctan(b/a), in degrees from 0 to 360, as for CIE LCh(ab)
     C = sqrt(A ** 2 + B ** 2)
@@ -1908,17 +1930,21 @@ def oklch_to_oklab(*OKLCH: NumericColor) -> TupleTriplet:
 
     ### Args:
         `OKLCH` (NumericColor): L, C and h in 3 consecutive int or float values, or list/tuple containing the \
-            same: L 0 or more (0 at black, 1 at white), C 0 or more, and h in degrees (any angle)
+            same: L 0 or more (0 at black, 1 at white; below 0 only for imaginary colors), C 0 or more, and h in \
+            degrees (any angle)
 
     ### Raises:
         TypeError: If a value isn't a number
-        ValueError: If there aren't 3 values, a value is NaN or infinite, or L or C is negative
+        ValueError: If there aren't 3 values, a value is NaN or infinite, C is negative, or L is below 0 while \
+            `settings.allow_imaginary_colors` is False
 
     ### Returns:
         TupleTriplet: L, a, b as floats
     """
     L, C, H = ih.check_numbers(OKLCH, 3, "L, C, h")
-    ih.check_limits((L, C), ((0, inf), (0, inf)), ("L", "C"))
+    ih.check_limits((C,), ((0, inf),), ("C",))
+    if not settings.allow_imaginary_colors:
+        ih.check_limits((L,), ((0, inf),), ("L",))
 
     # a = C * cos(h) and b = C * sin(h), as for CIE LCh(ab)
     H = radians(H)
@@ -1973,9 +1999,16 @@ def yxy_to_xyz(*Yxy: NumericColor, big_float: bool = True, output = ScaleOut.DIR
 
     ### Args:
         `Yxy` (NumericColor): Y as an int(0, 100), float(0, 100) or float(0, 1), and x, y as \
-            chromaticity coordinates in range 0-1, in 3 consecutive values or a list/tuple containing the same
+            chromaticity coordinates in range 0-1, in 3 consecutive values or a list/tuple containing the same. \
+            Imaginary colors can have Y below 0 and x, y outside 0-1.
         `big_float` (bool, optional): Whether a float Y is on the 0-100 scale (an int Y always is). Defaults to True.
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
+
+    ### Raises:
+        TypeError: If a value isn't a number
+        ValueError: If there aren't 3 values, a value is NaN or infinite, y is 0 for a color that isn't black, \
+            or, while `settings.allow_imaginary_colors` is False, Y is below 0, x or y is outside 0-1, or \
+            x + y is above 1
 
     ### Returns:
         TupleTriplet: X, Y, Z

@@ -9,6 +9,7 @@ from . import xyz_helpers as xh
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, Adaptation, BrightnessChange, BrightnessMethod, ColorModel,
                         ColorSpace, Gamut, GamutMapping, Illuminant, MixSpace, Negatives, Observer)
+from .settings import settings
 from .types import AnyColor, ColorSeq, HexOrTuple, NumericColor
 
 __all__ = [
@@ -410,12 +411,14 @@ def get_luv_saturation(*LUV: NumericColor) -> float:
         lightness. Black (L* = 0) has no chromaticity and gives 0.
 
     ### Args:
-        `LUV` (NumericColor): L*u*v* color in 3 consecutive int or float values, L* 0 or more (white=100), \
-            u* and v* with no fixed range, or list/tuple containing the same values
+        `LUV` (NumericColor): L*u*v* color in 3 consecutive int or float values, L* 0 or more \
+            (white=100; below 0 only for imaginary colors), u* and v* with no fixed range, or \
+            list/tuple containing the same values
 
     ### Raises:
         TypeError: If a value isn't a number
-        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is negative
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is below 0 while \
+            `settings.allow_imaginary_colors` is False
 
     Reference (CIE 015:2018, 8.2.2.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
 
@@ -423,10 +426,12 @@ def get_luv_saturation(*LUV: NumericColor) -> float:
         float: s_uv, 0 or more (0 for white and grays)
     """
     L, U, V = ih.check_numbers(LUV, 3, "L*, u*, v*")
-    ih.check_limits((L,), ((0, inf),), ("L*",))
+    if not settings.allow_imaginary_colors:
+        ih.check_limits((L,), ((0, inf),), ("L*",))
 
-    # s_uv = 13 * ((u' - u'n)^2 + (v' - v'n)^2)^(1/2), and C*uv = L* * s_uv, so s_uv = C*uv / L*
-    return sqrt(U ** 2 + V ** 2) / L if L > 0 else 0.0
+    # s_uv = 13 * ((u' - u'n)^2 + (v' - v'n)^2)^(1/2), and u*, v* = 13 * L* * (u' - u'n, v' - v'n), so
+    # s_uv = (u*^2 + v*^2)^(1/2) / |L*|. The absolute value keeps it 0 or more below L* = 0.
+    return sqrt(U ** 2 + V ** 2) / abs(L) if L != 0 else 0.0
 
 
 def get_delta_e_2000(
@@ -442,8 +447,8 @@ def get_delta_e_2000(
         matter. Both colors need the same illuminant and observer.
 
     ### Args:
-        `LAB1` (NumericColor): The first L*a*b* color, a tuple/list of 3 int or float values: L* 0 or more \
-            (white=100), a* and b* with no fixed range
+        `LAB1` (NumericColor): The first L*a*b* color, a tuple/list of 3 int or float values: L* 0 \
+            or more (white=100; below 0 only for imaginary colors), a* and b* with no fixed range
         `LAB2` (NumericColor): The second L*a*b* color, in the same form
         `kL` (int | float, optional): The weight of the lightness difference, above 0. A larger value makes it \
             count less, for an industry that judges lightness differences differently. Defaults to 1.
@@ -452,8 +457,8 @@ def get_delta_e_2000(
 
     ### Raises:
         TypeError: If a value isn't a number
-        ValueError: If a color doesn't have 3 values, a value is NaN or infinite, an L* is negative, or a \
-            weight isn't above 0
+        ValueError: If a color doesn't have 3 values, a value is NaN or infinite, a weight isn't \
+            above 0, or an L* is below 0 while `settings.allow_imaginary_colors` is False
 
     Reference 1 (CIE 015:2018, 8.3.1): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     Reference 2 (Sharma, Wu and Dalal 2005, the implementation notes and test data): \
@@ -528,13 +533,14 @@ def get_delta_e_ok(OKLAB1: NumericColor, OKLAB2: NumericColor) -> float:
         big enough to see (CSS's gamut mapping uses that). The order of the colors doesn't matter.
 
     ### Args:
-        `OKLAB1` (NumericColor): The first Oklab color, a tuple/list of 3 int or float values: L 0 or more (0 at \
-            black, 1 at white), a and b with no fixed range
+        `OKLAB1` (NumericColor): The first Oklab color, a tuple/list of 3 int or float values: L 0 or \
+            more (0 at black, 1 at white; below 0 only for imaginary colors), a and b with no fixed range
         `OKLAB2` (NumericColor): The second Oklab color, in the same form
 
     ### Raises:
         TypeError: If a value isn't a number
-        ValueError: If a color doesn't have 3 values, a value is NaN or infinite, or an L is negative
+        ValueError: If a color doesn't have 3 values, a value is NaN or infinite, or an L is below \
+            0 while `settings.allow_imaginary_colors` is False
 
     Reference (CSS Color 4, 20.3): https://www.w3.org/TR/css-color-4/#color-difference-OK
 
@@ -543,7 +549,8 @@ def get_delta_e_ok(OKLAB1: NumericColor, OKLAB2: NumericColor) -> float:
     """
     OKLAB1 = ih.check_numbers(OKLAB1, 3, "L, a, b")
     OKLAB2 = ih.check_numbers(OKLAB2, 3, "L, a, b")
-    ih.check_limits((OKLAB1[0], OKLAB2[0]), ((0, inf), (0, inf)), ("L", "L"))
+    if not settings.allow_imaginary_colors:
+        ih.check_limits((OKLAB1[0], OKLAB2[0]), ((0, inf), (0, inf)), ("L", "L"))
 
     # deltaEOK = (dL^2 + da^2 + db^2)^(1/2), the Euclidean distance in Oklab
     return dist(OKLAB1, OKLAB2)

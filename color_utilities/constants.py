@@ -6,8 +6,9 @@ from typing import Final
 __all__ = [
     "SRGB_SLOPE", "SRGB_ENCODED_THRESHOLD", "SRGB_LINEAR_THRESHOLD", "CIE_E", "CIE_K", "ROMM_LINEAR_THRESHOLD",
     "REDLOG_BLACK_OFFSET", "REDLOGFILM_BLACK_OFFSET", "Adaptation", "BrightnessChange", "BrightnessMethod",
-    "CMYKFormula", "ColorModel", "ColorSpace", "Gamut", "GamutMapping", "HueInterpolation", "Illuminant", "MixSpace",
-    "Negatives", "Observer", "RGBOut", "HueOut", "ScaleOut", "LabOut", "YCbCrStandard", "YCBCR_WEIGHTS"]
+    "CMYKFormula", "ColorModel", "ColorSpace", "Gamut", "GamutMapping", "HueInterpolation", "Illuminant",
+    "MatrixSource", "MixSpace", "Negatives", "Observer", "RGBOut", "HueOut", "ScaleOut", "LabOut", "YCbCrStandard",
+    "YCBCR_WEIGHTS"]
 
 # sRGB transfer function constants from IEC 61966-2-1, as quoted in the ICC sRGB specification:
 # https://registry.color.org/rgb-registry/files/sRGB.pdf
@@ -461,6 +462,28 @@ class Illuminant(Enum):
     F10 = "FL10"
     F11 = "FL11"
     F12 = "FL12"
+
+
+class MatrixSource(Enum):
+    """Where the RGB <-> XYZ matrices of the color spaces come from, set with `settings.matrix_source`
+
+    * `CALCULATED_XY_WHITE`: calculated from the color space's primaries and its own xy white point, both \
+        as its standard defines them. The standards' printed matrices, CSS Color 4 and Color.js do the same. \
+        For most D65 spaces, RGB white is then a little off the D65 white of the illuminant table (sRGB \
+        white has b* -0.014 in L*a*b*). The default.
+    * `CALCULATED_TABLE_WHITE`: calculated from the primaries and the white of the color space's illuminant \
+        in the illuminant table, so RGB white is exactly that white and grays are neutral in L*a*b* and \
+        L*u*v*. Results differ from other tools by up to 0.018 dE*ab for most D65 spaces, and up to 0.2 \
+        for EBU Tech 3213 and Mac, whose xy white is (0.313, 0.329).
+    * `PUBLISHED`: the matrices printed in the color space's standard, both directions as printed. They're \
+        rounded, so round trips aren't exact, and two color spaces with the same primaries can give \
+        different XYZ. Bruce RGB and Mac have none and use `CALCULATED_XY_WHITE`.
+
+    The matrices are adapted to other illuminants the same way for all three.
+    """
+    CALCULATED_XY_WHITE = 0
+    CALCULATED_TABLE_WHITE = 1
+    PUBLISHED = 2
 
 
 class MixSpace(Enum):

@@ -4,6 +4,8 @@
 # are internal, reachable as color_utilities.internal_helpers.
 from color_utilities import (converters, transfer_functions, color_spaces, color_utils, additionals,
                              xyz_helpers, xyz_data, constants, types)
+# The settings object takes the name of its module, so the module is reached under another name
+from color_utilities import settings as settings_module
 from color_utilities.converters import *
 from color_utilities.transfer_functions import *
 from color_utilities.color_spaces import *
@@ -13,16 +15,18 @@ from color_utilities.xyz_helpers import *
 from color_utilities.xyz_data import *
 from color_utilities.constants import *
 from color_utilities.types import *
+from color_utilities.settings import *
 
 __all__ = [
     *transfer_functions.__all__, *color_spaces.__all__, *color_utils.__all__,
     *additionals.__all__, *converters.__all__, *xyz_helpers.__all__, *xyz_data.__all__,
-    *constants.__all__, *types.__all__,
+    *constants.__all__, *types.__all__, *settings_module.__all__,
     "hsv_to_hsi", "hsv_to_hsp", "hsl_to_hsi", "hsl_to_hsp", "hsi_to_hsv", "hsi_to_hsl",
     "hsi_to_hsp", "hsp_to_hsv", "hsp_to_hsl", "hsp_to_hsi", "rgb_to_lab", "lab_to_rgb",
     "rgb_to_lchab", "lchab_to_rgb", "rgb_to_luv", "luv_to_rgb", "rgb_to_lchuv", "lchuv_to_rgb",
     "rgb_to_oklab", "oklab_to_rgb", "rgb_to_oklch", "oklch_to_rgb",
     "rgb_to_yxy", "yxy_to_rgb", "srgb_to_adobe_rgb", "adobe_rgb_to_srgb"]
+del settings_module
 
 # TODOs:
 # Make the CMYK calculations more accurate by converting through XYZ with ICC profiles of the inks and

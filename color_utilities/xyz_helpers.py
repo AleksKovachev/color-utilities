@@ -15,7 +15,8 @@ from numpy.linalg import pinv
 
 from . import internal_helpers as ih
 from .color_spaces import COLOR_SPACES as CS
-from .constants import Adaptation, ColorSpace, Illuminant, Observer
+from .constants import Adaptation, ColorSpace, Illuminant, MatrixSource, Observer
+from .settings import settings
 from .types import Triplet, TupleTriplet
 from .xyz_data import ILLUMINANTS, ADAPTATION_MATRICES, MAT_D65_10_TO_D50_2
 
@@ -184,12 +185,13 @@ def working_space_matrix(
     """### Returns the RGB <-> XYZ matrix of a color space, adapted to the requested illuminant
 
     #### How the matrix is found
-    * It's calculated from the color space's "primaries" and "whitepoint" at full precision. The
-        "published matrix" of a color space is only kept for reference: it's rounded, so two color
-        spaces with the same primaries would give different XYZ.
+    * `settings.matrix_source` picks it (see `MatrixSource`): calculated from the color space's \
+        "primaries" at full precision, with the white of its illuminant in the illuminant table (the \
+        default) or its own xy "whitepoint", or the "published matrix" of its standard
     * If `illuminant` isn't the color space's own illuminant, the matrix is chromatically adapted to it
         with `adaptation`
-    * The XYZ -> RGB matrix is always the exact inverse of that matrix
+    * The XYZ -> RGB matrix is the exact inverse of that matrix. With `PUBLISHED`, it's the printed \
+        "to rgb" matrix instead, with the same adaptation undone
     * For the 2° observer, the adaptation starts from the white the matrix itself gives, so RGB
         white becomes exactly the requested illuminant's white
     * For the 10° observer, the matrix is an estimate made with `estimate_10_degrees` (ICC White
@@ -232,7 +234,8 @@ def working_space_matrix(
     illuminant, observer, color_space, adaptation, rgb_illum = ih.check_colorimetry(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
 
-    return _working_space_matrix(color_space, illuminant, observer, adaptation, rgb_illum, to_xyz)
+    return _working_space_matrix(
+        color_space, illuminant, observer, adaptation, rgb_illum, to_xyz, settings.matrix_source)
 
 
 def working_space_matrix_custom(
@@ -243,8 +246,9 @@ def working_space_matrix_custom(
     to_xyz: bool = True) -> tuple[tuple[float, ...], ...]:
     """### Returns the RGB <-> XYZ matrix of a color space, adapted to a white given as X, Y, Z values
 
-    #### The same as `working_space_matrix`, except that the matrix is always adapted, so RGB white gives \
-        exactly `white`, even when `white` is the color space's own white.
+    #### The same as `working_space_matrix` (`settings.matrix_source` picks the matrix), except that the \
+        matrix is always adapted, so RGB white gives exactly `white`, even when `white` is the color space's \
+        own white.
 
     ### Args:
         `color_space` (ColorSpace): The color space that the values will be calculated for
@@ -263,21 +267,42 @@ def working_space_matrix_custom(
         observer=observer, color_space=color_space, adaptation=adaptation)
 
     # check_white returns a tuple, which the cache needs
-    return _working_space_matrix_custom(color_space, check_white(white, normalize=True), observer, adaptation, to_xyz)
+    return _working_space_matrix_custom(color_space, check_white(white, normalize=True), observer, adaptation, to_xyz,
+                                        settings.matrix_source)
 
 
-def _native_matrix(color_space: ColorSpace) -> numpy.ndarray:
+def _native_matrix(color_space: ColorSpace, matrix_source: MatrixSource) -> numpy.ndarray:
     """Returns the RGB -> XYZ matrix of a color space for its own white and the 2° observer"""
-    # Always calculated, even when the color space has a "published matrix": the published ones are
-    # rounded, so two color spaces with the same primaries would give different XYZ.
-    # Normalized primary matrix from the primaries and the color space's own white point:
-    # M = P @ diag(inv(P) @ W). P holds the primaries as (x, y, z) columns, so there's no
-    # division by a primary's y, which can be 0.
+    published = CS[color_space].get("published matrix")
+    if matrix_source is MatrixSource.PUBLISHED and published:
+        return numpy.array(published["to xyz"])
+
+    # Normalized primary matrix from the primaries and the white W: M = P @ diag(inv(P) @ W). P holds the
+    # primaries as (x, y, z) columns, so there's no division by a primary's y, which can be 0.
+    # PUBLISHED without a published matrix (Bruce RGB and Mac) falls back to the xy white.
     xr, yr, xg, yg, xb, yb = tuple(CS[color_space]["primaries"].values())
     P = numpy.array(((xr, xg, xb), (yr, yg, yb), (1 - xr - yr, 1 - xg - yg, 1 - xb - yb)))
-    xw, yw = CS[color_space]["whitepoint"]
-    W = numpy.array((xw / yw, 1.0, (1 - xw - yw) / yw))
+    if matrix_source is MatrixSource.CALCULATED_TABLE_WHITE:
+        # The illuminant table has every illuminant for the 2° observer
+        W = numpy.array(ILLUMINANTS[Observer.DEG_2][CS[color_space]["illuminant"]])
+    else: # MatrixSource.CALCULATED_XY_WHITE
+        xw, yw = CS[color_space]["whitepoint"]
+        W = numpy.array((xw / yw, 1.0, (1 - xw - yw) / yw))
     return P @ numpy.diag(numpy.linalg.solve(P, W))
+
+
+def _inverse_matrix(
+    color_space: ColorSpace, matrix_source: MatrixSource, native: numpy.ndarray, M: numpy.ndarray) -> numpy.ndarray:
+    """Returns the XYZ -> RGB matrix for the RGB -> XYZ matrix `M`, an adaptation of `native`"""
+    published = CS[color_space].get("published matrix")
+    if matrix_source is not MatrixSource.PUBLISHED or not published:
+        return pinv(M)
+    to_rgb = numpy.array(published["to rgb"])
+    if M is native:
+        return to_rgb
+    # M = adaptation @ native, so its inverse is inv(native) @ inv(adaptation), with the printed "to rgb"
+    # in place of inv(native)
+    return to_rgb @ pinv(M @ pinv(native))
 
 
 def _adapt_matrix(M: numpy.ndarray, white: tuple, observer: Observer, adaptation: Adaptation) -> numpy.ndarray:
@@ -300,13 +325,14 @@ def _working_space_matrix(
     observer: Observer,
     adaptation: Adaptation,
     rgb_illum: Illuminant,
-    to_xyz: bool) -> tuple[tuple[float, ...], ...]:
+    to_xyz: bool,
+    matrix_source: MatrixSource) -> tuple[tuple[float, ...], ...]:
     """Calculates the matrix for `working_space_matrix`, with its arguments already checked"""
-    M = _native_matrix(color_space)
+    native = M = _native_matrix(color_space, matrix_source)
     if observer is Observer.DEG_10 or illuminant is not rgb_illum:
-        M = _adapt_matrix(M, ILLUMINANTS[observer][illuminant], observer, adaptation)
+        M = _adapt_matrix(native, ILLUMINANTS[observer][illuminant], observer, adaptation)
 
-    return tuple(tuple(i) for i in (M if to_xyz else pinv(M)))
+    return tuple(tuple(i) for i in (M if to_xyz else _inverse_matrix(color_space, matrix_source, native, M)))
 
 
 @lru_cache(maxsize=256)
@@ -315,7 +341,9 @@ def _working_space_matrix_custom(
     white: tuple,
     observer: Observer,
     adaptation: Adaptation,
-    to_xyz: bool) -> tuple[tuple[float, ...], ...]:
+    to_xyz: bool,
+    matrix_source: MatrixSource) -> tuple[tuple[float, ...], ...]:
     """Calculates the matrix for `working_space_matrix_custom`, with its arguments already checked"""
-    M = _adapt_matrix(_native_matrix(color_space), white, observer, adaptation)
-    return tuple(tuple(i) for i in (M if to_xyz else pinv(M)))
+    native = _native_matrix(color_space, matrix_source)
+    M = _adapt_matrix(native, white, observer, adaptation)
+    return tuple(tuple(i) for i in (M if to_xyz else _inverse_matrix(color_space, matrix_source, native, M)))

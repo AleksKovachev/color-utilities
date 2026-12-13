@@ -1,12 +1,14 @@
 """A tester module for all functions"""
 import math
 import random
+import threading
 import unittest
 from collections.abc import Sequence
 from fractions import Fraction
 
 import numpy
 
+import color_utilities
 from color_utilities import *
 from color_utilities import color_utils as cu
 from color_utilities.additionals import (
@@ -14,7 +16,8 @@ from color_utilities.additionals import (
 from color_utilities.color_spaces import COLOR_SPACES
 from color_utilities.internal_helpers import (
     check_color, check_depth, check_hsw, check_lab, check_rgba, check_xyz, map_gamut, return_rgb, return_rgba,
-    return_scale)
+    return_scale, rgb_gamut)
+from color_utilities.settings import Settings, SettingsBlock
 from .constants import *
 
 
@@ -465,12 +468,19 @@ class TestOklabAndLCh(unittest.TestCase):
         self.assertEqual(lab_to_lchab(50, 0.001, 0.001)[2], 0.0)
         self.assertEqual(lab_to_lchab(50, 3, -0.02, output=LabOut.ROUND), (50, 3, 0))
         for call, error in ((lambda: lab_to_lchab(50, 3, 4, output="round"), TypeError),
-                            (lambda: lchab_to_lab(50, -1, 0), ValueError), (lambda: lchab_to_lab(-1, 1, 0), ValueError),
+                            (lambda: lchab_to_lab(50, -1, 0), ValueError),
                             (lambda: oklch_to_oklab(0.5, -0.1, 0), ValueError),
-                            (lambda: oklab_to_oklch(-0.1, 0, 0), ValueError),
                             (lambda: xyz_to_oklab(50, 50, 50, xyz_illuminant="D65"), TypeError)):
             with self.subTest(call=call), self.assertRaises(error):
                 call()
+        # Lightness below 0 is an imaginary color, refused only with allow_imaginary_colors off
+        self.assertTrue(all_close(lchab_to_lab(-1, 5, 0), (-1, 5, 0), 1e-12))
+        self.assertTrue(all_close(oklab_to_oklch(-0.1, 0.03, 0.04), (-0.1, 0.05, 53.13010235415598), 1e-12))
+        with settings(allow_imaginary_colors=False):
+            for call in (lambda: lchab_to_lab(-1, 1, 0), lambda: oklab_to_oklch(-0.1, 0, 0),
+                         lambda: oklch_to_oklab(-0.1, 0, 0)):
+                with self.subTest(call=call), self.assertRaises(ValueError):
+                    call()
 
     def test_round_trips(self):
         """Test RGB -> Oklab, OkLCh and LCh -> RGB in sRGB, Display P3 (another white path) and 10-bit Rec. 2020"""
@@ -578,14 +588,18 @@ class TestCIELUV(unittest.TestCase):
         X_white, Y_white, Z_white = ILLUMINANTS[Observer.DEG_2][Illuminant.D65]
         v_white = 9 * Y_white / (X_white + 15 * Y_white + 3 * Z_white)  # v'n, so v' is 0 below
         for call, error in ((lambda: xyz_to_luv(50, 50, 50, output=ScaleOut.DIRECT), TypeError),
-                            (lambda: luv_to_xyz(-1, 0, 0), ValueError),
                             (lambda: luv_to_xyz(50, 0, -13 * 50 * v_white), ValueError),
                             (lambda: luv_to_lchuv(50, 3, 4, output="round"), TypeError),
-                            (lambda: lchuv_to_luv(50, -1, 0), ValueError),
-                            (lambda: lchuv_to_luv(-1, 1, 0), ValueError),
-                            (lambda: get_luv_saturation(-1, 1, 0), ValueError)):
+                            (lambda: lchuv_to_luv(50, -1, 0), ValueError)):
             with self.subTest(call=call), self.assertRaises(error):
                 call()
+        # L* below 0 is an imaginary color, refused only with allow_imaginary_colors off. s_uv stays 0 or more.
+        self.assertEqual(get_luv_saturation(-2, 3, 4), 2.5)
+        with settings(allow_imaginary_colors=False):
+            for call in (lambda: luv_to_xyz(-1, 0, 0), lambda: luv_to_lchuv(-1, 0, 0), lambda: lchuv_to_luv(-1, 1, 0),
+                         lambda: get_luv_saturation(-1, 1, 0)):
+                with self.subTest(call=call), self.assertRaises(ValueError):
+                    call()
 
 
 class TestColorDifference(unittest.TestCase):
@@ -665,13 +679,18 @@ class TestColorDifference(unittest.TestCase):
     def test_errors(self):
         """Test the checks of the color difference functions"""
         for call, error in ((lambda: get_delta_e_2000((50, 0), (50, 0, 0)), ValueError),
-                            (lambda: get_delta_e_2000((-1, 0, 0), (50, 0, 0)), ValueError),
                             (lambda: get_delta_e_2000((50, 0, 0), (50, 0, 0), kL=0), ValueError),
                             (lambda: get_delta_e_2000((50, 0, 0), (50, 0, 0), kH="1"), TypeError),
-                            (lambda: get_delta_e_ok((0.5, 0, 0), (-0.1, 0, 0)), ValueError),
                             (lambda: get_delta_e_ok((0.5, 0, "0"), (0.5, 0, 0)), TypeError)):
             with self.subTest(call=call), self.assertRaises(error):
                 call()
+        # Lightness below 0 is an imaginary color, refused only with allow_imaginary_colors off
+        self.assertTrue(math.isclose(get_delta_e_ok((0.5, 0, 0), (-0.1, 0, 0)), 0.6, abs_tol=1e-15))
+        with settings(allow_imaginary_colors=False):
+            for call in (lambda: get_delta_e_2000((-1, 0, 0), (50, 0, 0)),
+                         lambda: get_delta_e_ok((0.5, 0, 0), (-0.1, 0, 0))):
+                with self.subTest(call=call), self.assertRaises(ValueError):
+                    call()
 
 
 class TestChromaticAdaptation(unittest.TestCase):
@@ -1664,14 +1683,17 @@ class TestInputChecks(unittest.TestCase):
                 function("ffffff", depth=8.5)
 
     def test_check_lab(self):
-        """Test the L*a*b* check: L* 0 or more (above 100 for colors brighter than the white), a* and b* any
-        finite number, ints and floats mixed"""
+        """Test the L*a*b* check: L* 0 or more (above 100 for colors brighter than the white, below 0 for
+        imaginary colors unless they're off), a* and b* any finite number, ints and floats mixed"""
         self.assertEqual(check_lab((50, 10.5, -3)), (50.0, 10.5, -3.0))
         self.assertEqual(check_lab((101, 0, 0)), (101.0, 0.0, 0.0))
+        self.assertEqual(check_lab((-1, 0, 0)), (-1.0, 0.0, 0.0))
         self.assertEqual(lab_to_xyz((50, 10.5, -3)), lab_to_xyz(50.0, 10.5, -3.0))
-        for lab in ((50, 10), (50, 10, 10, 99), (50, float("nan"), 0), (True, 0, 0), (-1, 0, 0)):
+        for lab in ((50, 10), (50, 10, 10, 99), (50, float("nan"), 0), (True, 0, 0)):
             with self.subTest(lab=lab), self.assertRaises((TypeError, ValueError)):
                 lab_to_xyz(lab)
+        with settings(allow_imaginary_colors=False), self.assertRaises(ValueError):
+            lab_to_xyz(-1, 0, 0)
 
     def test_other_checks(self):
         """Test that the other checks reject bools, NaN and wrong counts too"""
@@ -2323,6 +2345,124 @@ class TestLogCurvesBelowZero(unittest.TestCase):
                                  output=RGBOut.NORMALIZED)
                 result = rgb_to_xyz(RGB, color_space=space, output=ScaleOut.NORMALIZED)
                 self.assertTrue(all_close(result, green, 1e-12), result)
+
+
+class TestSettings(unittest.TestCase):
+    """Tests for the library-wide settings: the with blocks, the matrix sources and imaginary colors"""
+
+    def test_defaults(self):
+        """Test the default values and that the object is the one the package exports"""
+        self.assertIs(settings.matrix_source, MatrixSource.CALCULATED_XY_WHITE)
+        self.assertIs(settings.allow_imaginary_colors, True)
+        self.assertIs(color_utilities.settings, settings)
+        self.assertIn("settings", color_utilities.__all__)
+        self.assertIn("MatrixSource", color_utilities.__all__)
+
+    def test_blocks(self):
+        """Test that a with block sets values only inside it, nests, and restores them after an error"""
+        with settings(matrix_source=MatrixSource.PUBLISHED):
+            self.assertIs(settings.matrix_source, MatrixSource.PUBLISHED)
+            with settings(allow_imaginary_colors=False):
+                self.assertIs(settings.matrix_source, MatrixSource.PUBLISHED)
+                self.assertIs(settings.allow_imaginary_colors, False)
+            self.assertIs(settings.allow_imaginary_colors, True)
+        self.assertIs(settings.matrix_source, MatrixSource.CALCULATED_XY_WHITE)
+        with self.assertRaises(ZeroDivisionError), settings(allow_imaginary_colors=False):
+            _ = 1 / 0
+        self.assertIs(settings.allow_imaginary_colors, True)
+
+    def test_program_value(self):
+        """Test that a value set with = holds in every thread, while a block's value stays in its thread"""
+        seen = {}
+
+        def read_in_thread(name):
+            thread = threading.Thread(target=lambda: seen.update({name: settings.matrix_source}))
+            thread.start()
+            thread.join()
+
+        try:
+            settings.matrix_source = MatrixSource.CALCULATED_TABLE_WHITE
+            read_in_thread("program")
+        finally:
+            settings.matrix_source = MatrixSource.CALCULATED_XY_WHITE
+        with settings(matrix_source=MatrixSource.PUBLISHED):
+            read_in_thread("block")
+        self.assertIs(seen["program"], MatrixSource.CALCULATED_TABLE_WHITE)
+        self.assertIs(seen["block"], MatrixSource.CALCULATED_XY_WHITE)
+
+    def test_errors(self):
+        """Test that unknown settings, values of the wrong type and a second Settings object raise a TypeError,
+        also for a block created directly"""
+        for call in (lambda: settings(matrix_sorce=MatrixSource.PUBLISHED),
+                     lambda: settings(matrix_source="PUBLISHED"),
+                     lambda: settings(allow_imaginary_colors=1),
+                     lambda: setattr(settings, "matrix_source", 0),
+                     lambda: setattr(settings, "allow_imaginary", False),
+                     lambda: SettingsBlock({"matrix_source": "nonsense"}),
+                     lambda: SettingsBlock({"typo": True}),
+                     Settings):
+            with self.subTest(call=call), self.assertRaises(TypeError):
+                call()
+        self.assertIs(settings.matrix_source, MatrixSource.CALCULATED_XY_WHITE)
+        with SettingsBlock({"matrix_source": MatrixSource.PUBLISHED}):
+            self.assertIs(settings.matrix_source, MatrixSource.PUBLISHED)
+        self.assertIs(settings.matrix_source, MatrixSource.CALCULATED_XY_WHITE)
+
+    def test_table_white(self):
+        """Test that with the table white, RGB white is exactly the table's D65 and L*a*b* (100, 0, 0), while
+        the xy white gives b* -0.014"""
+        d65 = ILLUMINANTS[Observer.DEG_2][Illuminant.D65]
+        with settings(matrix_source=MatrixSource.CALCULATED_TABLE_WHITE):
+            self.assertTrue(all_close(srgb_to_xyz(1.0, 1.0, 1.0, output=ScaleOut.NORMALIZED), d65, 1e-15))
+            self.assertTrue(all_close(xyz_to_lab(srgb_to_xyz(1.0, 1.0, 1.0)), (100, 0, 0), 1e-12))
+            self.assertEqual(xyz_to_srgb(srgb_to_xyz("7838d5")), (120, 56, 213))
+        self.assertTrue(math.isclose(xyz_to_lab(srgb_to_xyz(1.0, 1.0, 1.0))[2], -0.014135, abs_tol=1e-6))
+
+    def test_published(self):
+        """Test that PUBLISHED uses both printed matrices, undoes the adaptation with the printed "to rgb", and
+        falls back to the xy white for the color spaces without one"""
+        printed = COLOR_SPACES[ColorSpace.SRGB]["published matrix"]
+        with settings(matrix_source=MatrixSource.PUBLISHED):
+            self.assertEqual(working_space_matrix(ColorSpace.SRGB), printed["to xyz"])
+            self.assertEqual(working_space_matrix(ColorSpace.SRGB, to_xyz=False), printed["to rgb"])
+            to_xyz = numpy.array(working_space_matrix(ColorSpace.SRGB, illuminant=Illuminant.D50))
+            to_rgb = numpy.array(working_space_matrix(ColorSpace.SRGB, illuminant=Illuminant.D50, to_xyz=False))
+            expected = numpy.array(printed["to rgb"]) @ numpy.array(printed["to xyz"])
+            self.assertLess(numpy.abs(to_rgb @ to_xyz - expected).max(), 1e-12)
+            bruce = working_space_matrix(ColorSpace.BRUCE_RGB)
+        self.assertEqual(bruce, working_space_matrix(ColorSpace.BRUCE_RGB))
+        # The printed matrices are rounded, so they differ from the calculated ones
+        self.assertNotEqual(working_space_matrix(ColorSpace.SRGB), printed["to xyz"])
+
+    def test_gamut_follows_the_matrix(self):
+        """Test that the gamut mapping builds its gamut from the matrices of the setting in effect"""
+        default = rgb_gamut(ColorSpace.SRGB, Adaptation.BRADFORD)
+        with settings(matrix_source=MatrixSource.CALCULATED_TABLE_WHITE):
+            table = rgb_gamut(ColorSpace.SRGB, Adaptation.BRADFORD)
+            self.assertEqual(table.to_xyz, working_space_matrix(
+                ColorSpace.SRGB, Illuminant.CSS_D65, Observer.DEG_2, Adaptation.BRADFORD))
+        self.assertIsNot(default, table)
+        self.assertIs(rgb_gamut(ColorSpace.SRGB, Adaptation.BRADFORD), default)
+
+    def test_imaginary_colors(self):
+        """Test that ACES2065-1 blue, an imaginary color, goes to L*a*b*, L*u*v*, Oklab and Yxy and back, and
+        that turning imaginary colors off refuses those values"""
+        XYZ = rgb_to_xyz((0.0, 0.0, 1.0), color_space=ColorSpace.ACES2065_1)
+        self.assertLess(XYZ[1], 0)
+        for forward, back in ((xyz_to_lab, lab_to_xyz), (xyz_to_luv, luv_to_xyz), (xyz_to_oklab, oklab_to_xyz),
+                              (xyz_to_yxy, yxy_to_xyz)):
+            with self.subTest(space=forward.__name__):
+                values = forward(XYZ)
+                self.assertLess(values[0], 0)
+                self.assertTrue(all_close(back(values), XYZ, 1e-9), back(values))
+        with settings(allow_imaginary_colors=False):
+            for call in (lambda: xyz_to_lab(XYZ), lambda: xyz_to_oklab(XYZ), lambda: yxy_to_xyz(-1, 0.3, 0.3),
+                         lambda: yxy_to_xyz(10, -0.1, 0.3), lambda: yxy_to_xyz(10, 0.6, 0.6),
+                         lambda: is_in_gamut(XYZ)):
+                with self.subTest(call=call), self.assertRaises(ValueError):
+                    call()
+            # Results aren't checked: the RGB color still gives its XYZ
+            self.assertEqual(rgb_to_xyz((0.0, 0.0, 1.0), color_space=ColorSpace.ACES2065_1), XYZ)
 
 
 class TestAPI(unittest.TestCase):

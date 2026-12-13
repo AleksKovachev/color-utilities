@@ -14,7 +14,9 @@ from . import transfer_functions as tf
 from . import xyz_helpers as xh
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, LabOut, ColorModel, Gamut, GamutMapping, HueInterpolation, MixSpace,
-                        Adaptation, ColorSpace, Illuminant, Negatives, Observer, YCbCrStandard, YCBCR_WEIGHTS)
+                        Adaptation, ColorSpace, Illuminant, MatrixSource, Negatives, Observer, YCbCrStandard,
+                        YCBCR_WEIGHTS)
+from .settings import settings
 from .types import ColorSeq, Triplet, TupleTriplet, HueTriplet, HexOrTuple
 from .xyz_data import ILLUMINANTS, OKLAB_MATRICES
 
@@ -802,7 +804,8 @@ def check_xyz(XYZ, normalized: bool = False, big_float: bool = True) -> TupleTri
         (e.g. HDR). X and Z depend on the illuminant and the color space, (e.g. the white of \
         illuminant A has X = 109.85 and D75 has Z = 122.61 (CIE 015:2018, Table 9.1)). \
         None of the three has a limit. Negative values are colors outside the spectral locus, which RGB \
-        spaces with imaginary primaries (ACES2065-1, ProPhoto RGB, ...), Oklab and L*a*b* values can give.
+        spaces with imaginary primaries (ACES2065-1, ProPhoto RGB, ...), Oklab and L*a*b* values can give. \
+        They raise while `settings.allow_imaginary_colors` is False.
 
     ### Args:
         `XYZ` (tuple | list): X, Y, Z as 3 values or a tuple/list containing 1 tuple/list with the same, \
@@ -812,12 +815,15 @@ def check_xyz(XYZ, normalized: bool = False, big_float: bool = True) -> TupleTri
 
     ### Raises:
         TypeError: If a value isn't a number, or ints and floats are mixed
-        ValueError: If there aren't 3 values, or a value is NaN or infinite
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or a value is below 0 while \
+            `settings.allow_imaginary_colors` is False
 
     ### Returns:
         tuple: X, Y, Z as floats
     """
     X, Y, Z = check_numbers(XYZ, 3, "X, Y, Z")
+    if not settings.allow_imaginary_colors:
+        check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
     if all(isinstance(i, int) for i in (X, Y, Z)) or (all(isinstance(i, float) for i in (X, Y, Z)) and big_float):
         scale = 100
     elif all(isinstance(i, float) for i in (X, Y, Z)):
@@ -834,22 +840,24 @@ def check_xyz(XYZ, normalized: bool = False, big_float: bool = True) -> TupleTri
 def check_lab(LAB) -> TupleTriplet:
     """### Checks CIE L*a*b* values for errors and returns them as floats
 
-    L* is 100 at the white and can go above it for colors brighter than the white (Y above 1). a* and b* \
-        have no fixed range in CIELAB (CIE 015:2018, 8.2.1). Lab has no normalized form, so ints and floats \
-        are on the same scale and can be mixed.
+    L* is 100 at the white and can go above it for colors brighter than the white (Y above 1), and below 0 \
+        only for imaginary colors (Y below 0). a* and b* have no fixed range in CIELAB (CIE 015:2018, 8.2.1). \
+        Lab has no normalized form, so ints and floats are on the same scale and can be mixed.
 
     ### Args:
         `LAB` (tuple | list): L*, a*, b* as 3 values or a tuple/list containing 1 tuple/list with the same
 
     ### Raises:
         TypeError: If a value isn't a number
-        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is negative
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is below 0 while \
+            `settings.allow_imaginary_colors` is False
 
     ### Returns:
         TupleTriplet: L*, a*, b* as floats
     """
     L, A, B = check_numbers(LAB, 3, "L*, a*, b*")
-    check_limits((L,), ((0, inf),), ("L*",))
+    if not settings.allow_imaginary_colors:
+        check_limits((L,), ((0, inf),), ("L*",))
     return float(L), float(A), float(B)
 
 
@@ -871,22 +879,24 @@ def check_yxy(Yxy, big_float: bool = True) -> TupleTriplet:
     ### Args:
         `Yxy` (tuple | list): Y as an int or a float on the 0-100 scale or a float on the 0-1 scale (100 or 1 \
             at the white, and higher for colors brighter than it), and x, y as chromaticity coordinates in \
-            range 0-1, or a tuple/list containing 1 tuple/list with the same
+            range 0-1, or a tuple/list containing 1 tuple/list with the same. Imaginary colors can have Y below \
+            0, x and y outside 0-1, and x + y above 1.
         `big_float` (bool, optional): Whether a float Y is on the 0-100 scale (an int Y always is). Defaults to True.
 
     ### Raises:
         TypeError: If a value isn't an int or a float
-        ValueError: If there aren't 3 values, Y is negative, x or y is outside 0-1, x + y > 1, or y = 0 for \
-            a color that isn't black (y = 0 lies outside the spectral locus)
+        ValueError: If there aren't 3 values, y = 0 for a color that isn't black (it would divide by 0), or, \
+            while `settings.allow_imaginary_colors` is False, Y is negative, x or y is outside 0-1, or x + y > 1
 
     ### Returns:
-        TupleTriplet: Y, x, y as floats, Y on the 0-1 scale and x, y in range 0-1
+        TupleTriplet: Y, x, y as floats, Y on the 0-1 scale
     """
     Y, x, y = check_numbers(Yxy, 3, "Y, x, y")
     if isinstance(Y, int) or big_float:
         Y /= 100
-    if not (0 <= Y and 0 <= x <= 1 and 0 <= y <= 1 and x + y <= 1):
-        raise ValueError("Y must be 0 or more, x and y in range 0-1 with x + y <= 1")
+    if not settings.allow_imaginary_colors and not (0 <= Y and 0 <= x <= 1 and 0 <= y <= 1 and x + y <= 1):
+        raise ValueError("Y must be 0 or more, x and y in range 0-1 with x + y <= 1 (imaginary colors are "
+                         "off in settings.allow_imaginary_colors)")
     if y == 0 and Y != 0:
         raise ValueError("y can only be 0 for black (Y = 0)")
 
@@ -1259,9 +1269,9 @@ class RGBGamut:
         return tuple(lut), tuple(cusp[2] for cusp in lut)
 
 
-@cache
 def rgb_gamut(color_space: ColorSpace, adaptation: Adaptation, options: tuple = ()) -> RGBGamut:
-    """### Returns the `RGBGamut` of a color space. Each one is built on first use and kept.
+    """### Returns the `RGBGamut` of a color space. Each one is built on first use and kept, once for each \
+        `settings.matrix_source`, since the gamut is built from the matrices.
 
     ### Args:
         `color_space` (ColorSpace): The color space
@@ -1271,6 +1281,18 @@ def rgb_gamut(color_space: ColorSpace, adaptation: Adaptation, options: tuple = 
     ### Returns:
         RGBGamut: The gamut
     """
+    return _rgb_gamut(color_space, adaptation, options, settings.matrix_source)
+
+
+@cache
+def _rgb_gamut(
+    color_space: ColorSpace,
+    adaptation: Adaptation,
+    options: tuple,
+    matrix_source: MatrixSource) -> RGBGamut:  # pylint: disable=unused-argument
+    """Builds the gamut for `rgb_gamut`. `matrix_source` is only part of the cache key: `RGBGamut`
+    reads the same setting through `working_space_matrix`. The matrix source is used so that the
+    cache stores one gamut for each matrix source"""
     return RGBGamut(color_space, adaptation, options)
 
 

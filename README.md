@@ -19,11 +19,25 @@ enum's docstring describes its members. The custom types of the function signatu
 `HexOrTuple`, ...) are in the `types` module. Get acquainted with both modules first: they tell you
 what every function takes and returns.
 
+### **Library settings**
+Choices that hold for a whole program are in `settings`, not in the function arguments:
+```python
+import color_utilities as cu
+
+cu.settings.matrix_source = cu.MatrixSource.PUBLISHED   # For the whole program
+with cu.settings(allow_imaginary_colors=False):         # Only inside the block, in this thread
+    ...
+```
+* `matrix_source`: where the RGB <-> XYZ matrices come from (`MatrixSource`, see below)
+* `allow_imaginary_colors`: whether values only colors outside the spectral locus have (negative XYZ, L*
+  below 0, ...) are accepted. They are by default.
+
 ### **RGB <-> XYZ matrices are calculated**
-Every RGB color space's matrix is calculated from its primaries and white point at full precision, the
-way CSS Color 4's sRGB matrix is. The matrices printed in the standards are rounded, often to 4 decimals,
-and are only kept for reference (`"published matrix"` in `color_spaces`). So results can differ slightly
-from tools that use the printed matrices:
+By default, every RGB color space's matrix is calculated from its primaries and white point at full
+precision, the way CSS Color 4's sRGB matrix is. `settings.matrix_source` can calculate it with the
+illuminant table's white instead, or use the matrices printed in the standards (`"published matrix"` in
+`color_spaces`). Those are rounded, often to 4 decimals, so results with the calculated matrices can
+differ slightly from tools that use the printed ones:
 * Up to about 2e-4 in XYZ (0-1 scale), a dE*ab under 0.06 for the common spaces
 * In 8-bit output, a few percent of colors change by 1 code (up to 3 near black in spaces with a pure
   power curve, such as Adobe RGB)
@@ -69,6 +83,7 @@ Contains the constants and the enums used throughout the library.
 | `GamutMapping` | the algorithms `Gamut.MAP` can use: binary search (the default), EdgeSeeker or Ray Trace, as in CSS Color 4 |
 | `HueInterpolation` | the ways from one hue to another (shorter, longer, increasing, decreasing), as in CSS Color 4 |
 | `Illuminant` | the illuminants and other reference whites |
+| `MatrixSource` | where the RGB <-> XYZ matrices come from: calculated with the xy white (the default) or the illuminant table's white, or published |
 | `MixSpace` | the spaces colors are averaged or mixed in (encoded sRGB, linear sRGB, CIE Lab or Oklab) |
 | `Negatives` | how the power curves (sRGB, gamma, PQ, ...) encode values below 0: mirror, linear or clamp |
 | `Observer` | the CIE 1931 (2°) and CIE 1964 (10°) standard observers |
@@ -262,6 +277,11 @@ It contains the following functions:
 | **`check_white`** | Checks a white given as X, Y, Z values and returns it scaled to Y = 1. |
 | **`estimate_10_degrees`** | Turns an RGB -> XYZ matrix for the 2° observer into an estimate for the 10° observer (ICC White Paper 55). |
 | **`working_space_matrix`** & **`working_space_matrix_custom`** | Create a matrix for converting between R, G, B and X, Y, Z colors in various color spaces and illuminants, or, in the custom version, for a white given as X, Y, Z values. |  
+
+
+### **settings**
+Contains `settings`, the library-wide settings object described at the top. Each setting is checked when it's
+set, and a `with cu.settings(...)` block keeps its values to its own thread.
 
 
 ### **internal_helpers**
