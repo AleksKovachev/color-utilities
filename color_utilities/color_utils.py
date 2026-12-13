@@ -14,10 +14,11 @@ from .types import AnyColor, ColorSeq, HexOrTuple, NumericColor
 
 __all__ = [
     "get_color_brightness", "get_mean_color", "interpolate_color", "get_gradient", "get_gradient_alt",
-    "half_color", "get_hue", "get_luv_saturation", "get_delta_e_2000", "get_delta_e_ok", "is_in_gamut",
-    "map_into_gamut", "get_max_chroma", "color_change", "saturate", "desaturate", "complementary_color",
-    "monochrome_scheme", "monochrome_scheme_alt", "analogous_scheme", "triadic_scheme", "tetradic_scheme",
-    "convert_bit_depth", "alpha_blend", "blend"]
+    "halve_color", "get_hue", "get_Luv_saturation", "get_DeltaE2000", "get_DeltaE_OK", "is_in_gamut",
+    "map_into_gamut", "get_max_chroma", "change_color_brightness", "saturate", "desaturate",
+    "get_complementary_color", "make_monochrome_scheme", "make_monochrome_scheme_alt", "make_analogous_scheme",
+    "make_triadic_scheme", "make_tetradic_scheme", "convert_bit_depth", "convert_range", "composite_colors",
+    "interpolate_color_with_alpha"]
 
 
 def get_color_brightness(
@@ -101,7 +102,7 @@ def get_color_brightness(
             brightness = (0.2627 * R) + (0.678 * G) + (0.0593 * B)
         # Relative luminance (Y) of the linear sRGB values, and L* (from L*ab) of that Y
         case BrightnessMethod.RELATIVE_LUMINANCE | BrightnessMethod.CIE_LIGHTNESS:
-            R, G, B = tf.srgb((R, G, B), decode=True, depth=depth, negatives=Negatives.MIRROR)
+            R, G, B = tf.sRGB((R, G, B), decode=True, depth=depth, negatives=Negatives.MIRROR)
             Y = (0.2126 * R) + (0.7152 * G) + (0.0722 * B)
             if method == BrightnessMethod.RELATIVE_LUMINANCE:
                 brightness = Y
@@ -164,10 +165,10 @@ def get_mean_color(*colors: AnyColor, depth: int = 8, space = MixSpace.SRGB, out
     if not rgb_colors:
         raise ValueError("get_mean_color needs at least one color!")
 
-    converted = [ih.srgb_to_space(RGB, space, depth=depth) for RGB in rgb_colors]
+    converted = [ih.sRGB_to_space(RGB, space, depth=depth) for RGB in rgb_colors]
     mean = tuple(sum(channel) / len(channel) for channel in zip(*converted))
-    # Unrounded: return_rgb rounds the mean for the output
-    return ih.return_rgb(ih.space_to_srgb(mean, space, depth=depth), depth=depth, output=output)
+    # Unrounded: return_RGB rounds the mean for the output
+    return ih.return_RGB(ih.space_to_sRGB(mean, space, depth=depth), depth=depth, output=output)
 
 
 def interpolate_color(
@@ -205,12 +206,12 @@ def interpolate_color(
     depth = ih.check_depth(depth)
 
     # Check color integrity, and convert to the space the colors are mixed in
-    converted1 = ih.srgb_to_space(ih.check_color(color1, depth=depth), space, depth=depth)
-    converted2 = ih.srgb_to_space(ih.check_color(color2, depth=depth), space, depth=depth)
+    converted1 = ih.sRGB_to_space(ih.check_color(color1, depth=depth), space, depth=depth)
+    converted2 = ih.sRGB_to_space(ih.check_color(color2, depth=depth), space, depth=depth)
 
     percent = factor / 100  # Get the factor as e percentage value
     mix = tuple((1 - percent) * converted1[i] + percent * converted2[i] for i in range(3))
-    return ih.return_rgb(ih.space_to_srgb(mix, space, depth=depth), depth=depth, output=output)
+    return ih.return_RGB(ih.space_to_sRGB(mix, space, depth=depth), depth=depth, output=output)
 
 def get_gradient(
     *colors: ColorSeq,
@@ -256,18 +257,18 @@ def get_gradient(
 
     # Check color integrity, and convert to the space the colors are spaced in
     inputs = [ih.check_color(color, depth=depth) for color in colors]
-    converted = [ih.srgb_to_space(RGB, space, depth=depth) for RGB in inputs]
+    converted = [ih.sRGB_to_space(RGB, space, depth=depth) for RGB in inputs]
     parts = steps + 1  # The new colors split the way between each pair into steps + 1 parts
 
     # The inputs as they are, without a round trip through `space`, with the new colors between them
-    gradient = [ih.return_rgb(inputs[0], depth=depth, output=output)]
+    gradient = [ih.return_RGB(inputs[0], depth=depth, output=output)]
     for start, end, RGB_end in zip(converted, converted[1:], inputs[1:]):
         # The change of each component from one color to the next
         delta = tuple((end[channel] - start[channel]) / parts for channel in range(3))
         for step in range(1, parts):
             color = tuple(start[channel] + delta[channel] * step for channel in range(3))
-            gradient.append(ih.return_rgb(ih.space_to_srgb(color, space, depth=depth), depth=depth, output=output))
-        gradient.append(ih.return_rgb(RGB_end, depth=depth, output=output))
+            gradient.append(ih.return_RGB(ih.space_to_sRGB(color, space, depth=depth), depth=depth, output=output))
+        gradient.append(ih.return_RGB(RGB_end, depth=depth, output=output))
 
     return gradient
 
@@ -327,7 +328,7 @@ def get_gradient_alt(
     return gradient
 
 
-def half_color(*color: AnyColor, depth: int = 8, operation = BrightnessChange.DARKEN, output = RGBOut.HEX) -> HexOrTuple:
+def halve_color(*color: AnyColor, depth: int = 8, operation = BrightnessChange.DARKEN, output = RGBOut.HEX) -> HexOrTuple:
     """### Makes a color darker or brighter by half
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -361,7 +362,7 @@ def half_color(*color: AnyColor, depth: int = 8, operation = BrightnessChange.DA
     # new_color = [i / 2 if darken else min(i * 2, 1.0) for i in RGB]
     # new_color = [max(i - 0.5, 0.0) if darken else min(i + 0.5, 1.0) for i in RGB]
 
-    return ih.return_rgb(new_color, normalized_input=True, depth=depth, output=output)
+    return ih.return_RGB(new_color, normalized_input=True, depth=depth, output=output)
 
 
 def get_hue(*color: AnyColor, depth: int = 8, output = ScaleOut.DIRECT) -> int | float:
@@ -404,7 +405,7 @@ def get_hue(*color: AnyColor, depth: int = 8, output = ScaleOut.DIRECT) -> int |
     return ih.wrap_hue(H, 1) if output == ScaleOut.NORMALIZED else ih.wrap_hue(H)
 
 
-def get_luv_saturation(*LUV: NumericColor) -> float:
+def get_Luv_saturation(*LUV: NumericColor) -> float:
     """### Returns the CIE 1976 u,v saturation (s_uv) of a CIE L*u*v* color
 
     Saturation is chroma relative to lightness: colors of the same chromaticity have the same s_uv at any \
@@ -434,7 +435,7 @@ def get_luv_saturation(*LUV: NumericColor) -> float:
     return sqrt(U ** 2 + V ** 2) / abs(L) if L != 0 else 0.0
 
 
-def get_delta_e_2000(
+def get_DeltaE2000(
     LAB1: NumericColor,
     LAB2: NumericColor,
     kL: int | float = 1,
@@ -467,8 +468,8 @@ def get_delta_e_2000(
     ### Returns:
         float: The difference, 0 or more
     """
-    L1, A1, B1 = ih.check_lab(LAB1)
-    L2, A2, B2 = ih.check_lab(LAB2)
+    L1, A1, B1 = ih.check_Lab(LAB1)
+    L2, A2, B2 = ih.check_Lab(LAB2)
     weights = ih.check_numbers((kL, kC, kH), 3, "kL, kC, kH")
     if not all(i > 0 for i in weights):
         raise ValueError(f"kL, kC and kH must be above 0, got {weights}!")
@@ -526,7 +527,7 @@ def get_delta_e_2000(
     return sqrt(lightness ** 2 + chroma ** 2 + hue ** 2 + R_T * chroma * hue)
 
 
-def get_delta_e_ok(OKLAB1: NumericColor, OKLAB2: NumericColor) -> float:
+def get_DeltaE_OK(OKLAB1: NumericColor, OKLAB2: NumericColor) -> float:
     """### Returns the deltaEOK color difference of two Oklab colors, as CSS Color 4 defines it
 
     How different the two colors look: 0 for the same color, and about 0.02 for a difference just \
@@ -590,12 +591,12 @@ def is_in_gamut(
     """
     illuminant, observer, color_space, adaptation, _ = ih.check_colorimetry(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
-    X, Y, Z = ih.check_xyz(XYZ, normalized=True, big_float=big_float)
+    X, Y, Z = ih.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
-    # The linear values, as xyz_to_rgb computes them
-    matrix = xh.working_space_matrix(color_space, illuminant, observer, adaptation, to_xyz=False)
+    # The linear values, as XYZ_to_RGB computes them
+    matrix = xh.get_working_space_matrix(color_space, illuminant, observer, adaptation, to_xyz=False)
     linear = [(X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3)]
-    return ih.rgb_gamut(color_space, adaptation, tuple(sorted(kwargs.items()))).in_gamut(linear)
+    return ih.get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items()))).is_in_gamut(linear)
 
 
 def map_into_gamut(
@@ -616,7 +617,7 @@ def map_into_gamut(
         `RGB` (NumericColor): R, G, B as floats on the 0-1 scale, possibly outside it, in 3 consecutive values \
             or a tuple/list containing the same
         `depth` (int | None, optional): The bit depth of the output RGB values, also passed to the transfer \
-            function, as in `xyz_to_rgb`. None gives 8-bit output. Defaults to None.
+            function, as in `XYZ_to_RGB`. None gives 8-bit output. Defaults to None.
         `adaptation` (Adaptation): The adaptation method from the color space's white to Oklab's white \
             (`Illuminant.CSS_D65`). Defaults to BRADFORD.
         `color_space` (ColorSpace, optional): The color space of the values. List available in the \
@@ -650,7 +651,7 @@ def map_into_gamut(
     RGB = ih.map_gamut(linear, color_space, adaptation, mapping, **kwargs)
     RGB = ih.apply_gamut(RGB, Gamut.MAP, output, depth=8 if depth is None else depth)
 
-    return ih.return_rgb(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
 
 
 def get_max_chroma(
@@ -682,13 +683,13 @@ def get_max_chroma(
     """
     _, _, color_space, adaptation, _ = ih.check_colorimetry(color_space=color_space, adaptation=adaptation)
     L, h = ih.check_numbers((L, h), 2, "L, h")
-    space = ih.rgb_gamut(color_space, adaptation, tuple(sorted(kwargs.items())))
+    space = ih.get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items())))
     if not 0 < L < space.white_lightness:
         return 0.0
     return space.find_edge_chroma(L, radians(h))
 
 
-def color_change(
+def change_color_brightness(
     *color: AnyColor,
     depth: int = 8,
     value: int | float = 5,
@@ -739,13 +740,13 @@ def color_change(
         # The value is in code values of the bit depth. Stop at 0 and at the maximum.
         step = value / ((2 ** depth) - 1)
         new_color = [max(i - step, 0.0) if darken else min(i + step, 1.0) for i in RGB]
-        return ih.return_rgb(new_color, normalized_input=True, depth=depth, output=output)
+        return ih.return_RGB(new_color, normalized_input=True, depth=depth, output=output)
 
     # The hue models work on normalized values, so nothing is rounded between the two conversions.
-    to_model, from_model = ih.model_converters(mode)
+    to_model, from_model = ih.get_model_converters(mode)
     H, S, W = to_model(*color, depth=depth, output=HueOut.NORMALIZED)
-    # In HSP and HSI the brightest a hue and saturation allow is below 1 (see ih.max_brightness)
-    W = max(W - value / 100, 0.0) if darken else min(W + value / 100, ih.max_brightness(H, S, mode))
+    # In HSP and HSI the brightest a hue and saturation allow is below 1 (see ih.get_max_brightness)
+    W = max(W - value / 100, 0.0) if darken else min(W + value / 100, ih.get_max_brightness(H, S, mode))
     return from_model(H, S, W, depth=depth, output=output)
 
 
@@ -795,19 +796,19 @@ def saturate(
     if mode == ColorModel.RGB:
         # Filter functions work on the sRGB values as they are:
         # https://www.w3.org/TR/filter-effects-1/#FilterProperty
-        new_color = ih.color_matrix(RGB, ih.saturate_matrix(1 + change))
-        return ih.return_rgb(new_color, normalized_input=True, depth=depth, output=output)
+        new_color = ih.apply_color_matrix(RGB, ih.get_saturate_matrix(1 + change))
+        return ih.return_RGB(new_color, normalized_input=True, depth=depth, output=output)
 
     # A gray has no hue, so it stays gray. Raising its saturation would color it with hue 0 (red).
     # CSS Color 4, 4.4.1: https://www.w3.org/TR/css-color-4/#powerless
     if max(RGB) == min(RGB):
-        return ih.return_rgb(RGB, normalized_input=True, depth=depth, output=output)
+        return ih.return_RGB(RGB, normalized_input=True, depth=depth, output=output)
 
     # Normalized values, so nothing is rounded between the two conversions
-    to_model, from_model = ih.model_converters(mode)
+    to_model, from_model = ih.get_model_converters(mode)
     H, S, W = to_model(*color, depth=depth, output=HueOut.NORMALIZED)
-    # In HSP and HSI the most saturation a hue and brightness allow is below 1 (see ih.max_saturation)
-    S = max(min(S + change, ih.max_saturation(H, W, mode)), 0.0)
+    # In HSP and HSI the most saturation a hue and brightness allow is below 1 (see ih.get_max_saturation)
+    S = max(min(S + change, ih.get_max_saturation(H, W, mode)), 0.0)
     return from_model(H, S, W, depth=depth, output=output)
 
 
@@ -847,7 +848,7 @@ def desaturate(
     return saturate(*color, depth=depth, value=-value, mode=mode, output=output)
 
 
-def complementary_color(*color: AnyColor, depth: int = 8, output = RGBOut.HEX) -> HexOrTuple:
+def get_complementary_color(*color: AnyColor, depth: int = 8, output = RGBOut.HEX) -> HexOrTuple:
     """### Create the complementary color of "color".
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -863,13 +864,13 @@ def complementary_color(*color: AnyColor, depth: int = 8, output = RGBOut.HEX) -
         >>>   "dec0de" | "#0ff1ce" | (222, 192, 222) | (0.0705882, 0.94509803, 0.8078431)
     """
     # Get the color at the opposite side of the color wheel
-    H, S, L = co.rgb_to_hsl(*color, depth=depth, output=HueOut.NORMALIZED)
+    H, S, L = co.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
     H = ih.wrap_hue(H + 0.5, 1)
 
-    return co.hsl_to_rgb(H, S, L, depth=depth, output=output)
+    return co.HSL_to_RGB(H, S, L, depth=depth, output=output)
 
 
-def monochrome_scheme(
+def make_monochrome_scheme(
     *color: AnyColor,
     depth: int = 8,
     new_colors: int = 4,
@@ -924,12 +925,12 @@ def monochrome_scheme(
     values_s = ih.pick_random_values(rng, value_range, new_colors, threshold=30)
     values_l = ih.pick_random_values(rng, value_range, new_colors, threshold=15)
 
-    new_rgb = [ih.scheme_color(RGB, H, sat / 100, light / 100, model=mode, depth=depth)
+    new_rgb = [ih.make_scheme_color(RGB, H, sat / 100, light / 100, model=mode, depth=depth)
                for sat, light in zip(values_s, values_l)]
-    return [ih.return_rgb(i, normalized_input=True, depth=depth, output=output) for i in new_rgb]
+    return [ih.return_RGB(i, normalized_input=True, depth=depth, output=output) for i in new_rgb]
 
 
-def monochrome_scheme_alt(
+def make_monochrome_scheme_alt(
     *color: AnyColor,
     depth: int = 8,
     new_colors: int = 4,
@@ -997,13 +998,13 @@ def monochrome_scheme_alt(
     if not 0 <= low <= high <= 1:
         raise ValueError(f"lightness_range must be (low, high) with 0 <= low <= high <= 1, got {lightness_range}!")
 
-    H, S, L = co.rgb_to_hsl(*color, depth=depth, output=HueOut.NORMALIZED)
+    H, S, L = co.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
     step = (high - low) / (new_colors + 1) if step is None else step
     start = min(max(L, low), high)
 
     # A generator of its own, so the seed doesn't change the caller's random numbers
     rng = random.Random(seed)
-    lightness = ih.scheme_lightness(start, new_colors, step, growth, step_variation, lightness_range, rng)
+    lightness = ih.pick_scheme_lightness(start, new_colors, step, growth, step_variation, lightness_range, rng)
 
     if keep_chroma:
         # HSL chroma is S x (1 - |2L - 1|), so the same saturation is more colorful near 0.5 than near 0 or 1
@@ -1017,10 +1018,10 @@ def monochrome_scheme_alt(
         saturations = [rng.uniform(max(sat - saturation_variation, 0.0), min(sat + saturation_variation, 1.0))
                        for sat in saturations]
 
-    return [co.hsl_to_rgb(H, sat, light, depth=depth, output=output) for sat, light in zip(saturations, lightness)]
+    return [co.HSL_to_RGB(H, sat, light, depth=depth, output=output) for sat, light in zip(saturations, lightness)]
 
 
-def analogous_scheme(
+def make_analogous_scheme(
     *color: AnyColor,
     depth: int = 8,
     output_colors: int = 3,
@@ -1099,19 +1100,19 @@ def analogous_scheme(
     new_rgb = []
     for angle, sat, light in zip(angles, values_s, values_l):
         # RGB mode turns the color itself; the hue models use the turned hue
-        turned = ih.color_matrix(RGB, ih.hue_rotate_matrix(angle)) if mode == ColorModel.RGB else RGB
+        turned = ih.apply_color_matrix(RGB, ih.get_hue_rotate_matrix(angle)) if mode == ColorModel.RGB else RGB
         new_hue = (H + angle / 360) % 1
-        new_rgb.append(ih.scheme_color(turned, new_hue, sat / 100, light / 100, model=mode, depth=depth))
+        new_rgb.append(ih.make_scheme_color(turned, new_hue, sat / 100, light / 100, model=mode, depth=depth))
 
     # +30 degrees first, then the input's hue with the input in the middle, then -30 degrees
     minus_start = hue_colors + hue1_colors
     rgb_colors = new_rgb[hue_colors:minus_start] + new_rgb[:hue_colors] + new_rgb[minus_start:]
     rgb_colors.insert(len(rgb_colors) // 2, RGB)
 
-    return [ih.return_rgb(i, normalized_input=True, depth=depth, output=output) for i in rgb_colors]
+    return [ih.return_RGB(i, normalized_input=True, depth=depth, output=output) for i in rgb_colors]
 
 
-def triadic_scheme(
+def make_triadic_scheme(
     *color: AnyColor,
     depth: int = 8,
     angle: int = 120,
@@ -1144,7 +1145,7 @@ def triadic_scheme(
     ih.check_limits((angle,), ((0, 120),), ("angle",))
 
     # Convert color to HSL
-    H, S, L = co.rgb_to_hsl(*color, depth=depth, output=HueOut.NORMALIZED)
+    H, S, L = co.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
     angle /= 360    # The angle in turns
 
     if complementary:
@@ -1153,10 +1154,10 @@ def triadic_scheme(
 
     # Calculate Hues with equal distance from H in opposite directions
     hues = (ih.wrap_hue(H - angle, 1), ih.wrap_hue(H + angle, 1))
-    return [co.hsl_to_rgb(hue, S, L, depth=depth, output=output) for hue in hues]
+    return [co.HSL_to_RGB(hue, S, L, depth=depth, output=output) for hue in hues]
 
 
-def tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, output = RGBOut.HEX) -> list[HexOrTuple]:
+def make_tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, output = RGBOut.HEX) -> list[HexOrTuple]:
     """### Return three colors forming a tetrad with the input color. \
         Tetradic scheme is basically a double split complementary color scheme.
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
@@ -1182,11 +1183,11 @@ def tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, output = 
     ih.check_limits((angle,), ((-90, 90),), ("angle",))
 
     # Convert color to HSL
-    H, S, L = co.rgb_to_hsl(*color, depth=depth, output=HueOut.NORMALIZED)
+    H, S, L = co.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
 
     # Calculate the 3 new Hues, in turns
     hues = (H + (90 - angle) / 360, H + 0.5, H + (270 - angle) / 360)
-    return [co.hsl_to_rgb(ih.wrap_hue(hue, 1), S, L, depth=depth, output=output) for hue in hues]
+    return [co.HSL_to_RGB(ih.wrap_hue(hue, 1), S, L, depth=depth, output=output) for hue in hues]
 
 
 def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: int | float, output = RGBOut.HEX) -> HexOrTuple:
@@ -1205,10 +1206,40 @@ def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: i
     base_depth, target_depth = ih.check_depth(base_depth), ih.check_depth(target_depth)
     color = ih.check_color(color, depth=base_depth)
     rgb_color = [ih.round_half_up((2 ** target_depth - 1) / (2 ** base_depth - 1) * i) for i in color]
-    return ih.return_rgb(rgb_color, depth=target_depth, output=output)
+    return ih.return_RGB(rgb_color, depth=target_depth, output=output)
 
 
-def alpha_blend(color1: ColorSeq, color2: ColorSeq, depth: int = 8, output = RGBOut.HEX) -> HexOrTuple:
+def convert_range(value: int | float, old_range: tuple | list, new_range: tuple | list) -> float:
+    """### This function converts a number that's in a given range to one in a new range
+
+    The ends are mapped in the order given: the first of `old_range` to the first of `new_range` \
+        and the  second to the second, so a range can be reversed: 25 in (0, 100) is 75 in (100, 0).
+
+    ### Args:
+        `value` (int | float): The number to be converted from one range to another
+        `old_range` (tuple | list): The two ends of the range you want to convert from
+        `new_range` (tuple | list): The two ends of the range you want to convert to
+
+    ### Raises:
+        ValueError: If a range has two equal ends
+
+    ### Returns:
+        float: The number in the new range
+
+    ### Example:
+        >>> convert_range(10000, (-16000, 16000), (0, 100))
+        81.25
+    """
+    (value,) = ih.check_numbers((value,), 1, "value")
+    old_start, old_end = ih.check_numbers((old_range,), 2, "old_range")
+    new_start, new_end = ih.check_numbers((new_range,), 2, "new_range")
+    if old_start == old_end or new_start == new_end:
+        raise ValueError("Neither range can have two equal ends!")
+
+    return float((value - old_start) * (new_end - new_start) / (old_end - old_start) + new_start)
+
+
+def composite_colors(color1: ColorSeq, color2: ColorSeq, depth: int = 8, output = RGBOut.HEX) -> HexOrTuple:
     """### Places color1 over color2 (alpha compositing) and returns the resulting color with its alpha
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -1230,15 +1261,15 @@ def alpha_blend(color1: ColorSeq, color2: ColorSeq, depth: int = 8, output = RGB
     ### Returns:
         HexOrTuple: The resulting color with its alpha. If both alphas are 0, nothing is visible: the color is \
             black and the alpha is 0.
-        >>> alpha_blend((255, 128, 0, 51), (255, 255, 255, 204), output=RGBOut.ROUND)
+        >>> composite_colors((255, 128, 0, 51), (255, 255, 255, 204), output=RGBOut.ROUND)
         (255, 225, 194, 214)
-        >>> alpha_blend("ff800033", "ffffffcc")
+        >>> composite_colors("ff800033", "ffffffcc")
         'ffe1c2d6'
     """
     # The formulas use normalized values (in range[0, 1]) and W3C's names:
     # alpha_s: source (color1, on top), alpha_b: backdrop (color2, below), alpha_o: output.
-    *RGB_s, alpha_s = ih.check_rgba(color1, depth=depth)
-    *RGB_b, alpha_b = ih.check_rgba(color2, depth=depth)
+    *RGB_s, alpha_s = ih.check_RGBA(color1, depth=depth)
+    *RGB_b, alpha_b = ih.check_RGBA(color2, depth=depth)
 
     # The alpha of the result: color1 covers alpha_s, and color2 covers
     # its own alpha_b of what color1 leaves uncovered (1 - alpha_s).
@@ -1249,10 +1280,10 @@ def alpha_blend(color1: ColorSeq, color2: ColorSeq, depth: int = 8, output = RGB
     premultiplied = [i * alpha_s + j * alpha_b * (1 - alpha_s) for i, j in zip(RGB_s, RGB_b)]
     new_color     = [i / alpha_o for i in premultiplied] if alpha_o else premultiplied
 
-    return ih.return_rgba((*new_color, alpha_o), depth=depth, output=output)
+    return ih.return_RGBA((*new_color, alpha_o), depth=depth, output=output)
 
 
-def blend(
+def interpolate_color_with_alpha(
     color1: ColorSeq,
     color2: ColorSeq,
     percent: int | float = 50,
@@ -1283,11 +1314,11 @@ def blend(
     ### Returns:
         HexOrTuple: The resulting color with its alpha. If the mixed alpha is 0, nothing is visible: the color \
             is black and the alpha is 0.
-        >>> blend((0.5, 0.0, 0.2), (1.0, 1.0, 0.6), output=RGBOut.NORMALIZED)
+        >>> interpolate_color_with_alpha((0.5, 0.0, 0.2), (1.0, 1.0, 0.6), output=RGBOut.NORMALIZED)
         (0.75, 0.5, 0.4, 1.0)
     """
-    *RGB1, alpha1 = ih.check_rgba(color1, depth=depth)
-    *RGB2, alpha2 = ih.check_rgba(color2, depth=depth)
+    *RGB1, alpha1 = ih.check_RGBA(color1, depth=depth)
+    *RGB2, alpha2 = ih.check_RGBA(color2, depth=depth)
     weight = ih.check_percent(percent)
 
     # Mix the alphas and the premultiplied colors
@@ -1296,4 +1327,4 @@ def blend(
     # Undo the premultiplication. With alpha 0 the premultiplied value is kept as it is (it is 0).
     new_color = [i / alpha for i in premultiplied] if alpha else premultiplied
 
-    return ih.return_rgba((*new_color, alpha), depth=depth, output=output)
+    return ih.return_RGBA((*new_color, alpha), depth=depth, output=output)

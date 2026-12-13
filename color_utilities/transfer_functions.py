@@ -9,13 +9,13 @@ from .constants import (RGBOut, Negatives, SRGB_SLOPE, SRGB_LINEAR_THRESHOLD, SR
 from .types import Triplet, HexOrTuple
 
 __all__ = [
-    "srgb", "rec709", "rec2020", "pq", "hlg", "romm", "eci", "rimm", "erimm", "blackmagic_film_gen5",
-    "davinci_intermediate", "dcdm", "slog", "slog2", "slog3", "vlog", "flog", "nlog", "dji_dlog",
-    "filmlight_tlog", "arri_log_c3", "arri_log_c4", "red_log", "red_log_film", "log3_g10", "log3_g12",
-    "acescc", "acescct", "acesproxy", "protune", "smpte240m", "linear", "scrgb", "gamma_function"]
+    "sRGB", "Rec709", "Rec2020", "PQ", "HLG", "ROMM", "ECI", "RIMM", "ERIMM", "BlackmagicFilmGen5",
+    "DaVinciIntermediate", "DCDM", "SLog", "SLog2", "SLog3", "VLog", "FLog", "NLog", "DJI_DLog",
+    "FilmLight_TLog", "ARRI_LogC3", "ARRI_LogC4", "REDlog", "REDlogFilm", "Log3G10", "Log3G12",
+    "ACEScc", "ACEScct", "ACESproxy", "Protune", "SMPTE_240M", "linear", "scRGB", "gamma_function"]
 
 
-def srgb(
+def sRGB(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 8,
@@ -65,10 +65,10 @@ def srgb(
     else:
         RGB = ih.apply_curve(
             RGB, lambda i: 1.055 * (i ** (1 / 2.4)) - 0.055 if i > SRGB_LINEAR_THRESHOLD else i * SRGB_SLOPE, negatives)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def rec709(
+def Rec709(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 8,
@@ -125,23 +125,23 @@ def rec709(
     RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
     bt1886 = kwargs.pop("bt1886", False)
     if kwargs and not bt1886:
-        raise TypeError(f"Unexpected options {list(kwargs)}: rec709 takes bt1886, and LW and LB with bt1886=True!")
+        raise TypeError(f"Unexpected options {list(kwargs)}: Rec709 takes bt1886, and LW and LB with bt1886=True!")
     if decode:
         if bt1886: # EOTF
-            return ih.apply_bt1886(RGB, negatives, decode=True, **kwargs)
+            return ih.apply_BT1886(RGB, negatives, decode=True, **kwargs)
         # Inverse OETF
-        # 0.08124794403514046 = rec709((0.018, 0.018, 0.018))[0], the encoded breakpoint
+        # 0.08124794403514046 = Rec709((0.018, 0.018, 0.018))[0], the encoded breakpoint
         return ih.apply_curve(
             RGB, lambda i: i / 4.5 if i < 0.08124794403514046 else ((i + 0.099) / 1.099) ** (1 / 0.45), negatives)
     if bt1886: # Inverse EOTF
-        RGB = ih.apply_bt1886(RGB, negatives, decode=False, **kwargs)
+        RGB = ih.apply_BT1886(RGB, negatives, decode=False, **kwargs)
     else: # OETF
         RGB = ih.apply_curve(RGB, lambda i: i * 4.5 if i < 0.018 else 1.099 * i ** 0.45 - 0.099, negatives)
     # Full range: BT.709's narrow-range codes, D = INT[(219 * E' + 16) * 2^(n - 8)], aren't applied
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def rec2020(
+def Rec2020(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 10,
@@ -163,7 +163,7 @@ def rec2020(
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
-        `kwargs`: The options of the BT.1886 display curve, as in `rec709`:
+        `kwargs`: The options of the BT.1886 display curve, as in `Rec709`:
             * `bt1886` (bool): Use the EOTF of ITU-R BT.1886 instead of the \
                 camera OETF: the light a reference display shows for the signal, rather than the light the \
                 camera saw. Defaults to False.
@@ -196,7 +196,7 @@ def rec2020(
     RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
     bt1886 = kwargs.pop("bt1886", False)
     if kwargs and not bt1886:
-        raise TypeError(f"Unexpected options {list(kwargs)}: rec2020 takes bt1886, and LW and LB with bt1886=True!")
+        raise TypeError(f"Unexpected options {list(kwargs)}: Rec2020 takes bt1886, and LW and LB with bt1886=True!")
 
     # BT.2020-2 defines alpha and beta for 12-bit precision as follows
     beta = 0.018053968510807
@@ -204,19 +204,19 @@ def rec2020(
 
     if decode:
         if bt1886: # EOTF
-            return ih.apply_bt1886(RGB, negatives, decode=True, **kwargs)
+            return ih.apply_BT1886(RGB, negatives, decode=True, **kwargs)
         # Inverse OETF
-        # 0.0812428582986352 = rec2020((beta, beta, beta))[0], the encoded breakpoint
+        # 0.0812428582986352 = Rec2020((beta, beta, beta))[0], the encoded breakpoint
         return ih.apply_curve(
             RGB, lambda E: E / 4.5 if E < 0.0812428582986352 else ((E + (alpha - 1)) / alpha) ** (1 / 0.45), negatives)
     if bt1886: # Inverse EOTF
-        RGB = ih.apply_bt1886(RGB, negatives, decode=False, **kwargs)
+        RGB = ih.apply_BT1886(RGB, negatives, decode=False, **kwargs)
     else: # OETF
         RGB = ih.apply_curve(RGB, lambda E: E * 4.5 if E < beta else alpha * (E ** 0.45) - (alpha - 1), negatives)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def pq(
+def PQ(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 10,
@@ -276,10 +276,10 @@ def pq(
             RGB, lambda E: (max(E ** (1 / m2) - c1, 0) / (c2 - c3 * E ** (1 / m2))) ** (1 / m1), negatives, False)
     # Inverse EOTF
     RGB = ih.apply_curve(RGB, lambda Y: ((c1 + c2 * Y ** m1) / (1 + c3 * Y ** m1)) ** m2, negatives, False)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def hlg(
+def HLG(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 10,
@@ -328,10 +328,10 @@ def hlg(
             RGB, lambda E: (E ** 2) / 3 if E <= 0.5 else (exp((E - c) / a) + b) / 12, negatives, False)
     # OETF
     RGB = ih.apply_curve(RGB, lambda E: sqrt(3 * E) if E <= 1/12 else a * log(12 * E - b) + c, negatives, False)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def romm(
+def ROMM(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 8,
@@ -367,10 +367,10 @@ def romm(
         return ih.apply_curve(RGB, lambda i: i / 16 if i < 16 * ROMM_LINEAR_THRESHOLD else i ** 1.8, negatives)
     # Encoding CCTF
     RGB = ih.apply_curve(RGB, lambda i: i * 16 if i < ROMM_LINEAR_THRESHOLD else i ** (1/1.8), negatives)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def eci(
+def ECI(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 8,
@@ -410,10 +410,10 @@ def eci(
 
     # Encoding CCTF
     RGB = ih.apply_curve(RGB, lambda i: (116 * i** (1/3) - 16) / 100 if i > CIE_E else (i * CIE_K) / 100, negatives)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def rimm(RGB: Triplet, decode: bool = False, exposure: int = 2, depth: int = 8, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def RIMM(RGB: Triplet, decode: bool = False, exposure: int = 2, depth: int = 8, output = RGBOut.NORMALIZED) -> HexOrTuple:
     """### Converts between Linear and Gamma-corrected RIMM values \
         This is the RIMM color component transfer function (CCTF).
 
@@ -442,16 +442,16 @@ def rimm(RGB: Triplet, decode: bool = False, exposure: int = 2, depth: int = 8, 
     RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=(0, 1) if decode else None)
     clip = 1.099 * exposure ** 0.45 - 0.099
     if decode:  # Linearize / Decoding CCTF
-        # 0.08124794403514046 / clip = rimm((0.018, 0.018, 0.018))[0], the encoded breakpoint
+        # 0.08124794403514046 / clip = RIMM((0.018, 0.018, 0.018))[0], the encoded breakpoint
         check = 0.08124794403514046 / clip
         return tuple(i * clip / 4.5 if i < check else ((i * clip + 0.099) / 1.099) ** (1 / 0.45) for i in RGB)
     # Encoding CCTF. Linear values are clipped to range 0-exposure, which encodes to 0-1
     RGB = (max(0., min(i, exposure)) for i in RGB)
     RGB = ((i * 4.5) / clip if i < 0.018 else (1.099 * i ** 0.45 - 0.099) / clip for i in RGB)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def erimm(
+def ERIMM(
     RGB: Triplet,
     decode: bool = False,
     exp_min: float = 0.001,
@@ -512,12 +512,12 @@ def erimm(
     RGB = (max(0., min(i, clip)) for i in RGB)
     RGB = ((log(i) - exp_min) / (exp_max - exp_min) if i > euler_min else
            ((lg - exp_min) / (exp_max - exp_min)) * i / euler_min for i in RGB)
-    # ROMM RGB's encoding, not ERIMM's (see `romm`)
+    # ROMM RGB's encoding, not ERIMM's (see `ROMM`)
     # RGB = [16 * i if i < 0.001953 else i ** (1/1.8) for i in RGB]
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def blackmagic_film_gen5(RGB: Triplet, decode: bool = False, depth: int = 12, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def BlackmagicFilmGen5(RGB: Triplet, decode: bool = False, depth: int = 12, output = RGBOut.NORMALIZED) -> HexOrTuple:
     """### Converts between Linear and log-encoded Blackmagic Film Gen 5 values \
         This is the Blackmagic Film Gen 5 opto-electronic transfer function (OETF) and its inverse.
 
@@ -554,10 +554,10 @@ def blackmagic_film_gen5(RGB: Triplet, decode: bool = False, depth: int = 12, ou
 
     # Encoding: OETF
     RGB = (D * i + E if i < LIN_CUT else A * log(i + B) + C for i in RGB)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def davinci_intermediate(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def DaVinciIntermediate(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
     """### Converts between Linear and log-encoded DaVinci Intermediate values \
         This is the DaVinci Intermediate opto-electronic transfer function (OETF) and its inverse.
 
@@ -588,10 +588,10 @@ def davinci_intermediate(RGB: Triplet, decode: bool = False, depth: int = 10, ou
 
     # Encoding: OETF
     RGB = (DI_C * (log2(i + DI_A) + DI_B) if i > DI_LIN_CUT else i * DI_M for i in RGB)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def dcdm(XYZ: Triplet, decode: bool = False, depth: int = 12, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def DCDM(XYZ: Triplet, decode: bool = False, depth: int = 12, output = RGBOut.NORMALIZED) -> HexOrTuple:
     """### Converts between linear and encoded DCDM X, Y, Z tristimulus values \
         This is the DCDM (Digital Cinema Distribution Master) electro-optical transfer function (EOTF) and its inverse.
 
@@ -623,10 +623,10 @@ def dcdm(XYZ: Triplet, decode: bool = False, depth: int = 12, output = RGBOut.NO
 
     # Encoding: inverse EOTF
     XYZ = ((i / 52.37) ** (1 / 2.6) for i in XYZ)
-    return ih.return_rgb(XYZ, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(XYZ, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def slog(
+def SLog(
     RGB: Triplet,
     reflection: bool = True,
     decode: bool = False,
@@ -666,7 +666,7 @@ def slog(
 
     if decode:  # Decoding: inverse OETF
         RGB = [((i * max_value) - scope[0]) / (scope[1] - scope[0]) for i in RGB] if norm_range else RGB
-        # 0.030001222851889303 = slog((0, 0, 0), norm_range=False)[0], the curve value of linear 0 where
+        # 0.030001222851889303 = SLog((0, 0, 0), norm_range=False)[0], the curve value of linear 0 where
         # the two segments meet. It has to be the value without the code value scaling, which is undone above.
         check = 0.030001222851889303
         RGB = [(i - check) / 5.0 if i < check else 10 ** ((i - 0.616596 - 0.03) / 0.432699) - 0.037584 for i in RGB]
@@ -678,10 +678,10 @@ def slog(
     RGB = [i * 5 + 0.030001222851889303 if i < 0 else ((0.432699 * log10(i + 0.037584) + 0.616596) + 0.03) for i in RGB]
 
     RGB = [((scope[1] - scope[0]) * i + scope[0]) / max_value for i in RGB] if norm_range else RGB
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def slog2(
+def SLog2(
     RGB: Triplet,
     reflection: bool = True,
     decode: bool = False,
@@ -717,14 +717,14 @@ def slog2(
     RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
 
     if decode:  # Decoding: inverse OETF
-        RGB = slog(RGB, reflection=reflection, decode=True, depth=depth, norm_range=norm_range)
+        RGB = SLog(RGB, reflection=reflection, decode=True, depth=depth, norm_range=norm_range)
         return tuple(219 * i / 155 for i in RGB)
 
     # Encoding: OETF
-    return slog([i * 155 / 219 for i in RGB], reflection=reflection, depth=depth, norm_range=norm_range, output=output)
+    return SLog([i * 155 / 219 for i in RGB], reflection=reflection, depth=depth, norm_range=norm_range, output=output)
 
 
-def slog3(
+def SLog3(
     RGB: Triplet,
     reflection: bool = True,
     decode: bool = False,
@@ -773,10 +773,10 @@ def slog3(
             (420 + log10((i + 0.01) / (0.18 + 0.01)) * 261.5) / 1023 for i in RGB]
 
     RGB = RGB if norm_range else [((i * max_value) - scope[0]) / (scope[1] - scope[0]) for i in RGB]
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def vlog(
+def VLog(
     RGB: Triplet,
     reflection: bool = True,
     decode: bool = False,
@@ -825,10 +825,10 @@ def vlog(
     RGB = [5.6 * i + 0.125 if i < 0.01 else c * log10(i + b) + d for i in RGB]
 
     RGB = RGB if norm_range else [((i * max_value) - scope[0]) / (scope[1] - scope[0]) for i in RGB]
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def flog(
+def FLog(
     RGB: Triplet,
     reflection: bool = True,
     decode: bool = False,
@@ -877,10 +877,10 @@ def flog(
     # Encoding: OETF
     RGB = [_e * i + f if i < 0.00089 else c * log10(a * i + b) + d for i in RGB]
     RGB = RGB if norm_range else [((i * max_value) - scope[0]) / (scope[1] - scope[0]) for i in RGB]
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def nlog(
+def NLog(
     RGB: Triplet,
     reflection: bool = True,
     decode: bool = False,
@@ -927,10 +927,10 @@ def nlog(
     # Encoding: OETF. The cube root keeps the sign, since ** gives a complex number for a negative base
     RGB = [a * copysign(abs(i + b) ** (1/3), i + b) if i < 0.328 else c * log(i) + d for i in RGB]
     RGB = RGB if norm_range else [((i * max_value) - scope[0]) / (scope[1] - scope[0]) for i in RGB]
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def dji_dlog(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def DJI_DLog(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
     """### Converts between Linear and log-encoded DJI D-Log values \
         This is the DJI D-Log opto-electronic transfer function (OETF) and its inverse.
 
@@ -962,10 +962,10 @@ def dji_dlog(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOu
                      for i in RGB)
     # Encoding
     RGB = (log10(i * 0.9892 + 0.0108) * slope + offset if i > cut else 6.025 * i + 0.0929 for i in RGB)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def filmlight_tlog(
+def FilmLight_TLog(
     RGB: Triplet,
     w: int = 128,
     g: int = 16,
@@ -1020,10 +1020,10 @@ def filmlight_tlog(
 
     # Encoding
     RGB = (G * i + o if i < 0 else log(i + C) * B + A for i in RGB)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def arri_log_c3(
+def ARRI_LogC3(
     RGB: Triplet,
     firmware: int = 3,
     linear: bool = True,
@@ -1075,10 +1075,10 @@ def arri_log_c3(
 
     # Encoding: OETF
     RGB = (c * log10(a * i + b) + d if i > cut else _e * i + f for i in RGB)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def arri_log_c4(RGB: Triplet, decode: bool = False, depth: int = 12, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def ARRI_LogC4(RGB: Triplet, decode: bool = False, depth: int = 12, output = RGBOut.NORMALIZED) -> HexOrTuple:
     """### Converts between Linear and ARRI LogC4 values \
         This is the ARRI LogC4 opto-electronic transfer function (OETF) and its inverse.
 
@@ -1113,10 +1113,10 @@ def arri_log_c4(RGB: Triplet, decode: bool = False, depth: int = 12, output = RG
 
     # Encoding: OETF
     RGB = ((i - t) / s if i < t else (log2(a * i + 64) - 6) / 14 * b + c for i in RGB)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def red_log(
+def REDlog(
     RGB: Triplet,
     black_offset: float = REDLOG_BLACK_OFFSET,
     decode: bool = False,
@@ -1124,7 +1124,7 @@ def red_log(
     output = RGBOut.NORMALIZED) -> HexOrTuple:
     """### Converts between Linear and Red Log values \
         This is the REDlog opto-electronic transfer function (OETF) and its inverse.
-    #### This is an older RED curve, different from Cineon. For Cineon, use `red_log_film`
+    #### This is an older RED curve, different from Cineon. For Cineon, use `REDlogFilm`
 
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
@@ -1166,10 +1166,10 @@ def red_log(
     # Encoding: OETF. Linear L to encoded V: V = (1023 + 511 * log10(L * (1 - black_offset) + black_offset)) / 1023
     RGB = ((1023 + 511 * log10(i * (1 - black_offset) + black_offset)) / 1023 if i >= 0 else black + gradient * i
            for i in RGB)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def red_log_film(
+def REDlogFilm(
     RGB: Triplet,
     black_offset: float = REDLOGFILM_BLACK_OFFSET,
     decode: bool = False,
@@ -1224,10 +1224,10 @@ def red_log_film(
     # Encoding: OETF. Linear L to encoded V: V = (685 + 300 * log10(L * (1 - black_offset) + black_offset)) / 1023
     RGB = ((685 + 300 * log10(i * (1 - black_offset) + black_offset)) / 1023 if i >= 0 else black + gradient * i
            for i in RGB)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def log3_g10(RGB: Triplet, method: int = 3, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def Log3G10(RGB: Triplet, method: int = 3, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
     """### Converts between Linear and Log3G10 values \
         This is the RED Log3G10 opto-electronic transfer function (OETF) and its inverse.
 
@@ -1286,10 +1286,10 @@ def log3_g10(RGB: Triplet, method: int = 3, decode: bool = False, depth: int = 1
         RGB = ((i + c) * g if i + c < 0.0 else copysign(1, i + c) * a * log10((abs(i + c) * b) + 1.0) for i in RGB)
     else:
         raise ValueError("Wrong method input. The method can only be an int number 1, 2 or 3!")
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def log3_g12(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def Log3G12(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
     """### Converts between Linear and Log3G12 values \
         This is the RED Log3G12 opto-electronic transfer function (OETF) and its inverse.
 
@@ -1319,10 +1319,10 @@ def log3_g12(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOu
 
     # Encoding: OETF
     RGB = (copysign(1, i) * 0.184904 * log10((abs(i) * 347.189667) + 1) for i in RGB)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def acescc(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def ACEScc(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
     """### Converts between Linear and ACEScc values \
         This is the ACEScc logarithmic encoding of ACES data, for use in color grading.
 
@@ -1352,10 +1352,10 @@ def acescc(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.
     # Encoding: linear to log
     res = [(log2(2** - 16) + 9.72) / 17.52 if i < 0 else (log2(2** - 16 + i * 0.5) + 9.72) / 17.52 for i in RGB]
     RGB = (res[i] if k < 2** - 15 else (log2(k) + 9.72) / 17.52 for i, k in enumerate(RGB))
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def acescct(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def ACEScct(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
     """### Converts between Linear and ACEScct values \
         This is the ACEScct logarithmic encoding of ACES data, for use in color grading.
 
@@ -1386,10 +1386,10 @@ def acescct(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut
 
     # Encoding: linear to log
     RGB = ((log2(i) + 9.72) / 17.52 if i > 0.0078125 else A * i + B for i in RGB)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def acesproxy(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def ACESproxy(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
     """### Converts between Linear and ACESproxy values \
         This is the ACESproxy integer logarithmic encoding of ACES data, for on-set preview.
 
@@ -1429,10 +1429,10 @@ def acesproxy(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBO
     res = (max(CV_min, min(CV_max, round((log2(i) + 2.5) * steps_per_stop + mid_CV_offset))) if i > 2** -9.72 else CV_min
         for i in RGB)
     RGB = (i / max_value for i in res)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def protune(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def Protune(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
     """### Converts between Linear and Protune values \
         This is the GoPro Protune opto-electronic transfer function (OETF) and its inverse.
 
@@ -1468,10 +1468,10 @@ def protune(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut
         return tuple((113**i - 1) / 112 if i >= 0 else i / gradient for i in RGB)
     # Encoding: OETF, linear L to encoded V: V = ln(1 + 112 * L) / ln(113)
     RGB = (log1p(i * 112) / log(113) if i >= 0 else i * gradient for i in RGB)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def smpte240m(
+def SMPTE_240M(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 8,
@@ -1502,13 +1502,13 @@ def smpte240m(
     """
     RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
 
-    if decode:  # Decoding: inverse OETF; 0.0913 = smpte240m((0.0228, 0.0228, 0.0228))[0]
+    if decode:  # Decoding: inverse OETF; 0.0913 = SMPTE_240M((0.0228, 0.0228, 0.0228))[0]
         return ih.apply_curve(
             RGB, lambda V: V / 4. if V < 0.0913 else ((V + 0.1115) / 1.1115) ** (1 / 0.45), negatives)
 
     # Encoding: OETF
     RGB = ih.apply_curve(RGB, lambda L: 4. * L if L < 0.0228 else 1.1115 * (L** 0.45) - 0.1115, negatives)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
 def linear(RGB: Triplet, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED) -> HexOrTuple:
@@ -1533,10 +1533,10 @@ def linear(RGB: Triplet, decode: bool = False, depth: int = 8, output = RGBOut.N
     RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
     if decode:
         return tuple(RGB)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def scrgb(RGB: Triplet, decode: bool = False, depth: int = 16, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def scRGB(RGB: Triplet, decode: bool = False, depth: int = 16, output = RGBOut.NORMALIZED) -> HexOrTuple:
     """### Converts between linear and encoded scRGB values \
         This is the 16-bit encoding of scRGB (IEC 61966-2-2), which is linear: a code is 8192 x + 4096, so the \
         codes 0-65535 hold linear values from -0.5 to 7.4999, with white (1.0) at 12288.
@@ -1571,7 +1571,7 @@ def scrgb(RGB: Triplet, decode: bool = False, depth: int = 16, output = RGBOut.N
     if decode:
         return tuple(i * max_value / 8192 - 0.5 for i in RGB)
     RGB = ((i + 0.5) * 8192 / max_value for i in RGB)
-    return ih.return_rgb(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
 def gamma_function(
@@ -1609,4 +1609,4 @@ def gamma_function(
         return ih.apply_curve(RGB, lambda i: i ** gamma, negatives, False)
     # Apply gamma, linear L to encoded V: V = L ** (1 / gamma)
     RGB = ih.apply_curve(RGB, lambda i: i ** (1 / gamma), negatives, False)
-    return ih.return_rgb(RGB, normalized_input=True, depth=depth, clamp=False, output=output)
+    return ih.return_RGB(RGB, normalized_input=True, depth=depth, clamp=False, output=output)

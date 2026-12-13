@@ -12,11 +12,11 @@ import color_utilities
 from color_utilities import *
 from color_utilities import color_utils as cu
 from color_utilities.additionals import (
-    ILLUMINANTS_CALCULATED, interpolate_hsl_legacy, darker_color_legacy, brighter_color_legacy)
+    ILLUMINANTS_CALCULATED, interpolate_HSL_legacy, darken_color_legacy, brighten_color_legacy)
 from color_utilities.color_spaces import COLOR_SPACES
 from color_utilities.internal_helpers import (
-    check_color, check_depth, check_hsw, check_lab, check_rgba, check_xyz, map_gamut, return_rgb, return_rgba,
-    return_scale, rgb_gamut)
+    check_color, check_depth, check_HSW, check_Lab, check_RGBA, check_XYZ, map_gamut, return_RGB, return_RGBA,
+    return_scale, get_RGB_gamut)
 from color_utilities.settings import Settings, SettingsBlock
 from .constants import *
 
@@ -68,12 +68,12 @@ class TestRGBConverters(unittest.TestCase):
 
     def test_rgb_to_web_safe(self):
         """Test RGB->Web Safe"""
-        self.assertEqual(rgb_to_web_safe(COLORS['blue']['hex']), (102, 102, 204))
-        self.assertEqual(rgb_to_web_safe(COLORS['purple']['hexp'], output=RGBOut.HEX), "6633cc")
-        self.assertEqual(rgb_to_web_safe(COLORS['gray']['hex'], output=RGBOut.HEXP), "#333333")
-        self.assertEqual(rgb_to_web_safe(COLORS['yellow']['rgb'], output=RGBOut.NORMALIZED), (0.6, 0.6, 0.4))
-        self.assertEqual(rgb_to_web_safe(COLORS['tan']['normal'], output=RGBOut.ROUND), (255, 204, 153))
-        self.assertEqual(rgb_to_web_safe(*COLORS['cobalt']['rgb'], output=RGBOut.DIRECT), (0, 51, 204))
+        self.assertEqual(RGB_to_WebSafe(COLORS['blue']['hex']), (102, 102, 204))
+        self.assertEqual(RGB_to_WebSafe(COLORS['purple']['hexp'], output=RGBOut.HEX), "6633cc")
+        self.assertEqual(RGB_to_WebSafe(COLORS['gray']['hex'], output=RGBOut.HEXP), "#333333")
+        self.assertEqual(RGB_to_WebSafe(COLORS['yellow']['rgb'], output=RGBOut.NORMALIZED), (0.6, 0.6, 0.4))
+        self.assertEqual(RGB_to_WebSafe(COLORS['tan']['normal'], output=RGBOut.ROUND), (255, 204, 153))
+        self.assertEqual(RGB_to_WebSafe(*COLORS['cobalt']['rgb'], output=RGBOut.DIRECT), (0, 51, 204))
 
     def test_hex_to_rgb_and_back(self):
         """Test RGB<->HEX conversion"""
@@ -81,15 +81,15 @@ class TestRGBConverters(unittest.TestCase):
             depth = 10 if color == "red" else 8
 
             # HEX -> RGB
-            self.assertEqual(hex_to_rgb(vals['hex'], depth=depth), tuple(vals['rgb']))
-            res = hex_to_rgb(vals['hex'], depth=depth, output=RGBOut.NORMALIZED)
+            self.assertEqual(Hex_to_RGB(vals['hex'], depth=depth), tuple(vals['rgb']))
+            res = Hex_to_RGB(vals['hex'], depth=depth, output=RGBOut.NORMALIZED)
             self.assertTrue(all_close(res, [i / (2 ** depth - 1) for i in vals['rgb']], 1e-12), res)
 
             # RGB -> HEX
-            self.assertEqual(rgb_to_hex(vals['rgb'], depth=depth), vals['hexp'])
-            self.assertEqual(rgb_to_hex(*vals['rgb'], depth=depth, pound=True), vals['hexp'])
-            self.assertEqual(rgb_to_hex(vals['hex'], depth=depth, pound=False), vals['hex'])
-            self.assertEqual(rgb_to_hex(vals['normal'], depth=depth, pound=False), vals['hex'])
+            self.assertEqual(RGB_to_Hex(vals['rgb'], depth=depth), vals['hexp'])
+            self.assertEqual(RGB_to_Hex(*vals['rgb'], depth=depth, pound=True), vals['hexp'])
+            self.assertEqual(RGB_to_Hex(vals['hex'], depth=depth, pound=False), vals['hex'])
+            self.assertEqual(RGB_to_Hex(vals['normal'], depth=depth, pound=False), vals['hex'])
 
     def assert_model(self, to_model, from_model, model: str, swap: bool = False):
         """Checks an RGB <-> hue model pair against the full-precision values in every output form
@@ -129,36 +129,36 @@ class TestRGBConverters(unittest.TestCase):
 
     def test_rgb_to_hsl_and_back(self):
         """Test RGB<->HSL conversion"""
-        self.assert_model(rgb_to_hsl, hsl_to_rgb, 'hsl')
+        self.assert_model(RGB_to_HSL, HSL_to_RGB, 'hsl')
 
     def test_rgb_to_hls_and_back(self):
         """Test RGB<->HLS conversion"""
-        self.assert_model(rgb_to_hls, hls_to_rgb, 'hsl', swap=True)
+        self.assert_model(RGB_to_HLS, HLS_to_RGB, 'hsl', swap=True)
 
     def test_rgb_to_hsv_and_back(self):
         """Test RGB<->HSV/HSB conversion"""
-        self.assert_model(rgb_to_hsv, hsv_to_rgb, 'hsv')
+        self.assert_model(RGB_to_HSV, HSV_to_RGB, 'hsv')
 
     def test_rgb_to_hsi_and_back(self):
         """Test RGB<->HSI conversion"""
-        self.assert_model(rgb_to_hsi, hsi_to_rgb, 'hsi')
+        self.assert_model(RGB_to_HSI, HSI_to_RGB, 'hsi')
 
     def test_rgb_to_hsp_and_back(self):
         """Test RGB<->HSP conversion"""
-        self.assert_model(rgb_to_hsp, hsp_to_rgb, 'hsp')
+        self.assert_model(RGB_to_HSP, HSP_to_RGB, 'hsp')
 
     def test_hsv_to_hsl_and_back(self):
         """Test HSV<->HSL conversion"""
         for color, values in COLORS.items():
             hsv, hsl = FULL_PRECISION[color]['hsv'], FULL_PRECISION[color]['hsl']
             with self.subTest(color=color):
-                result = hsv_to_hsl(hsv, output=HueOut.NORMALIZED)
+                result = HSV_to_HSL(hsv, output=HueOut.NORMALIZED)
                 self.assertTrue(all_close(result, hsl, 1e-12), result)
-                result = hsl_to_hsv(*hsl, output=HueOut.NORMALIZED)
+                result = HSL_to_HSV(*hsl, output=HueOut.NORMALIZED)
                 self.assertTrue(all_close(result, hsv, 1e-12), result)
-                result = hsv_to_hsl(hsv, output=HueOut.DIRECT)
+                result = HSV_to_HSL(hsv, output=HueOut.DIRECT)
                 self.assertTrue(all_close(result, to_direct(hsl), 1e-10), result)
-                self.assertEqual(hsl_to_hsv(hsl), values['hsv'])
+                self.assertEqual(HSL_to_HSV(hsl), values['hsv'])
 
 
 
@@ -173,23 +173,23 @@ class TestCMYKConverters(unittest.TestCase):
 
     def test_rgb_to_cmyk(self):
         """Test RGB->CMYK conversion"""
-        self.assertEqual(rgb_to_cmyk('7838d5'), (44, 74, 0, 16))
+        self.assertEqual(RGB_to_CMYK('7838d5'), (44, 74, 0, 16))
 
-        res = rgb_to_cmyk((151/255, 162/255,  90/255), output=ScaleOut.NORMALIZED)
+        res = RGB_to_CMYK((151/255, 162/255,  90/255), output=ScaleOut.NORMALIZED)
         expected = (0.06790123456790118, 0.0, 0.4444444444444443, 0.3647058823529412)
         self.assertTrue(all_close(res, expected, 1e-9), res)
 
     def test_cmyk_to_rgb(self):
         """Test CMYK->RGB conversion"""
-        self.assertEqual(cmyk_to_rgb(44, 74, 0, 16), (120, 56, 214))
+        self.assertEqual(CMYK_to_RGB(44, 74, 0, 16), (120, 56, 214))
 
-        res = cmyk_to_rgb(7, 0, 44, 36, output=RGBOut.NORMALIZED)
+        res = CMYK_to_RGB(7, 0, 44, 36, output=RGBOut.NORMALIZED)
         self.assertTrue(all_close(res, (0.5952, 0.64, 0.3584), 1e-9), res)
 
-        self.assertEqual(cmyk_to_rgb(17, 31, 68, 12, output=RGBOut.HEX), "ba9b48")
-        self.assertEqual(cmyk_to_rgb(32, 5, 52, 46, output=RGBOut.HEXP), "#5e8342")
+        self.assertEqual(CMYK_to_RGB(17, 31, 68, 12, output=RGBOut.HEX), "ba9b48")
+        self.assertEqual(CMYK_to_RGB(32, 5, 52, 46, output=RGBOut.HEXP), "#5e8342")
 
-        res = cmyk_to_rgb(0, 10, 20, 30, output=RGBOut.DIRECT)
+        res = CMYK_to_RGB(0, 10, 20, 30, output=RGBOut.DIRECT)
         self.assertTrue(all_close(res, (178.5, 160.65, 142.8), 1e-9), res)
 
 
@@ -202,57 +202,57 @@ class TestXYZConverters(unittest.TestCase):
     (its row sums: 0.9504559, 1, 1.0890578)"""
 
     def test_rgb_to_xyz(self):
-        """Test RGB->XYZ conversion, with srgb_to_xyz and with rgb_to_xyz for sRGB"""
-        res = srgb_to_xyz('7838d5', illuminant=Illuminant.D50)
+        """Test RGB->XYZ conversion, with sRGB_to_XYZ and with RGB_to_XYZ for sRGB"""
+        res = sRGB_to_XYZ('7838d5', illuminant=Illuminant.D50)
         expected = (19.233534358618137, 11.047520279601853, 48.16692125219864)
         self.assertTrue(all_close(res, expected, 1e-9), res)
-        self.assertEqual(rgb_to_xyz('7838d5', illuminant=Illuminant.D50, color_space=ColorSpace.SRGB), res)
+        self.assertEqual(RGB_to_XYZ('7838d5', illuminant=Illuminant.D50, color_space=ColorSpace.SRGB), res)
 
-        res = srgb_to_xyz(254/255, 220/255, 145/255, output=ScaleOut.DIRECT)
+        res = sRGB_to_XYZ(254/255, 220/255, 145/255, output=ScaleOut.DIRECT)
         expected = (71.57450814706772, 74.30297029704606, 37.36077258089662)
         self.assertTrue(all_close(res, expected, 1e-9), res)
 
     def test_xyz_to_rgb(self):
-        """Test XYZ->RGB conversion, with xyz_to_srgb and with xyz_to_rgb for sRGB"""
-        self.assertEqual(xyz_to_srgb(21, 12, 64), (117, 62, 213))
-        self.assertEqual(xyz_to_rgb(21, 12, 64, color_space=ColorSpace.SRGB), (117, 62, 213))
+        """Test XYZ->RGB conversion, with XYZ_to_sRGB and with XYZ_to_RGB for sRGB"""
+        self.assertEqual(XYZ_to_sRGB(21, 12, 64), (117, 62, 213))
+        self.assertEqual(XYZ_to_RGB(21, 12, 64, color_space=ColorSpace.SRGB), (117, 62, 213))
 
-        res = xyz_to_srgb(71.57450814706772, 74.30297029704606, 37.36077258089662)
+        res = XYZ_to_sRGB(71.57450814706772, 74.30297029704606, 37.36077258089662)
         self.assertEqual(res, (254, 220, 145))
 
     def test_custom_white(self):
         """Test the custom white functions against the illuminant ones and their round trip"""
         d50 = ILLUMINANTS[Observer.DEG_2][Illuminant.D50]
-        res = rgb_to_xyz_custom('7838d5', white=d50)
-        self.assertEqual(res, rgb_to_xyz('7838d5', illuminant=Illuminant.D50))
+        res = RGB_to_XYZ_custom('7838d5', white=d50)
+        self.assertEqual(res, RGB_to_XYZ('7838d5', illuminant=Illuminant.D50))
         # Any scale of the white is the same white
-        self.assertTrue(all_close(rgb_to_xyz_custom('7838d5', white=[i * 100 for i in d50]), res, 1e-12))
-        self.assertEqual(xyz_to_rgb_custom(res, white=d50), (120, 56, 213))
+        self.assertTrue(all_close(RGB_to_XYZ_custom('7838d5', white=[i * 100 for i in d50]), res, 1e-12))
+        self.assertEqual(XYZ_to_RGB_custom(res, white=d50), (120, 56, 213))
 
         d65_10 = ILLUMINANTS[Observer.DEG_10][Illuminant.D65]
-        res = rgb_to_xyz_custom('7838d5', white=d65_10, observer=Observer.DEG_10, color_space=ColorSpace.ADOBE_RGB)
-        expected = rgb_to_xyz(
+        res = RGB_to_XYZ_custom('7838d5', white=d65_10, observer=Observer.DEG_10, color_space=ColorSpace.ADOBE_RGB)
+        expected = RGB_to_XYZ(
             '7838d5', illuminant=Illuminant.D65, observer=Observer.DEG_10, color_space=ColorSpace.ADOBE_RGB)
         self.assertEqual(res, expected)
 
         # RGB white gives exactly the custom white
-        res = rgb_to_xyz_custom(255, 255, 255, white=(0.9, 1.0, 0.8), output=ScaleOut.NORMALIZED)
+        res = RGB_to_XYZ_custom(255, 255, 255, white=(0.9, 1.0, 0.8), output=ScaleOut.NORMALIZED)
         self.assertTrue(all_close(res, (0.9, 1.0, 0.8), 1e-12), res)
 
         for white in ((0.9, 1.0), (0.9, 0, 0.8), (0.9, float("nan"), 0.8), Illuminant.D50, "D50"):
             with self.subTest(white=white), self.assertRaises((TypeError, ValueError)):
-                rgb_to_xyz_custom('7838d5', white=white)
+                RGB_to_XYZ_custom('7838d5', white=white)
 
     def test_xyz_to_lab(self):
         """Test XYZ->L*ab conversion"""
         xyz_ = (71.57919445658126, 74.30465989427253, 37.35442174882148)
-        res = xyz_to_lab(*xyz_, xyz_illuminant=Illuminant.D65, lab_illuminant=Illuminant.D65)
+        res = XYZ_to_Lab(*xyz_, xyz_illuminant=Illuminant.D65, lab_illuminant=Illuminant.D65)
         expected = (89.06627604445214, 2.031819905858656, 41.13931492256056)
         self.assertTrue(all_close(res, expected, 1e-9), res)
-        res = xyz_to_lab(*xyz_, xyz_illuminant=Illuminant.D65, lab_illuminant=Illuminant.D65, output=LabOut.ROUND)
+        res = XYZ_to_Lab(*xyz_, xyz_illuminant=Illuminant.D65, lab_illuminant=Illuminant.D65, output=LabOut.ROUND)
         self.assertEqual(res, (89, 2, 41))
         with self.assertRaises(TypeError):
-            xyz_to_lab(*xyz_, output=ScaleOut.ROUND)
+            XYZ_to_Lab(*xyz_, output=ScaleOut.ROUND)
 
     def test_enum_arguments(self):
         """Test that illuminants, observers and color spaces take only their enum members, and the aliases"""
@@ -260,76 +260,76 @@ class TestXYZConverters(unittest.TestCase):
         self.assertIs(ColorSpace.BT_709, ColorSpace.REC_709)
         self.assertIs(COLOR_SPACES[ColorSpace.ROMM_RGB], COLOR_SPACES[ColorSpace.PROPHOTO])
         with self.assertRaises(TypeError):
-            rgb_to_xyz('7838d5', illuminant="D50")
+            RGB_to_XYZ('7838d5', illuminant="D50")
         with self.assertRaises(TypeError):
-            rgb_to_xyz('7838d5', observer=2)
+            RGB_to_XYZ('7838d5', observer=2)
         with self.assertRaises(TypeError):
-            rgb_to_xyz('7838d5', color_space="SRGB")
+            RGB_to_XYZ('7838d5', color_space="SRGB")
         with self.assertRaises(TypeError):
-            rgb_to_ycbcr('7838d5', standard="ITU-R BT.601")
+            RGB_to_YCbCr('7838d5', standard="ITU-R BT.601")
         # BT.470-6 has the weights of BT.601, but it's a member of its own, not an alias
         self.assertIsNot(YCbCrStandard.BT_470_6, YCbCrStandard.BT_601)
-        self.assertEqual(rgb_to_ycbcr('7838d5', standard=YCbCrStandard.BT_470_6),
-                         rgb_to_ycbcr('7838d5', standard=YCbCrStandard.BT_601))
+        self.assertEqual(RGB_to_YCbCr('7838d5', standard=YCbCrStandard.BT_470_6),
+                         RGB_to_YCbCr('7838d5', standard=YCbCrStandard.BT_601))
 
     def test_10_degree_whites(self):
         """Test the 10° observer: ICC D50 and CSS D50 use the 10° D50, CSS D65 the 10° D65, the 2°-only
         whites raise"""
-        res = rgb_to_xyz('7838d5', illuminant=Illuminant.D50, observer=Observer.DEG_10)
+        res = RGB_to_XYZ('7838d5', illuminant=Illuminant.D50, observer=Observer.DEG_10)
         for white in (Illuminant.ICC_D50, Illuminant.CSS_D50):
             with self.subTest(illuminant=white):
-                self.assertEqual(rgb_to_xyz('7838d5', illuminant=white, observer=Observer.DEG_10), res)
-        res = rgb_to_xyz('7838d5', illuminant=Illuminant.D65, observer=Observer.DEG_10)
-        self.assertEqual(rgb_to_xyz('7838d5', illuminant=Illuminant.CSS_D65, observer=Observer.DEG_10), res)
+                self.assertEqual(RGB_to_XYZ('7838d5', illuminant=white, observer=Observer.DEG_10), res)
+        res = RGB_to_XYZ('7838d5', illuminant=Illuminant.D65, observer=Observer.DEG_10)
+        self.assertEqual(RGB_to_XYZ('7838d5', illuminant=Illuminant.CSS_D65, observer=Observer.DEG_10), res)
         for white in (Illuminant.ACES, Illuminant.DCI_P3, Illuminant.BLACKMAGIC_WIDE_GAMUT):
             with self.subTest(illuminant=white), self.assertRaises(ValueError):
-                rgb_to_xyz('7838d5', illuminant=white, observer=Observer.DEG_10)
+                RGB_to_XYZ('7838d5', illuminant=white, observer=Observer.DEG_10)
 
     def test_rec_2100(self):
         """Test that Rec. 2100 has the primaries, white and matrix of Rec. 2020, with PQ"""
         rec_2020, rec_2100 = COLOR_SPACES[ColorSpace.REC_2020], COLOR_SPACES[ColorSpace.REC_2100]
         for key in ("illuminant", "primaries", "whitepoint", "published matrix"):
             self.assertEqual(rec_2100[key], rec_2020[key])
-        self.assertIs(rec_2100["transfer function"], pq)
+        self.assertIs(rec_2100["transfer function"], PQ)
 
     def test_dcdm(self):
         """Test the DCDM codes: 0.18 cd/m^2 is 0.1128186 or 462 (colour-science's examples), and the relative
         white (48 cd/m^2) is 3960"""
-        self.assertEqual(xyz_to_dcdm(0.18, 0.18, 0.18, absolute=True), (462, 462, 462))
-        result = xyz_to_dcdm(0.18, 0.18, 0.18, absolute=True, output=RGBOut.NORMALIZED)
+        self.assertEqual(XYZ_to_DCDM(0.18, 0.18, 0.18, absolute=True), (462, 462, 462))
+        result = XYZ_to_DCDM(0.18, 0.18, 0.18, absolute=True, output=RGBOut.NORMALIZED)
         self.assertTrue(all_close(result, (0.1128186,) * 3, 1e-7), result)
-        self.assertEqual(xyz_to_dcdm(100, 100, 100), (3960, 3960, 3960))
-        self.assertEqual(xyz_to_dcdm((1.0, 1.0, 1.0), big_float=False), (3960, 3960, 3960))
-        self.assertEqual(xyz_to_dcdm(52.37, 0, 52.37, absolute=True, output=RGBOut.HEX), "fff000fff")
+        self.assertEqual(XYZ_to_DCDM(100, 100, 100), (3960, 3960, 3960))
+        self.assertEqual(XYZ_to_DCDM((1.0, 1.0, 1.0), big_float=False), (3960, 3960, 3960))
+        self.assertEqual(XYZ_to_DCDM(52.37, 0, 52.37, absolute=True, output=RGBOut.HEX), "fff000fff")
         # Code 4095 is 52.37 cd/m^2, 52.37 / 48 of the relative white
-        self.assertTrue(all_close(dcdm_to_xyz("fff000fff", absolute=True), (52.37, 0.0, 52.37), 1e-12))
-        self.assertTrue(all_close(dcdm_to_xyz(4095, 0, 4095), (5237 / 48, 0.0, 5237 / 48), 1e-12))
+        self.assertTrue(all_close(DCDM_to_XYZ("fff000fff", absolute=True), (52.37, 0.0, 52.37), 1e-12))
+        self.assertTrue(all_close(DCDM_to_XYZ(4095, 0, 4095), (5237 / 48, 0.0, 5237 / 48), 1e-12))
         # Round trips without rounding
         for XYZ in ((95.047, 100.0, 108.883), (0.0, 0.0, 0.0), (20.5, 10.25, 60.0)):
             with self.subTest(XYZ=XYZ):
-                result = dcdm_to_xyz(xyz_to_dcdm(XYZ, output=RGBOut.NORMALIZED))
+                result = DCDM_to_XYZ(XYZ_to_DCDM(XYZ, output=RGBOut.NORMALIZED))
                 self.assertTrue(all_close(result, XYZ, 1e-9), result)
                 # The same color in cd/m^2, with Y = 100 at 48 cd/m^2
                 absolute = tuple(i * 0.48 for i in XYZ)
-                codes = xyz_to_dcdm(absolute, absolute=True, output=RGBOut.NORMALIZED)
-                result = dcdm_to_xyz(codes, absolute=True)
+                codes = XYZ_to_DCDM(absolute, absolute=True, output=RGBOut.NORMALIZED)
+                result = DCDM_to_XYZ(codes, absolute=True)
                 self.assertTrue(all_close(result, absolute, 1e-9), result)
-                self.assertTrue(all_close(codes, xyz_to_dcdm(XYZ, output=RGBOut.NORMALIZED), 1e-12), codes)
+                self.assertTrue(all_close(codes, XYZ_to_DCDM(XYZ, output=RGBOut.NORMALIZED), 1e-12), codes)
 
     def test_dcdm_errors(self):
         """Test the values the DCDM codes can't hold and the checks of absolute"""
         # Relative Y above the white: 109 is 52.32 cd/m^2, code 4093 (4093.496), and 110 is 52.8 cd/m^2
-        self.assertEqual(xyz_to_dcdm(0, 109, 0), (0, 4093, 0))
+        self.assertEqual(XYZ_to_DCDM(0, 109, 0), (0, 4093, 0))
         for XYZ, kwargs in (((110, 50, 50), {}), ((0, 110, 0), {}), ((53, 0, 0), {"absolute": True}),
                             ((-1, 0, 0), {"absolute": True})):
             with self.subTest(XYZ=XYZ, **kwargs), self.assertRaises(ValueError):
-                xyz_to_dcdm(XYZ, **kwargs)
+                XYZ_to_DCDM(XYZ, **kwargs)
         with self.assertRaises(ValueError):
-            dcdm_to_xyz(4096, 0, 0)
+            DCDM_to_XYZ(4096, 0, 0)
         with self.assertRaises(TypeError):
-            xyz_to_dcdm(1, 1, 1, absolute=1)
+            XYZ_to_DCDM(1, 1, 1, absolute=1)
         with self.assertRaises(TypeError):
-            dcdm_to_xyz(1, 1, 1, absolute=None)
+            DCDM_to_XYZ(1, 1, 1, absolute=None)
 
 
 def reference_ycbcr_codes(RGB: tuple, standard: YCbCrStandard, depth: int, target_depth: int, legal: bool) -> tuple:
@@ -354,25 +354,25 @@ class TestYCbCr(unittest.TestCase):
 
     def test_reference_codes(self):
         """Test colour-science's examples: JPEG's codes of (102, 0, 51), 10-bit SDI white and 10-bit gray"""
-        self.assertEqual(rgb_to_ycbcr(102, 0, 51, standard=YCbCrStandard.BT_601, legal=False), (36, 136, 175))
-        self.assertEqual(rgb_to_ycbcr(1.0, 1.0, 1.0, standard=YCbCrStandard.BT_709, depth=10), (940, 512, 512))
-        result = ycbcr_to_rgb(502, 512, 512, standard=YCbCrStandard.BT_709, depth=10, output=RGBOut.NORMALIZED)
+        self.assertEqual(RGB_to_YCbCr(102, 0, 51, standard=YCbCrStandard.BT_601, legal=False), (36, 136, 175))
+        self.assertEqual(RGB_to_YCbCr(1.0, 1.0, 1.0, standard=YCbCrStandard.BT_709, depth=10), (940, 512, 512))
+        result = YCbCr_to_RGB(502, 512, 512, standard=YCbCrStandard.BT_709, depth=10, output=RGBOut.NORMALIZED)
         self.assertTrue(all_close(result, (0.5, 0.5, 0.5), 1e-12), result)
 
     def test_target_depth(self):
         """Test white, black and gray from one bit depth to another, both ways"""
-        self.assertEqual(rgb_to_ycbcr(255, 255, 255, target_depth=10), (940, 512, 512))
-        self.assertEqual(rgb_to_ycbcr(0, 0, 0, target_depth=10), (64, 512, 512))
-        self.assertEqual(rgb_to_ycbcr(255, 255, 255, target_depth=10, legal=False), (1023, 512, 512))
-        self.assertEqual(rgb_to_ycbcr(1023, 1023, 1023, depth=10, target_depth=8), (235, 128, 128))
-        self.assertEqual(rgb_to_ycbcr("ffffff", target_depth=12), (3760, 2048, 2048))
-        self.assertEqual(ycbcr_to_rgb(940, 512, 512, depth=10, target_depth=8), (255, 255, 255))
-        self.assertEqual(ycbcr_to_rgb(64, 512, 512, depth=10, target_depth=8), (0, 0, 0))
-        self.assertEqual(ycbcr_to_rgb(502, 512, 512, depth=10, target_depth=8), (128, 128, 128))
-        self.assertEqual(ycbcr_to_rgb(502, 512, 512, depth=10, target_depth=8, output=RGBOut.HEX), "808080")
+        self.assertEqual(RGB_to_YCbCr(255, 255, 255, target_depth=10), (940, 512, 512))
+        self.assertEqual(RGB_to_YCbCr(0, 0, 0, target_depth=10), (64, 512, 512))
+        self.assertEqual(RGB_to_YCbCr(255, 255, 255, target_depth=10, legal=False), (1023, 512, 512))
+        self.assertEqual(RGB_to_YCbCr(1023, 1023, 1023, depth=10, target_depth=8), (235, 128, 128))
+        self.assertEqual(RGB_to_YCbCr("ffffff", target_depth=12), (3760, 2048, 2048))
+        self.assertEqual(YCbCr_to_RGB(940, 512, 512, depth=10, target_depth=8), (255, 255, 255))
+        self.assertEqual(YCbCr_to_RGB(64, 512, 512, depth=10, target_depth=8), (0, 0, 0))
+        self.assertEqual(YCbCr_to_RGB(502, 512, 512, depth=10, target_depth=8), (128, 128, 128))
+        self.assertEqual(YCbCr_to_RGB(502, 512, 512, depth=10, target_depth=8, output=RGBOut.HEX), "808080")
         # None uses depth
-        self.assertEqual(rgb_to_ycbcr(120, 56, 213, target_depth=None), rgb_to_ycbcr(120, 56, 213))
-        self.assertEqual(ycbcr_to_rgb(60, 180, 140, target_depth=None), ycbcr_to_rgb(60, 180, 140))
+        self.assertEqual(RGB_to_YCbCr(120, 56, 213, target_depth=None), RGB_to_YCbCr(120, 56, 213))
+        self.assertEqual(YCbCr_to_RGB(60, 180, 140, target_depth=None), YCbCr_to_RGB(60, 180, 140))
 
     def test_target_depth_exact(self):
         """Test the integer codes of int R, G, B against exact fractions, for input and output depths that
@@ -386,11 +386,11 @@ class TestYCbCr(unittest.TestCase):
                         for _ in range(200):
                             RGB = tuple(rng.randint(0, max_value) for _ in range(3))
                             expected = reference_ycbcr_codes(RGB, standard, depth, target_depth, legal)
-                            result = rgb_to_ycbcr(RGB, standard=standard, depth=depth, target_depth=target_depth,
+                            result = RGB_to_YCbCr(RGB, standard=standard, depth=depth, target_depth=target_depth,
                                                   legal=legal)
                             self.assertEqual(result, expected, RGB)
                             # Floats can land on the other side of an x.5 tie, so they may differ by 1
-                            floats = rgb_to_ycbcr(tuple(i / max_value for i in RGB), standard=standard,
+                            floats = RGB_to_YCbCr(tuple(i / max_value for i in RGB), standard=standard,
                                                   depth=depth, target_depth=target_depth, legal=legal)
                             self.assertTrue(all(abs(i - j) <= 1 for i, j in zip(floats, expected)), RGB)
 
@@ -401,16 +401,16 @@ class TestYCbCr(unittest.TestCase):
             with self.subTest(standard=standard):
                 for _ in range(500):
                     RGB = tuple(rng.randint(0, 255) for _ in range(3))
-                    codes = rgb_to_ycbcr(RGB, standard=standard, target_depth=10)
-                    self.assertEqual(ycbcr_to_rgb(codes, standard=standard, depth=10, target_depth=8), RGB)
+                    codes = RGB_to_YCbCr(RGB, standard=standard, target_depth=10)
+                    self.assertEqual(YCbCr_to_RGB(codes, standard=standard, depth=10, target_depth=8), RGB)
 
     def test_target_depth_errors(self):
         """Test that target_depth takes only a whole number of 1 or more, or None"""
         for target_depth, error in ((0, ValueError), (2.5, ValueError), (True, TypeError), ("10", TypeError)):
             with self.subTest(target_depth=target_depth), self.assertRaises(error):
-                rgb_to_ycbcr(120, 56, 213, target_depth=target_depth)
+                RGB_to_YCbCr(120, 56, 213, target_depth=target_depth)
             with self.subTest(target_depth=target_depth), self.assertRaises(error):
-                ycbcr_to_rgb(60, 180, 140, target_depth=target_depth)
+                YCbCr_to_RGB(60, 180, 140, target_depth=target_depth)
 
 
 class TestOklabAndLCh(unittest.TestCase):
@@ -423,9 +423,9 @@ class TestOklabAndLCh(unittest.TestCase):
                  ((0.000, 1.000, 0.000), (0.922, -0.671, 0.263)), ((0.000, 0.000, 1.000), (0.153, -1.415, -0.449)))
         for xyz, expected in pairs:
             with self.subTest(xyz=xyz):
-                oklab = xyz_to_oklab(xyz, big_float=False, xyz_illuminant=Illuminant.CSS_D65)
+                oklab = XYZ_to_Oklab(xyz, big_float=False, xyz_illuminant=Illuminant.CSS_D65)
                 self.assertTrue(all_close(oklab, expected, 5e-4), oklab)
-                back = oklab_to_xyz(oklab, xyz_illuminant=Illuminant.CSS_D65, output=ScaleOut.NORMALIZED)
+                back = Oklab_to_XYZ(oklab, xyz_illuminant=Illuminant.CSS_D65, output=ScaleOut.NORMALIZED)
                 self.assertTrue(all_close(back, xyz, 1e-12), back)
 
     def test_css_primaries(self):
@@ -437,18 +437,18 @@ class TestOklabAndLCh(unittest.TestCase):
                     (0, 0, 255): (0.4520137182, -0.03245697517, -0.3115281657)}
         for color, oklab in expected.items():
             with self.subTest(color=color):
-                self.assertTrue(all_close(rgb_to_oklab(color), oklab, 1e-4), rgb_to_oklab(color))
+                self.assertTrue(all_close(RGB_to_Oklab(color), oklab, 1e-4), RGB_to_Oklab(color))
 
     def test_neutral_colors(self):
         """Test that white and grays have no chroma and the hue 0: Oklab's white is CSS_D65"""
-        self.assertTrue(all_close(rgb_to_oklab(255, 255, 255), (1.0, 0.0, 0.0), 1e-12), rgb_to_oklab(255, 255, 255))
-        self.assertTrue(all_close(xyz_to_oklab(95.047, 100.0, 108.883), (1.0, 0.0, 0.0), 1e-12))
+        self.assertTrue(all_close(RGB_to_Oklab(255, 255, 255), (1.0, 0.0, 0.0), 1e-12), RGB_to_Oklab(255, 255, 255))
+        self.assertTrue(all_close(XYZ_to_Oklab(95.047, 100.0, 108.883), (1.0, 0.0, 0.0), 1e-12))
         for gray in ((0, 0, 0), (128, 128, 128), (255, 255, 255)):
             with self.subTest(gray=gray):
-                _, C, h = rgb_to_oklch(gray)
+                _, C, h = RGB_to_OkLCh(gray)
                 self.assertLess(C, 1e-12)
                 self.assertEqual(h, 0.0)
-                self.assertEqual(rgb_to_lchab(gray)[2], 0.0)
+                self.assertEqual(RGB_to_LChab(gray)[2], 0.0)
         css_d65 = ILLUMINANTS[Observer.DEG_2][Illuminant.CSS_D65]
         self.assertTrue(all_close(css_d65, (0.3127 / 0.3290, 1.0, (1 - 0.3127 - 0.3290) / 0.3290), 1e-15))
         self.assertNotIn(Illuminant.CSS_D65, ILLUMINANTS[Observer.DEG_10])
@@ -458,27 +458,27 @@ class TestOklabAndLCh(unittest.TestCase):
         for lab, hue in (((50, 3, 4), 53.13010235415598), ((50, -3, 4), 126.86989764584402),
                          ((50, -3, -4), 233.13010235415598), ((50, 3, -4), 306.86989764584405)):
             with self.subTest(lab=lab):
-                self.assertTrue(all_close(lab_to_lchab(lab), (50.0, 5.0, hue), 1e-12), lab_to_lchab(lab))
-                self.assertTrue(all_close(lchab_to_lab(lab_to_lchab(lab)), lab, 1e-12))
-                self.assertTrue(all_close(oklch_to_oklab(oklab_to_oklch(0.5, lab[1] / 100, lab[2] / 100)),
+                self.assertTrue(all_close(Lab_to_LChab(lab), (50.0, 5.0, hue), 1e-12), Lab_to_LChab(lab))
+                self.assertTrue(all_close(LChab_to_Lab(Lab_to_LChab(lab)), lab, 1e-12))
+                self.assertTrue(all_close(OkLCh_to_Oklab(Oklab_to_OkLCh(0.5, lab[1] / 100, lab[2] / 100)),
                                           (0.5, lab[1] / 100, lab[2] / 100), 1e-15))
         # Any angle is a hue
-        self.assertTrue(all_close(lchab_to_lab(50, 5, 53.13010235415598 - 360), (50, 3, 4), 1e-12))
+        self.assertTrue(all_close(LChab_to_Lab(50, 5, 53.13010235415598 - 360), (50, 3, 4), 1e-12))
         # A chroma of 0.0015 or less has no hue (CSS's limit), and 359.6 rounds to 0
-        self.assertEqual(lab_to_lchab(50, 0.001, 0.001)[2], 0.0)
-        self.assertEqual(lab_to_lchab(50, 3, -0.02, output=LabOut.ROUND), (50, 3, 0))
-        for call, error in ((lambda: lab_to_lchab(50, 3, 4, output="round"), TypeError),
-                            (lambda: lchab_to_lab(50, -1, 0), ValueError),
-                            (lambda: oklch_to_oklab(0.5, -0.1, 0), ValueError),
-                            (lambda: xyz_to_oklab(50, 50, 50, xyz_illuminant="D65"), TypeError)):
+        self.assertEqual(Lab_to_LChab(50, 0.001, 0.001)[2], 0.0)
+        self.assertEqual(Lab_to_LChab(50, 3, -0.02, output=LabOut.ROUND), (50, 3, 0))
+        for call, error in ((lambda: Lab_to_LChab(50, 3, 4, output="round"), TypeError),
+                            (lambda: LChab_to_Lab(50, -1, 0), ValueError),
+                            (lambda: OkLCh_to_Oklab(0.5, -0.1, 0), ValueError),
+                            (lambda: XYZ_to_Oklab(50, 50, 50, xyz_illuminant="D65"), TypeError)):
             with self.subTest(call=call), self.assertRaises(error):
                 call()
         # Lightness below 0 is an imaginary color, refused only with allow_imaginary_colors off
-        self.assertTrue(all_close(lchab_to_lab(-1, 5, 0), (-1, 5, 0), 1e-12))
-        self.assertTrue(all_close(oklab_to_oklch(-0.1, 0.03, 0.04), (-0.1, 0.05, 53.13010235415598), 1e-12))
+        self.assertTrue(all_close(LChab_to_Lab(-1, 5, 0), (-1, 5, 0), 1e-12))
+        self.assertTrue(all_close(Oklab_to_OkLCh(-0.1, 0.03, 0.04), (-0.1, 0.05, 53.13010235415598), 1e-12))
         with settings(allow_imaginary_colors=False):
-            for call in (lambda: lchab_to_lab(-1, 1, 0), lambda: oklab_to_oklch(-0.1, 0, 0),
-                         lambda: oklch_to_oklab(-0.1, 0, 0)):
+            for call in (lambda: LChab_to_Lab(-1, 1, 0), lambda: Oklab_to_OkLCh(-0.1, 0, 0),
+                         lambda: OkLCh_to_Oklab(-0.1, 0, 0)):
                 with self.subTest(call=call), self.assertRaises(ValueError):
                     call()
 
@@ -488,8 +488,8 @@ class TestOklabAndLCh(unittest.TestCase):
                  ((0.2, 0.7, 0.4), {"color_space": ColorSpace.DISPLAY_P3}, RGBOut.NORMALIZED),
                  ((100, 600, 900), {"color_space": ColorSpace.REC_2020, "depth": 10}, RGBOut.ROUND))
         for color, options, output in cases:
-            for to_space, from_space in ((rgb_to_oklab, oklab_to_rgb), (rgb_to_oklch, oklch_to_rgb),
-                                         (rgb_to_lchab, lchab_to_rgb)):
+            for to_space, from_space in ((RGB_to_Oklab, Oklab_to_RGB), (RGB_to_OkLCh, OkLCh_to_RGB),
+                                         (RGB_to_LChab, LChab_to_RGB)):
                 with self.subTest(color=color, function=to_space.__name__):
                     result = from_space(to_space(color, **options), output=output, **options)
                     if output == RGBOut.NORMALIZED:
@@ -513,9 +513,9 @@ class TestCIELUV(unittest.TestCase):
         https://colour.readthedocs.io/en/latest/generated/colour.XYZ_to_Luv.html (D65 at xy 0.3127, 0.3290,
         here CSS_D65)"""
         css_d65 = {"xyz_illuminant": Illuminant.CSS_D65, "luv_illuminant": Illuminant.CSS_D65}
-        luv = xyz_to_luv(0.20654008, 0.12197225, 0.05136952, big_float=False, **css_d65)
+        luv = XYZ_to_Luv(0.20654008, 0.12197225, 0.05136952, big_float=False, **css_d65)
         self.assertTrue(all_close(luv, (41.5278752, 96.8362605, 17.7521014), 1e-7), luv)
-        xyz = luv_to_xyz(41.52787529, 96.83626054, 17.75210149, output=ScaleOut.NORMALIZED, **css_d65)
+        xyz = Luv_to_XYZ(41.52787529, 96.83626054, 17.75210149, output=ScaleOut.NORMALIZED, **css_d65)
         self.assertTrue(all_close(xyz, (0.2065400, 0.1219722, 0.0513695), 1e-7), xyz)
 
     def test_white_and_black(self):
@@ -523,13 +523,13 @@ class TestCIELUV(unittest.TestCase):
         for illuminant in (Illuminant.D65, Illuminant.ICC_D50, Illuminant.A):
             with self.subTest(illuminant=illuminant):
                 white = ILLUMINANTS[Observer.DEG_2][illuminant]
-                luv = xyz_to_luv(white, big_float=False, xyz_illuminant=illuminant, luv_illuminant=illuminant)
+                luv = XYZ_to_Luv(white, big_float=False, xyz_illuminant=illuminant, luv_illuminant=illuminant)
                 self.assertTrue(all_close(luv, (100.0, 0.0, 0.0), 1e-12), luv)
-        self.assertEqual(xyz_to_luv(0, 0, 0), (0.0, 0.0, 0.0))
-        self.assertEqual(luv_to_xyz(0, 10, -10), (0.0, 0.0, 0.0))
+        self.assertEqual(XYZ_to_Luv(0, 0, 0), (0.0, 0.0, 0.0))
+        self.assertEqual(Luv_to_XYZ(0, 10, -10), (0.0, 0.0, 0.0))
         for gray in ((0, 0, 0), (128, 128, 128), (255, 255, 255)):
             with self.subTest(gray=gray):
-                _, C, h = rgb_to_lchuv(gray, illuminant=Illuminant.CSS_D65)
+                _, C, h = RGB_to_LChuv(gray, illuminant=Illuminant.CSS_D65)
                 self.assertLess(C, 1e-12)
                 self.assertEqual(h, 0.0)
 
@@ -538,11 +538,11 @@ class TestCIELUV(unittest.TestCase):
         for luv, hue in (((50, 3, 4), 53.13010235415598), ((50, -3, 4), 126.86989764584402),
                          ((50, -3, -4), 233.13010235415598), ((50, 3, -4), 306.86989764584405)):
             with self.subTest(luv=luv):
-                self.assertTrue(all_close(luv_to_lchuv(luv), (50.0, 5.0, hue), 1e-12), luv_to_lchuv(luv))
-                self.assertTrue(all_close(lchuv_to_luv(luv_to_lchuv(luv)), luv, 1e-12))
-        self.assertTrue(all_close(lchuv_to_luv(50, 5, 53.13010235415598 - 360), (50, 3, 4), 1e-12))
-        self.assertEqual(luv_to_lchuv(50, 0.001, 0.001)[2], 0.0)
-        self.assertEqual(luv_to_lchuv(50, 3, -0.02, output=LabOut.ROUND), (50, 3, 0))
+                self.assertTrue(all_close(Luv_to_LChuv(luv), (50.0, 5.0, hue), 1e-12), Luv_to_LChuv(luv))
+                self.assertTrue(all_close(LChuv_to_Luv(Luv_to_LChuv(luv)), luv, 1e-12))
+        self.assertTrue(all_close(LChuv_to_Luv(50, 5, 53.13010235415598 - 360), (50, 3, 4), 1e-12))
+        self.assertEqual(Luv_to_LChuv(50, 0.001, 0.001)[2], 0.0)
+        self.assertEqual(Luv_to_LChuv(50, 3, -0.02, output=LabOut.ROUND), (50, 3, 0))
 
     def test_saturation(self):
         """Test s_uv against CIE 015:2018, 8.2.2.2: 13 times the distance from the white's u', v'. The same
@@ -555,12 +555,12 @@ class TestCIELUV(unittest.TestCase):
             with self.subTest(xyz=xyz):
                 u_prime, v_prime = u_v(*xyz)
                 expected = 13 * math.hypot(u_prime - u_white, v_prime - v_white)
-                result = get_luv_saturation(xyz_to_luv(xyz))
+                result = get_Luv_saturation(XYZ_to_Luv(xyz))
                 self.assertTrue(math.isclose(result, expected, rel_tol=1e-12), result)
         for luv in ((100, 0, 0), (50, 0, 0), (0, 0, 0)):
             with self.subTest(luv=luv):
-                self.assertEqual(get_luv_saturation(luv), 0.0)
-        self.assertEqual(get_luv_saturation(50, 30, 40), 1.0)
+                self.assertEqual(get_Luv_saturation(luv), 0.0)
+        self.assertEqual(get_Luv_saturation(50, 30, 40), 1.0)
 
     def test_round_trips(self):
         """Test RGB -> L*u*v* and LCh(uv) -> RGB, and XYZ -> L*u*v* -> XYZ across illuminants"""
@@ -569,7 +569,7 @@ class TestCIELUV(unittest.TestCase):
                   RGBOut.NORMALIZED),
                  ((100, 600, 900), {"color_space": ColorSpace.REC_2020, "depth": 10}, RGBOut.ROUND))
         for color, options, output in cases:
-            for to_space, from_space in ((rgb_to_luv, luv_to_rgb), (rgb_to_lchuv, lchuv_to_rgb)):
+            for to_space, from_space in ((RGB_to_Luv, Luv_to_RGB), (RGB_to_LChuv, LChuv_to_RGB)):
                 with self.subTest(color=color, function=to_space.__name__):
                     result = from_space(to_space(color, **options), output=output, **options)
                     if output == RGBOut.NORMALIZED:
@@ -579,25 +579,25 @@ class TestCIELUV(unittest.TestCase):
         # L* below 8 uses the linear part of the lightness
         for xyz in ((20.5, 10.25, 60.0), (0.5, 0.4, 0.3), (95.0, 120.0, 90.0)):
             with self.subTest(xyz=xyz):
-                luv = xyz_to_luv(xyz, xyz_illuminant=Illuminant.D65, luv_illuminant=Illuminant.ICC_D50)
-                back = luv_to_xyz(luv, luv_illuminant=Illuminant.ICC_D50, xyz_illuminant=Illuminant.D65)
+                luv = XYZ_to_Luv(xyz, xyz_illuminant=Illuminant.D65, luv_illuminant=Illuminant.ICC_D50)
+                back = Luv_to_XYZ(luv, luv_illuminant=Illuminant.ICC_D50, xyz_illuminant=Illuminant.D65)
                 self.assertTrue(all_close(back, xyz, 1e-9), back)
 
     def test_errors(self):
         """Test the checks of the CIELUV functions"""
         X_white, Y_white, Z_white = ILLUMINANTS[Observer.DEG_2][Illuminant.D65]
         v_white = 9 * Y_white / (X_white + 15 * Y_white + 3 * Z_white)  # v'n, so v' is 0 below
-        for call, error in ((lambda: xyz_to_luv(50, 50, 50, output=ScaleOut.DIRECT), TypeError),
-                            (lambda: luv_to_xyz(50, 0, -13 * 50 * v_white), ValueError),
-                            (lambda: luv_to_lchuv(50, 3, 4, output="round"), TypeError),
-                            (lambda: lchuv_to_luv(50, -1, 0), ValueError)):
+        for call, error in ((lambda: XYZ_to_Luv(50, 50, 50, output=ScaleOut.DIRECT), TypeError),
+                            (lambda: Luv_to_XYZ(50, 0, -13 * 50 * v_white), ValueError),
+                            (lambda: Luv_to_LChuv(50, 3, 4, output="round"), TypeError),
+                            (lambda: LChuv_to_Luv(50, -1, 0), ValueError)):
             with self.subTest(call=call), self.assertRaises(error):
                 call()
         # L* below 0 is an imaginary color, refused only with allow_imaginary_colors off. s_uv stays 0 or more.
-        self.assertEqual(get_luv_saturation(-2, 3, 4), 2.5)
+        self.assertEqual(get_Luv_saturation(-2, 3, 4), 2.5)
         with settings(allow_imaginary_colors=False):
-            for call in (lambda: luv_to_xyz(-1, 0, 0), lambda: luv_to_lchuv(-1, 0, 0), lambda: lchuv_to_luv(-1, 1, 0),
-                         lambda: get_luv_saturation(-1, 1, 0)):
+            for call in (lambda: Luv_to_XYZ(-1, 0, 0), lambda: Luv_to_LChuv(-1, 0, 0), lambda: LChuv_to_Luv(-1, 1, 0),
+                         lambda: get_Luv_saturation(-1, 1, 0)):
                 with self.subTest(call=call), self.assertRaises(ValueError):
                     call()
 
@@ -647,8 +647,8 @@ class TestColorDifference(unittest.TestCase):
         """Test CIEDE2000 against the 34 pairs of Sharma's test data, in both orders"""
         for row in self.SHARMA_DATA:
             with self.subTest(row=row):
-                self.assertEqual(round(get_delta_e_2000(row[0:3], row[3:6]), 4), row[6])
-                self.assertEqual(round(get_delta_e_2000(row[3:6], row[0:3]), 4), row[6])
+                self.assertEqual(round(get_DeltaE2000(row[0:3], row[3:6]), 4), row[6])
+                self.assertEqual(round(get_DeltaE2000(row[3:6], row[0:3]), 4), row[6])
 
     def test_color_js(self):
         """Test CIEDE2000 against Color.js 0.7.1's deltaE2000, for colors far apart and near gray"""
@@ -661,34 +661,34 @@ class TestColorDifference(unittest.TestCase):
                  (63.79440122460686, 2.5500829180470124, 1.24360361613501), 8.09298190285677),
                 ((50, 0, 0), (60, 10, -10), 15.92276474758564)):
             with self.subTest(lab1=lab1):
-                self.assertTrue(math.isclose(get_delta_e_2000(lab1, lab2), expected, abs_tol=1e-12))
+                self.assertTrue(math.isclose(get_DeltaE2000(lab1, lab2), expected, abs_tol=1e-12))
 
     def test_weights_and_same_color(self):
         """Test that the same color gives 0, and kL, kC, kH divide their difference"""
-        self.assertEqual(get_delta_e_2000((50, 20, -30), (50, 20, -30)), 0.0)
-        self.assertEqual(get_delta_e_2000((40, 0, 0), (60, 0, 0), kL=2),
-                         get_delta_e_2000((40, 0, 0), (60, 0, 0)) / 2)
-        self.assertLess(get_delta_e_2000((50, 20, 0), (50, 40, 0), kC=2), get_delta_e_2000((50, 20, 0), (50, 40, 0)))
+        self.assertEqual(get_DeltaE2000((50, 20, -30), (50, 20, -30)), 0.0)
+        self.assertEqual(get_DeltaE2000((40, 0, 0), (60, 0, 0), kL=2),
+                         get_DeltaE2000((40, 0, 0), (60, 0, 0)) / 2)
+        self.assertLess(get_DeltaE2000((50, 20, 0), (50, 40, 0), kC=2), get_DeltaE2000((50, 20, 0), (50, 40, 0)))
 
     def test_delta_e_ok(self):
         """Test deltaEOK, the Euclidean distance in Oklab"""
-        self.assertEqual(get_delta_e_ok((1, 0, 0), (0, 0, 0)), 1.0)
-        self.assertTrue(math.isclose(get_delta_e_ok((0.5, 0.03, 0.04), (0.5, 0, 0)), 0.05, abs_tol=1e-15))
-        self.assertEqual(get_delta_e_ok((0.5, 0.1, -0.1), (0.5, 0.1, -0.1)), 0.0)
+        self.assertEqual(get_DeltaE_OK((1, 0, 0), (0, 0, 0)), 1.0)
+        self.assertTrue(math.isclose(get_DeltaE_OK((0.5, 0.03, 0.04), (0.5, 0, 0)), 0.05, abs_tol=1e-15))
+        self.assertEqual(get_DeltaE_OK((0.5, 0.1, -0.1), (0.5, 0.1, -0.1)), 0.0)
 
     def test_errors(self):
         """Test the checks of the color difference functions"""
-        for call, error in ((lambda: get_delta_e_2000((50, 0), (50, 0, 0)), ValueError),
-                            (lambda: get_delta_e_2000((50, 0, 0), (50, 0, 0), kL=0), ValueError),
-                            (lambda: get_delta_e_2000((50, 0, 0), (50, 0, 0), kH="1"), TypeError),
-                            (lambda: get_delta_e_ok((0.5, 0, "0"), (0.5, 0, 0)), TypeError)):
+        for call, error in ((lambda: get_DeltaE2000((50, 0), (50, 0, 0)), ValueError),
+                            (lambda: get_DeltaE2000((50, 0, 0), (50, 0, 0), kL=0), ValueError),
+                            (lambda: get_DeltaE2000((50, 0, 0), (50, 0, 0), kH="1"), TypeError),
+                            (lambda: get_DeltaE_OK((0.5, 0, "0"), (0.5, 0, 0)), TypeError)):
             with self.subTest(call=call), self.assertRaises(error):
                 call()
         # Lightness below 0 is an imaginary color, refused only with allow_imaginary_colors off
-        self.assertTrue(math.isclose(get_delta_e_ok((0.5, 0, 0), (-0.1, 0, 0)), 0.6, abs_tol=1e-15))
+        self.assertTrue(math.isclose(get_DeltaE_OK((0.5, 0, 0), (-0.1, 0, 0)), 0.6, abs_tol=1e-15))
         with settings(allow_imaginary_colors=False):
-            for call in (lambda: get_delta_e_2000((-1, 0, 0), (50, 0, 0)),
-                         lambda: get_delta_e_ok((0.5, 0, 0), (-0.1, 0, 0))):
+            for call in (lambda: get_DeltaE2000((-1, 0, 0), (50, 0, 0)),
+                         lambda: get_DeltaE_OK((0.5, 0, 0), (-0.1, 0, 0))):
                 with self.subTest(call=call), self.assertRaises(ValueError):
                     call()
 
@@ -889,7 +889,7 @@ class TestDataTables(unittest.TestCase):
         reflectances, not to the white), and that estimate_10_degrees gives the 10° white exactly"""
         d65_10, icc_d50 = ILLUMINANTS[Observer.DEG_10][Illuminant.D65], ILLUMINANTS[Observer.DEG_2][Illuminant.ICC_D50]
         self.assertTrue(all_close(MAT_D65_10_TO_D50_2 @ d65_10, icc_d50, 5e-4))
-        matrix = estimate_10_degrees(working_space_matrix(ColorSpace.SRGB), d65_10)
+        matrix = estimate_10_degrees(get_working_space_matrix(ColorSpace.SRGB), d65_10)
         self.assertTrue(all_close(matrix.sum(axis=1), d65_10, 1e-12))
 
     def test_color_spaces(self):
@@ -902,59 +902,59 @@ class TestDataTables(unittest.TestCase):
                 self.assertTrue(callable(data["transfer function"]))
 
     def test_published_matrices(self):
-        """Test that every published "to xyz" is the matrix of the primaries and the white point within
-        3e-4 (the farthest, ROMM RGB's with 4 decimals, is off by 2.1e-4), and "to rgb" its inverse
+        """Test that every published "to XYZ" is the matrix of the primaries and the white point within
+        3e-4 (the farthest, ROMM RGB's with 4 decimals, is off by 2.1e-4), and "to RGB" its inverse
         within 2e-4"""
         for space, data in COLOR_SPACES.items():
             published = data.get("published matrix")
             if not published:
                 continue
             with self.subTest(space=space):
-                to_xyz = numpy.array(published["to xyz"])
+                to_xyz = numpy.array(published["to XYZ"])
                 self.assertLess(numpy.abs(to_xyz - self.primaries_matrix(data)).max(), 3e-4)
-                self.assertLess(numpy.abs(numpy.linalg.inv(to_xyz) - published["to rgb"]).max(), 2e-4)
+                self.assertLess(numpy.abs(numpy.linalg.inv(to_xyz) - published["to RGB"]).max(), 2e-4)
 
     def test_calculated_matrices(self):
         """Test that the conversions use the matrix calculated from the primaries and the white point, not
         the published one, so sRGB and Rec. 709 (same primaries and white) give the same XYZ"""
         for space, data in COLOR_SPACES.items():
             with self.subTest(space=space):
-                matrix = numpy.array(working_space_matrix(space))
+                matrix = numpy.array(get_working_space_matrix(space))
                 self.assertLess(numpy.abs(matrix - self.primaries_matrix(data)).max(), 1e-15)
-        self.assertEqual(working_space_matrix(ColorSpace.SRGB), working_space_matrix(ColorSpace.REC_709))
+        self.assertEqual(get_working_space_matrix(ColorSpace.SRGB), get_working_space_matrix(ColorSpace.REC_709))
 
     def test_conversion_matrices(self):
         """Test the published matrices between two color spaces against the conversion through XYZ, with the
         adaptation each publisher used. The 4-decimal DJI and the RED ones are off by up to 2.7e-4."""
         S, A = ColorSpace, Adaptation
         cases = (
-            (S.ARRI_WIDE_GAMUT_3, "to aces", S.ARRI_WIDE_GAMUT_3, S.ACES2065_1, A.CAT02, 1e-5),
-            (S.ARRI_WIDE_GAMUT_4, "to aces", S.ARRI_WIDE_GAMUT_4, S.ACES2065_1, A.CAT02, 1e-5),
-            (S.DJI_D_GAMUT, "d to rec709", S.DJI_D_GAMUT, S.REC_709, A.BRADFORD, 3e-4),
-            (S.DJI_D_GAMUT, "rec709 to d", S.REC_709, S.DJI_D_GAMUT, A.BRADFORD, 3e-4),
-            (S.REDWIDEGAMUTRGB, "rwg to aces ap0", S.REDWIDEGAMUTRGB, S.ACES2065_1, A.BRADFORD, 3e-4),
-            (S.REDWIDEGAMUTRGB, "aces ap0 to rwg", S.ACES2065_1, S.REDWIDEGAMUTRGB, A.BRADFORD, 3e-4),
-            (S.REDWIDEGAMUTRGB, "rwg to rec709", S.REDWIDEGAMUTRGB, S.REC_709, A.BRADFORD, 3e-4),
-            (S.REDWIDEGAMUTRGB, "rec709 to rwg", S.REC_709, S.REDWIDEGAMUTRGB, A.BRADFORD, 3e-4),
-            (S.REDWIDEGAMUTRGB, "rwg to rec2020", S.REDWIDEGAMUTRGB, S.REC_2020, A.BRADFORD, 1e-6),
-            (S.REDWIDEGAMUTRGB, "rec2020 to rwg", S.REC_2020, S.REDWIDEGAMUTRGB, A.BRADFORD, 1e-6),
+            (S.ARRI_WIDE_GAMUT_3, "to ACES", S.ARRI_WIDE_GAMUT_3, S.ACES2065_1, A.CAT02, 1e-5),
+            (S.ARRI_WIDE_GAMUT_4, "to ACES", S.ARRI_WIDE_GAMUT_4, S.ACES2065_1, A.CAT02, 1e-5),
+            (S.DJI_D_GAMUT, "D-Gamut to Rec709", S.DJI_D_GAMUT, S.REC_709, A.BRADFORD, 3e-4),
+            (S.DJI_D_GAMUT, "Rec709 to D-Gamut", S.REC_709, S.DJI_D_GAMUT, A.BRADFORD, 3e-4),
+            (S.REDWIDEGAMUTRGB, "RWG to ACES AP0", S.REDWIDEGAMUTRGB, S.ACES2065_1, A.BRADFORD, 3e-4),
+            (S.REDWIDEGAMUTRGB, "ACES AP0 to RWG", S.ACES2065_1, S.REDWIDEGAMUTRGB, A.BRADFORD, 3e-4),
+            (S.REDWIDEGAMUTRGB, "RWG to Rec709", S.REDWIDEGAMUTRGB, S.REC_709, A.BRADFORD, 3e-4),
+            (S.REDWIDEGAMUTRGB, "Rec709 to RWG", S.REC_709, S.REDWIDEGAMUTRGB, A.BRADFORD, 3e-4),
+            (S.REDWIDEGAMUTRGB, "RWG to Rec2020", S.REDWIDEGAMUTRGB, S.REC_2020, A.BRADFORD, 1e-6),
+            (S.REDWIDEGAMUTRGB, "Rec2020 to RWG", S.REC_2020, S.REDWIDEGAMUTRGB, A.BRADFORD, 1e-6),
         )
         for owner, key, source, target, adaptation, tolerance in cases:
             with self.subTest(matrix=key):
                 illuminant = COLOR_SPACES[target]["illuminant"]
-                from_xyz = numpy.array(working_space_matrix(target, illuminant=illuminant, to_xyz=False))
-                to_xyz = numpy.array(working_space_matrix(source, illuminant=illuminant, adaptation=adaptation))
+                from_xyz = numpy.array(get_working_space_matrix(target, illuminant=illuminant, to_xyz=False))
+                to_xyz = numpy.array(get_working_space_matrix(source, illuminant=illuminant, adaptation=adaptation))
                 published = COLOR_SPACES[owner]["published matrix"][key]
                 self.assertLess(numpy.abs(from_xyz @ to_xyz - published).max(), tolerance)
 
     def test_eci_regebe(self):
-        """Test ECI RGB's "d50 to regebe": the ECI primaries with the D65 white xy (0.3127, 0.3290), after
+        """Test ECI RGB's "D50 to ReGeBe": the ECI primaries with the D65 white xy (0.3127, 0.3290), after
         Bradford from ICC D50 to that white, to within 2e-4"""
         eci_d65 = dict(COLOR_SPACES[ColorSpace.ECI_RGB], whitepoint=(0.3127, 0.3290))
         d65 = (0.3127 / 0.3290, 1.0, (1 - 0.3127 - 0.3290) / 0.3290)
         icc_d50 = ILLUMINANTS[Observer.DEG_2][Illuminant.ICC_D50]
         expected = numpy.linalg.inv(self.primaries_matrix(eci_d65)) @ get_adaptation_matrix(icc_d50, d65)
-        published = COLOR_SPACES[ColorSpace.ECI_RGB]["published matrix"]["d50 to regebe"]
+        published = COLOR_SPACES[ColorSpace.ECI_RGB]["published matrix"]["D50 to ReGeBe"]
         self.assertLess(numpy.abs(expected - published).max(), 2e-4)
 
 
@@ -970,27 +970,27 @@ class TestTransferFunctions(unittest.TestCase):
 
     # (function, linear value, encoded value, keyword arguments)
     REFERENCES = (
-        (srgb, 0.18, 0.46135612950044161, {}),
-        (rec709, 0.18, 0.40900772886415042, {}),
-        (rec2020, 0.18, 0.4088481088912259, {}),
-        (pq, 0.01, 0.50807842151739486, {}),                # 100 cd/m^2
-        (hlg, 0.5, 0.87164347087417718, {}),
-        (romm, 0.18, 0.38571142475113764, {}),
-        (eci, 0.18, 0.49496107610119583, {}),
-        (rimm, 0.18, 0.29167373247574595, {}),
-        (erimm, 0.18, 0.41005238949212911, {}),
-        (smpte240m, 0.18, 0.40228579675387004, {}),
-        (slog3, 0.18, 420 / 1023, {}),                      # 18% grey is code value 420
-        (vlog, 0.18, 0.42331144876013616, {}),
-        (arri_log_c3, 0.18, 0.39100683203408372, {}),
-        (acescc, 0.18, 0.41358840249244227, {}),
-        (acesproxy, 0.17924440600197842, 426 / 1023, {}),   # Code values are integers
-        (log3_g10, 0.18, 0.33333291202599184, {}),          # 18% grey is about 1/3
-        (dcdm, 48., 0.96704267531793354, {}),               # 48 cd/m^2 is code value 3960
+        (sRGB, 0.18, 0.46135612950044161, {}),
+        (Rec709, 0.18, 0.40900772886415042, {}),
+        (Rec2020, 0.18, 0.4088481088912259, {}),
+        (PQ, 0.01, 0.50807842151739486, {}),                # 100 cd/m^2
+        (HLG, 0.5, 0.87164347087417718, {}),
+        (ROMM, 0.18, 0.38571142475113764, {}),
+        (ECI, 0.18, 0.49496107610119583, {}),
+        (RIMM, 0.18, 0.29167373247574595, {}),
+        (ERIMM, 0.18, 0.41005238949212911, {}),
+        (SMPTE_240M, 0.18, 0.40228579675387004, {}),
+        (SLog3, 0.18, 420 / 1023, {}),                      # 18% grey is code value 420
+        (VLog, 0.18, 0.42331144876013616, {}),
+        (ARRI_LogC3, 0.18, 0.39100683203408372, {}),
+        (ACEScc, 0.18, 0.41358840249244227, {}),
+        (ACESproxy, 0.17924440600197842, 426 / 1023, {}),   # Code values are integers
+        (Log3G10, 0.18, 0.33333291202599184, {}),          # 18% grey is about 1/3
+        (DCDM, 48., 0.96704267531793354, {}),               # 48 cd/m^2 is code value 3960
         (gamma_function, 0.18, 0.18 ** (1 / 2.2), {'gamma': 2.2}),
-        (srgb, 0.18, 0.18 ** (1 / 2.2), {'pure_gamma': True}),
-        (rec709, 0.18, 0.18 ** (1 / 2.4), {'bt1886': True}),   # BT.1886 with LB = 0 is a pure 2.4 power
-        (rec2020, 0.18, 0.18 ** (1 / 2.4), {'bt1886': True}),
+        (sRGB, 0.18, 0.18 ** (1 / 2.2), {'pure_gamma': True}),
+        (Rec709, 0.18, 0.18 ** (1 / 2.4), {'bt1886': True}),   # BT.1886 with LB = 0 is a pure 2.4 power
+        (Rec2020, 0.18, 0.18 ** (1 / 2.4), {'bt1886': True}),
     )
 
     def test_encoding(self):
@@ -1012,21 +1012,21 @@ class TestTransferFunctions(unittest.TestCase):
         and 90% reflectance (S-Log and S-Log2 in Sony's S-Log2 Technical Paper, F-Log in Fujifilm's data sheet
         1.2, D-Log in DJI's white paper) and the encoded values of DaVinci Intermediate, Blackmagic Film Gen 5,
         ARRI LogC4 and RED Log3G10"""
-        codes = ((slog, (90, 394, 636)), (slog2, (90, 347, 582)), (flog, (95, 470, 705)),
-                 (dji_dlog, (95, 408, 586)))
+        codes = ((SLog, (90, 394, 636)), (SLog2, (90, 347, 582)), (FLog, (95, 470, 705)),
+                 (DJI_DLog, (95, 408, 586)))
         for func, expected in codes:
             with self.subTest(function=func.__name__):
                 result = tuple(func((i, i, i), output=RGBOut.ROUND)[0] for i in (0.0, 0.18, 0.9))
                 self.assertEqual(result, expected)
         # (function, linear values, encoded values as printed)
         values = (
-            (davinci_intermediate, (-0.01, 0.0, 0.18, 1.0, 10.0, 100.0),
+            (DaVinciIntermediate, (-0.01, 0.0, 0.18, 1.0, 10.0, 100.0),
              (-0.104443, 0.0, 0.336043, 0.513837, 0.756599, 1.0)),
-            (blackmagic_film_gen5, (0.0, 0.18, 1.0, 10.0, 40.0, 100.0),
+            (BlackmagicFilmGen5, (0.0, 0.18, 1.0, 10.0, 40.0, 100.0),
              (0.0924657534246575, 0.3835616438356165, 0.5304896249573048, 0.7302219538415439,
               0.8506949973834717, 0.9303398518999735)),
-            (arri_log_c4, (0.0, 0.18), (0.0929, 0.2784)),
-            (log3_g10, (-0.01, 0.0, 0.18, 1.0), (0.0, 0.091551, 0.333333, 0.493449)),
+            (ARRI_LogC4, (0.0, 0.18), (0.0929, 0.2784)),
+            (Log3G10, (-0.01, 0.0, 0.18, 1.0), (0.0, 0.091551, 0.333333, 0.493449)),
         )
         for func, linear_, expected in values:
             for lin, enc in zip(linear_, expected):
@@ -1035,20 +1035,20 @@ class TestTransferFunctions(unittest.TestCase):
                     places = len(repr(enc).split(".")[1]) if enc % 1 else 6
                     self.assertAlmostEqual(func((lin,) * 3)[0], enc, delta=0.5 * 10 ** -places + 1e-15)
         # LogC4, Appendix B: the code of 0 decodes to -0.0181 and the hardware maximum to 469.80
-        self.assertAlmostEqual(arri_log_c4((0.0,) * 3, decode=True)[0], -0.0181, delta=5e-5)
-        self.assertAlmostEqual(arri_log_c4((1.0,) * 3, decode=True)[0], 469.80, delta=5e-3)
+        self.assertAlmostEqual(ARRI_LogC4((0.0,) * 3, decode=True)[0], -0.0181, delta=5e-5)
+        self.assertAlmostEqual(ARRI_LogC4((1.0,) * 3, decode=True)[0], 469.80, delta=5e-3)
 
     def test_round_trip(self):
         """Test encoding and decoding with every transfer function in the color space table, \
             including values on the linear segments near black"""
         functions = {id(i["transfer function"]): i["transfer function"] for i in COLOR_SPACES.values()}
-        functions[id(hlg)] = hlg
-        functions[id(dcdm)] = dcdm
+        functions[id(HLG)] = HLG
+        functions[id(DCDM)] = DCDM
         for func in functions.values():
-            if func is acesproxy:  # Quantized to integer code values
+            if func is ACESproxy:  # Quantized to integer code values
                 continue
             # D-Log's decoding constants are its encoding constants inverted and rounded to 6 digits
-            tol = 1e-6 if func is dji_dlog else 1e-9
+            tol = 1e-6 if func is DJI_DLog else 1e-9
             for lin in (0.001, 0.005, 0.18, 0.9):
                 with self.subTest(function=repr(func), linear=lin):
                     res = func(func((lin, lin, lin)), decode=True)
@@ -1058,7 +1058,7 @@ class TestTransferFunctions(unittest.TestCase):
         """Test the BT.1886 EOTF (Annex 1) with a black level: V = 0 gives LB, V = 1 gives LW, and a mid
         value matches the formula, computed with mpmath for LW = 100 and LB = 0.1 cd/m^2"""
         display = {"bt1886": True, "LW": 100, "LB": 0.1}
-        for func in (rec709, rec2020):
+        for func in (Rec709, Rec2020):
             with self.subTest(function=func.__name__):
                 res = func((0.0, 0.5, 1.0), decode=True, **display)
                 self.assertTrue(all_close(res, (0.1, 21.604911167389364, 100.0), 1e-12), res)
@@ -1070,44 +1070,44 @@ class TestTransferFunctions(unittest.TestCase):
         for options, error in (({"LW": 1, "LB": 1}, ValueError), ({"LB": -0.1}, ValueError),
                                ({"LW": "1"}, TypeError), ({"LW": float("nan")}, ValueError)):
             with self.subTest(options=options), self.assertRaises(error):
-                rec709((0.5, 0.5, 0.5), decode=True, bt1886=True, **options)
+                Rec709((0.5, 0.5, 0.5), decode=True, bt1886=True, **options)
         # LW and LB work only with bt1886, and the curves take no other options
         for options in ({"LW": 100}, {"LB": 0.1}, {"bt1866": True}, {"bt1886": True, "LX": 100}):
-            for func in (rec709, rec2020):
+            for func in (Rec709, Rec2020):
                 with self.subTest(function=func.__name__, options=options), self.assertRaises(TypeError):
                     func((0.5, 0.5, 0.5), decode=True, **options)
 
     def test_display_curves_in_converters(self):
         """Test that the converters pass pure_gamma and bt1886 to the transfer function: the shadows get darker,
         and the round trips stay exact"""
-        self.assertAlmostEqual(srgb((0.02,) * 3, decode=True, pure_gamma=True)[0], 0.02 ** 2.2, delta=1e-15)
+        self.assertAlmostEqual(sRGB((0.02,) * 3, decode=True, pure_gamma=True)[0], 0.02 ** 2.2, delta=1e-15)
         for space, option in ((ColorSpace.SRGB, {"pure_gamma": True}), (ColorSpace.DISPLAY_P3, {"pure_gamma": True}),
                               (ColorSpace.REC_709, {"bt1886": True}), (ColorSpace.REC_601_525, {"bt1886": True}),
                               (ColorSpace.REC_2020, {"bt1886": True, "LB": 0.001})):
             depth = 10 if space == ColorSpace.REC_2020 else 8
             with self.subTest(color_space=space.name):
-                plain = rgb_to_xyz((40, 60, 80), depth=depth, color_space=space)
-                display = rgb_to_xyz((40, 60, 80), depth=depth, color_space=space, **option)
+                plain = RGB_to_XYZ((40, 60, 80), depth=depth, color_space=space)
+                display = RGB_to_XYZ((40, 60, 80), depth=depth, color_space=space, **option)
                 self.assertLess(display[1], plain[1])
-                self.assertEqual(xyz_to_rgb(display, depth=depth, color_space=space, **option), (40, 60, 80))
+                self.assertEqual(XYZ_to_RGB(display, depth=depth, color_space=space, **option), (40, 60, 80))
 
     def test_encoding_output(self):
         """Test the output types when encoding"""
-        self.assertEqual(srgb((0.5, 0.5, 0.5), output=RGBOut.ROUND), (188, 188, 188))
-        self.assertEqual(srgb((0.5, 0.5, 0.5), output=RGBOut.HEXP), "#bcbcbc")
-        self.assertEqual(pq((0.01, 0.01, 0.01), output=RGBOut.ROUND), (520, 520, 520))
-        self.assertEqual(acesproxy((0.18, 0.18, 0.18), output=RGBOut.ROUND), (426, 426, 426))
+        self.assertEqual(sRGB((0.5, 0.5, 0.5), output=RGBOut.ROUND), (188, 188, 188))
+        self.assertEqual(sRGB((0.5, 0.5, 0.5), output=RGBOut.HEXP), "#bcbcbc")
+        self.assertEqual(PQ((0.01, 0.01, 0.01), output=RGBOut.ROUND), (520, 520, 520))
+        self.assertEqual(ACESproxy((0.18, 0.18, 0.18), output=RGBOut.ROUND), (426, 426, 426))
         # Rec. 709 at 10 bits: linear 0.5 encodes to code value 721.74
-        self.assertEqual(rec709((0.5, 0.5, 0.5), depth=10, output=RGBOut.ROUND), (722, 722, 722))
-        res = rec709((722, 722, 722), decode=True, depth=10)
-        self.assertEqual(res, rec709((722 / 1023,) * 3, decode=True))
+        self.assertEqual(Rec709((0.5, 0.5, 0.5), depth=10, output=RGBOut.ROUND), (722, 722, 722))
+        res = Rec709((722, 722, 722), decode=True, depth=10)
+        self.assertEqual(res, Rec709((722 / 1023,) * 3, decode=True))
         with self.assertRaises(TypeError):
-            srgb((0.5, 0.5, 0.5), output="round")
+            sRGB((0.5, 0.5, 0.5), output="round")
 
         # ACEScc encodes linear 0 below code value 0: round keeps it, hex can't hold it
-        self.assertEqual(acescc((0., 0., 0.), output=RGBOut.ROUND), (-367, -367, -367))
+        self.assertEqual(ACEScc((0., 0., 0.), output=RGBOut.ROUND), (-367, -367, -367))
         with self.assertRaises(ValueError):
-            acescc((0., 0., 0.), output=RGBOut.HEX)
+            ACEScc((0., 0., 0.), output=RGBOut.HEX)
 
 
 class TestColorUtils(unittest.TestCase):
@@ -1120,61 +1120,61 @@ class TestColorUtils(unittest.TestCase):
                 self.assertEqual(cu.desaturate(COLORS['yellow'][i]), "98a262")
 
     def test_return_rgb_rounding(self):
-        """Test that return_rgb rounds halves towards +infinity, as CSS Color 4 does"""
-        self.assertEqual(return_rgb((126.5, 0.5, 2.5), output=RGBOut.ROUND), (127, 1, 3))
-        self.assertEqual(return_rgb((126.5, 0.5, 2.5), output=RGBOut.HEX), "7f0103")
-        self.assertEqual(return_rgb((0.5, 0.5, 0.5), normalized_input=True, output=RGBOut.ROUND), (128, 128, 128))
-        self.assertEqual(return_rgb((-2.5, 126.4, 1.5), clamp=False, output=RGBOut.ROUND), (-2, 126, 2))
+        """Test that return_RGB rounds halves towards +infinity, as CSS Color 4 does"""
+        self.assertEqual(return_RGB((126.5, 0.5, 2.5), output=RGBOut.ROUND), (127, 1, 3))
+        self.assertEqual(return_RGB((126.5, 0.5, 2.5), output=RGBOut.HEX), "7f0103")
+        self.assertEqual(return_RGB((0.5, 0.5, 0.5), normalized_input=True, output=RGBOut.ROUND), (128, 128, 128))
+        self.assertEqual(return_RGB((-2.5, 126.4, 1.5), clamp=False, output=RGBOut.ROUND), (-2, 126, 2))
 
     def test_rounding_sites(self):
         """Test that the other functions rounding R, G, B or alpha also round halves towards +infinity"""
         # Each product below is an exact half: 126.5 / 255 * 255 == 126.5 and 0.3 * 255 == 76.5
-        self.assertEqual(rgb_to_hex((126.5 / 255, 0.5 / 255, 2.5 / 255)), "#7f0103")
-        self.assertEqual(return_rgba((0.0, 0.0, 0.0, 0.3), RGBOut.ROUND), (0, 0, 0, 77))
-        self.assertEqual(return_rgba((0.0, 0.0, 0.0, 0.3), RGBOut.HEX), "0000004d")
+        self.assertEqual(RGB_to_Hex((126.5 / 255, 0.5 / 255, 2.5 / 255)), "#7f0103")
+        self.assertEqual(return_RGBA((0.0, 0.0, 0.0, 0.3), RGBOut.ROUND), (0, 0, 0, 77))
+        self.assertEqual(return_RGBA((0.0, 0.0, 0.0, 0.3), RGBOut.HEX), "0000004d")
         result = cu.interpolate_color((0, 0, 0), (253, 253, 253), output=RGBOut.DIRECT)
         self.assertEqual(result, (126.5, 126.5, 126.5))
         self.assertEqual(cu.interpolate_color((0, 0, 0), (253, 253, 253), output=RGBOut.ROUND), (127, 127, 127))
         # 0.1, 0.3 and 0.5 are 0.5, 1.5 and 2.5 steps of 51
-        self.assertEqual(rgb_to_web_safe((0.1, 0.3, 0.5)), (51, 102, 153))
+        self.assertEqual(RGB_to_WebSafe((0.1, 0.3, 0.5)), (51, 102, 153))
 
 
 class TestColorChanges(unittest.TestCase):
-    """Tests for half_color, color_change and saturate"""
+    """Tests for halve_color, change_color_brightness and saturate"""
 
     R, N = RGBOut.ROUND, RGBOut.NORMALIZED
     color = (200, 100, 50)  # HSV (20, 75%, 78.4%)
 
     def test_half_color(self):
         """Test that darken halves R, G and B and brighten multiplies them by 1.5, up to the max"""
-        self.assertEqual(cu.half_color(*self.color, output=self.R), (100, 50, 25))
-        self.assertEqual(cu.half_color(*self.color), "643219")
-        self.assertEqual(cu.half_color(*self.color, operation=BrightnessChange.BRIGHTEN, output=self.R),
+        self.assertEqual(cu.halve_color(*self.color, output=self.R), (100, 50, 25))
+        self.assertEqual(cu.halve_color(*self.color), "643219")
+        self.assertEqual(cu.halve_color(*self.color, operation=BrightnessChange.BRIGHTEN, output=self.R),
                          (255, 150, 75))
-        self.assertEqual(cu.half_color(1000, 500, 0, depth=10, output=self.R), (500, 250, 0))
+        self.assertEqual(cu.halve_color(1000, 500, 0, depth=10, output=self.R), (500, 250, 0))
         with self.assertRaises(TypeError):
-            cu.half_color(*self.color, operation="darken")
+            cu.halve_color(*self.color, operation="darken")
 
     def test_color_change_rgb(self):
         """Test that RGB mode adds or subtracts `value` code values, stopping at 0 and the max"""
-        self.assertEqual(cu.color_change(100, 100, 100, output=self.R), (95, 95, 95))
-        self.assertEqual(cu.color_change(3, 200, 100, value=10, output=self.R), (0, 190, 90))
-        self.assertEqual(cu.color_change(253, 10, 0, operation=BrightnessChange.BRIGHTEN, output=self.R),
+        self.assertEqual(cu.change_color_brightness(100, 100, 100, output=self.R), (95, 95, 95))
+        self.assertEqual(cu.change_color_brightness(3, 200, 100, value=10, output=self.R), (0, 190, 90))
+        self.assertEqual(cu.change_color_brightness(253, 10, 0, operation=BrightnessChange.BRIGHTEN, output=self.R),
                          (255, 15, 5))
-        self.assertEqual(cu.color_change(1000, 0, 0, depth=10, operation=BrightnessChange.BRIGHTEN,
+        self.assertEqual(cu.change_color_brightness(1000, 0, 0, depth=10, operation=BrightnessChange.BRIGHTEN,
                                          output=self.R), (1005, 5, 5))
 
     def test_color_change_hsl(self):
         """Test that HSL mode changes the lightness: red at L 60% is (255, 51, 51), at 40% (204, 0, 0)"""
-        brighter = cu.color_change(255, 0, 0, value=10, operation=BrightnessChange.BRIGHTEN, mode=ColorModel.HSL,
+        brighter = cu.change_color_brightness(255, 0, 0, value=10, operation=BrightnessChange.BRIGHTEN, mode=ColorModel.HSL,
                                    output=self.R)
         self.assertEqual(brighter, (255, 51, 51))
-        self.assertEqual(cu.color_change(255, 0, 0, value=10, mode=ColorModel.HSL, output=self.R), (204, 0, 0))
+        self.assertEqual(cu.change_color_brightness(255, 0, 0, value=10, mode=ColorModel.HSL, output=self.R), (204, 0, 0))
 
     def test_color_change_brightness_models(self):
         """Test that HSV, HSP and HSI lower V, P or I by 10 percent and keep the hue and the saturation,
         and that brightening stops when the largest of R, G and B reaches the max"""
-        H, S, _ = rgb_to_hsv(*self.color, output=HueOut.NORMALIZED)
+        H, S, _ = RGB_to_HSV(*self.color, output=HueOut.NORMALIZED)
         brightness = {
             ColorModel.HSV: max,
             ColorModel.HSP: lambda c: math.sqrt(0.299 * c[0] ** 2 + 0.587 * c[1] ** 2 + 0.114 * c[2] ** 2),
@@ -1183,10 +1183,10 @@ class TestColorChanges(unittest.TestCase):
         before = tuple(i / 255 for i in self.color)
         for mode, measure in brightness.items():
             with self.subTest(mode=mode):
-                result = cu.color_change(*self.color, value=10, mode=mode, output=self.N)
+                result = cu.change_color_brightness(*self.color, value=10, mode=mode, output=self.N)
                 self.assertAlmostEqual(measure(result), measure(before) - 0.1, places=12)
-                self.assertTrue(all_close(rgb_to_hsv(result, output=HueOut.NORMALIZED)[:2], (H, S), 1e-12))
-                result = cu.color_change(*self.color, value=50, operation=BrightnessChange.BRIGHTEN, mode=mode,
+                self.assertTrue(all_close(RGB_to_HSV(result, output=HueOut.NORMALIZED)[:2], (H, S), 1e-12))
+                result = cu.change_color_brightness(*self.color, value=50, operation=BrightnessChange.BRIGHTEN, mode=mode,
                                          output=self.N)
                 self.assertTrue(all_close(result, (1.0, 0.5, 0.25), 1e-12), result)
 
@@ -1194,13 +1194,13 @@ class TestColorChanges(unittest.TestCase):
         """Test the operation and mode that aren't members of their enums, and the values that aren't
         numbers of 0 or more"""
         with self.assertRaises(TypeError):
-            cu.color_change(*self.color, operation="darken")
+            cu.change_color_brightness(*self.color, operation="darken")
         with self.assertRaises(TypeError):
-            cu.color_change(*self.color, mode="hsl")
+            cu.change_color_brightness(*self.color, mode="hsl")
         for value, error in ((-1, ValueError), (float("nan"), ValueError), ("5", TypeError), (True, TypeError)):
             with self.subTest(value=value), self.assertRaises(error):
-                cu.color_change(*self.color, value=value)
-        result = cu.color_change(*self.color, value=2.5, output=RGBOut.DIRECT)
+                cu.change_color_brightness(*self.color, value=value)
+        result = cu.change_color_brightness(*self.color, value=2.5, output=RGBOut.DIRECT)
         self.assertTrue(all_close(result, tuple(i - 2.5 for i in self.color), 1e-9), result)
 
     def test_saturate(self):
@@ -1242,57 +1242,57 @@ class TestColorChanges(unittest.TestCase):
 
 
 class TestBlending(unittest.TestCase):
-    """Tests for alpha_blend (W3C Compositing 1, 5.1) and blend (CSS Color 4, 13.5)"""
+    """Tests for composite_colors (W3C Compositing 1, 5.1) and interpolate_color_with_alpha (CSS Color 4, 13.5)"""
 
     R, N = RGBOut.ROUND, RGBOut.NORMALIZED
     red, blue = (255, 0, 0), (0, 0, 255)
 
     def test_alpha_blend(self):
         """Test source-over: the alpha is a_s + a_b (1 - a_s), and each color counts as much as it covers"""
-        self.assertEqual(cu.alpha_blend((255, 128, 0, 51), (255, 255, 255, 204), output=self.R), (255, 225, 194, 214))
-        self.assertEqual(cu.alpha_blend("ff800033", "#ffffffcc"), "ffe1c2d6")
-        self.assertEqual(cu.alpha_blend(self.red, (0, 0, 255, 128), output=self.R), (*self.red, 255))
-        self.assertEqual(cu.alpha_blend((255, 0, 0, 0), (0, 0, 255, 128), output=self.R), (*self.blue, 128))
-        self.assertEqual(cu.alpha_blend((255, 0, 0, 0), (0, 0, 255, 0), output=self.R), (0, 0, 0, 0))
+        self.assertEqual(cu.composite_colors((255, 128, 0, 51), (255, 255, 255, 204), output=self.R), (255, 225, 194, 214))
+        self.assertEqual(cu.composite_colors("ff800033", "#ffffffcc"), "ffe1c2d6")
+        self.assertEqual(cu.composite_colors(self.red, (0, 0, 255, 128), output=self.R), (*self.red, 255))
+        self.assertEqual(cu.composite_colors((255, 0, 0, 0), (0, 0, 255, 128), output=self.R), (*self.blue, 128))
+        self.assertEqual(cu.composite_colors((255, 0, 0, 0), (0, 0, 255, 0), output=self.R), (0, 0, 0, 0))
         # 0.5 of red, then 0.5 of blue under the other half: alpha 0.75, red 0.5 / 0.75, blue 0.25 / 0.75
-        result = cu.alpha_blend((1.0, 0.0, 0.0, 0.5), (0.0, 0.0, 1.0, 0.5), output=self.N)
+        result = cu.composite_colors((1.0, 0.0, 0.0, 0.5), (0.0, 0.0, 1.0, 0.5), output=self.N)
         self.assertTrue(all_close(result, (2 / 3, 0.0, 1 / 3, 0.75), 1e-12), result)
 
     def test_blend(self):
         """Test the premultiplied mix: a fully transparent color doesn't pull the mix toward its color"""
-        self.assertEqual(cu.blend((0.5, 0.0, 0.2), (1.0, 1.0, 0.6), output=self.N), (0.75, 0.5, 0.4, 1.0))
-        self.assertEqual(cu.blend((0.5, 0.0, 0.2), (1.0, 1.0, 0.6)), "bf8066ff")
-        self.assertEqual(cu.blend((255, 0, 0, 0), self.blue, output=self.R), (*self.blue, 128))
-        self.assertEqual(cu.blend((255, 0, 0, 0), (0, 0, 255, 0), output=self.R), (0, 0, 0, 0))
-        self.assertEqual(cu.blend(self.red, self.blue, percent=0, output=self.R), (*self.red, 255))
-        self.assertEqual(cu.blend(self.red, self.blue, percent=100, output=RGBOut.HEXP), "#0000ffff")
+        self.assertEqual(cu.interpolate_color_with_alpha((0.5, 0.0, 0.2), (1.0, 1.0, 0.6), output=self.N), (0.75, 0.5, 0.4, 1.0))
+        self.assertEqual(cu.interpolate_color_with_alpha((0.5, 0.0, 0.2), (1.0, 1.0, 0.6)), "bf8066ff")
+        self.assertEqual(cu.interpolate_color_with_alpha((255, 0, 0, 0), self.blue, output=self.R), (*self.blue, 128))
+        self.assertEqual(cu.interpolate_color_with_alpha((255, 0, 0, 0), (0, 0, 255, 0), output=self.R), (0, 0, 0, 0))
+        self.assertEqual(cu.interpolate_color_with_alpha(self.red, self.blue, percent=0, output=self.R), (*self.red, 255))
+        self.assertEqual(cu.interpolate_color_with_alpha(self.red, self.blue, percent=100, output=RGBOut.HEXP), "#0000ffff")
         # Alpha 0.5 + 0.25 (1 - 0.5) = 0.625. Red 0.5 - 0.25 * 0.5 = 0.375 and blue 0.25, divided by it.
-        result = cu.blend((1.0, 0.0, 0.0, 0.5), (0.0, 0.0, 1.0), percent=25, output=self.N)
+        result = cu.interpolate_color_with_alpha((1.0, 0.0, 0.0, 0.5), (0.0, 0.0, 1.0), percent=25, output=self.N)
         self.assertTrue(all_close(result, (0.6, 0.0, 0.4, 0.625), 1e-12), result)
         # 10 bits: 3 hex digits and codes 0-1023 for the alpha too
-        self.assertEqual(cu.blend("3ff0000003ff", "0000003ff3ff", depth=10, output=self.R), (512, 0, 512, 1023))
-        self.assertEqual(cu.blend("3ff0000003ff", "0000003ff000", depth=10), "3ff000000200")
+        self.assertEqual(cu.interpolate_color_with_alpha("3ff0000003ff", "0000003ff3ff", depth=10, output=self.R), (512, 0, 512, 1023))
+        self.assertEqual(cu.interpolate_color_with_alpha("3ff0000003ff", "0000003ff000", depth=10), "3ff000000200")
 
     def test_rgba_input(self):
         """Test that the alpha is the 4th component, in the form of R, G and B, and that RGB is opaque"""
-        self.assertEqual(check_rgba("ff000080"), (1.0, 0.0, 0.0, 128 / 255))
-        self.assertEqual(check_rgba("#ff0000"), (1.0, 0.0, 0.0, 1.0))
-        self.assertEqual(check_rgba(numpy.array((0.0, 0.5, 1.0, 0.25))), (0.0, 0.5, 1.0, 0.25))
-        self.assertEqual(check_rgba((0, 0, 0)), (0.0, 0.0, 0.0, 1.0))
+        self.assertEqual(check_RGBA("ff000080"), (1.0, 0.0, 0.0, 128 / 255))
+        self.assertEqual(check_RGBA("#ff0000"), (1.0, 0.0, 0.0, 1.0))
+        self.assertEqual(check_RGBA(numpy.array((0.0, 0.5, 1.0, 0.25))), (0.0, 0.5, 1.0, 0.25))
+        self.assertEqual(check_RGBA((0, 0, 0)), (0.0, 0.0, 0.0, 1.0))
 
     def test_errors(self):
         """Test the alphas and percentages outside their ranges, and alphas of another form than R, G, B"""
         for kwargs in ({"percent": 101}, {"percent": 1.5}):
             with self.subTest(**kwargs), self.assertRaises(ValueError):
-                cu.blend(self.red, self.blue, **kwargs)
+                cu.interpolate_color_with_alpha(self.red, self.blue, **kwargs)
         for color in ((255, 0, 0, 256), (1.0, 0.0, 0.0, 1.5), (255, 0, 0, -1), "ff0000g0"):
             with self.subTest(color=color), self.assertRaises(ValueError):
-                cu.alpha_blend(color, self.blue)
+                cu.composite_colors(color, self.blue)
         for color in ((255, 0, 0, 0.5), (1.0, 0.0, 0.0, 1), (255, 0, 0, True)):
             with self.subTest(color=color), self.assertRaises(TypeError):
-                cu.blend(color, self.blue)
+                cu.interpolate_color_with_alpha(color, self.blue)
         with self.assertRaises(ValueError):
-            cu.blend((255, 0, 0, 255, 255), self.blue)
+            cu.interpolate_color_with_alpha((255, 0, 0, 255, 255), self.blue)
 
 
 class TestMeanColor(unittest.TestCase):
@@ -1437,8 +1437,8 @@ class TestMixing(unittest.TestCase):
         result = cu.convert_bit_depth((102.45 / 1023, 0.0, 1.0), base_depth=10, target_depth=8, output=RGBOut.ROUND)
         self.assertEqual(result, (26, 0, 255))
         # C and L of HCL scale with R, G and B, so DIRECT is 255 times HALF_NORMALIZED
-        direct = rgb_to_hcl((0.5, 0.25, 1.0), output=HueOut.DIRECT)
-        half = rgb_to_hcl((0.5, 0.25, 1.0), output=HueOut.HALF_NORMALIZED)
+        direct = RGB_to_HCL((0.5, 0.25, 1.0), output=HueOut.DIRECT)
+        half = RGB_to_HCL((0.5, 0.25, 1.0), output=HueOut.HALF_NORMALIZED)
         self.assertTrue(all_close(direct, (half[0], half[1] * 255, half[2] * 255), 1e-9), direct)
 
     def test_errors(self):
@@ -1455,7 +1455,7 @@ class TestMixing(unittest.TestCase):
 
 
 class TestMonochromeSchemeAlt(unittest.TestCase):
-    """Tests for monochrome_scheme_alt"""
+    """Tests for make_monochrome_scheme_alt"""
 
     # Purple (120, 56, 213): HSL lightness (213 + 56) / 510 and chroma (213 - 56) / 255
     purple = COLORS['purple']['rgb']
@@ -1464,8 +1464,8 @@ class TestMonochromeSchemeAlt(unittest.TestCase):
 
     def scheme_hsl(self, color=purple, **options):
         """The HSL values (range 0-1) of the scheme, from normalized output so nothing is rounded"""
-        scheme = cu.monochrome_scheme_alt(color, output=RGBOut.NORMALIZED, **options)
-        return [rgb_to_hsl(rgb, output=HueOut.NORMALIZED) for rgb in scheme]
+        scheme = cu.make_monochrome_scheme_alt(color, output=RGBOut.NORMALIZED, **options)
+        return [RGB_to_HSL(rgb, output=HueOut.NORMALIZED) for rgb in scheme]
 
     def assert_lightness(self, scheme_hsl, expected):
         """Checks the lightness of every color of a scheme"""
@@ -1474,14 +1474,14 @@ class TestMonochromeSchemeAlt(unittest.TestCase):
 
     def test_defaults(self):
         """Test that the default scheme is fixed, keeps the hue and spaces the lightness evenly"""
-        self.assertEqual(cu.monochrome_scheme_alt(self.purple), ['aa95ca', 'd3bcf4', '322446', '52209c'])
-        self.assertEqual(cu.monochrome_scheme_alt(self.purple), cu.monochrome_scheme_alt(self.purple))
+        self.assertEqual(cu.make_monochrome_scheme_alt(self.purple), ['aa95ca', 'd3bcf4', '322446', '52209c'])
+        self.assertEqual(cu.make_monochrome_scheme_alt(self.purple), cu.make_monochrome_scheme_alt(self.purple))
 
         # 5 points 0.16 apart in 0.1-0.9: up from the input, then from the bottom of the range up
         L = self.purple_lightness
         scheme = self.scheme_hsl()
         self.assert_lightness(scheme, (L + 0.16, L + 0.32, L - 0.32, L - 0.16))
-        H, S, _ = rgb_to_hsl(self.purple, output=HueOut.NORMALIZED)
+        H, S, _ = RGB_to_HSL(self.purple, output=HueOut.NORMALIZED)
         for hue, saturation, _ in scheme:
             self.assertAlmostEqual(hue, H, places=9)
             # The saturation varies by up to 0.35 inside 0-1
@@ -1489,7 +1489,7 @@ class TestMonochromeSchemeAlt(unittest.TestCase):
 
     def test_without_saturation_variation(self):
         """Test that saturation_variation=0 keeps the input's HSL saturation"""
-        _, S, _ = rgb_to_hsl(self.purple, output=HueOut.NORMALIZED)
+        _, S, _ = RGB_to_HSL(self.purple, output=HueOut.NORMALIZED)
         for _, saturation, _ in self.scheme_hsl(saturation_variation=0):
             self.assertAlmostEqual(saturation, S, places=9)
 
@@ -1525,13 +1525,13 @@ class TestMonochromeSchemeAlt(unittest.TestCase):
     def test_seed(self):
         """Test that a seed gives the same scheme and doesn't change the caller's random numbers"""
         options = {"step_variation": 0.05, "saturation_variation": 0.2, "seed": 5}
-        self.assertEqual(cu.monochrome_scheme_alt(self.purple, **options),
-                         cu.monochrome_scheme_alt(self.purple, **options))
+        self.assertEqual(cu.make_monochrome_scheme_alt(self.purple, **options),
+                         cu.make_monochrome_scheme_alt(self.purple, **options))
 
         random.seed(3)
         expected = random.random()
         random.seed(3)
-        cu.monochrome_scheme_alt(self.purple, step_variation=0.05, seed=None)
+        cu.make_monochrome_scheme_alt(self.purple, step_variation=0.05, seed=None)
         self.assertEqual(random.random(), expected)
 
     def test_grays(self):
@@ -1539,16 +1539,16 @@ class TestMonochromeSchemeAlt(unittest.TestCase):
         for options in ({}, {"keep_chroma": True}, {"seed": None, "step_variation": 0.05}):
             for gray in ((0, 0, 0), COLORS['gray']['rgb'], (255, 255, 255)):
                 with self.subTest(gray=gray, **options):
-                    for R, G, B in cu.monochrome_scheme_alt(gray, output=RGBOut.ROUND, **options):
+                    for R, G, B in cu.make_monochrome_scheme_alt(gray, output=RGBOut.ROUND, **options):
                         self.assertTrue(R == G == B, (R, G, B))
 
     def test_new_colors_and_depth(self):
         """Test the number of colors and a 10-bit input"""
-        self.assertEqual(len(cu.monochrome_scheme_alt(self.purple, new_colors=1)), 1)
-        self.assertEqual(len(cu.monochrome_scheme_alt(self.purple, new_colors=7)), 7)
+        self.assertEqual(len(cu.make_monochrome_scheme_alt(self.purple, new_colors=1)), 1)
+        self.assertEqual(len(cu.make_monochrome_scheme_alt(self.purple, new_colors=7)), 7)
 
-        ten_bit = cu.monochrome_scheme_alt((1000, 500, 10), depth=10, output=RGBOut.NORMALIZED)
-        floats = cu.monochrome_scheme_alt((1000 / 1023, 500 / 1023, 10 / 1023), output=RGBOut.NORMALIZED)
+        ten_bit = cu.make_monochrome_scheme_alt((1000, 500, 10), depth=10, output=RGBOut.NORMALIZED)
+        floats = cu.make_monochrome_scheme_alt((1000 / 1023, 500 / 1023, 10 / 1023), output=RGBOut.NORMALIZED)
         for result, expected in zip(ten_bit, floats):
             self.assertTrue(all_close(result, expected, 1e-12), (result, expected))
 
@@ -1558,7 +1558,7 @@ class TestMonochromeSchemeAlt(unittest.TestCase):
                         {"saturation_variation": -0.1}, {"lightness_range": (0.9, 0.1)},
                         {"lightness_range": (0, 1.2)}):
             with self.subTest(**options), self.assertRaises(ValueError):
-                cu.monochrome_scheme_alt(self.purple, **options)
+                cu.make_monochrome_scheme_alt(self.purple, **options)
 
 
 class TestComboConverters(unittest.TestCase):
@@ -1566,30 +1566,30 @@ class TestComboConverters(unittest.TestCase):
 
     def test_hsv_to_hsi(self):
         """Test HSV->HSI conversion"""
-        self.assertEqual(hsv_to_hsi(COLORS['blue']['hsv']), (215, 38, 50))
+        self.assertEqual(HSV_to_HSI(COLORS['blue']['hsv']), (215, 38, 50))
 
-        res = hsv_to_hsi(*COLORS['blue']['hsv'], output=HueOut.DIRECT)
+        res = HSV_to_HSI(*COLORS['blue']['hsv'], output=HueOut.DIRECT)
         self.assertTrue(all_close(res, (215.0, 38.49821215733016, 50.34), 1e-9), res)
 
-        res = hsv_to_hsi(COLORS['blue']['hsv_norm'], output=HueOut.NORMALIZED)
+        res = HSV_to_HSI(COLORS['blue']['hsv_norm'], output=HueOut.NORMALIZED)
         expected = (0.5972222222222221, 0.3849821215733016, 0.5034)
         self.assertTrue(all_close(res, expected, 1e-9), res)
 
-        res = hsv_to_hsi(*COLORS['blue']['hsv_h-norm'], output=HueOut.HALF_NORMALIZED)
+        res = HSV_to_HSI(*COLORS['blue']['hsv_h-norm'], output=HueOut.HALF_NORMALIZED)
         self.assertTrue(all_close(res, (215, 0.3849821215733016, 0.5034), 1e-9), res)
 
     def test_hsi_to_hsv(self):
         """Test HSI->HSV conversion"""
-        self.assertEqual(hsi_to_hsv(COLORS['yellow']['hsi']), (69, 44, 64))
+        self.assertEqual(HSI_to_HSV(COLORS['yellow']['hsi']), (69, 44, 64))
 
-        res = hsi_to_hsv(*COLORS['yellow']['hsi'], output=HueOut.DIRECT)
+        res = HSI_to_HSV(*COLORS['yellow']['hsi'], output=HueOut.DIRECT)
         self.assertTrue(all_close(res, (69.0, 44.40457501681992, 63.87216216216216), 1e-9), res)
 
-        res = hsi_to_hsv(*COLORS['yellow']['hsi_norm'], output=HueOut.NORMALIZED)
+        res = HSI_to_HSV(*COLORS['yellow']['hsi_norm'], output=HueOut.NORMALIZED)
         expected = (0.19166666666666668, 0.4440457501681992, 0.6387216216216216)
         self.assertTrue(all_close(res, expected, 1e-9), res)
 
-        res = hsi_to_hsv(*COLORS['yellow']['hsi_h-norm'], output=HueOut.HALF_NORMALIZED)
+        res = HSI_to_HSV(*COLORS['yellow']['hsi_h-norm'], output=HueOut.HALF_NORMALIZED)
         self.assertTrue(all_close(res, (69, 0.4440457501681992, 0.6387216216216216), 1e-9), res)
 
 
@@ -1600,23 +1600,23 @@ class TestRoundTrips(unittest.TestCase):
             for B in range(0, 256, 17)]
     N = RGBOut.NORMALIZED
     PAIRS = {
-        "HSL": lambda c: hsl_to_rgb(rgb_to_hsl(c, output=HueOut.NORMALIZED), output=RGBOut.NORMALIZED),
-        "HLS": lambda c: hls_to_rgb(rgb_to_hls(c, output=HueOut.NORMALIZED), output=RGBOut.NORMALIZED),
-        "HSV": lambda c: hsv_to_rgb(rgb_to_hsv(c, output=HueOut.NORMALIZED), output=RGBOut.NORMALIZED),
-        "HSI": lambda c: hsi_to_rgb(rgb_to_hsi(c, output=HueOut.NORMALIZED), output=RGBOut.NORMALIZED),
-        "HSP": lambda c: hsp_to_rgb(rgb_to_hsp(c, output=HueOut.NORMALIZED), output=RGBOut.NORMALIZED),
-        "HCL": lambda c: hcl_to_rgb(rgb_to_hcl(c, output=HueOut.NORMALIZED), big_float=False,
+        "HSL": lambda c: HSL_to_RGB(RGB_to_HSL(c, output=HueOut.NORMALIZED), output=RGBOut.NORMALIZED),
+        "HLS": lambda c: HLS_to_RGB(RGB_to_HLS(c, output=HueOut.NORMALIZED), output=RGBOut.NORMALIZED),
+        "HSV": lambda c: HSV_to_RGB(RGB_to_HSV(c, output=HueOut.NORMALIZED), output=RGBOut.NORMALIZED),
+        "HSI": lambda c: HSI_to_RGB(RGB_to_HSI(c, output=HueOut.NORMALIZED), output=RGBOut.NORMALIZED),
+        "HSP": lambda c: HSP_to_RGB(RGB_to_HSP(c, output=HueOut.NORMALIZED), output=RGBOut.NORMALIZED),
+        "HCL": lambda c: HCL_to_RGB(RGB_to_HCL(c, output=HueOut.NORMALIZED), big_float=False,
                                     output=RGBOut.NORMALIZED),
-        "IHLS": lambda c: ihls_to_rgb(rgb_to_ihls(c, output=HueOut.NORMALIZED), output=RGBOut.NORMALIZED),
-        "XYZ": lambda c: xyz_to_rgb(rgb_to_xyz(c, output=ScaleOut.NORMALIZED), big_float=False,
+        "IHLS": lambda c: IHLS_to_RGB(RGB_to_IHLS(c, output=HueOut.NORMALIZED), output=RGBOut.NORMALIZED),
+        "XYZ": lambda c: XYZ_to_RGB(RGB_to_XYZ(c, output=ScaleOut.NORMALIZED), big_float=False,
                                     output=RGBOut.NORMALIZED),
-        "Lab": lambda c: lab_to_rgb(rgb_to_lab(c), output=RGBOut.NORMALIZED),
-        "Yxy": lambda c: yxy_to_rgb(rgb_to_yxy(c, output=ScaleOut.NORMALIZED), big_float=False,
+        "Lab": lambda c: Lab_to_RGB(RGB_to_Lab(c), output=RGBOut.NORMALIZED),
+        "Yxy": lambda c: Yxy_to_RGB(RGB_to_Yxy(c, output=ScaleOut.NORMALIZED), big_float=False,
                                     output=RGBOut.NORMALIZED),
-        "Y'CbCr": lambda c: ycbcr_to_rgb(rgb_to_ycbcr(c, output=ScaleOut.NORMALIZED), output=RGBOut.NORMALIZED),
-        "CMYK": lambda c: cmyk_to_rgb(rgb_to_cmyk(c, output=ScaleOut.NORMALIZED), output=RGBOut.NORMALIZED),
-        "CMYK PostScript": lambda c: cmyk_to_rgb(
-            rgb_to_cmyk(c, formula=CMYKFormula.POSTSCRIPT, output=ScaleOut.NORMALIZED),
+        "Y'CbCr": lambda c: YCbCr_to_RGB(RGB_to_YCbCr(c, output=ScaleOut.NORMALIZED), output=RGBOut.NORMALIZED),
+        "CMYK": lambda c: CMYK_to_RGB(RGB_to_CMYK(c, output=ScaleOut.NORMALIZED), output=RGBOut.NORMALIZED),
+        "CMYK PostScript": lambda c: CMYK_to_RGB(
+            RGB_to_CMYK(c, formula=CMYKFormula.POSTSCRIPT, output=ScaleOut.NORMALIZED),
             formula=CMYKFormula.POSTSCRIPT, output=RGBOut.NORMALIZED),
     }
 
@@ -1631,8 +1631,8 @@ class TestRoundTrips(unittest.TestCase):
         """Test that HCL in code values gives the color back at any depth: C and L scale with the depth"""
         for depth, color in ((8, (200, 120, 40)), (10, (800, 480, 160)), (16, (51400, 30840, 10280))):
             with self.subTest(depth=depth):
-                HCL = rgb_to_hcl(color, depth=depth)
-                RGB = hcl_to_rgb(HCL, depth=depth, output=RGBOut.DIRECT)
+                HCL = RGB_to_HCL(color, depth=depth)
+                RGB = HCL_to_RGB(HCL, depth=depth, output=RGBOut.DIRECT)
                 self.assertLess(max(abs(i - j) for i, j in zip(RGB, color)), 1e-9)
 
 
@@ -1641,11 +1641,11 @@ class TestInputChecks(unittest.TestCase):
 
     def test_ints_and_floats(self):
         """Test that ints (Python or numpy) are code values and floats (Python or numpy) are in range 0-1"""
-        self.assertEqual(rgb_to_hex(1, 1, 1), "#010101")
-        self.assertEqual(rgb_to_hex(1.0, 1.0, 1.0), "#ffffff")
-        self.assertEqual(rgb_to_hex(*numpy.array([10, 200, 30], dtype=numpy.uint8)), "#0ac81e")
-        self.assertEqual(rgb_to_hex(numpy.array([10, 200, 30])), "#0ac81e")
-        self.assertEqual(rgb_to_hex(numpy.float32(0.5), numpy.float32(0.25), numpy.float32(1.0)), "#8040ff")
+        self.assertEqual(RGB_to_Hex(1, 1, 1), "#010101")
+        self.assertEqual(RGB_to_Hex(1.0, 1.0, 1.0), "#ffffff")
+        self.assertEqual(RGB_to_Hex(*numpy.array([10, 200, 30], dtype=numpy.uint8)), "#0ac81e")
+        self.assertEqual(RGB_to_Hex(numpy.array([10, 200, 30])), "#0ac81e")
+        self.assertEqual(RGB_to_Hex(numpy.float32(0.5), numpy.float32(0.25), numpy.float32(1.0)), "#8040ff")
         self.assertEqual(check_color(numpy.array([0.5, 0.25, 1.0]), normalized=True), (0.5, 0.25, 1.0))
         # The results are Python numbers
         self.assertTrue(all(type(i) is int for i in check_color(tuple(numpy.array([1, 2, 3], dtype=numpy.int64)))))
@@ -1678,29 +1678,29 @@ class TestInputChecks(unittest.TestCase):
                 check_depth(depth)
         with self.assertRaises(ValueError):
             check_depth(8, allowed=(10, 12))
-        for function in (hex_to_rgb, rgb_to_hex):
+        for function in (Hex_to_RGB, RGB_to_Hex):
             with self.subTest(function=function.__name__), self.assertRaises(ValueError):
                 function("ffffff", depth=8.5)
 
     def test_check_lab(self):
         """Test the L*a*b* check: L* 0 or more (above 100 for colors brighter than the white, below 0 for
         imaginary colors unless they're off), a* and b* any finite number, ints and floats mixed"""
-        self.assertEqual(check_lab((50, 10.5, -3)), (50.0, 10.5, -3.0))
-        self.assertEqual(check_lab((101, 0, 0)), (101.0, 0.0, 0.0))
-        self.assertEqual(check_lab((-1, 0, 0)), (-1.0, 0.0, 0.0))
-        self.assertEqual(lab_to_xyz((50, 10.5, -3)), lab_to_xyz(50.0, 10.5, -3.0))
+        self.assertEqual(check_Lab((50, 10.5, -3)), (50.0, 10.5, -3.0))
+        self.assertEqual(check_Lab((101, 0, 0)), (101.0, 0.0, 0.0))
+        self.assertEqual(check_Lab((-1, 0, 0)), (-1.0, 0.0, 0.0))
+        self.assertEqual(Lab_to_XYZ((50, 10.5, -3)), Lab_to_XYZ(50.0, 10.5, -3.0))
         for lab in ((50, 10), (50, 10, 10, 99), (50, float("nan"), 0), (True, 0, 0)):
             with self.subTest(lab=lab), self.assertRaises((TypeError, ValueError)):
-                lab_to_xyz(lab)
+                Lab_to_XYZ(lab)
         with settings(allow_imaginary_colors=False), self.assertRaises(ValueError):
-            lab_to_xyz(-1, 0, 0)
+            Lab_to_XYZ(-1, 0, 0)
 
     def test_other_checks(self):
         """Test that the other checks reject bools, NaN and wrong counts too"""
-        for call in (lambda: check_xyz((True, 50, 50)), lambda: check_xyz((50.0, float("nan"), 50.0)),
-                     lambda: hsl_to_rgb(0, True, 50), lambda: cmyk_to_rgb(0, 0, 0), lambda: cmyk_to_rgb(0, 0, 0, True),
-                     lambda: rgb_to_cmyk(0.5, 0.5, float("nan")), lambda: ycbcr_to_rgb(16, 128, True),
-                     lambda: cu.alpha_blend((0, 0, 0, True), (1, 1, 1))):
+        for call in (lambda: check_XYZ((True, 50, 50)), lambda: check_XYZ((50.0, float("nan"), 50.0)),
+                     lambda: HSL_to_RGB(0, True, 50), lambda: CMYK_to_RGB(0, 0, 0), lambda: CMYK_to_RGB(0, 0, 0, True),
+                     lambda: RGB_to_CMYK(0.5, 0.5, float("nan")), lambda: YCbCr_to_RGB(16, 128, True),
+                     lambda: cu.composite_colors((0, 0, 0, True), (1, 1, 1))):
             with self.subTest(), self.assertRaises((TypeError, ValueError)):
                 call()
 
@@ -1715,47 +1715,47 @@ class TestInputChecks(unittest.TestCase):
                     with self.subTest(steps=steps), self.assertRaises(error):
                         gradient(black, white, steps=steps)
         # The functions with their count's name and the highest count below their limit
-        for function, keyword, too_few in ((cu.monochrome_scheme, "new_colors", -1),
-                                           (cu.monochrome_scheme_alt, "new_colors", 0),
-                                           (cu.analogous_scheme, "output_colors", 0)):
+        for function, keyword, too_few in ((cu.make_monochrome_scheme, "new_colors", -1),
+                                           (cu.make_monochrome_scheme_alt, "new_colors", 0),
+                                           (cu.make_analogous_scheme, "output_colors", 0)):
             for count, error in ((2.5, TypeError), ("3", TypeError), (too_few, ValueError)):
                 with self.subTest(function=function.__name__, count=count), self.assertRaises(error):
                     function(255, 0, 0, **{keyword: count})
-        self.assertEqual(len(cu.monochrome_scheme(255, 0, 0, new_colors=numpy.int64(3))), 3)
-        self.assertEqual(len(cu.triadic_scheme(255, 0, 0, angle=0)), 2)
-        self.assertEqual(len(cu.tetradic_scheme(255, 0, 0, angle=-90.0)), 3)
-        for function, angle in ((cu.triadic_scheme, 121), (cu.triadic_scheme, -1), (cu.triadic_scheme, float("nan")),
-                                (cu.tetradic_scheme, 90.5), (cu.tetradic_scheme, -91), (cu.tetradic_scheme, "30")):
+        self.assertEqual(len(cu.make_monochrome_scheme(255, 0, 0, new_colors=numpy.int64(3))), 3)
+        self.assertEqual(len(cu.make_triadic_scheme(255, 0, 0, angle=0)), 2)
+        self.assertEqual(len(cu.make_tetradic_scheme(255, 0, 0, angle=-90.0)), 3)
+        for function, angle in ((cu.make_triadic_scheme, 121), (cu.make_triadic_scheme, -1), (cu.make_triadic_scheme, float("nan")),
+                                (cu.make_tetradic_scheme, 90.5), (cu.make_tetradic_scheme, -91), (cu.make_tetradic_scheme, "30")):
             with self.subTest(function=function.__name__, angle=angle), self.assertRaises((TypeError, ValueError)):
                 function(255, 0, 0, angle=angle)
         # gamma 0 gives Q = 1: C is (|R - G| + |G - B| + |B - R|) / 3 and L is Max / 2
-        H = rgb_to_hcl(200, 100, 50)[0]
-        self.assertEqual(rgb_to_hcl(200, 100, 50, gamma=0), (H, 100.0, 100.0))
-        self.assertTrue(all_close(hcl_to_rgb(H, 100.0, 100.0, gamma=0, output=RGBOut.DIRECT), (200, 100, 50), 1e-9))
-        for function, color in ((rgb_to_hcl, (200, 100, 50)), (hcl_to_rgb, (20, 100, 100))):
+        H = RGB_to_HCL(200, 100, 50)[0]
+        self.assertEqual(RGB_to_HCL(200, 100, 50, gamma=0), (H, 100.0, 100.0))
+        self.assertTrue(all_close(HCL_to_RGB(H, 100.0, 100.0, gamma=0, output=RGBOut.DIRECT), (200, 100, 50), 1e-9))
+        for function, color in ((RGB_to_HCL, (200, 100, 50)), (HCL_to_RGB, (20, 100, 100))):
             for kwargs in ({"gamma": -1}, {"Y0": 0}, {"Y0": -100}, {"gamma": True}, {"Y0": float("inf")}):
                 with self.subTest(function=function.__name__, **kwargs), self.assertRaises((TypeError, ValueError)):
                     function(*color, **kwargs)
         # Only floats limit gamma / Y0: a white's L overflows from about 703 with 8 bits. Min 0 gives Q = 1.
-        self.assertEqual(rgb_to_hcl(255, 128, 0, gamma=1e6)[1:], (170.0, 127.5))
-        self.assertEqual(hcl_to_rgb(0, 0, 100, gamma=70000), (0, 0, 0))
-        for function, color, gamma in ((rgb_to_hcl, (255, 255, 255), 70500), (rgb_to_hcl, (255, 255, 255), 1e6),
-                                       (hcl_to_rgb, (0, 0, 100), 70900), (hcl_to_rgb, (0, 0, 100), 71000)):
+        self.assertEqual(RGB_to_HCL(255, 128, 0, gamma=1e6)[1:], (170.0, 127.5))
+        self.assertEqual(HCL_to_RGB(0, 0, 100, gamma=70000), (0, 0, 0))
+        for function, color, gamma in ((RGB_to_HCL, (255, 255, 255), 70500), (RGB_to_HCL, (255, 255, 255), 1e6),
+                                       (HCL_to_RGB, (0, 0, 100), 70900), (HCL_to_RGB, (0, 0, 100), 71000)):
             with self.subTest(function=function.__name__, gamma=gamma), self.assertRaises(ValueError):
                 function(*color, gamma=gamma)
 
     def test_hue_wrap(self):
         """Test that a hue of any angle wraps to 0-360 (0-1 as a float), as CSS Color 4, 4.3 does"""
-        self.assertEqual(check_hsw((360, 50, 50)), (0, 50, 50))
-        self.assertEqual(check_hsw((400, 50, 50)), (40, 50, 50))
-        self.assertEqual(check_hsw((-30, 50, 50)), (330, 50, 50))
-        self.assertEqual(check_hsw((720, 0.5, 0.5), output=HueOut.HALF_NORMALIZED), (0, 0.5, 0.5))
-        self.assertEqual(check_hsw((1.25, 0.5, 0.5), output=HueOut.NORMALIZED), (0.25, 0.5, 0.5))
-        self.assertEqual(hsl_to_rgb(360, 100, 50), hsl_to_rgb(0, 100, 50))
-        self.assertEqual(hsv_to_rgb(-120, 100, 100), (0, 0, 255))
-        self.assertEqual(hcl_to_rgb(480, 50, 128), hcl_to_rgb(120, 50, 128))
+        self.assertEqual(check_HSW((360, 50, 50)), (0, 50, 50))
+        self.assertEqual(check_HSW((400, 50, 50)), (40, 50, 50))
+        self.assertEqual(check_HSW((-30, 50, 50)), (330, 50, 50))
+        self.assertEqual(check_HSW((720, 0.5, 0.5), output=HueOut.HALF_NORMALIZED), (0, 0.5, 0.5))
+        self.assertEqual(check_HSW((1.25, 0.5, 0.5), output=HueOut.NORMALIZED), (0.25, 0.5, 0.5))
+        self.assertEqual(HSL_to_RGB(360, 100, 50), HSL_to_RGB(0, 100, 50))
+        self.assertEqual(HSV_to_RGB(-120, 100, 100), (0, 0, 255))
+        self.assertEqual(HCL_to_RGB(480, 50, 128), HCL_to_RGB(120, 50, 128))
         with self.assertRaises(ValueError):
-            check_hsw((0, 101, 50))
+            check_HSW((0, 101, 50))
 
 
 class TestOutputs(unittest.TestCase):
@@ -1763,9 +1763,9 @@ class TestOutputs(unittest.TestCase):
 
     def test_python_numbers_and_tuples(self):
         """Test that every result is a tuple of Python ints or floats, never numpy numbers or lists"""
-        results = (xyz_to_srgb(40.0, 50.0, 30.0, output=RGBOut.NORMALIZED), rgb_to_xyz('7838d5'),
-                   rgb_to_ihls('7838d5', output=HueOut.DIRECT), rgb_to_lab('7838d5'), rgb_to_yxy('7838d5'),
-                   lab_to_xyz(50, 10, 10), rgb_to_cmyk('7838d5'), check_hsw([200, 50, 50]),
+        results = (XYZ_to_sRGB(40.0, 50.0, 30.0, output=RGBOut.NORMALIZED), RGB_to_XYZ('7838d5'),
+                   RGB_to_IHLS('7838d5', output=HueOut.DIRECT), RGB_to_Lab('7838d5'), RGB_to_Yxy('7838d5'),
+                   Lab_to_XYZ(50, 10, 10), RGB_to_CMYK('7838d5'), check_HSW([200, 50, 50]),
                    return_scale([0.1, 0.2, 0.3], ScaleOut.DIRECT))
         for result in results:
             with self.subTest(result=result):
@@ -1784,12 +1784,12 @@ class TestOutputs(unittest.TestCase):
             return_scale(values, RGBOut.ROUND)
 
     def test_halves_round_up(self):
-        """Test that the hue, scale and Lab outputs round halves up, as return_rgb does"""
+        """Test that the hue, scale and Lab outputs round halves up, as return_RGB does"""
         # (0, 3, 24) has the hue 232.5 and the lightness 4.70588...
-        self.assertEqual(rgb_to_hsl(0, 3, 24), (233, 100, 5))
-        self.assertEqual(rgb_to_hsl(0, 3, 24, output=HueOut.HALF_NORMALIZED)[0], 233)
+        self.assertEqual(RGB_to_HSL(0, 3, 24), (233, 100, 5))
+        self.assertEqual(RGB_to_HSL(0, 3, 24, output=HueOut.HALF_NORMALIZED)[0], 233)
         self.assertEqual(cu.get_hue(0, 3, 24, output=ScaleOut.ROUND), 233)
-        self.assertEqual(xyz_to_yxy(12.5, 12.5, 12.5, output=ScaleOut.ROUND)[0], 13)
+        self.assertEqual(XYZ_to_Yxy(12.5, 12.5, 12.5, output=ScaleOut.ROUND)[0], 13)
         self.assertEqual(return_scale((0.025, -0.025), ScaleOut.ROUND), (3, -2))
 
     def test_gray_hue(self):
@@ -1804,145 +1804,145 @@ class TestColorSchemes(unittest.TestCase):
 
     def test_triadic(self):
         """Test the split complementary that crashed: hue 202.5 + 180 - 22.5 = 360, which is 0"""
-        self.assertEqual(cu.triadic_scheme(0, 75, 120, angle=45, output=RGBOut.ROUND), [(120, 0, 0), (120, 90, 0)])
+        self.assertEqual(cu.make_triadic_scheme(0, 75, 120, angle=45, output=RGBOut.ROUND), [(120, 0, 0), (120, 90, 0)])
         # Every 15th color with angle 45: no hue may fail any more
         for R in range(0, 256, 15):
             for G in range(0, 256, 15):
-                cu.triadic_scheme(R, G, 120, angle=45)
+                cu.make_triadic_scheme(R, G, 120, angle=45)
         # A triad (120 degrees) of red
-        self.assertEqual(cu.triadic_scheme(255, 0, 0, complementary=False, output=RGBOut.ROUND),
+        self.assertEqual(cu.make_triadic_scheme(255, 0, 0, complementary=False, output=RGBOut.ROUND),
                          [(0, 0, 255), (0, 255, 0)])
 
     def test_unrounded_hsl(self):
         """Test that the schemes don't round the HSL values: the complement of (0, 0, 125) is (125, 125, 0)"""
-        self.assertEqual(cu.complementary_color(0, 0, 125, output=RGBOut.ROUND), (125, 125, 0))
-        result = cu.complementary_color(0.2, 0.4, 0.9, output=RGBOut.NORMALIZED)
+        self.assertEqual(cu.get_complementary_color(0, 0, 125, output=RGBOut.ROUND), (125, 125, 0))
+        result = cu.get_complementary_color(0.2, 0.4, 0.9, output=RGBOut.NORMALIZED)
         self.assertTrue(all_close(result, (0.9, 0.7, 0.2), 1e-12), result)
-        result = cu.tetradic_scheme(0.2, 0.4, 0.9, angle=0, output=RGBOut.NORMALIZED)
+        result = cu.make_tetradic_scheme(0.2, 0.4, 0.9, angle=0, output=RGBOut.NORMALIZED)
         self.assertTrue(all_close(result[1], (0.9, 0.7, 0.2), 1e-12), result)
-        self.assertEqual(darker_color_legacy(0, 0, 125, level=0, mode=ColorModel.HSL), (0, 0, 125))
-        self.assertEqual(brighter_color_legacy(0, 0, 125, level=0), (0, 0, 125))
+        self.assertEqual(darken_color_legacy(0, 0, 125, level=0, mode=ColorModel.HSL), (0, 0, 125))
+        self.assertEqual(brighten_color_legacy(0, 0, 125, level=0), (0, 0, 125))
 
     def test_interpolate_hsl(self):
         """Test the hue interpolation methods of CSS Color 4, 13.6, and grays taking the other hue"""
         red_magenta, red_orange = (255, 0, 26), (255, 26, 0)  # Hues 354 and 6
-        self.assertEqual(interpolate_hsl_legacy(red_magenta, red_orange, output=RGBOut.ROUND), (255, 0, 0))
+        self.assertEqual(interpolate_HSL_legacy(red_magenta, red_orange, output=RGBOut.ROUND), (255, 0, 0))
         for method in (HueInterpolation.LONGER, HueInterpolation.DECREASING):
             with self.subTest(method=method):
-                result = interpolate_hsl_legacy(red_magenta, red_orange, hue_method=method, output=RGBOut.ROUND)
+                result = interpolate_HSL_legacy(red_magenta, red_orange, hue_method=method, output=RGBOut.ROUND)
                 self.assertEqual(result, (0, 255, 255))
-        result = interpolate_hsl_legacy(red_orange, red_magenta, hue_method=HueInterpolation.INCREASING,
+        result = interpolate_HSL_legacy(red_orange, red_magenta, hue_method=HueInterpolation.INCREASING,
                                         output=RGBOut.ROUND)
         self.assertEqual(result, (0, 255, 255))
         # A gray has no hue: white and green stay green, gray and blue stay blue
-        result = interpolate_hsl_legacy((255, 255, 255), (0, 128, 0), output=RGBOut.ROUND)
+        result = interpolate_HSL_legacy((255, 255, 255), (0, 128, 0), output=RGBOut.ROUND)
         self.assertEqual(result, (112, 207, 112))
-        result = interpolate_hsl_legacy((128, 128, 128), (0, 0, 255), output=RGBOut.ROUND)
+        result = interpolate_HSL_legacy((128, 128, 128), (0, 0, 255), output=RGBOut.ROUND)
         self.assertEqual(result, (64, 64, 191))
         with self.assertRaises(TypeError):
-            interpolate_hsl_legacy(red_magenta, red_orange, hue_method="shorter")
+            interpolate_HSL_legacy(red_magenta, red_orange, hue_method="shorter")
 
     def test_analogous_ranges(self):
         """Test that the new colors stay inside the ranges, without repeats, for many seeds"""
         for seed in range(200):
-            colors = cu.analogous_scheme(200, 60, 60, output_colors=7, seed=seed, lightness_range=(5, 20),
+            colors = cu.make_analogous_scheme(200, 60, 60, output_colors=7, seed=seed, lightness_range=(5, 20),
                                          saturation_range=(10, 40), output=RGBOut.NORMALIZED)
             del colors[3]  # The input, in the middle
-            hsl = [rgb_to_hsl(i, output=HueOut.NORMALIZED) for i in colors]
+            hsl = [RGB_to_HSL(i, output=HueOut.NORMALIZED) for i in colors]
             self.assertTrue(all(0.05 - 1e-9 <= L <= 0.2 + 1e-9 for _, _, L in hsl), hsl)
             self.assertTrue(all(0.1 - 1e-9 <= S <= 0.4 + 1e-9 for _, S, _ in hsl), hsl)
         # Both ends are included: a range of one value gives that value. The input comes first here.
-        colors = cu.analogous_scheme(200, 60, 60, output_colors=2, seed=1, lightness_range=(50, 50),
+        colors = cu.make_analogous_scheme(200, 60, 60, output_colors=2, seed=1, lightness_range=(50, 50),
                                      saturation_range=(100, 100), output=RGBOut.NORMALIZED)
-        self.assertTrue(all_close(rgb_to_hsl(colors[1], output=HueOut.NORMALIZED)[1:], (1.0, 0.5), 1e-12))
+        self.assertTrue(all_close(RGB_to_HSL(colors[1], output=HueOut.NORMALIZED)[1:], (1.0, 0.5), 1e-12))
         for ranges in ({"lightness_range": (20, 5)}, {"saturation_range": (0, 101)},
                        {"lightness_range": (5, 6), "output_colors": 4}, {"saturation_range": (5.0, 50)}):
             with self.subTest(**ranges), self.assertRaises((TypeError, ValueError)):
-                cu.analogous_scheme(200, 60, 60, **ranges)
+                cu.make_analogous_scheme(200, 60, 60, **ranges)
 
     def test_scheme_values(self):
-        """Test that monochrome_scheme's values have no repeats and stay in 5-99"""
+        """Test that make_monochrome_scheme's values have no repeats and stay in 5-99"""
         for seed in range(100):
-            colors = cu.monochrome_scheme(200, 60, 60, new_colors=20, seed=seed, output=RGBOut.ROUND)
+            colors = cu.make_monochrome_scheme(200, 60, 60, new_colors=20, seed=seed, output=RGBOut.ROUND)
             self.assertEqual(len(set(colors)), 20)
 
 
 class TestGamut(unittest.TestCase):
-    """Tests for the Gamut options of hsi_to_rgb, ihls_to_rgb and the XYZ to RGB functions"""
+    """Tests for the Gamut options of HSI_to_RGB, IHLS_to_RGB and the XYZ to RGB functions"""
 
     def test_hsi(self):
         """Test HSI (0, 1.0, 0.9), which needs R = 2.7"""
-        self.assertEqual(hsi_to_rgb(0.0, 1.0, 0.9), (255, 0, 0))
-        result = hsi_to_rgb(0.0, 1.0, 0.9, gamut=Gamut.KEEP, output=RGBOut.NORMALIZED)
+        self.assertEqual(HSI_to_RGB(0.0, 1.0, 0.9), (255, 0, 0))
+        result = HSI_to_RGB(0.0, 1.0, 0.9, gamut=Gamut.KEEP, output=RGBOut.NORMALIZED)
         self.assertTrue(all_close(result, (2.7, 0.0, 0.0), 1e-12), result)
         for output in (RGBOut.ROUND, RGBOut.HEX, RGBOut.HEXP):
             with self.subTest(output=output), self.assertRaises(ValueError):
-                hsi_to_rgb(0.0, 1.0, 0.9, gamut=Gamut.KEEP, output=output)
+                HSI_to_RGB(0.0, 1.0, 0.9, gamut=Gamut.KEEP, output=output)
         # Colors inside the RGB range are the same with both
-        self.assertEqual(hsi_to_rgb(0.5, 0.5, 0.5, gamut=Gamut.KEEP), hsi_to_rgb(0.5, 0.5, 0.5))
+        self.assertEqual(HSI_to_RGB(0.5, 0.5, 0.5, gamut=Gamut.KEEP), HSI_to_RGB(0.5, 0.5, 0.5))
         with self.assertRaises(TypeError):
-            hsi_to_rgb(0.0, 1.0, 0.9, gamut="keep")
+            HSI_to_RGB(0.0, 1.0, 0.9, gamut="keep")
 
     def test_ihls(self):
         """Test an IHLS color outside the RGB range"""
-        result = ihls_to_rgb(0.0, 0.9, 1.0, gamut=Gamut.KEEP, output=RGBOut.NORMALIZED)
+        result = IHLS_to_RGB(0.0, 0.9, 1.0, gamut=Gamut.KEEP, output=RGBOut.NORMALIZED)
         self.assertGreater(max(result), 1.0)
-        self.assertEqual(ihls_to_rgb(0.0, 0.9, 1.0, output=RGBOut.NORMALIZED),
+        self.assertEqual(IHLS_to_RGB(0.0, 0.9, 1.0, output=RGBOut.NORMALIZED),
                          tuple(min(max(i, 0.0), 1.0) for i in result))
 
     def test_xyz(self):
         """Test Rec. 2020 green, which is outside sRGB, in the XYZ to RGB functions"""
         normalized = {"big_float": False, "output": RGBOut.NORMALIZED}
-        green = rgb_to_xyz(0.0, 1.0, 0.0, color_space=ColorSpace.REC_2020, output=ScaleOut.NORMALIZED)
-        self.assertEqual(xyz_to_rgb(green, **normalized), (0.0, 1.0, 0.0))
-        kept = xyz_to_rgb(green, gamut=Gamut.KEEP, **normalized)
+        green = RGB_to_XYZ(0.0, 1.0, 0.0, color_space=ColorSpace.REC_2020, output=ScaleOut.NORMALIZED)
+        self.assertEqual(XYZ_to_RGB(green, **normalized), (0.0, 1.0, 0.0))
+        kept = XYZ_to_RGB(green, gamut=Gamut.KEEP, **normalized)
         self.assertTrue(kept[0] < 0 and kept[1] > 1 and kept[2] < 0, kept)
-        self.assertEqual(xyz_to_srgb(green, gamut=Gamut.KEEP, **normalized), kept)
+        self.assertEqual(XYZ_to_sRGB(green, gamut=Gamut.KEEP, **normalized), kept)
         # The kept values go back to the same Rec. 2020 green
-        back = xyz_to_rgb(rgb_to_xyz(kept, output=ScaleOut.NORMALIZED), color_space=ColorSpace.REC_2020,
+        back = XYZ_to_RGB(RGB_to_XYZ(kept, output=ScaleOut.NORMALIZED), color_space=ColorSpace.REC_2020,
                           gamut=Gamut.KEEP, **normalized)
         self.assertTrue(all_close(back, (0.0, 1.0, 0.0), 1e-12), back)
         for output in (RGBOut.ROUND, RGBOut.HEX, RGBOut.HEXP):
             with self.subTest(output=output), self.assertRaises(ValueError):
-                xyz_to_rgb(green, big_float=False, gamut=Gamut.KEEP, output=output)
+                XYZ_to_RGB(green, big_float=False, gamut=Gamut.KEEP, output=output)
         with self.assertRaises(TypeError):
-            xyz_to_rgb(green, big_float=False, gamut="keep")
+            XYZ_to_RGB(green, big_float=False, gamut="keep")
 
     def test_rounding_keep(self):
         """Test that KEEP raises for a rounded output only if a value rounds to a code outside the range"""
         # The D65 white is G = 1.0000097 in sRGB: 255.0025 at 8 bits, 65535.63 at 16 bits
         white = (95.047, 100.0, 108.883)
-        self.assertEqual(xyz_to_rgb(white, gamut=Gamut.KEEP), (255, 255, 255))
-        self.assertEqual(xyz_to_srgb(white, gamut=Gamut.KEEP, output=RGBOut.HEX), "ffffff")
+        self.assertEqual(XYZ_to_RGB(white, gamut=Gamut.KEEP), (255, 255, 255))
+        self.assertEqual(XYZ_to_sRGB(white, gamut=Gamut.KEEP, output=RGBOut.HEX), "ffffff")
         with self.assertRaises(ValueError):
-            xyz_to_rgb(white, depth=16, gamut=Gamut.KEEP)
+            XYZ_to_RGB(white, depth=16, gamut=Gamut.KEEP)
 
     def test_scene_referred(self):
         """Test that CLIP keeps the linear values above 1 of a log space, which encode inside 0-1"""
         options = {"color_space": ColorSpace.ARRI_WIDE_GAMUT_3, "EI": 1600}
-        XYZ = rgb_to_xyz(0.4, 0.5, 0.6, output=ScaleOut.NORMALIZED, **options)
-        result = xyz_to_rgb(XYZ, big_float=False, output=RGBOut.NORMALIZED, **options)
+        XYZ = RGB_to_XYZ(0.4, 0.5, 0.6, output=ScaleOut.NORMALIZED, **options)
+        result = XYZ_to_RGB(XYZ, big_float=False, output=RGBOut.NORMALIZED, **options)
         self.assertTrue(all_close(result, (0.4, 0.5, 0.6), 1e-12), result)
 
     def test_adobe_rgb(self):
         """Test that KEEP makes Adobe RGB -> sRGB -> Adobe RGB exact, while CLIP loses Adobe RGB green's
         negative R and B in sRGB (-0.398 and -0.043 linear)"""
         normalized = RGBOut.NORMALIZED
-        in_srgb = adobe_rgb_to_srgb(0.0, 1.0, 0.0, gamut=Gamut.KEEP, output=normalized)
+        in_srgb = AdobeRGB_to_sRGB(0.0, 1.0, 0.0, gamut=Gamut.KEEP, output=normalized)
         self.assertLess(max(in_srgb[0], in_srgb[2]), 0)
-        result = srgb_to_adobe_rgb(in_srgb, gamut=Gamut.KEEP, output=normalized)
+        result = sRGB_to_AdobeRGB(in_srgb, gamut=Gamut.KEEP, output=normalized)
         # Adobe RGB's pure power curve encodes a float error of 1e-16 at 0 as about 1e-7
         self.assertTrue(all_close(result, (0.0, 1.0, 0.0), 1e-6), result)
-        clipped = srgb_to_adobe_rgb(adobe_rgb_to_srgb(0.0, 1.0, 0.0, output=normalized), output=normalized)
+        clipped = sRGB_to_AdobeRGB(AdobeRGB_to_sRGB(0.0, 1.0, 0.0, output=normalized), output=normalized)
         self.assertFalse(all_close(clipped, (0.0, 1.0, 0.0), 1e-4), clipped)
 
     def test_lab_and_yxy(self):
-        """Test the gamut argument of lab_to_rgb and yxy_to_rgb"""
+        """Test the gamut argument of Lab_to_RGB and Yxy_to_RGB"""
         normalized = RGBOut.NORMALIZED
-        kept = lab_to_rgb(50, 90, 0, gamut=Gamut.KEEP, output=normalized)
+        kept = Lab_to_RGB(50, 90, 0, gamut=Gamut.KEEP, output=normalized)
         self.assertLess(min(kept), 0)
-        self.assertEqual(lab_to_rgb(50, 90, 0, output=normalized), tuple(max(i, 0.0) for i in kept))
-        kept = yxy_to_rgb(0.2, 0.17, 0.7, big_float=False, gamut=Gamut.KEEP, output=normalized)
+        self.assertEqual(Lab_to_RGB(50, 90, 0, output=normalized), tuple(max(i, 0.0) for i in kept))
+        kept = Yxy_to_RGB(0.2, 0.17, 0.7, big_float=False, gamut=Gamut.KEEP, output=normalized)
         self.assertLess(min(kept), 0)
 
     def test_map_color_js(self):
@@ -1966,26 +1966,26 @@ class TestGamut(unittest.TestCase):
                 ("oklch", (0.8, 0.15, 180), (0.0, 0.864120378540414, 0.758197679044292),
                  (0.3722703573672423, 0.8509916579939606, 0.7606098186189265))):
             if space == "oklch":
-                XYZ = oklab_to_xyz(oklch_to_oklab(color), xyz_illuminant=css_d65, output=ScaleOut.NORMALIZED)
+                XYZ = Oklab_to_XYZ(OkLCh_to_Oklab(color), xyz_illuminant=css_d65, output=ScaleOut.NORMALIZED)
             else:
-                XYZ = rgb_to_xyz(color, color_space=space, illuminant=css_d65, output=ScaleOut.NORMALIZED)
+                XYZ = RGB_to_XYZ(color, color_space=space, illuminant=css_d65, output=ScaleOut.NORMALIZED)
             with self.subTest(space=space, color=color):
-                result = xyz_to_rgb(XYZ, color_space=ColorSpace.SRGB, **options)
+                result = XYZ_to_RGB(XYZ, color_space=ColorSpace.SRGB, **options)
                 self.assertTrue(all_close(result, in_srgb, 1e-12), result)
-                self.assertEqual(xyz_to_srgb(XYZ, **options), result)
+                self.assertEqual(XYZ_to_sRGB(XYZ, **options), result)
                 if in_p3 is not None:
-                    result = xyz_to_rgb(XYZ, color_space=ColorSpace.DISPLAY_P3, **options)
+                    result = XYZ_to_RGB(XYZ, color_space=ColorSpace.DISPLAY_P3, **options)
                     self.assertTrue(all_close(result, in_p3, 1e-12), result)
 
     def test_map_outside_the_locus(self):
         """Test MAP for colors whose XYZ is negative, against Color.js: Display P3 red (Z = -3e-17) and
         OkLCh (0.7, 0.4, 30) (Z = -0.058)"""
         normalized = RGBOut.NORMALIZED
-        XYZ = rgb_to_xyz(1.0, 0.0, 0.0, color_space=ColorSpace.DISPLAY_P3, illuminant=Illuminant.CSS_D65,
+        XYZ = RGB_to_XYZ(1.0, 0.0, 0.0, color_space=ColorSpace.DISPLAY_P3, illuminant=Illuminant.CSS_D65,
                          output=ScaleOut.NORMALIZED)
-        result = xyz_to_rgb(XYZ, big_float=False, illuminant=Illuminant.CSS_D65, gamut=Gamut.MAP, output=normalized)
+        result = XYZ_to_RGB(XYZ, big_float=False, illuminant=Illuminant.CSS_D65, gamut=Gamut.MAP, output=normalized)
         self.assertTrue(all_close(result, (1.0, 0.04456951620418833, 0.04593161114017428), 1e-12), result)
-        result = oklab_to_rgb(oklch_to_oklab(0.7, 0.4, 30), gamut=Gamut.MAP, output=normalized)
+        result = Oklab_to_RGB(OkLCh_to_Oklab(0.7, 0.4, 30), gamut=Gamut.MAP, output=normalized)
         self.assertTrue(all_close(result, (1.0, 0.345135078748321, 0.26457511225176483), 1e-12), result)
 
     def test_map_inside_white_and_black(self):
@@ -1994,19 +1994,19 @@ class TestGamut(unittest.TestCase):
         options = {"big_float": False, "output": RGBOut.NORMALIZED}
         for color in ((0.2, 0.5, 0.7), (0.0, 0.0, 0.0), (1.0, 0.0, 0.0)):
             with self.subTest(color=color):
-                XYZ = rgb_to_xyz(color, output=ScaleOut.NORMALIZED)
-                self.assertEqual(xyz_to_rgb(XYZ, gamut=Gamut.MAP, **options),
-                                 xyz_to_rgb(XYZ, gamut=Gamut.KEEP, **options))
+                XYZ = RGB_to_XYZ(color, output=ScaleOut.NORMALIZED)
+                self.assertEqual(XYZ_to_RGB(XYZ, gamut=Gamut.MAP, **options),
+                                 XYZ_to_RGB(XYZ, gamut=Gamut.KEEP, **options))
         # sRGB white comes back from XYZ with float noise, up to 4e-16 above 1: it counts as inside, as with
         # CLIP. DCI-P3-P yellow is lighter in Oklab than its white, and stays yellow.
-        white = rgb_to_xyz(1.0, 1.0, 1.0, output=ScaleOut.NORMALIZED)
-        self.assertEqual(xyz_to_rgb(white, gamut=Gamut.MAP, **options), xyz_to_rgb(white, **options))
+        white = RGB_to_XYZ(1.0, 1.0, 1.0, output=ScaleOut.NORMALIZED)
+        self.assertEqual(XYZ_to_RGB(white, gamut=Gamut.MAP, **options), XYZ_to_RGB(white, **options))
         p3_p = {"color_space": ColorSpace.DCI_P3_P, "illuminant": Illuminant.CSS_D65}
-        yellow = rgb_to_xyz(1.0, 1.0, 0.0, output=ScaleOut.NORMALIZED, **p3_p)
-        self.assertEqual(xyz_to_rgb(yellow, gamut=Gamut.MAP, output=RGBOut.ROUND, big_float=False, **p3_p),
+        yellow = RGB_to_XYZ(1.0, 1.0, 0.0, output=ScaleOut.NORMALIZED, **p3_p)
+        self.assertEqual(XYZ_to_RGB(yellow, gamut=Gamut.MAP, output=RGBOut.ROUND, big_float=False, **p3_p),
                          (255, 255, 0))
         # The D65 white of the table is G = 1.0000097 in sRGB, outside: it gives the white
-        self.assertEqual(xyz_to_rgb(95.047, 100.0, 108.883, gamut=Gamut.MAP, output=RGBOut.NORMALIZED),
+        self.assertEqual(XYZ_to_RGB(95.047, 100.0, 108.883, gamut=Gamut.MAP, output=RGBOut.NORMALIZED),
                          (1.0, 1.0, 1.0))
         for mapping in GamutMapping:
             with self.subTest(mapping=mapping):
@@ -2016,27 +2016,27 @@ class TestGamut(unittest.TestCase):
                                  (0.0, 0.0, 0.0))
 
     def test_map_hsi_and_ihls(self):
-        """Test MAP in hsi_to_rgb and ihls_to_rgb, which take their R, G, B as sRGB, against Color.js. Colors
+        """Test MAP in HSI_to_RGB and IHLS_to_RGB, which take their R, G, B as sRGB, against Color.js. Colors
         inside the RGB range are the same as with CLIP."""
         normalized = RGBOut.NORMALIZED
         for hsi, expected in (((0.0, 1.0, 0.5), (1.0, 0.7171440955906974, 0.664665925394912)),
                               ((0.6, 0.8, 0.6), (0.24154138058745056, 0.5524102224840541, 1.0))):
             with self.subTest(hsi=hsi):
-                result = hsi_to_rgb(hsi, gamut=Gamut.MAP, output=normalized)
+                result = HSI_to_RGB(hsi, gamut=Gamut.MAP, output=normalized)
                 self.assertTrue(all_close(result, expected, 1e-12), result)
-        result = ihls_to_rgb(0.3, 0.4, 0.9, gamut=Gamut.MAP, output=normalized)
+        result = IHLS_to_RGB(0.3, 0.4, 0.9, gamut=Gamut.MAP, output=normalized)
         self.assertTrue(all_close(result, (0.21593258834933615, 0.5935046772239663, 0.0), 1e-12), result)
-        self.assertEqual(hsi_to_rgb(0.5, 0.5, 0.5, gamut=Gamut.MAP, output=normalized),
-                         hsi_to_rgb(0.5, 0.5, 0.5, output=normalized))
+        self.assertEqual(HSI_to_RGB(0.5, 0.5, 0.5, gamut=Gamut.MAP, output=normalized),
+                         HSI_to_RGB(0.5, 0.5, 0.5, output=normalized))
         # Lighter than white, the brightest HSI red gives white
-        self.assertEqual(hsi_to_rgb(0.0, 1.0, 0.9, gamut=Gamut.MAP), (255, 255, 255))
-        self.assertEqual(ihls_to_rgb(0.3, 0.4, 0.9, gamut=Gamut.MAP, output=RGBOut.HEX), "379700")
+        self.assertEqual(HSI_to_RGB(0.0, 1.0, 0.9, gamut=Gamut.MAP), (255, 255, 255))
+        self.assertEqual(IHLS_to_RGB(0.3, 0.4, 0.9, gamut=Gamut.MAP, output=RGBOut.HEX), "379700")
 
     def test_map_scene_referred(self):
         """Test MAP in a log space: linear values above 1 that encode inside 0-1 are inside its gamut"""
         options = {"color_space": ColorSpace.ARRI_WIDE_GAMUT_3, "EI": 800}
-        XYZ = rgb_to_xyz(0.4, 0.5, 0.6, output=ScaleOut.NORMALIZED, **options)
-        result = xyz_to_rgb(XYZ, big_float=False, gamut=Gamut.MAP, output=RGBOut.NORMALIZED, **options)
+        XYZ = RGB_to_XYZ(0.4, 0.5, 0.6, output=ScaleOut.NORMALIZED, **options)
+        result = XYZ_to_RGB(XYZ, big_float=False, gamut=Gamut.MAP, output=RGBOut.NORMALIZED, **options)
         self.assertTrue(all_close(result, (0.4, 0.5, 0.6), 1e-12), result)
         # A bright color outside the gamut keeps its lightness instead of becoming white
         for mapping in (GamutMapping.BINARY_SEARCH, GamutMapping.RAY_TRACE):
@@ -2062,9 +2062,9 @@ class TestGamut(unittest.TestCase):
                 ((0.65, 0.3, 140), (0.20311680612030797, 0.6715601453131461, 2.4205637494389974e-15),
                  (0.2982329456862383, 0.6758579132532673, 1.5240586570541835e-15))):
             with self.subTest(oklch=oklch):
-                result = oklch_to_rgb(oklch, color_space=ColorSpace.SRGB, **options)
+                result = OkLCh_to_RGB(oklch, color_space=ColorSpace.SRGB, **options)
                 self.assertTrue(all_close(result, in_srgb, 1e-12), result)
-                result = oklch_to_rgb(oklch, color_space=ColorSpace.DISPLAY_P3, **options)
+                result = OkLCh_to_RGB(oklch, color_space=ColorSpace.DISPLAY_P3, **options)
                 self.assertTrue(all_close(result, in_p3, 1e-12), result)
 
     def test_map_edge_seeker(self):
@@ -2075,32 +2075,32 @@ class TestGamut(unittest.TestCase):
             for color in ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0),
                           (1.0, 1.0, 0.0), (0.0, 1.0, 1.0), (1.0, 0.0, 1.0)):
                 with self.subTest(space=space, color=color):
-                    L, C, H = rgb_to_oklch(color, color_space=space)
-                    result = oklch_to_rgb(L, 1.5 * C, H, color_space=space, **options)
+                    L, C, H = RGB_to_OkLCh(color, color_space=space)
+                    result = OkLCh_to_RGB(L, 1.5 * C, H, color_space=space, **options)
                     # sRGB blue is at a hue fold of the table: it comes back to 5e-10
                     self.assertTrue(all_close(result, color, 1e-9), result)
         ray_trace = options | {"mapping": GamutMapping.RAY_TRACE}
         for oklch in ((0.7, 0.4, 30), (0.9, 0.3, 100), (0.6, 0.37, 330), (0.8, 0.2, 200), (0.45, 0.35, 280)):
             with self.subTest(oklch=oklch):
-                result = rgb_to_oklab(oklch_to_rgb(oklch, **options))
-                self.assertLess(get_delta_e_ok(result, rgb_to_oklab(oklch_to_rgb(oklch, **ray_trace))), 0.001)
+                result = RGB_to_Oklab(OkLCh_to_RGB(oklch, **options))
+                self.assertLess(get_DeltaE_OK(result, RGB_to_Oklab(OkLCh_to_RGB(oklch, **ray_trace))), 0.001)
 
     def test_map_errors(self):
         """Test that EDGE_SEEKER raises for the color spaces its table can't be built for, even for a color
         inside the gamut, and that `mapping` must be a GamutMapping member"""
         for space in (ColorSpace.PROPHOTO, ColorSpace.ACES2065_1, ColorSpace.ARRI_WIDE_GAMUT_3):
             with self.subTest(space=space), self.assertRaises(ValueError):
-                xyz_to_rgb(50, 50, 50, color_space=space, gamut=Gamut.MAP, mapping=GamutMapping.EDGE_SEEKER)
+                XYZ_to_RGB(50, 50, 50, color_space=space, gamut=Gamut.MAP, mapping=GamutMapping.EDGE_SEEKER)
         with self.assertRaises(TypeError):
-            xyz_to_rgb(50, 50, 50, gamut=Gamut.MAP, mapping="ray trace")
+            XYZ_to_RGB(50, 50, 50, gamut=Gamut.MAP, mapping="ray trace")
         with self.assertRaises(TypeError):
-            hsi_to_rgb(0.0, 1.0, 0.9, gamut=Gamut.MAP, mapping=2)
+            HSI_to_RGB(0.0, 1.0, 0.9, gamut=Gamut.MAP, mapping=2)
 
     def test_is_in_gamut(self):
         """Test is_in_gamut: float noise at the white counts as inside, and wider primaries are outside"""
         normalized = {"big_float": False}
-        self.assertTrue(is_in_gamut(rgb_to_xyz(1.0, 1.0, 1.0, output=ScaleOut.NORMALIZED), **normalized))
-        green = rgb_to_xyz(0.0, 1.0, 0.0, color_space=ColorSpace.DISPLAY_P3, output=ScaleOut.NORMALIZED)
+        self.assertTrue(is_in_gamut(RGB_to_XYZ(1.0, 1.0, 1.0, output=ScaleOut.NORMALIZED), **normalized))
+        green = RGB_to_XYZ(0.0, 1.0, 0.0, color_space=ColorSpace.DISPLAY_P3, output=ScaleOut.NORMALIZED)
         self.assertFalse(is_in_gamut(green, **normalized))
         self.assertTrue(is_in_gamut(green, color_space=ColorSpace.DISPLAY_P3, **normalized))
         self.assertTrue(is_in_gamut(green, color_space=ColorSpace.ARRI_WIDE_GAMUT_3, EI=800, **normalized))
@@ -2108,16 +2108,16 @@ class TestGamut(unittest.TestCase):
     def test_map_into_gamut(self):
         """Test map_into_gamut: values kept outside 0-1 map as Gamut.MAP maps the XYZ color, and colors inside
         the gamut come back unchanged"""
-        XYZ = oklab_to_xyz(oklch_to_oklab(0.7, 0.4, 30), output=ScaleOut.NORMALIZED)
+        XYZ = Oklab_to_XYZ(OkLCh_to_Oklab(0.7, 0.4, 30), output=ScaleOut.NORMALIZED)
         options = {"big_float": False, "output": RGBOut.NORMALIZED}
-        kept = xyz_to_rgb(XYZ, gamut=Gamut.KEEP, **options)
+        kept = XYZ_to_RGB(XYZ, gamut=Gamut.KEEP, **options)
         for mapping in GamutMapping:
             with self.subTest(mapping=mapping):
                 self.assertEqual(map_into_gamut(kept, mapping=mapping, output=RGBOut.NORMALIZED),
-                                 xyz_to_rgb(XYZ, gamut=Gamut.MAP, mapping=mapping, **options))
+                                 XYZ_to_RGB(XYZ, gamut=Gamut.MAP, mapping=mapping, **options))
         result = map_into_gamut(0.2, 0.5, 0.7, output=RGBOut.NORMALIZED)
         self.assertTrue(all_close(result, (0.2, 0.5, 0.7), 1e-15), result)
-        self.assertEqual(map_into_gamut(kept, output=RGBOut.HEX), xyz_to_rgb(XYZ, big_float=False, gamut=Gamut.MAP,
+        self.assertEqual(map_into_gamut(kept, output=RGBOut.HEX), XYZ_to_RGB(XYZ, big_float=False, gamut=Gamut.MAP,
                                                                               output=RGBOut.HEX))
         with self.assertRaises(TypeError):
             map_into_gamut(1, 0, 0)
@@ -2131,7 +2131,7 @@ class TestGamut(unittest.TestCase):
         the edge (inside, and a little more chroma is outside), also past a hue fold, and black and white give 0"""
         for color in ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)):
             with self.subTest(color=color):
-                L, C, H = rgb_to_oklch(color)
+                L, C, H = RGB_to_OkLCh(color)
                 self.assertAlmostEqual(get_max_chroma(L, H), C, delta=1e-12)
         # Just past sRGB blue, the chromas 0.2404 to 0.2806 are outside, and 0.2806 to 0.2820 inside again
         for L, H, space, expected in ((0.407, 264.0708, ColorSpace.SRGB, 0.2819702692258381),
@@ -2141,7 +2141,7 @@ class TestGamut(unittest.TestCase):
                 if expected is not None:
                     self.assertAlmostEqual(chroma, expected, delta=1e-12)
                 for factor, inside in ((1.0, True), (1.000001, False)):
-                    XYZ = oklab_to_xyz(oklch_to_oklab(L, chroma * factor, H), xyz_illuminant=Illuminant.CSS_D65,
+                    XYZ = Oklab_to_XYZ(OkLCh_to_Oklab(L, chroma * factor, H), xyz_illuminant=Illuminant.CSS_D65,
                                        output=ScaleOut.NORMALIZED)
                     self.assertEqual(is_in_gamut(XYZ, big_float=False, illuminant=Illuminant.CSS_D65,
                                                  color_space=space), inside)
@@ -2155,24 +2155,24 @@ class TestScRGB(unittest.TestCase):
     (SRGB_LINEAR with Gamut.KEEP)"""
 
     # Rec. 2020 green, which is (-0.5876, 1.1329, -0.1006) in linear sRGB
-    green_2020 = rgb_to_xyz((0.0, 1.0, 0.0), color_space=ColorSpace.REC_2020, output=ScaleOut.NORMALIZED)
+    green_2020 = RGB_to_XYZ((0.0, 1.0, 0.0), color_space=ColorSpace.REC_2020, output=ScaleOut.NORMALIZED)
 
     def test_codes(self):
         """Test the codes of 1, 0, -0.5 and the largest value, 65535 / 8192 - 0.5"""
-        self.assertEqual(scrgb((1.0, 0.0, -0.5), output=RGBOut.ROUND), (12288, 4096, 0))
-        self.assertEqual(scrgb((65535 / 8192 - 0.5,) * 3, output=RGBOut.ROUND), (65535,) * 3)
-        self.assertEqual(scrgb((0, 4096, 65535), decode=True), (-0.5, 0.0, 65535 / 8192 - 0.5))
+        self.assertEqual(scRGB((1.0, 0.0, -0.5), output=RGBOut.ROUND), (12288, 4096, 0))
+        self.assertEqual(scRGB((65535 / 8192 - 0.5,) * 3, output=RGBOut.ROUND), (65535,) * 3)
+        self.assertEqual(scRGB((0, 4096, 65535), decode=True), (-0.5, 0.0, 65535 / 8192 - 0.5))
         # 6144, 16384 and 61440
-        self.assertEqual(scrgb((0.25, 1.5, 7.0), output=RGBOut.HEX), "18004000f000")
+        self.assertEqual(scRGB((0.25, 1.5, 7.0), output=RGBOut.HEX), "18004000f000")
         with self.assertRaises(ValueError):
-            scrgb((0.5, 0.5, 0.5), depth=8)
+            scRGB((0.5, 0.5, 0.5), depth=8)
 
     def test_white(self):
         """Test that the white of the matrix (its row sums) is code 12288, and code 12288 is that white"""
         white = (0.9504559270516717, 1.0, 1.0890577507598784)
-        result = xyz_to_rgb(white, big_float=False, color_space=ColorSpace.SCRGB, depth=16)
+        result = XYZ_to_RGB(white, big_float=False, color_space=ColorSpace.SCRGB, depth=16)
         self.assertEqual(result, (12288,) * 3)
-        result = rgb_to_xyz((12288,) * 3, color_space=ColorSpace.SCRGB, depth=16, output=ScaleOut.NORMALIZED)
+        result = RGB_to_XYZ((12288,) * 3, color_space=ColorSpace.SCRGB, depth=16, output=ScaleOut.NORMALIZED)
         self.assertTrue(all_close(result, white, 1e-12), result)
 
     def test_clip_to_the_range(self):
@@ -2183,13 +2183,13 @@ class TestScRGB(unittest.TestCase):
                                       (ColorSpace.SRGB_LINEAR, Gamut.CLIP, (0.0, 1.0, 0.0)),
                                       (ColorSpace.SRGB_LINEAR, Gamut.KEEP, expected)):
             with self.subTest(space=space, gamut=gamut):
-                result = xyz_to_rgb(self.green_2020, big_float=False, color_space=space, gamut=gamut, depth=16,
+                result = XYZ_to_RGB(self.green_2020, big_float=False, color_space=space, gamut=gamut, depth=16,
                                     output=RGBOut.NORMALIZED)
                 if space == ColorSpace.SCRGB:
-                    result = scrgb(result, decode=True)
+                    result = scRGB(result, decode=True)
                 self.assertTrue(all_close(result, linear_, 1e-7), result)
         # Code 0 is -0.5, so the clipped red is the lowest code
-        result = xyz_to_rgb(self.green_2020, big_float=False, color_space=ColorSpace.SCRGB, depth=16)
+        result = XYZ_to_RGB(self.green_2020, big_float=False, color_space=ColorSpace.SCRGB, depth=16)
         self.assertEqual(result[0], 0)
 
     def test_round_trip(self):
@@ -2197,15 +2197,15 @@ class TestScRGB(unittest.TestCase):
         the white"""
         # Linear -0.378, 3.162 and 6.824: Y = 2.674
         codes = (1000, 30000, 60000)
-        XYZ = rgb_to_xyz(codes, color_space=ColorSpace.SCRGB, depth=16, output=ScaleOut.NORMALIZED)
+        XYZ = RGB_to_XYZ(codes, color_space=ColorSpace.SCRGB, depth=16, output=ScaleOut.NORMALIZED)
         self.assertGreater(XYZ[1], 1)
         for gamut in Gamut:
             with self.subTest(gamut=gamut):
-                result = xyz_to_rgb(XYZ, big_float=False, color_space=ColorSpace.SCRGB, gamut=gamut, depth=16)
+                result = XYZ_to_RGB(XYZ, big_float=False, color_space=ColorSpace.SCRGB, gamut=gamut, depth=16)
                 self.assertEqual(result, codes)
         linear_ = (-0.3, 0.5, 1.2)
-        XYZ = rgb_to_xyz(linear_, color_space=ColorSpace.SRGB_LINEAR, output=ScaleOut.NORMALIZED)
-        result = xyz_to_rgb(XYZ, big_float=False, color_space=ColorSpace.SRGB_LINEAR, gamut=Gamut.KEEP,
+        XYZ = RGB_to_XYZ(linear_, color_space=ColorSpace.SRGB_LINEAR, output=ScaleOut.NORMALIZED)
+        result = XYZ_to_RGB(XYZ, big_float=False, color_space=ColorSpace.SRGB_LINEAR, gamut=Gamut.KEEP,
                             output=RGBOut.NORMALIZED)
         self.assertTrue(all_close(result, linear_, 1e-12), result)
 
@@ -2213,15 +2213,15 @@ class TestScRGB(unittest.TestCase):
         """Test that XYZ, L*a*b* and Yxy take colors brighter than the white: twice the D65 white is
         linear sRGB (2, 2, 2), its L* is above 100, and Lab and Yxy give the same XYZ back"""
         XYZ = (95.047 * 2, 200.0, 108.883 * 2)
-        result = xyz_to_rgb(XYZ, color_space=ColorSpace.SRGB_LINEAR, gamut=Gamut.KEEP, output=RGBOut.NORMALIZED)
+        result = XYZ_to_RGB(XYZ, color_space=ColorSpace.SRGB_LINEAR, gamut=Gamut.KEEP, output=RGBOut.NORMALIZED)
         self.assertTrue(all_close(result, (2.0, 2.0, 2.0), 5e-4), result)
         # CLIP keeps the white of an encoded space
-        self.assertEqual(xyz_to_rgb(XYZ, color_space=ColorSpace.SRGB), (255, 255, 255))
-        lab = xyz_to_lab(XYZ, xyz_illuminant=Illuminant.D65, lab_illuminant=Illuminant.D65)
+        self.assertEqual(XYZ_to_RGB(XYZ, color_space=ColorSpace.SRGB), (255, 255, 255))
+        lab = XYZ_to_Lab(XYZ, xyz_illuminant=Illuminant.D65, lab_illuminant=Illuminant.D65)
         self.assertGreater(lab[0], 100)
-        result = lab_to_xyz(lab, lab_illuminant=Illuminant.D65, xyz_illuminant=Illuminant.D65)
+        result = Lab_to_XYZ(lab, lab_illuminant=Illuminant.D65, xyz_illuminant=Illuminant.D65)
         self.assertTrue(all_close(result, XYZ, 1e-9), result)
-        result = yxy_to_xyz(xyz_to_yxy(XYZ))
+        result = Yxy_to_XYZ(XYZ_to_Yxy(XYZ))
         self.assertTrue(all_close(result, XYZ, 1e-9), result)
 
     def test_negative_xyz(self):
@@ -2230,36 +2230,36 @@ class TestScRGB(unittest.TestCase):
         normalized = {"big_float": False, "gamut": Gamut.KEEP, "output": RGBOut.NORMALIZED}
         for space, color in ((ColorSpace.ACESCG, (1.0, 0.0, 0.0)), (ColorSpace.ACES2065_1, (0.0, 0.0, 1.0))):
             with self.subTest(space=space):
-                XYZ = rgb_to_xyz(color, color_space=space, output=ScaleOut.NORMALIZED)
+                XYZ = RGB_to_XYZ(color, color_space=space, output=ScaleOut.NORMALIZED)
                 self.assertLess(min(XYZ), 0)
-                result = xyz_to_rgb(XYZ, color_space=space, **normalized)
+                result = XYZ_to_RGB(XYZ, color_space=space, **normalized)
                 self.assertTrue(all_close(result, color, 1e-12), result)
-        self.assertEqual(check_xyz((50, -1, 50)), (50.0, -1.0, 50.0))
+        self.assertEqual(check_XYZ((50, -1, 50)), (50.0, -1.0, 50.0))
         # x = X / (X + Y + Z) = -1 / 99 and y = 50 / 99
-        result = xyz_to_yxy(-1.0, 50.0, 50.0)
+        result = XYZ_to_Yxy(-1.0, 50.0, 50.0)
         self.assertTrue(all_close(result, (50.0, -1 / 99, 50 / 99), 1e-12), result)
         with self.assertRaises(ValueError):
-            xyz_to_yxy(1.0, -1.0, 0.0)
+            XYZ_to_Yxy(1.0, -1.0, 0.0)
 
 
 class TestNegatives(unittest.TestCase):
     """Tests for the Negatives options of the transfer functions with a power curve"""
 
-    CURVES = {"srgb": srgb, "rec709": rec709, "rec2020": rec2020, "pq": pq, "hlg": hlg, "romm": romm, "eci": eci,
-              "smpte240m": smpte240m, "gamma 2.2": lambda *args, **kwargs: gamma_function(*args, gamma=2.2, **kwargs)}
+    CURVES = {"sRGB": sRGB, "Rec709": Rec709, "Rec2020": Rec2020, "PQ": PQ, "HLG": HLG, "ROMM": ROMM, "ECI": ECI,
+              "SMPTE_240M": SMPTE_240M, "gamma 2.2": lambda *args, **kwargs: gamma_function(*args, gamma=2.2, **kwargs)}
 
     def test_styles(self):
         """Test the three styles with sRGB, whose linear segment is 12.92 x"""
         linear_ = (-0.1, 0.5, 1.5)
         mirror = -(1.055 * 0.1 ** (1 / 2.4) - 0.055)
-        self.assertAlmostEqual(srgb(linear_)[0], mirror, delta=1e-15)
-        self.assertAlmostEqual(srgb(linear_, negatives=Negatives.LINEAR)[0], -1.292, delta=1e-15)
-        self.assertEqual(srgb(linear_, negatives=Negatives.CLAMP)[0], 0.0)
+        self.assertAlmostEqual(sRGB(linear_)[0], mirror, delta=1e-15)
+        self.assertAlmostEqual(sRGB(linear_, negatives=Negatives.LINEAR)[0], -1.292, delta=1e-15)
+        self.assertEqual(sRGB(linear_, negatives=Negatives.CLAMP)[0], 0.0)
         # Above 1 the curve goes on, the same for all three
         above = 1.055 * 1.5 ** (1 / 2.4) - 0.055
         for negatives in Negatives:
             with self.subTest(negatives=negatives):
-                self.assertAlmostEqual(srgb(linear_, negatives=negatives)[2], above, delta=1e-15)
+                self.assertAlmostEqual(sRGB(linear_, negatives=negatives)[2], above, delta=1e-15)
 
     def test_round_trips(self):
         """Test that each curve decodes what it encoded, with MIRROR and LINEAR"""
@@ -2283,7 +2283,7 @@ class TestNegatives(unittest.TestCase):
     def test_no_linear_segment(self):
         """Test that LINEAR mirrors on the curves without a linear segment"""
         values = (-0.25, 0.5, 1.5)
-        for name in ("pq", "hlg", "gamma 2.2"):
+        for name in ("PQ", "HLG", "gamma 2.2"):
             curve = self.CURVES[name]
             with self.subTest(curve=name):
                 self.assertEqual(curve(values, negatives=Negatives.LINEAR), curve(values, negatives=Negatives.MIRROR))
@@ -2291,21 +2291,21 @@ class TestNegatives(unittest.TestCase):
     def test_errors(self):
         """Test a wrong negatives argument, an option on a curve without it, and PQ's highest code"""
         with self.assertRaises(TypeError):
-            srgb((-0.1, 0.5, 0.5), negatives="mirror")
+            sRGB((-0.1, 0.5, 0.5), negatives="mirror")
         with self.assertRaises(TypeError):
-            xyz_to_rgb(50.0, 50.0, 50.0, color_space=ColorSpace.ARRI_WIDE_GAMUT_3, negatives=Negatives.LINEAR)
+            XYZ_to_RGB(50.0, 50.0, 50.0, color_space=ColorSpace.ARRI_WIDE_GAMUT_3, negatives=Negatives.LINEAR)
         with self.assertRaises(ValueError):
-            pq((2.5, 0.5, 0.5), decode=True)
+            PQ((2.5, 0.5, 0.5), decode=True)
 
     def test_xyz_functions(self):
         """Test that the XYZ functions pass negatives on, and that it matters only with KEEP"""
-        green = rgb_to_xyz(0.0, 1.0, 0.0, color_space=ColorSpace.REC_2020, output=ScaleOut.NORMALIZED)
+        green = RGB_to_XYZ(0.0, 1.0, 0.0, color_space=ColorSpace.REC_2020, output=ScaleOut.NORMALIZED)
         normalized = {"big_float": False, "output": RGBOut.NORMALIZED}
-        mirror = xyz_to_rgb(green, gamut=Gamut.KEEP, **normalized)
-        linear_ = xyz_to_rgb(green, gamut=Gamut.KEEP, negatives=Negatives.LINEAR, **normalized)
+        mirror = XYZ_to_RGB(green, gamut=Gamut.KEEP, **normalized)
+        linear_ = XYZ_to_RGB(green, gamut=Gamut.KEEP, negatives=Negatives.LINEAR, **normalized)
         self.assertLess(linear_[0], mirror[0])
         self.assertEqual(linear_[1], mirror[1])
-        self.assertEqual(xyz_to_rgb(green, negatives=Negatives.LINEAR, **normalized), xyz_to_rgb(green, **normalized))
+        self.assertEqual(XYZ_to_RGB(green, negatives=Negatives.LINEAR, **normalized), XYZ_to_RGB(green, **normalized))
 
 
 class TestLogCurvesBelowZero(unittest.TestCase):
@@ -2314,36 +2314,36 @@ class TestLogCurvesBelowZero(unittest.TestCase):
     def test_round_trips(self):
         """Test that the curves decode what they encoded, far below 0 too"""
         values = (-0.5, -0.02, 0.18)
-        for curve in (nlog, protune, red_log, red_log_film, dji_dlog):
+        for curve in (NLog, Protune, REDlog, REDlogFilm, DJI_DLog):
             with self.subTest(curve=curve.__name__):
                 result = curve(curve(values), decode=True)
                 self.assertTrue(all_close(result, values, 1e-12), result)
 
     def test_straight_line(self):
         """Test that Protune and REDLogFilm go on below 0 with their slope at 0, and keep the formula above"""
-        self.assertAlmostEqual(protune((-0.01,) * 3)[0], -0.01 * 112 / math.log(113), delta=1e-15)
-        self.assertAlmostEqual(protune((0.18,) * 3)[0], math.log1p(0.18 * 112) / math.log(113), delta=1e-15)
+        self.assertAlmostEqual(Protune((-0.01,) * 3)[0], -0.01 * 112 / math.log(113), delta=1e-15)
+        self.assertAlmostEqual(Protune((0.18,) * 3)[0], math.log1p(0.18 * 112) / math.log(113), delta=1e-15)
         offset = 0.01079775
         black = (685 + 300 * math.log10(offset)) / 1023
         slope = 300 * (1 - offset) / (1023 * math.log(10) * offset)
-        result = red_log_film((-0.02,) * 3, black_offset=offset)[0]
+        result = REDlogFilm((-0.02,) * 3, black_offset=offset)[0]
         self.assertAlmostEqual(result, black - 0.02 * slope, delta=1e-15)
 
     def test_dji_dlog(self):
         """Test that D-Log decodes its own encoding exactly, around the breakpoint 0.0078 too"""
         values = (0.0077, 0.0078, 0.00781)
-        result = dji_dlog(dji_dlog(values), decode=True)
+        result = DJI_DLog(DJI_DLog(values), decode=True)
         self.assertTrue(all_close(result, values, 1e-15), result)
-        self.assertTrue(all_close(dji_dlog(dji_dlog((0.5, 1.0, 3.0)), decode=True), (0.5, 1.0, 3.0), 1e-14))
+        self.assertTrue(all_close(DJI_DLog(DJI_DLog((0.5, 1.0, 3.0)), decode=True), (0.5, 1.0, 3.0), 1e-14))
 
     def test_keep(self):
         """Test KEEP into the color spaces of these curves, with Rec. 2020 green, which has R below 0 in them"""
-        green = rgb_to_xyz(0.0, 1.0, 0.0, color_space=ColorSpace.REC_2020, output=ScaleOut.NORMALIZED)
+        green = RGB_to_XYZ(0.0, 1.0, 0.0, color_space=ColorSpace.REC_2020, output=ScaleOut.NORMALIZED)
         for space in (ColorSpace.PROTUNE_NATIVE, ColorSpace.DRAGONCOLOR2, ColorSpace.DJI_D_GAMUT):
             with self.subTest(space=space):
-                RGB = xyz_to_rgb(green, big_float=False, color_space=space, gamut=Gamut.KEEP,
+                RGB = XYZ_to_RGB(green, big_float=False, color_space=space, gamut=Gamut.KEEP,
                                  output=RGBOut.NORMALIZED)
-                result = rgb_to_xyz(RGB, color_space=space, output=ScaleOut.NORMALIZED)
+                result = RGB_to_XYZ(RGB, color_space=space, output=ScaleOut.NORMALIZED)
                 self.assertTrue(all_close(result, green, 1e-12), result)
 
 
@@ -2413,56 +2413,56 @@ class TestSettings(unittest.TestCase):
         the xy white gives b* -0.014"""
         d65 = ILLUMINANTS[Observer.DEG_2][Illuminant.D65]
         with settings(matrix_source=MatrixSource.CALCULATED_TABLE_WHITE):
-            self.assertTrue(all_close(srgb_to_xyz(1.0, 1.0, 1.0, output=ScaleOut.NORMALIZED), d65, 1e-15))
-            self.assertTrue(all_close(xyz_to_lab(srgb_to_xyz(1.0, 1.0, 1.0)), (100, 0, 0), 1e-12))
-            self.assertEqual(xyz_to_srgb(srgb_to_xyz("7838d5")), (120, 56, 213))
-        self.assertTrue(math.isclose(xyz_to_lab(srgb_to_xyz(1.0, 1.0, 1.0))[2], -0.014135, abs_tol=1e-6))
+            self.assertTrue(all_close(sRGB_to_XYZ(1.0, 1.0, 1.0, output=ScaleOut.NORMALIZED), d65, 1e-15))
+            self.assertTrue(all_close(XYZ_to_Lab(sRGB_to_XYZ(1.0, 1.0, 1.0)), (100, 0, 0), 1e-12))
+            self.assertEqual(XYZ_to_sRGB(sRGB_to_XYZ("7838d5")), (120, 56, 213))
+        self.assertTrue(math.isclose(XYZ_to_Lab(sRGB_to_XYZ(1.0, 1.0, 1.0))[2], -0.014135, abs_tol=1e-6))
 
     def test_published(self):
-        """Test that PUBLISHED uses both printed matrices, undoes the adaptation with the printed "to rgb", and
+        """Test that PUBLISHED uses both printed matrices, undoes the adaptation with the printed "to RGB", and
         falls back to the xy white for the color spaces without one"""
         printed = COLOR_SPACES[ColorSpace.SRGB]["published matrix"]
         with settings(matrix_source=MatrixSource.PUBLISHED):
-            self.assertEqual(working_space_matrix(ColorSpace.SRGB), printed["to xyz"])
-            self.assertEqual(working_space_matrix(ColorSpace.SRGB, to_xyz=False), printed["to rgb"])
-            to_xyz = numpy.array(working_space_matrix(ColorSpace.SRGB, illuminant=Illuminant.D50))
-            to_rgb = numpy.array(working_space_matrix(ColorSpace.SRGB, illuminant=Illuminant.D50, to_xyz=False))
-            expected = numpy.array(printed["to rgb"]) @ numpy.array(printed["to xyz"])
+            self.assertEqual(get_working_space_matrix(ColorSpace.SRGB), printed["to XYZ"])
+            self.assertEqual(get_working_space_matrix(ColorSpace.SRGB, to_xyz=False), printed["to RGB"])
+            to_xyz = numpy.array(get_working_space_matrix(ColorSpace.SRGB, illuminant=Illuminant.D50))
+            to_rgb = numpy.array(get_working_space_matrix(ColorSpace.SRGB, illuminant=Illuminant.D50, to_xyz=False))
+            expected = numpy.array(printed["to RGB"]) @ numpy.array(printed["to XYZ"])
             self.assertLess(numpy.abs(to_rgb @ to_xyz - expected).max(), 1e-12)
-            bruce = working_space_matrix(ColorSpace.BRUCE_RGB)
-        self.assertEqual(bruce, working_space_matrix(ColorSpace.BRUCE_RGB))
+            bruce = get_working_space_matrix(ColorSpace.BRUCE_RGB)
+        self.assertEqual(bruce, get_working_space_matrix(ColorSpace.BRUCE_RGB))
         # The printed matrices are rounded, so they differ from the calculated ones
-        self.assertNotEqual(working_space_matrix(ColorSpace.SRGB), printed["to xyz"])
+        self.assertNotEqual(get_working_space_matrix(ColorSpace.SRGB), printed["to XYZ"])
 
     def test_gamut_follows_the_matrix(self):
         """Test that the gamut mapping builds its gamut from the matrices of the setting in effect"""
-        default = rgb_gamut(ColorSpace.SRGB, Adaptation.BRADFORD)
+        default = get_RGB_gamut(ColorSpace.SRGB, Adaptation.BRADFORD)
         with settings(matrix_source=MatrixSource.CALCULATED_TABLE_WHITE):
-            table = rgb_gamut(ColorSpace.SRGB, Adaptation.BRADFORD)
-            self.assertEqual(table.to_xyz, working_space_matrix(
+            table = get_RGB_gamut(ColorSpace.SRGB, Adaptation.BRADFORD)
+            self.assertEqual(table.to_xyz, get_working_space_matrix(
                 ColorSpace.SRGB, Illuminant.CSS_D65, Observer.DEG_2, Adaptation.BRADFORD))
         self.assertIsNot(default, table)
-        self.assertIs(rgb_gamut(ColorSpace.SRGB, Adaptation.BRADFORD), default)
+        self.assertIs(get_RGB_gamut(ColorSpace.SRGB, Adaptation.BRADFORD), default)
 
     def test_imaginary_colors(self):
         """Test that ACES2065-1 blue, an imaginary color, goes to L*a*b*, L*u*v*, Oklab and Yxy and back, and
         that turning imaginary colors off refuses those values"""
-        XYZ = rgb_to_xyz((0.0, 0.0, 1.0), color_space=ColorSpace.ACES2065_1)
+        XYZ = RGB_to_XYZ((0.0, 0.0, 1.0), color_space=ColorSpace.ACES2065_1)
         self.assertLess(XYZ[1], 0)
-        for forward, back in ((xyz_to_lab, lab_to_xyz), (xyz_to_luv, luv_to_xyz), (xyz_to_oklab, oklab_to_xyz),
-                              (xyz_to_yxy, yxy_to_xyz)):
+        for forward, back in ((XYZ_to_Lab, Lab_to_XYZ), (XYZ_to_Luv, Luv_to_XYZ), (XYZ_to_Oklab, Oklab_to_XYZ),
+                              (XYZ_to_Yxy, Yxy_to_XYZ)):
             with self.subTest(space=forward.__name__):
                 values = forward(XYZ)
                 self.assertLess(values[0], 0)
                 self.assertTrue(all_close(back(values), XYZ, 1e-9), back(values))
         with settings(allow_imaginary_colors=False):
-            for call in (lambda: xyz_to_lab(XYZ), lambda: xyz_to_oklab(XYZ), lambda: yxy_to_xyz(-1, 0.3, 0.3),
-                         lambda: yxy_to_xyz(10, -0.1, 0.3), lambda: yxy_to_xyz(10, 0.6, 0.6),
+            for call in (lambda: XYZ_to_Lab(XYZ), lambda: XYZ_to_Oklab(XYZ), lambda: Yxy_to_XYZ(-1, 0.3, 0.3),
+                         lambda: Yxy_to_XYZ(10, -0.1, 0.3), lambda: Yxy_to_XYZ(10, 0.6, 0.6),
                          lambda: is_in_gamut(XYZ)):
                 with self.subTest(call=call), self.assertRaises(ValueError):
                     call()
             # Results aren't checked: the RGB color still gives its XYZ
-            self.assertEqual(rgb_to_xyz((0.0, 0.0, 1.0), color_space=ColorSpace.ACES2065_1), XYZ)
+            self.assertEqual(RGB_to_XYZ((0.0, 0.0, 1.0), color_space=ColorSpace.ACES2065_1), XYZ)
 
 
 class TestAPI(unittest.TestCase):
@@ -2471,46 +2471,46 @@ class TestAPI(unittest.TestCase):
     def test_transfer_function_options(self):
         """Test that an option a transfer function doesn't take raises, and the XYZ functions pass them on"""
         with self.assertRaises(TypeError):
-            slog((0.5, 0.5, 0.5), wrong_spelling=False)
+            SLog((0.5, 0.5, 0.5), wrong_spelling=False)
         with self.assertRaises(TypeError):
-            rgb_to_xyz(0.5, 0.5, 0.5, EI=1600)
+            RGB_to_XYZ(0.5, 0.5, 0.5, EI=1600)
         for EI in (800, 1600):
             with self.subTest(EI=EI):
                 options = {"color_space": ColorSpace.ARRI_WIDE_GAMUT_3, "EI": EI}
-                XYZ = rgb_to_xyz(0.4, 0.5, 0.3, output=ScaleOut.NORMALIZED, **options)
-                result = xyz_to_rgb(XYZ, big_float=False, output=RGBOut.NORMALIZED, **options)
+                XYZ = RGB_to_XYZ(0.4, 0.5, 0.3, output=ScaleOut.NORMALIZED, **options)
+                result = XYZ_to_RGB(XYZ, big_float=False, output=RGBOut.NORMALIZED, **options)
                 self.assertTrue(all_close(result, (0.4, 0.5, 0.3), 1e-12), result)
 
     def test_depth(self):
         """Test the depth of the XYZ functions: of the input, the output and the transfer function"""
-        self.assertTrue(all_close(rgb_to_xyz(1023, 512, 0, depth=10), rgb_to_xyz(1.0, 512 / 1023, 0.0), 1e-12))
-        self.assertEqual(xyz_to_rgb(rgb_to_xyz(1023, 512, 0, depth=10), depth=10), (1023, 512, 0))
-        self.assertEqual(xyz_to_srgb(srgb_to_xyz(1023, 512, 0, depth=10), depth=10), (1023, 512, 0))
+        self.assertTrue(all_close(RGB_to_XYZ(1023, 512, 0, depth=10), RGB_to_XYZ(1.0, 512 / 1023, 0.0), 1e-12))
+        self.assertEqual(XYZ_to_RGB(RGB_to_XYZ(1023, 512, 0, depth=10), depth=10), (1023, 512, 0))
+        self.assertEqual(XYZ_to_sRGB(sRGB_to_XYZ(1023, 512, 0, depth=10), depth=10), (1023, 512, 0))
         # S-Log of 0.5 depends on the depth (its legal range)
         options = {"color_space": ColorSpace.S_GAMUT, "output": ScaleOut.NORMALIZED}
-        self.assertNotEqual(rgb_to_xyz(0.5, 0.5, 0.5, depth=10, **options),
-                            rgb_to_xyz(0.5, 0.5, 0.5, depth=12, **options))
-        self.assertEqual(lab_to_rgb(rgb_to_lab(1000, 20, 500, depth=10), depth=10), (1000, 20, 500))
+        self.assertNotEqual(RGB_to_XYZ(0.5, 0.5, 0.5, depth=10, **options),
+                            RGB_to_XYZ(0.5, 0.5, 0.5, depth=12, **options))
+        self.assertEqual(Lab_to_RGB(RGB_to_Lab(1000, 20, 500, depth=10), depth=10), (1000, 20, 500))
 
     def test_color_space_argument(self):
-        """Test the color_space argument of the Lab and Yxy shortcuts against rgb_to_xyz"""
+        """Test the color_space argument of the Lab and Yxy shortcuts against RGB_to_XYZ"""
         adobe = ColorSpace.ADOBE_RGB
-        XYZ = rgb_to_xyz('7838d5', illuminant=Illuminant.ICC_D50, color_space=adobe)
-        lab = xyz_to_lab(XYZ, xyz_illuminant=Illuminant.ICC_D50, lab_illuminant=Illuminant.ICC_D50)
-        self.assertTrue(all_close(rgb_to_lab('7838d5', color_space=adobe), lab, 1e-12))
-        self.assertEqual(lab_to_rgb(lab, color_space=adobe), (120, 56, 213))
-        self.assertEqual(yxy_to_rgb(rgb_to_yxy('7838d5', color_space=adobe), color_space=adobe), (120, 56, 213))
+        XYZ = RGB_to_XYZ('7838d5', illuminant=Illuminant.ICC_D50, color_space=adobe)
+        lab = XYZ_to_Lab(XYZ, xyz_illuminant=Illuminant.ICC_D50, lab_illuminant=Illuminant.ICC_D50)
+        self.assertTrue(all_close(RGB_to_Lab('7838d5', color_space=adobe), lab, 1e-12))
+        self.assertEqual(Lab_to_RGB(lab, color_space=adobe), (120, 56, 213))
+        self.assertEqual(Yxy_to_RGB(RGB_to_Yxy('7838d5', color_space=adobe), color_space=adobe), (120, 56, 213))
 
     def test_adobe_rgb(self):
         """Test the Adobe RGB functions against the generic ones"""
         adobe = ColorSpace.ADOBE_RGB
-        XYZ = srgb_to_xyz('7838d5', output=ScaleOut.NORMALIZED)
-        self.assertEqual(srgb_to_adobe_rgb('7838d5', output=RGBOut.NORMALIZED),
-                         xyz_to_rgb(XYZ, big_float=False, color_space=adobe, output=RGBOut.NORMALIZED))
-        XYZ = rgb_to_xyz('7838d5', color_space=adobe, output=ScaleOut.NORMALIZED)
-        self.assertEqual(adobe_rgb_to_srgb('7838d5', output=RGBOut.NORMALIZED),
-                         xyz_to_srgb(XYZ, big_float=False, output=RGBOut.NORMALIZED))
-        self.assertEqual(adobe_rgb_to_srgb(srgb_to_adobe_rgb('7838d5')), (120, 56, 213))
+        XYZ = sRGB_to_XYZ('7838d5', output=ScaleOut.NORMALIZED)
+        self.assertEqual(sRGB_to_AdobeRGB('7838d5', output=RGBOut.NORMALIZED),
+                         XYZ_to_RGB(XYZ, big_float=False, color_space=adobe, output=RGBOut.NORMALIZED))
+        XYZ = RGB_to_XYZ('7838d5', color_space=adobe, output=ScaleOut.NORMALIZED)
+        self.assertEqual(AdobeRGB_to_sRGB('7838d5', output=RGBOut.NORMALIZED),
+                         XYZ_to_sRGB(XYZ, big_float=False, output=RGBOut.NORMALIZED))
+        self.assertEqual(AdobeRGB_to_sRGB(sRGB_to_AdobeRGB('7838d5')), (120, 56, 213))
 
     def test_convert_range(self):
         """Test that the ranges are mapped in the order given"""
@@ -2524,9 +2524,9 @@ class TestAPI(unittest.TestCase):
         """Test that the package exports its functions, but not the internal helpers or its imports"""
         namespace = {}
         exec("from color_utilities import *", namespace)  # pylint: disable=exec-used
-        for name in ("rgb_to_hsl", "get_gradient", "srgb", "Gamut", "rgb_to_lab", "COLOR_SPACES", "Triplet"):
+        for name in ("RGB_to_HSL", "get_gradient", "sRGB", "Gamut", "RGB_to_Lab", "COLOR_SPACES", "Triplet"):
             self.assertIn(name, namespace)
-        for name in ("check_color", "return_rgb", "check_colorimetry", "numpy", "random", "floor", "cu", "ih", "tf", "Enum", "inv"):
+        for name in ("check_color", "return_RGB", "check_colorimetry", "numpy", "random", "floor", "cu", "ih", "tf", "Enum", "inv"):
             self.assertNotIn(name, namespace)
 
 

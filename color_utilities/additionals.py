@@ -16,8 +16,8 @@ from .types import AnyColor, HexOrTuple, Triplet, TupleTriplet
 
 __all__ = [
     "NTSC_PRIMARIES_Y", "SRGB_PRIMARIES_Y", "REC2020_LUMA", "REC2100_LUMA", "T4200K", "T6800K",
-    "wp_4200K", "wp_6800K", "get_hue_legacy", "color_change_legacy", "darker_color_legacy",
-    "brighter_color_legacy", "interpolate_hsl_legacy", "hsl_to_rgb_legacy",
+    "wp_4200K", "wp_6800K", "get_hue_legacy", "change_color_brightness_legacy", "darken_color_legacy",
+    "brighten_color_legacy", "interpolate_HSL_legacy", "HSL_to_RGB_legacy",
     "convert_to_linear_legacy", "convert_linear_to_legacy"]
 
 #= Reading material and references
@@ -469,7 +469,7 @@ wp_6800K = (0.4793, 1.0000, 0.7312)
 # in illuminant D50 without it being the default one
 # Source: http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html (TO, FROM, TO50, FROM50)
 COLOR_SPACE_MATRICES = {
-    #! These are not included in the actual code because the working_space_matrix
+    #! These are not included in the actual code because the get_working_space_matrix
     #! function in the xyz_helpers module generates them and more
     "TO": {
         "ADOBE RGB":      ((2.041369,  -0.5649464, -0.3446944), (-0.969266,  1.8760108,  0.041556 ), (0.0134474, -0.1183897, 1.0154096)),   # D65
@@ -628,7 +628,7 @@ def get_hue_legacy(*color: AnyColor, output = ScaleOut.DIRECT) -> int | float:
 
 
 # Thanks to: https://chase-seibert.github.io/blog/2011/07/29/python-calculate-lighterdarker-rgb-colors.html
-def color_change_legacy(
+def change_color_brightness_legacy(
     color: str, /,
     value: int = 1, *,
     operation = BrightnessChange.DARKEN,
@@ -661,10 +661,10 @@ def color_change_legacy(
     else:
         new_color_int = [max(int(color[i:i+2], base=16) - value, 0) for i in (0, 2, 4)]
 
-    return ih.return_rgb(new_color_int, output=output, depth=8)
+    return ih.return_RGB(new_color_int, output=output, depth=8)
 
 
-def _check_hsl_hsv_legacy(mode: ColorModel) -> None:
+def _check_HSL_HSV_legacy(mode: ColorModel) -> None:
     """Raises an error if `mode` isn't ColorModel.HSL or ColorModel.HSV
 
     ### Args:
@@ -680,7 +680,7 @@ def _check_hsl_hsv_legacy(mode: ColorModel) -> None:
         raise ValueError(f"mode must be ColorModel.HSL or ColorModel.HSV, got {mode}!")
 
 
-def darker_color_legacy(*color: AnyColor, level, mode = ColorModel.HSV, output = RGBOut.ROUND) -> HexOrTuple:
+def darken_color_legacy(*color: AnyColor, level, mode = ColorModel.HSV, output = RGBOut.ROUND) -> HexOrTuple:
     '''### Create a darker color based "color".
 
     ### Args:
@@ -702,15 +702,15 @@ def darker_color_legacy(*color: AnyColor, level, mode = ColorModel.HSV, output =
         TypeError: If `mode` isn't a ColorModel member
         ValueError: If `mode` is a ColorModel member other than HSL and HSV
     '''
-    _check_hsl_hsv_legacy(mode)
+    _check_HSL_HSV_legacy(mode)
     R, G, B = ih.check_color(color, normalized=True)
     # Normalized values, so the result is rounded only once, for the output
-    to_model, from_model = ih.model_converters(mode)
+    to_model, from_model = ih.get_model_converters(mode)
     H, S, W = to_model(R, G, B, output=HueOut.NORMALIZED)
     return from_model(H, S, max(W - level / 100, 0.0), output=output)
 
 
-def brighter_color_legacy(*color: AnyColor, level, mode = ColorModel.HSV, output = RGBOut.ROUND) -> HexOrTuple:
+def brighten_color_legacy(*color: AnyColor, level, mode = ColorModel.HSV, output = RGBOut.ROUND) -> HexOrTuple:
     '''### Create a brighter color based "color".
 
     ### Args:
@@ -732,15 +732,15 @@ def brighter_color_legacy(*color: AnyColor, level, mode = ColorModel.HSV, output
         TypeError: If `mode` isn't a ColorModel member
         ValueError: If `mode` is a ColorModel member other than HSL and HSV
     '''
-    _check_hsl_hsv_legacy(mode)
+    _check_HSL_HSV_legacy(mode)
     R, G, B = ih.check_color(color, normalized=True)
     # Normalized values, so the result is rounded only once, for the output
-    to_model, from_model = ih.model_converters(mode)
+    to_model, from_model = ih.get_model_converters(mode)
     H, S, W = to_model(R, G, B, output=HueOut.NORMALIZED)
     return from_model(H, S, min(W + level / 100, 1.0), output=output)
 
 
-def interpolate_hsl_legacy(color1, color2, factor=50, hue_method = HueInterpolation.SHORTER, output = RGBOut.HEX) -> HexOrTuple:
+def interpolate_HSL_legacy(color1, color2, factor=50, hue_method = HueInterpolation.SHORTER, output = RGBOut.HEX) -> HexOrTuple:
     """### Mixes color1 and color2 in HSL, `factor` percent of the way from color1 to color2
 
     As CSS Color 4 interpolates in HSL (13.4 and 13.6): https://www.w3.org/TR/css-color-4/#interpolation \
@@ -763,8 +763,8 @@ def interpolate_hsl_legacy(color1, color2, factor=50, hue_method = HueInterpolat
         >>>   "AABBCC" | "#AABBCC" | (170, 187, 204) | (0.66, 0.73, 0.8)
     """
     factor /= 100
-    H1, S1, L1 = co.rgb_to_hsl(color1, output=HueOut.NORMALIZED)
-    H2, S2, L2 = co.rgb_to_hsl(color2, output=HueOut.NORMALIZED)
+    H1, S1, L1 = co.RGB_to_HSL(color1, output=HueOut.NORMALIZED)
+    H2, S2, L2 = co.RGB_to_HSL(color2, output=HueOut.NORMALIZED)
     # A missing (powerless) hue takes the other color's hue, CSS Color 4, 4.4 and 13.4
     H1 = H2 if S1 == 0 else H1
     H2 = H1 if S2 == 0 else H2
@@ -772,10 +772,10 @@ def interpolate_hsl_legacy(color1, color2, factor=50, hue_method = HueInterpolat
     H = ih.interpolate_hue(H1, H2, factor, hue_method)
     S, L = S1 + factor * (S2 - S1), L1 + factor * (L2 - L1)
     # Normalized values, so the result is rounded only once, for the output
-    return co.hsl_to_rgb(H, S, L, output=output)
+    return co.HSL_to_RGB(H, S, L, output=output)
 
 
-def hsl_to_rgb_legacy(h,s,l) -> tuple[float, float, float]:
+def HSL_to_RGB_legacy(h,s,l) -> tuple[float, float, float]:
     """### Converts HSL to RGB values
 
     ### Args:
@@ -787,11 +787,11 @@ def hsl_to_rgb_legacy(h,s,l) -> tuple[float, float, float]:
         tuple[float, float, float]: Red, Green, Blue as floats in range 0-255
     """
     a = s * min(l, 1 - l)
-    def func_n(n) -> float:
+    def get_channel(n) -> float:
         """One channel of the result: n = 0 gives red, 8 green and 4 blue, as floats in range 0-1"""
         k = (n + h / 30) % 12
         return l - a * max(min(k - 3, 9 - k, 1), -1)
-    return func_n(0) * 255, func_n(8) * 255, func_n(4) * 255
+    return get_channel(0) * 255, get_channel(8) * 255, get_channel(4) * 255
 
 
 def convert_to_linear_legacy(RGB: Triplet, color_space: ColorSpace, **kwargs) -> TupleTriplet:

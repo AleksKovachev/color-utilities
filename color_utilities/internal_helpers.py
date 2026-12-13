@@ -138,7 +138,7 @@ def check_color(
     if isinstance(color, (tuple, list)) and len(color) == 1 and isinstance(color[0], str):
         color = color[0]
     if isinstance(color, str):
-        R, G, B = co.hex_to_rgb(color, depth=depth, output=RGBOut.ROUND)
+        R, G, B = co.Hex_to_RGB(color, depth=depth, output=RGBOut.ROUND)
     else:
         R, G, B = check_numbers(color, 3, "R, G, B")
 
@@ -161,7 +161,7 @@ def check_color(
     raise TypeError(f"R, G and B must all be ints (code values) or all floats (range 0-1), got {(R, G, B)}!")
 
 
-def check_rgba(color: ColorSeq, depth: int = 8) -> tuple[float, float, float, float]:
+def check_RGBA(color: ColorSeq, depth: int = 8) -> tuple[float, float, float, float]:
     """### Checks a color with an alpha and returns R, G, B and the alpha as floats in range 0-1
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -207,7 +207,7 @@ def check_rgba(color: ColorSeq, depth: int = 8) -> tuple[float, float, float, fl
     return (*RGB, A / max_value if isinstance(A, int) else A)
 
 
-def srgb_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet:
+def sRGB_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet:
     """### Converts sRGB values to the space a MixSpace member names: encoded sRGB, linear sRGB, CIE L*a*b* or Oklab
 
     ### Args:
@@ -231,19 +231,19 @@ def srgb_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet
     max_value = (2 ** depth) - 1
     normalized = tuple(float(i / max_value) for i in RGB)
     if space == MixSpace.SRGB_LINEAR:
-        return tf.srgb(normalized, depth=depth, decode=True, negatives=Negatives.MIRROR)
+        return tf.sRGB(normalized, depth=depth, decode=True, negatives=Negatives.MIRROR)
     white = {"observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
     if space == MixSpace.OKLAB:
-        XYZ = co.srgb_to_xyz(normalized, illuminant=Illuminant.CSS_D65, output=ScaleOut.DIRECT, **white)
-        return co.xyz_to_oklab(XYZ, xyz_illuminant=Illuminant.CSS_D65, adaptation=Adaptation.BRADFORD)
-    XYZ = co.srgb_to_xyz(normalized, illuminant=Illuminant.CSS_D50, output=ScaleOut.DIRECT, **white)
-    LAB = co.xyz_to_lab(XYZ, xyz_illuminant=Illuminant.CSS_D50, lab_illuminant=Illuminant.CSS_D50,
+        XYZ = co.sRGB_to_XYZ(normalized, illuminant=Illuminant.CSS_D65, output=ScaleOut.DIRECT, **white)
+        return co.XYZ_to_Oklab(XYZ, xyz_illuminant=Illuminant.CSS_D65, adaptation=Adaptation.BRADFORD)
+    XYZ = co.sRGB_to_XYZ(normalized, illuminant=Illuminant.CSS_D50, output=ScaleOut.DIRECT, **white)
+    LAB = co.XYZ_to_Lab(XYZ, xyz_illuminant=Illuminant.CSS_D50, lab_illuminant=Illuminant.CSS_D50,
                         output=LabOut.DIRECT, **white)
     return tuple(float(i) for i in LAB)
 
 
-def space_to_srgb(values: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet:
-    """### Converts values from `srgb_to_space` (or a mix of them) back to sRGB
+def space_to_sRGB(values: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet:
+    """### Converts values from `sRGB_to_space` (or a mix of them) back to sRGB
 
     ### Args:
         `values` (Triplet): The 3 values in `space`
@@ -254,29 +254,29 @@ def space_to_srgb(values: Triplet, space: MixSpace, depth: int = 8) -> TupleTrip
         TypeError: If `space` isn't a MixSpace member
 
     ### Returns:
-        TupleTriplet: R, G, B as floats in range 0-(2^depth - 1), unrounded, the same form `srgb_to_space` takes. \
-            Encoded sRGB values come back as they are, so exact halves stay exact for `return_rgb`. \
-            Lab and Oklab values outside the sRGB gamut are clamped (`xyz_to_srgb` clamps them).
+        TupleTriplet: R, G, B as floats in range 0-(2^depth - 1), unrounded, the same form `sRGB_to_space` takes. \
+            Encoded sRGB values come back as they are, so exact halves stay exact for `return_RGB`. \
+            Lab and Oklab values outside the sRGB gamut are clamped (`XYZ_to_sRGB` clamps them).
     """
     match space:
         case MixSpace.SRGB:
             return tuple(values)
         case MixSpace.SRGB_LINEAR:
-            RGB = tf.srgb(tuple(values), depth=depth, negatives=Negatives.MIRROR, output=RGBOut.NORMALIZED)
+            RGB = tf.sRGB(tuple(values), depth=depth, negatives=Negatives.MIRROR, output=RGBOut.NORMALIZED)
         case MixSpace.LAB:
             white = {"observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
             css_d50 = Illuminant.CSS_D50
-            XYZ = co.lab_to_xyz(tuple(values), lab_illuminant=css_d50, xyz_illuminant=css_d50, **white)
-            RGB = co.xyz_to_srgb(XYZ, illuminant=css_d50, gamut=Gamut.CLIP, output=RGBOut.NORMALIZED, **white)
+            XYZ = co.Lab_to_XYZ(tuple(values), lab_illuminant=css_d50, xyz_illuminant=css_d50, **white)
+            RGB = co.XYZ_to_sRGB(XYZ, illuminant=css_d50, gamut=Gamut.CLIP, output=RGBOut.NORMALIZED, **white)
         case MixSpace.OKLAB:
             white = {"observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
             css_d65 = Illuminant.CSS_D65
-            XYZ = co.oklab_to_xyz(tuple(values), xyz_illuminant=css_d65, adaptation=Adaptation.BRADFORD)
-            RGB = co.xyz_to_srgb(XYZ, illuminant=css_d65, gamut=Gamut.CLIP, output=RGBOut.NORMALIZED, **white)
+            XYZ = co.Oklab_to_XYZ(tuple(values), xyz_illuminant=css_d65, adaptation=Adaptation.BRADFORD)
+            RGB = co.XYZ_to_sRGB(XYZ, illuminant=css_d65, gamut=Gamut.CLIP, output=RGBOut.NORMALIZED, **white)
         case _:
             raise TypeError("space must be a MixSpace member!")
     max_value = (2 ** depth) - 1
-    # float(): xyz_to_srgb gives numpy floats
+    # float(): XYZ_to_sRGB gives numpy floats
     return tuple(float(i) * max_value for i in RGB)
 
 
@@ -335,7 +335,7 @@ def interpolate_hue(H1: float, H2: float, factor: float, method: HueInterpolatio
     return wrap_hue(H1 + factor * (H2 - H1), 1)
 
 
-def check_hsw(vals: tuple | list, output = HueOut.ROUND) -> HueTriplet:
+def check_HSW(vals: tuple | list, output = HueOut.ROUND) -> HueTriplet:
     """### Checks if 3-element values HSW (W-wildcard, could be Lightness, Value, etc.) have correct type of elements
 
     The hue can be any angle: it wraps to 0-360 degrees (0-1 for a float hue), so 360 is 0 and 400 is 40.
@@ -389,7 +389,7 @@ def check_hsw(vals: tuple | list, output = HueOut.ROUND) -> HueTriplet:
     raise TypeError(f"H, S and W must be all ints, all floats, or an int H with float S and W, got {(H, S, W)}!")
 
 
-def check_hcl(HCL: tuple | list, big_float: bool, depth: int) -> TupleTriplet:
+def check_HCL(HCL: tuple | list, big_float: bool, depth: int) -> TupleTriplet:
     """### Checks an HCL color and returns H in radians, in range (-pi, pi], and C and L on the scale of \
         RGB in range 0-1
 
@@ -483,7 +483,7 @@ def bisect_largest(fits) -> float:
     return smaller
 
 
-def max_brightness(H: float, S: float, model: ColorModel) -> float:
+def get_max_brightness(H: float, S: float, model: ColorModel) -> float:
     """### Returns the highest lightness, value, perceived brightness or intensity a hue and saturation can \
         have inside the RGB range
 
@@ -501,16 +501,16 @@ def max_brightness(H: float, S: float, model: ColorModel) -> float:
     match model:
         case ColorModel.HSP:
             # HSP's hue and saturation are those of HSV, so the brightest color is the one with V = 1
-            brightest = co.hsv_to_rgb(H, float(S), 1.0, output=RGBOut.NORMALIZED)
-            return co.rgb_to_hsp(brightest, output=HueOut.NORMALIZED)[2]
+            brightest = co.HSV_to_RGB(H, float(S), 1.0, output=RGBOut.NORMALIZED)
+            return co.RGB_to_HSP(brightest, output=HueOut.NORMALIZED)[2]
         case ColorModel.HSI:
-            # From hsi_to_rgb: the largest channel is I x (1 + S x (2 - Z) / (1 + Z)), and it must be at most 1
+            # From HSI_to_RGB: the largest channel is I x (1 + S x (2 - Z) / (1 + Z)), and it must be at most 1
             Z = 1 - abs((H * 6) % 2 - 1)
             return (1 + Z) / (1 + Z + S * (2 - Z))
     return 1.0
 
 
-def max_saturation(H: float, W: float, model: ColorModel) -> float:
+def get_max_saturation(H: float, W: float, model: ColorModel) -> float:
     """### Returns the highest saturation a hue and brightness (L, V, P or I) can have inside the RGB range
 
     ### Args:
@@ -524,11 +524,11 @@ def max_saturation(H: float, W: float, model: ColorModel) -> float:
     match model:
         case ColorModel.HSP:
             # The brightest P falls as S rises, so search for the S where it reaches W
-            if max_brightness(H, 1.0, model) >= W:
+            if get_max_brightness(H, 1.0, model) >= W:
                 return 1.0
-            return bisect_largest(lambda saturation: max_brightness(H, saturation, model) >= W)
+            return bisect_largest(lambda saturation: get_max_brightness(H, saturation, model) >= W)
         case ColorModel.HSI:
-            # The inverse of max_brightness: I x (1 + S x (2 - Z) / (1 + Z)) = 1, solved for S
+            # The inverse of get_max_brightness: I x (1 + S x (2 - Z) / (1 + Z)) = 1, solved for S
             if W == 0:
                 return 1.0
             Z = 1 - abs((H * 6) % 2 - 1)
@@ -536,7 +536,7 @@ def max_saturation(H: float, W: float, model: ColorModel) -> float:
     return 1.0
 
 
-def color_matrix(RGB: Triplet, matrix: tuple) -> TupleTriplet:
+def apply_color_matrix(RGB: Triplet, matrix: tuple) -> TupleTriplet:
     """### Multiplies normalized R, G, B by a 3x3 matrix and clamps the result to range 0-1
 
     Filter Effects clamps the result of every filter primitive to the allowed range:
@@ -553,7 +553,7 @@ def color_matrix(RGB: Triplet, matrix: tuple) -> TupleTriplet:
                  for row in matrix)
 
 
-def saturate_matrix(amount: float) -> tuple:
+def get_saturate_matrix(amount: float) -> tuple:
     """### The feColorMatrix "saturate" matrix of Filter Effects Level 1
     https://www.w3.org/TR/filter-effects-1/#attr-valuedef-type-saturate
 
@@ -570,7 +570,7 @@ def saturate_matrix(amount: float) -> tuple:
             (0.213 - 0.213 * amount, 0.715 - 0.715 * amount, 0.072 + 0.928 * amount))
 
 
-def hue_rotate_matrix(degrees: float) -> tuple:
+def get_hue_rotate_matrix(degrees: float) -> tuple:
     """### The feColorMatrix "hueRotate" matrix of Filter Effects Level 1
     https://www.w3.org/TR/filter-effects-1/#attr-valuedef-type-huerotate
 
@@ -592,7 +592,7 @@ def hue_rotate_matrix(degrees: float) -> tuple:
                  for cos_row, sin_row in zip(cos_part, sin_part))
 
 
-def model_converters(model: ColorModel) -> tuple:
+def get_model_converters(model: ColorModel) -> tuple:
     """### Returns the RGB-to-model and model-to-RGB converters of a hue model (HSL, HSV, HSP or HSI)
 
     ### Args:
@@ -605,17 +605,17 @@ def model_converters(model: ColorModel) -> tuple:
     # exist yet while this module loads.
     match model:
         case ColorModel.HSL:
-            return co.rgb_to_hsl, co.hsl_to_rgb
+            return co.RGB_to_HSL, co.HSL_to_RGB
         case ColorModel.HSV:
-            return co.rgb_to_hsv, co.hsv_to_rgb
+            return co.RGB_to_HSV, co.HSV_to_RGB
         case ColorModel.HSP:
-            return co.rgb_to_hsp, co.hsp_to_rgb
+            return co.RGB_to_HSP, co.HSP_to_RGB
         case ColorModel.HSI:
-            return co.rgb_to_hsi, co.hsi_to_rgb
+            return co.RGB_to_HSI, co.HSI_to_RGB
     raise ValueError(f"{model.name} isn't a hue model!")
 
 
-def scheme_color(
+def make_scheme_color(
     RGB: Triplet, H: float, saturation: float, lightness: float, model: ColorModel, depth: int) -> TupleTriplet:
     """### Makes one color of a monochrome or analogous scheme, as normalized R, G, B
 
@@ -639,8 +639,8 @@ def scheme_color(
         saturation = 0.0
     # HSP and HSI can describe colors brighter than R, G and B allow. Clamping R, G or B would change the
     # hue, so the brightness is lowered to the most the hue and saturation allow.
-    lightness = min(lightness, max_brightness(H, saturation, model))
-    return model_converters(model)[1](H, saturation, lightness, depth=depth, output=RGBOut.NORMALIZED)
+    lightness = min(lightness, get_max_brightness(H, saturation, model))
+    return get_model_converters(model)[1](H, saturation, lightness, depth=depth, output=RGBOut.NORMALIZED)
 
 
 def check_percent_range(value_range, name: str) -> tuple[int, int]:
@@ -690,7 +690,7 @@ def pick_random_values(rng, value_range: tuple[int, int], count: int, threshold:
     return values
 
 
-def scheme_lightness(
+def pick_scheme_lightness(
     start: float,
     count: int,
     step: float,
@@ -698,7 +698,7 @@ def scheme_lightness(
     step_variation: float,
     lightness_range: tuple,
     rng) -> list[float]:
-    """### Returns the lightness of `count` colors spaced around `start`, for color_utils.monochrome_scheme_alt
+    """### Returns the lightness of `count` colors spaced around `start`, for color_utils.make_monochrome_scheme_alt
 
     The gaps on each side of `start` begin at `step` and grow by `growth`. With `step_variation`, each gap is \
     random, up to +/- `step_variation` from that size, but no smaller than 0.02 (or than the gap \
@@ -743,7 +743,7 @@ def scheme_lightness(
     tolerance = 1e-9
     room = {1: high - start + tolerance, -1: start - low + tolerance}
 
-    def fitting(scale: float = 1.0, floor_scale: float = 1.0) -> list[float]:
+    def get_fitting_lightness(scale: float = 1.0, floor_scale: float = 1.0) -> list[float]:
         """### The lightness of the points inside the range when the part of every gap above its floor \
             is multiplied by `scale`, and the floor by `floor_scale`
 
@@ -764,14 +764,14 @@ def scheme_lightness(
             lightness += [start + side * distance for distance in side_distances if distance <= room[side]]
         return lightness
 
-    lightness = fitting()
+    lightness = get_fitting_lightness()
     if len(lightness) < count:
-        if len(fitting(scale=0.0)) >= count:
-            scale = bisect_largest(lambda value: len(fitting(scale=value)) >= count)
-            lightness = fitting(scale=scale)
+        if len(get_fitting_lightness(scale=0.0)) >= count:
+            scale = bisect_largest(lambda value: len(get_fitting_lightness(scale=value)) >= count)
+            lightness = get_fitting_lightness(scale=scale)
         else:
-            floor_scale = bisect_largest(lambda value: len(fitting(scale=0.0, floor_scale=value)) >= count)
-            lightness = fitting(scale=0.0, floor_scale=floor_scale)
+            floor_scale = bisect_largest(lambda value: len(get_fitting_lightness(scale=0.0, floor_scale=value)) >= count)
+            lightness = get_fitting_lightness(scale=0.0, floor_scale=floor_scale)
     nearest = sorted(lightness, key=lambda value: (abs(value - start), value))[:count]
     return sorted(nearest, key=lambda value: (value < start, value))
 
@@ -797,7 +797,7 @@ def check_percent(value: int | float) -> float:
     return value
 
 
-def check_xyz(XYZ, normalized: bool = False, big_float: bool = True) -> TupleTriplet:
+def check_XYZ(XYZ, normalized: bool = False, big_float: bool = True) -> TupleTriplet:
     """### Checks XYZ values for errors and returns the requested type
 
     #### Y is 100 (or 1) at the white. It can go above it, for colors brighter than white \
@@ -837,7 +837,7 @@ def check_xyz(XYZ, normalized: bool = False, big_float: bool = True) -> TupleTri
     return X * factor, Y * factor, Z * factor
 
 
-def check_lab(LAB) -> TupleTriplet:
+def check_Lab(LAB) -> TupleTriplet:
     """### Checks CIE L*a*b* values for errors and returns them as floats
 
     L* is 100 at the white and can go above it for colors brighter than the white (Y above 1), and below 0 \
@@ -861,7 +861,7 @@ def check_lab(LAB) -> TupleTriplet:
     return float(L), float(A), float(B)
 
 
-def ucs_chromaticity(X: float, Y: float, Z: float) -> tuple[float, float]:
+def get_UCS_chromaticity(X: float, Y: float, Z: float) -> tuple[float, float]:
     """### Returns the CIE 1976 UCS chromaticity u', v' of X, Y, Z (CIE 015:2018, 8.1)
 
     Black has no chromaticity and gives (0, 0): CIELUV multiplies it by L*, which is 0 there.
@@ -873,7 +873,7 @@ def ucs_chromaticity(X: float, Y: float, Z: float) -> tuple[float, float]:
     return 4 * X / denominator, 9 * Y / denominator
 
 
-def check_yxy(Yxy, big_float: bool = True) -> TupleTriplet:
+def check_Yxy(Yxy, big_float: bool = True) -> TupleTriplet:
     """### Checks Yxy values for errors and returns them with Y on the 0-1 scale
 
     ### Args:
@@ -903,7 +903,7 @@ def check_yxy(Yxy, big_float: bool = True) -> TupleTriplet:
     return Y, x, y
 
 
-def check_ycbcr_standard(standard: YCbCrStandard) -> tuple[float, float]:
+def check_YCbCr_standard(standard: YCbCrStandard) -> tuple[float, float]:
     """### Returns the luma weights (Kr, Kb) of a Y'CbCr standard from constants.YCBCR_WEIGHTS
 
     ### Args:
@@ -918,7 +918,7 @@ def check_ycbcr_standard(standard: YCbCrStandard) -> tuple[float, float]:
 
 
 @cache
-def ycbcr_integer_weights(standard: YCbCrStandard) -> tuple[int, int, int]:
+def get_YCbCr_integer_weights(standard: YCbCrStandard) -> tuple[int, int, int]:
     """### Returns the luma weights of a Y'CbCr standard as integers kr, kb over a common denominator
 
     The weights are read as the decimals the standards print (0.2126 = 1063/5000), not as binary floats.
@@ -932,12 +932,12 @@ def ycbcr_integer_weights(standard: YCbCrStandard) -> tuple[int, int, int]:
     ### Returns:
         tuple[int, int, int]: kr, kb and the denominator, with Kr = kr / denominator and Kb = kb / denominator
     """
-    Kr, Kb = (Fraction(repr(k)) for k in check_ycbcr_standard(standard))
+    Kr, Kb = (Fraction(repr(k)) for k in check_YCbCr_standard(standard))
     denom = lcm(Kr.denominator, Kb.denominator)
     return Kr.numerator * (denom // Kr.denominator), Kb.numerator * (denom // Kb.denominator), denom
 
 
-def check_ycbcr(YCbCr, depth: int = 8, legal: bool = True) -> TupleTriplet:
+def check_YCbCr(YCbCr, depth: int = 8, legal: bool = True) -> TupleTriplet:
     """### Checks Y'CbCr values for errors and returns them as the normalized signals E'Y, E'CB, E'CR
 
     ### Args:
@@ -1026,7 +1026,7 @@ def check_colorimetry(
     return illuminant, observer, color_space, adaptation, rgb_illum
 
 
-def return_rgb(
+def return_RGB(
     RGB: Triplet, output: RGBOut, depth: int = 8, clamp: bool = True, normalized_input: bool = False) -> HexOrTuple:
     """### Returns R, G, B values in the output format `output` asks for
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
@@ -1069,7 +1069,7 @@ def return_rgb(
 
             # Return new color in hex color format
             pound_sign = output == RGBOut.HEXP
-            return co.rgb_to_hex(R, G, B, depth=depth, pound=pound_sign)
+            return co.RGB_to_Hex(R, G, B, depth=depth, pound=pound_sign)
         case RGBOut.ROUND:
             scale = length if normalized_input else 1
             return tuple(round_half_up(i * scale) for i in (R, G, B))
@@ -1082,7 +1082,7 @@ def return_rgb(
 
 
 def apply_gamut(RGB: Triplet, gamut: Gamut, output: RGBOut, depth: int = 8) -> TupleTriplet:
-    """### Applies a `Gamut` member to normalized R, G, B values before `return_rgb` (with `clamp=False`)
+    """### Applies a `Gamut` member to normalized R, G, B values before `return_RGB` (with `clamp=False`)
 
     ### Args:
         `RGB` (Triplet): R, G, B on the 0-1 scale, possibly outside it
@@ -1123,7 +1123,7 @@ class RGBGamut:
     """### The gamut of an RGB color space, as `Gamut.CLIP` sees it, and the OkLCh conversions the gamut \
         mapping works in
 
-    Get one with `rgb_gamut`, which keeps them, so the matrices and the EdgeSeeker table are built once.
+    Get one with `get_RGB_gamut`, which keeps them, so the matrices and the EdgeSeeker table are built once.
 
     ### Args:
         `color_space` (ColorSpace): The color space
@@ -1137,8 +1137,8 @@ class RGBGamut:
         self.options = dict(options)
         # Oklab's white is CSS_D65, so the white of the space becomes L = 1, a = b = 0. RGB values define 2°
         # colorimetry, whatever the observer of the XYZ values they came from.
-        self.to_xyz = xh.working_space_matrix(color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, to_xyz=True)
-        self.from_xyz = xh.working_space_matrix(
+        self.to_xyz = xh.get_working_space_matrix(color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, to_xyz=True)
+        self.from_xyz = xh.get_working_space_matrix(
             color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, to_xyz=False)
         self.lowest = CS[color_space].get("linear minimum", 0.0)
         # The gamut is a cube in linear light, from encoded 0 to encoded 1. Log curves decode 0 a little below
@@ -1146,7 +1146,7 @@ class RGBGamut:
         self.cube = (max(self.lowest, self.decode((0.0, 0.0, 0.0))[0]), self.decode((1.0, 1.0, 1.0))[0])
         # The white is the space's brightest gray. It's L = 1 for display spaces, and more for the
         # scene-referred ones, where CSS's L >= 1 would lose the highlights.
-        self.white_lightness = self.to_oklab(self.decode((1.0, 1.0, 1.0)))[0]
+        self.white_lightness = self.to_Oklab(self.decode((1.0, 1.0, 1.0)))[0]
 
     def encode(self, linear: Triplet) -> TupleTriplet:
         """Encodes linear values with the transfer function of the color space"""
@@ -1156,30 +1156,30 @@ class RGBGamut:
         """Decodes encoded values with the transfer function of the color space"""
         return tuple(float(i) for i in self.transfer(encoded, decode=True, **self.options))
 
-    def to_oklab(self, linear: Triplet) -> TupleTriplet:
+    def to_Oklab(self, linear: Triplet) -> TupleTriplet:
         """Converts linear values to Oklab L, a, b"""
         XYZ = [row[0] * linear[0] + row[1] * linear[1] + row[2] * linear[2] for row in self.to_xyz]
-        # The cube roots keep the sign, as in xyz_to_oklab
-        LMS = [row[0] * XYZ[0] + row[1] * XYZ[1] + row[2] * XYZ[2] for row in OKLAB_MATRICES["xyz to lms"]]
+        # The cube roots keep the sign, as in XYZ_to_Oklab
+        LMS = [row[0] * XYZ[0] + row[1] * XYZ[1] + row[2] * XYZ[2] for row in OKLAB_MATRICES["XYZ to LMS"]]
         LMS = [copysign(abs(i) ** (1 / 3), i) for i in LMS]
         return tuple(float(row[0] * LMS[0] + row[1] * LMS[1] + row[2] * LMS[2])
-                     for row in OKLAB_MATRICES["lms to lab"])
+                     for row in OKLAB_MATRICES["LMS to Lab"])
 
-    def to_oklch(self, linear: Triplet) -> TupleTriplet:
+    def to_OkLCh(self, linear: Triplet) -> TupleTriplet:
         """Converts linear values to OkLCh L, C, h, with the hue in radians"""
-        L, A, B = self.to_oklab(linear)
+        L, A, B = self.to_Oklab(linear)
         return L, sqrt(A ** 2 + B ** 2), atan2(B, A)
 
     def to_linear(self, oklch: Triplet) -> TupleTriplet:
         """Converts OkLCh L, C, h, with the hue in radians, to linear values"""
-        # a = C * cos(h) and b = C * sin(h), then the inverse of to_oklab
+        # a = C * cos(h) and b = C * sin(h), then the inverse of to_Oklab
         L, C, H = oklch
-        LMS = [row[0] * L + row[1] * C * cos(H) + row[2] * C * sin(H) for row in OKLAB_MATRICES["lab to lms"]]
+        LMS = [row[0] * L + row[1] * C * cos(H) + row[2] * C * sin(H) for row in OKLAB_MATRICES["Lab to LMS"]]
         LMS = [i ** 3 for i in LMS]
-        XYZ = [row[0] * LMS[0] + row[1] * LMS[1] + row[2] * LMS[2] for row in OKLAB_MATRICES["lms to xyz"]]
+        XYZ = [row[0] * LMS[0] + row[1] * LMS[1] + row[2] * LMS[2] for row in OKLAB_MATRICES["LMS to XYZ"]]
         return tuple(float(row[0] * XYZ[0] + row[1] * XYZ[1] + row[2] * XYZ[2]) for row in self.from_xyz)
 
-    def in_gamut(self, linear: Triplet) -> bool:
+    def is_in_gamut(self, linear: Triplet) -> bool:
         """Whether linear values are inside the gamut"""
         # As Gamut.CLIP sees it: linear values from the lowest one up, encoded inside 0-1. The tolerance lets
         # the float noise of the matrices through: R = 1.0000000000000004 is in the gamut. Below the lowest
@@ -1194,24 +1194,24 @@ class RGBGamut:
         encoded = self.encode(tuple(max(i, self.lowest) for i in linear))
         return tuple(min(max(i, 0.0), 1.0) for i in encoded)
 
-    def delta(self, encoded: Triplet, oklch: Triplet) -> float:
+    def get_delta(self, encoded: Triplet, oklch: Triplet) -> float:
         """Returns the deltaEOK between encoded values and an OkLCh color with the hue in radians"""
         # deltaEOK: the Euclidean distance in Oklab
         L, C, H = oklch
-        return dist(self.to_oklab(self.decode(encoded)), (L, C * cos(H), C * sin(H)))
+        return dist(self.to_Oklab(self.decode(encoded)), (L, C * cos(H), C * sin(H)))
 
     def find_edge_chroma(self, L: float, H: float) -> float:
         """Finds the largest chroma inside the gamut at an OkLCh lightness and hue (in radians), exactly. \
             Near some hues, a few chromas below it are outside the gamut."""
-        # At a fixed L and h, LMS = L * column 0 + C * (cos(h) * column 1 + sin(h) * column 2) of "lab to lms".
+        # At a fixed L and h, LMS = L * column 0 + C * (cos(h) * column 1 + sin(h) * column 2) of "Lab to LMS".
         # The cubes of LMS go through a 3x3 matrix to linear RGB, so each linear value is a cubic in C. The
         # chroma leaves or enters the gamut where one of them crosses the low or the high end of the cube.
-        starts = [row[0] * L for row in OKLAB_MATRICES["lab to lms"]]
-        steps = [row[1] * cos(H) + row[2] * sin(H) for row in OKLAB_MATRICES["lab to lms"]]
+        starts = [row[0] * L for row in OKLAB_MATRICES["Lab to LMS"]]
+        steps = [row[1] * cos(H) + row[2] * sin(H) for row in OKLAB_MATRICES["Lab to LMS"]]
         # (start + step * C) ** 3, as the coefficients of C^3, C^2, C and 1
         cubes = array([(step ** 3, 3 * start * step ** 2, 3 * start ** 2 * step, start ** 3)
                        for start, step in zip(starts, steps)])
-        lms_to_linear = array(self.from_xyz) @ array(OKLAB_MATRICES["lms to xyz"])
+        lms_to_linear = array(self.from_xyz) @ array(OKLAB_MATRICES["LMS to XYZ"])
         crossings = {0.0}
         for row in lms_to_linear:
             polynomial = row @ cubes
@@ -1222,12 +1222,12 @@ class RGBGamut:
         crossings = sorted(crossings)
         # The edge is the end of the last stretch between two crossings that's inside the gamut
         for low, high in reversed(list(zip(crossings, crossings[1:]))):
-            if self.in_gamut(self.to_linear((L, (low + high) / 2, H))):
+            if self.is_in_gamut(self.to_linear((L, (low + high) / 2, H))):
                 return high
         return 0.0
 
     @cached_property
-    def edge_seeker_lut(self) -> tuple[tuple, tuple]:
+    def get_edge_seeker_lut(self) -> tuple[tuple, tuple]:
         """The EdgeSeeker lookup table, built on first use: the cusps (the most colorful color of each hue) as \
             (lightness, chroma, hue, curvature), sorted by hue from 0° to 360°, and a tuple of their hues alone.
             Raises a ValueError for a color space it can't be built for."""
@@ -1241,9 +1241,9 @@ class RGBGamut:
                 for step in range(400):
                     hue = region * 60 + step * 60 / 399
                     for lightness, colors in ((0.5, region_cusps), (0.75, region_curve)):
-                        encoded = co.hsl_to_rgb(hue % 360 / 360, 1.0, lightness, output=RGBOut.NORMALIZED)
+                        encoded = co.HSL_to_RGB(hue % 360 / 360, 1.0, lightness, output=RGBOut.NORMALIZED)
                         linear = tuple(min(max(i, self.cube[0]), self.cube[1]) for i in self.decode(encoded))
-                        L, C, H = self.to_oklch(linear)
+                        L, C, H = self.to_OkLCh(linear)
                         # The table's hues are in degrees
                         colors.append((L, C, (H * 180 / pi) % 360))
                 # The last color of a region is the first of the next one
@@ -1269,7 +1269,7 @@ class RGBGamut:
         return tuple(lut), tuple(cusp[2] for cusp in lut)
 
 
-def rgb_gamut(color_space: ColorSpace, adaptation: Adaptation, options: tuple = ()) -> RGBGamut:
+def get_RGB_gamut(color_space: ColorSpace, adaptation: Adaptation, options: tuple = ()) -> RGBGamut:
     """### Returns the `RGBGamut` of a color space. Each one is built on first use and kept, once for each \
         `settings.matrix_source`, since the gamut is built from the matrices.
 
@@ -1281,17 +1281,17 @@ def rgb_gamut(color_space: ColorSpace, adaptation: Adaptation, options: tuple = 
     ### Returns:
         RGBGamut: The gamut
     """
-    return _rgb_gamut(color_space, adaptation, options, settings.matrix_source)
+    return _get_RGB_gamut(color_space, adaptation, options, settings.matrix_source)
 
 
 @cache
-def _rgb_gamut(
+def _get_RGB_gamut(
     color_space: ColorSpace,
     adaptation: Adaptation,
     options: tuple,
     matrix_source: MatrixSource) -> RGBGamut:  # pylint: disable=unused-argument
-    """Builds the gamut for `rgb_gamut`. `matrix_source` is only part of the cache key: `RGBGamut`
-    reads the same setting through `working_space_matrix`. The matrix source is used so that the
+    """Builds the gamut for `get_RGB_gamut`. `matrix_source` is only part of the cache key: `RGBGamut`
+    reads the same setting through `get_working_space_matrix`. The matrix source is used so that the
     cache stores one gamut for each matrix source"""
     return RGBGamut(color_space, adaptation, options)
 
@@ -1446,7 +1446,7 @@ def find_max_chroma(lut: tuple[tuple, tuple], L: float, hue: float, white_lightn
     """### Finds the largest chroma inside the gamut at an OkLCh lightness and hue, from an EdgeSeeker table
 
     ### Args:
-        `lut` (tuple[tuple, tuple]): The table and its hues, from `RGBGamut.edge_seeker_lut`
+        `lut` (tuple[tuple, tuple]): The table and its hues, from `RGBGamut.get_edge_seeker_lut`
         `L` (float): The OkLCh lightness
         `hue` (float): The OkLCh hue in degrees
         `white_lightness` (float): The Oklab lightness of the space's white
@@ -1528,7 +1528,7 @@ def map_by_binary_search(space: RGBGamut, L: float, C: float, H: float) -> Tuple
     jnd, epsilon = 0.02, 0.0001
     current = (L, C, H)
     clipped = space.clip(space.to_linear(current))
-    if space.delta(clipped, current) < jnd:
+    if space.get_delta(clipped, current) < jnd:
         return clipped
 
     # The binary search on the chroma, CSS Color 4, 14.2.2, steps 15-19
@@ -1536,11 +1536,11 @@ def map_by_binary_search(space: RGBGamut, L: float, C: float, H: float) -> Tuple
     while high - low > epsilon:
         chroma = (low + high) / 2
         current = (L, chroma, H)
-        if low_in_gamut and space.in_gamut(space.to_linear(current)):
+        if low_in_gamut and space.is_in_gamut(space.to_linear(current)):
             low = chroma
             continue
         clipped = space.clip(space.to_linear(current))
-        difference = space.delta(clipped, current)
+        difference = space.get_delta(clipped, current)
         if difference < jnd:
             # Close enough to the JND: the clipped color is the answer
             if jnd - difference < epsilon:
@@ -1557,7 +1557,7 @@ def map_by_edge_seeker(space: RGBGamut, lut: tuple[tuple, tuple], L: float, C: f
 
     ### Args:
         `space` (RGBGamut): The gamut to map into
-        `lut` (tuple[tuple, tuple]): The space's table, from `RGBGamut.edge_seeker_lut`
+        `lut` (tuple[tuple, tuple]): The space's table, from `RGBGamut.get_edge_seeker_lut`
         `L`, `C`, `H` (float): The OkLCh color, with the hue in radians and L between black's and white's
 
     Reference (CSS Color 4, 14.2.4): https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
@@ -1590,7 +1590,7 @@ def map_by_ray_trace(space: RGBGamut, L: float, C: float, H: float) -> TupleTrip
     for attempt in range(4):
         if attempt:
             # Puts the color back on the line of the original lightness and hue
-            linear = space.to_linear((L, space.to_oklch(linear)[1], H))
+            linear = space.to_linear((L, space.to_OkLCh(linear)[1], H))
         intersection = intersect_ray_with_cube(anchor, linear, low, high)
         # No intersection: the ray got too short, so the last one is kept
         if intersection is None:
@@ -1632,16 +1632,16 @@ def map_gamut(
     ### Returns:
         TupleTriplet: The encoded R, G, B on the 0-1 scale
     """
-    space = rgb_gamut(color_space, adaptation, tuple(sorted(kwargs.items())))
+    space = get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items())))
     # EdgeSeeker's table is found or built first, so a color space it can't map into raises for every color
-    lut = space.edge_seeker_lut if mapping == GamutMapping.EDGE_SEEKER else None
+    lut = space.get_edge_seeker_lut if mapping == GamutMapping.EDGE_SEEKER else None
 
     linear = tuple(float(i) for i in RGB)
     # CSS checks the lightness first, but colors inside the gamut must not change (Color.js checks them first
     # too). Near white, Oklab L can be a little above the white's.
-    if space.in_gamut(linear):
+    if space.is_in_gamut(linear):
         return space.encode(tuple(max(i, space.lowest) for i in linear))
-    L, C, H = space.to_oklch(linear)
+    L, C, H = space.to_OkLCh(linear)
     if L >= space.white_lightness:
         return 1.0, 1.0, 1.0
     if L <= 0:
@@ -1654,7 +1654,7 @@ def map_gamut(
     return map_by_binary_search(space, L, C, H)
 
 
-def encode_linear_rgb(
+def encode_linear_RGB(
     RGB: Triplet,
     color_space: ColorSpace,
     gamut: Gamut,
@@ -1680,7 +1680,7 @@ def encode_linear_rgb(
     return tuple(CS[color_space]["transfer function"](RGB, output=RGBOut.NORMALIZED, **kwargs))
 
 
-def map_encoded_srgb(RGB: Triplet, mapping: GamutMapping) -> TupleTriplet:
+def map_encoded_sRGB(RGB: Triplet, mapping: GamutMapping) -> TupleTriplet:
     """### Maps encoded sRGB values outside 0-1 into the sRGB gamut, as `Gamut.MAP` describes
 
     The values are decoded and mapped in linear light. Values inside 0-1 come back as they are, so they stay exact.
@@ -1695,7 +1695,7 @@ def map_encoded_srgb(RGB: Triplet, mapping: GamutMapping) -> TupleTriplet:
     RGB = tuple(float(i) for i in RGB)
     if all(0 <= i <= 1 for i in RGB):
         return RGB
-    linear = tf.srgb(RGB, decode=True, negatives=Negatives.MIRROR)
+    linear = tf.sRGB(RGB, decode=True, negatives=Negatives.MIRROR)
     return map_gamut(linear, ColorSpace.SRGB, Adaptation.BRADFORD, mapping, negatives=Negatives.MIRROR)
 
 
@@ -1730,7 +1730,7 @@ def apply_curve(values: Triplet, curve, negatives: Negatives, linear_segment: bo
     return tuple(apply(value) for value in values)
 
 
-def apply_bt1886(
+def apply_BT1886(
     values: Triplet, negatives: Negatives, decode: bool, LW: int | float = 1, LB: int | float = 0) -> TupleTriplet:
     """### Applies the reference display EOTF of ITU-R BT.1886 (Annex 1), or its inverse, to values of any sign
 
@@ -1768,7 +1768,7 @@ def apply_bt1886(
     return apply_curve(values, lambda L: (L / a) ** (1 / gamma) - b, negatives, False)
 
 
-def return_rgba(RGBA: tuple | list, output: RGBOut, depth: int = 8) -> HexOrTuple:
+def return_RGBA(RGBA: tuple | list, output: RGBOut, depth: int = 8) -> HexOrTuple:
     """### Returns R, G, B and the alpha in the output format `output` asks for, the alpha in the same form \
         as each of R, G and B
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. If you want \
@@ -1789,7 +1789,7 @@ def return_rgba(RGBA: tuple | list, output: RGBOut, depth: int = 8) -> HexOrTupl
     """
     depth = check_depth(depth)
     max_value = (2 ** depth) - 1
-    color = return_rgb(RGBA[:3], output, depth=depth, normalized_input=True)
+    color = return_RGB(RGBA[:3], output, depth=depth, normalized_input=True)
     alpha = max(min(float(RGBA[3]), 1.0), 0.0)
 
     match output:
@@ -1807,7 +1807,7 @@ def return_rgba(RGBA: tuple | list, output: RGBOut, depth: int = 8) -> HexOrTupl
             raise TypeError("Wrong output type!")
 
 
-def return_hsw(HSW: tuple | list, output: HueOut, normalized_input: bool = False) -> HueTriplet:
+def return_HSW(HSW: tuple | list, output: HueOut, normalized_input: bool = False) -> HueTriplet:
     """### Returns H, S, W values in the output format `output` asks for
 
     ### Args:

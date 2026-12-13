@@ -165,28 +165,28 @@ class ColorSpace(Enum):
     Transfer function options: the converters that take a `color_space` pass their extra keyword
     arguments (`**kwargs`) to its transfer function, in the `transfer_functions` module. These color
     spaces have options (the transfer function in parentheses):
-        * ARRI_WIDE_GAMUT_3 (`arri_log_c3`): `EI`, the exposure index, 160 to 1600 (default 800);
+        * ARRI_WIDE_GAMUT_3 (`ARRI_LogC3`): `EI`, the exposure index, 160 to 1600 (default 800);
           `firmware`, 2 or 3 (default 3); `linear`, True for the linear scene exposure factor (the
           default) or False for the normalized sensor signal
-        * F_GAMUT (`flog`), N_GAMUT (`nlog`), S_GAMUT (`slog2`), S_GAMUT3, S_GAMUT3_CINE,
-          VENICE_S_GAMUT3, VENICE_S_GAMUT3_CINE (`slog3`) and V_GAMUT (`vlog`): `reflection`,
+        * F_GAMUT (`FLog`), N_GAMUT (`NLog`), S_GAMUT (`SLog2`), S_GAMUT3, S_GAMUT3_CINE,
+          VENICE_S_GAMUT3, VENICE_S_GAMUT3_CINE (`SLog3`) and V_GAMUT (`VLog`): `reflection`,
           whether the light to the camera is reflected (default True); `norm_range`, whether the
           values are normalized code values (default True)
-        * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4 (`red_log_film`): `black_offset`
+        * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4 (`REDlogFilm`): `black_offset`
           (default ~0.0108)
-        * REDWIDEGAMUTRGB (`log3_g10`): `method`, the Log3G10 version, 1, 2 or 3 (default 3)
-        * FILMLIGHT_E_GAMUT (`filmlight_tlog`): `w`, the x value for y = 1 (default 128); `g`, the
+        * REDWIDEGAMUTRGB (`Log3G10`): `method`, the Log3G10 version, 1, 2 or 3 (default 3)
+        * FILMLIGHT_E_GAMUT (`FilmLight_TLog`): `w`, the x value for y = 1 (default 128); `g`, the
           gradient at x = 0 (default 16); `o`, the y value for x = 0 (default 0.075)
-        * RIMM (`rimm`): `exposure`, the maximum exposure level (default 2)
-        * ERIMM (`erimm`): `exp_min` and `exp_max`, the minimum and maximum exposure (defaults 0.001
+        * RIMM (`RIMM`): `exposure`, the maximum exposure level (default 2)
+        * ERIMM (`ERIMM`): `exp_min` and `exp_max`, the minimum and maximum exposure (defaults 0.001
           and 316.2)
-        * SRGB and DISPLAY_P3 (`srgb`): `pure_gamma`, True to use a pure 2.2 power instead of the
+        * SRGB and DISPLAY_P3 (`sRGB`): `pure_gamma`, True to use a pure 2.2 power instead of the
           piecewise sRGB curve (default False)
-        * REC_601_525, REC_709 (`rec709`) and REC_2020 (`rec2020`): `bt1886`, True to use the
+        * REC_601_525, REC_709 (`Rec709`) and REC_2020 (`Rec2020`): `bt1886`, True to use the
           reference display EOTF of ITU-R BT.1886 instead of the camera OETF (default False); `LW` and
           `LB`, its white and black luminance (defaults 1 and 0, a pure 2.4 power)
-        * The color spaces with a power curve (`srgb`, `rec709`, `rec2020`, `pq`, `romm`, `eci`,
-          `smpte240m` and `gamma_function`): `negatives`, what values below 0 encode and decode to, a
+        * The color spaces with a power curve (`sRGB`, `Rec709`, `Rec2020`, `PQ`, `ROMM`, `ECI`,
+          `SMPTE_240M` and `gamma_function`): `negatives`, what values below 0 encode and decode to, a
           `Negatives` member (default MIRROR). It matters only with `Gamut.KEEP`.
     The converters set the transfer function's `depth` from their own `depth` argument.
     """
@@ -287,7 +287,7 @@ class Gamut(Enum):
     * `MAP`: the chroma is lowered in OkLCh, at the same lightness and hue, until the color fits, as CSS Color \
         4's gamut mapping does, with the algorithm the `mapping` argument picks (see `GamutMapping`). Colors \
         inside the range don't change. A color at least as light as the space's white gives the white, and \
-        one of Oklab lightness 0 or less gives black. `hsi_to_rgb` and `ihls_to_rgb` take their R, G, B as \
+        one of Oklab lightness 0 or less gives black. `HSI_to_RGB` and `IHLS_to_RGB` take their R, G, B as \
         sRGB for it.
 
     The XYZ to RGB conversions clip in two places: linear values below 0 (-0.5 for `ColorSpace.SCRGB`) are \

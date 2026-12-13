@@ -67,14 +67,14 @@ Contains the constants and the enums used throughout the library.
   transfer function (IEC 61966-2-1)
 * `CIE_E` and `CIE_K`: epsilon and kappa of CIELAB (CIE 015:2018)
 * `ROMM_LINEAR_THRESHOLD`: the end of the linear segment of the ROMM RGB encoding (also known as `KODAK_E`)
-* `REDLOG_BLACK_OFFSET` and `REDLOGFILM_BLACK_OFFSET`: the default black offsets of `red_log` and `red_log_film`
+* `REDLOG_BLACK_OFFSET` and `REDLOGFILM_BLACK_OFFSET`: the default black offsets of `REDlog` and `REDlogFilm`
 * `YCBCR_WEIGHTS`: the luma weights (Kr, Kb) of each `YCbCrStandard` member
 
 #### *Enums*
 | Enum | Description |
 | - | - |
 | `Adaptation` | chromatic adaptation transforms (Bradford, CAT02, CAT16, ...) |
-| `BrightnessChange` | darken or brighten, for `half_color` and `color_change` |
+| `BrightnessChange` | darken or brighten, for `halve_color` and `change_color_brightness` |
 | `BrightnessMethod` | the brightness methods of `get_color_brightness` |
 | `CMYKFormula` | the multiplicative or the PostScript/PDF formula for RGB <-> CMYK |
 | `ColorModel` | RGB, HSL, HSV, HSP or HSI, for the functions that work in a color model |
@@ -114,19 +114,19 @@ as some combo functions, each made of two converters:
 
 | Functions | Description |
 | --- | --- |
-| **`hsv_to_hsi`** & **`hsi_to_hsv`** | Convert HSV color to HSI and vice-versa. |
-| **`hsv_to_hsp`** & **`hsp_to_hsv`** | Convert HSV color to HSP and vice-versa. |
-| **`hsl_to_hsi`** & **`hsi_to_hsl`** | Convert HSL color to HSI and vice-versa. |
-| **`hsl_to_hsp`** & **`hsp_to_hsl`** | Convert HSL color to HSP and vice-versa. |
-| **`hsi_to_hsp`** & **`hsp_to_hsi`** | Convert HSI color to HSP and vice-versa. |
-| **`rgb_to_lab`** & **`lab_to_rgb`** | Convert an RGB color in any color space to CIE L*ab and vice-versa. |
-| **`rgb_to_lchab`** & **`lchab_to_rgb`** | Convert an RGB color in any color space to CIE LCh(ab) and vice-versa. |
-| **`rgb_to_luv`** & **`luv_to_rgb`** | Convert an RGB color in any color space to CIE L*u*v* (CIELUV) and vice-versa. |
-| **`rgb_to_lchuv`** & **`lchuv_to_rgb`** | Convert an RGB color in any color space to CIE LCh(uv) and vice-versa. |
-| **`rgb_to_oklab`** & **`oklab_to_rgb`** | Convert an RGB color in any color space to Oklab and vice-versa. |
-| **`rgb_to_oklch`** & **`oklch_to_rgb`** | Convert an RGB color in any color space to OkLCh and vice-versa. |
-| **`rgb_to_yxy`** & **`yxy_to_rgb`** | Converts an RGB color in any color space to Yxy and vice-versa. |
-| **`srgb_to_adobe_rgb`** & **`adobe_rgb_to_srgb`** | Convert a color from sRGB to Adobe RGB and vice-versa. |
+| **`HSV_to_HSI`** & **`HSI_to_HSV`** | Convert HSV color to HSI and vice-versa. |
+| **`HSV_to_HSP`** & **`HSP_to_HSV`** | Convert HSV color to HSP and vice-versa. |
+| **`HSL_to_HSI`** & **`HSI_to_HSL`** | Convert HSL color to HSI and vice-versa. |
+| **`HSL_to_HSP`** & **`HSP_to_HSL`** | Convert HSL color to HSP and vice-versa. |
+| **`HSI_to_HSP`** & **`HSP_to_HSI`** | Convert HSI color to HSP and vice-versa. |
+| **`RGB_to_Lab`** & **`Lab_to_RGB`** | Convert an RGB color in any color space to CIE L*ab and vice-versa. |
+| **`RGB_to_LChab`** & **`LChab_to_RGB`** | Convert an RGB color in any color space to CIE LCh(ab) and vice-versa. |
+| **`RGB_to_Luv`** & **`Luv_to_RGB`** | Convert an RGB color in any color space to CIE L*u*v* (CIELUV) and vice-versa. |
+| **`RGB_to_LChuv`** & **`LChuv_to_RGB`** | Convert an RGB color in any color space to CIE LCh(uv) and vice-versa. |
+| **`RGB_to_Oklab`** & **`Oklab_to_RGB`** | Convert an RGB color in any color space to Oklab and vice-versa. |
+| **`RGB_to_OkLCh`** & **`OkLCh_to_RGB`** | Convert an RGB color in any color space to OkLCh and vice-versa. |
+| **`RGB_to_Yxy`** & **`Yxy_to_RGB`** | Converts an RGB color in any color space to Yxy and vice-versa. |
+| **`sRGB_to_AdobeRGB`** & **`AdobeRGB_to_sRGB`** | Convert a color from sRGB to Adobe RGB and vice-versa. |
 
 
 ### **color_spaces**
@@ -143,23 +143,23 @@ Rec. 709 (BT.709), Rec. 2020 (BT.2020), Rec. 2100 (BT.2100, with PQ), REDCOLOR, 
 Red Wide Gamut RGB, RIMM, Russell RGB, Sony S-Gamut, Sony S-Gamut 3, Sony S-Gamut 3 Cine, scRGB (16-bit codes),
 SHARP RGB, SMPTE 240M, sRGB, sRGB linear, Panasonic V-Gamut, Venice S-Gamut 3, Venice S-Gamut 3 Cine, XTREME RGB
 
-DCDM, which is X'Y'Z' rather than RGB, has its own functions, `xyz_to_dcdm` and `dcdm_to_xyz`.
+DCDM, which is X'Y'Z' rather than RGB, has its own functions, `XYZ_to_DCDM` and `DCDM_to_XYZ`.
 
 
 ### **transfer_functions**
 Contains transfer functions methods for various color spaces. Encoding/Decoding, EOTF, OETF, CCTF. All functions
 convert a color in both directions - to linear and to a given color space. It consists of the following functions:
 
-srgb, rec709, rec2020, pq, hlg, romm, eci, rimm, erimm, blackmagic_film_gen5, davinci_intermediate, dcdm, slog, slog2,
-slog3, vlog, flog, nlog, dji_dlog, filmlight_tlog, arri_log_c3, arri_log_c4, red_log, red_log_film, log3_g10, log3_g12,
-acescc, acescct, acesproxy, protune, smpte240m, gamma_function, linear, scrgb.
+sRGB, Rec709, Rec2020, PQ, HLG, ROMM, ECI, RIMM, ERIMM, BlackmagicFilmGen5, DaVinciIntermediate, DCDM, SLog, SLog2,
+SLog3, VLog, FLog, NLog, DJI_DLog, FilmLight_TLog, ARRI_LogC3, ARRI_LogC4, REDlog, REDlogFilm, Log3G10, Log3G12,
+ACEScc, ACEScct, ACESproxy, Protune, SMPTE_240M, gamma_function, linear, scRGB.
 
-Some of these are used for more than one color space since the calculations are the same (`rec709` also covers
+Some of these are used for more than one color space since the calculations are the same (`Rec709` also covers
 Rec. 601). gamma_function is used for typical gamma encoding/decoding using the gamma of a given color space and is
 being used for multiple color spaces.
-The power curves (srgb, rec709, rec2020, pq, hlg, romm, eci, smpte240m, gamma_function) take values outside 0-1
+The power curves (sRGB, Rec709, Rec2020, PQ, HLG, ROMM, ECI, SMPTE_240M, gamma_function) take values outside 0-1
 and a `negatives` option (`Negatives`): mirrored (the default), the linear segment continued, or clamped.
-Display curves: `srgb` can use a pure 2.2 power (`pure_gamma`), and `rec709` and `rec2020` the reference display
+Display curves: `sRGB` can use a pure 2.2 power (`pure_gamma`), and `Rec709` and `Rec2020` the reference display
 EOTF of ITU-R BT.1886 (`bt1886`), instead of their usual curves.
 
 
@@ -169,15 +169,15 @@ It consists of the following functions:
 
 | Function | Description |
 | --- | --- |
-| **`rgb_to_web_safe`** | Converts an 8-bit sRGB color to a web safe color. |
-| **`hex_to_rgb`** & **`rgb_to_hex`** | Converts a hexadecimal color representation to RGB set of values and vice-versa. |
-| **`rgb_to_hsl`** & **`hsl_to_rgb`** | Converts an RGB color to its HSL (Hue, Saturation, Lightness) representation and vice-versa. |
-| **`rgb_to_hls`** & **`hls_to_rgb`** | Converts an RGB color to its HLS (Hue, Lightness, Saturation) representation and vice-versa. It's practically the same as the above but in a different order and ~1.75 times faster due to a different calculation method. |
-| **`rgb_to_hsv`** & **`hsv_to_rgb`** | Converts an RGB color to its HSV (Hue, Saturation, Value) representation and vice-versa. |
-| **`hsv_to_hsl`** & **`hsl_to_hsv`** | Converts HSV color to HSL and vice-versa. |
-| **`rgb_to_hsi`** & **`hsi_to_rgb`** | Converts an RGB color to its HSI (Hue, Saturation, Intensity) representation and vice-versa. |
+| **`RGB_to_WebSafe`** | Converts an 8-bit sRGB color to a web safe color. |
+| **`Hex_to_RGB`** & **`RGB_to_Hex`** | Converts a hexadecimal color representation to RGB set of values and vice-versa. |
+| **`RGB_to_HSL`** & **`HSL_to_RGB`** | Converts an RGB color to its HSL (Hue, Saturation, Lightness) representation and vice-versa. |
+| **`RGB_to_HLS`** & **`HLS_to_RGB`** | Converts an RGB color to its HLS (Hue, Lightness, Saturation) representation and vice-versa. It's practically the same as the above but in a different order and ~1.75 times faster due to a different calculation method. |
+| **`RGB_to_HSV`** & **`HSV_to_RGB`** | Converts an RGB color to its HSV (Hue, Saturation, Value) representation and vice-versa. |
+| **`HSV_to_HSL`** & **`HSL_to_HSV`** | Converts HSV color to HSL and vice-versa. |
+| **`RGB_to_HSI`** & **`HSI_to_RGB`** | Converts an RGB color to its HSI (Hue, Saturation, Intensity) representation and vice-versa. |
 ___
-#### **`rgb_to_hsp`** & **`hsp_to_rgb`**
+#### **`RGB_to_HSP`** & **`HSP_to_RGB`**
 Converts an RGB color to its HSP (Hue, Saturation, Perceived brightness) representation and vice-versa
 Although HSP isn't an actual standard, one could find it useful. Here, the Hue and the Saturation are
 calculated the same way as the ones in HSV (as opposed to the other actual standards where the Saturation is
@@ -185,10 +185,10 @@ different despite sharing the name)
 
 |  |  |
 | --- | --- |
-| **`rgb_to_hcl`** & **`hcl_to_rgb`** | Converts an RGB color to its HCL (Hue, Chroma, Luminance) representation and vice-versa, with the method of Sarifuddin and Missaoui (2005). This isn't CIE LCh, which some libraries also call HCL. |
-| **`rgb_to_ihls`** & **`ihls_to_rgb`** | Converts an RGB color to its IHLS (Improved HLS: Hue, Luminance, Saturation) representation and vice-versa. |
+| **`RGB_to_HCL`** & **`HCL_to_RGB`** | Converts an RGB color to its HCL (Hue, Chroma, Luminance) representation and vice-versa, with the method of Sarifuddin and Missaoui (2005). This isn't CIE LCh, which some libraries also call HCL. |
+| **`RGB_to_IHLS`** & **`IHLS_to_RGB`** | Converts an RGB color to its IHLS (Improved HLS: Hue, Luminance, Saturation) representation and vice-versa. |
 ___
-#### **`rgb_to_xyz`** & **`xyz_to_rgb`**
+#### **`RGB_to_XYZ`** & **`XYZ_to_RGB`**
 Converts an RGB color in any color space to its XYZ representation and vice-versa, for any illuminant,
 observer and chromatic adaptation method.
 Many references contradict one-another and there's no really one single official way to do it, which is why
@@ -204,25 +204,24 @@ gamut mapping does. `mapping` picks its algorithm (`GamutMapping`): CSS's binary
 Ray Trace.
 |  |  |
 | --- | --- |
-**`srgb_to_xyz`** & **`xyz_to_srgb`** | The same as `rgb_to_xyz` and `xyz_to_rgb`, for sRGB only. |
-| **`rgb_to_xyz_custom`** & **`xyz_to_rgb_custom`** | The same as `rgb_to_xyz` and `xyz_to_rgb`, with a white given as X, Y, Z values instead of an illuminant, such as a measured white. |
-| **`xyz_to_lab`** & **`lab_to_xyz`** | Converts an XYZ color to its CIE L*ab representation and vice-versa. |
-| **`lab_to_lchab`** & **`lchab_to_lab`** | Converts a CIE L*ab color to CIE LCh(ab) (lightness, chroma, hue angle) and vice-versa (CIE 015:2018). |
-| **`xyz_to_luv`** & **`luv_to_xyz`** | Converts an XYZ color to CIE L*u*v* (CIELUV) and vice-versa (CIE 015:2018). |
-| **`luv_to_lchuv`** & **`lchuv_to_luv`** | Converts a CIE L*u*v* color to CIE LCh(uv) (lightness, chroma, hue angle) and vice-versa. |
-| **`xyz_to_oklab`** & **`oklab_to_xyz`** | Converts an XYZ color to Oklab (Ottosson 2020, with CSS Color 4's matrices) and vice-versa. |
-| **`oklab_to_oklch`** & **`oklch_to_oklab`** | Converts an Oklab color to OkLCh (lightness, chroma, hue angle) and vice-versa. |
-| **`xyz_to_yxy`** & **`yxy_to_xyz`** | Converts between XYZ and Yxy colors. |
-| **`xyz_to_dcdm`** & **`dcdm_to_xyz`** | Converts between XYZ and the DCDM X'Y'Z' codes of digital cinema, with XYZ relative to the 48 cd/m^2 cinema white or in cd/m^2. |
+**`sRGB_to_XYZ`** & **`XYZ_to_sRGB`** | The same as `RGB_to_XYZ` and `XYZ_to_RGB`, for sRGB only. |
+| **`RGB_to_XYZ_custom`** & **`XYZ_to_RGB_custom`** | The same as `RGB_to_XYZ` and `XYZ_to_RGB`, with a white given as X, Y, Z values instead of an illuminant, such as a measured white. |
+| **`XYZ_to_Lab`** & **`Lab_to_XYZ`** | Converts an XYZ color to its CIE L*ab representation and vice-versa. |
+| **`Lab_to_LChab`** & **`LChab_to_Lab`** | Converts a CIE L*ab color to CIE LCh(ab) (lightness, chroma, hue angle) and vice-versa (CIE 015:2018). |
+| **`XYZ_to_Luv`** & **`Luv_to_XYZ`** | Converts an XYZ color to CIE L*u*v* (CIELUV) and vice-versa (CIE 015:2018). |
+| **`Luv_to_LChuv`** & **`LChuv_to_Luv`** | Converts a CIE L*u*v* color to CIE LCh(uv) (lightness, chroma, hue angle) and vice-versa. |
+| **`XYZ_to_Oklab`** & **`Oklab_to_XYZ`** | Converts an XYZ color to Oklab (Ottosson 2020, with CSS Color 4's matrices) and vice-versa. |
+| **`Oklab_to_OkLCh`** & **`OkLCh_to_Oklab`** | Converts an Oklab color to OkLCh (lightness, chroma, hue angle) and vice-versa. |
+| **`XYZ_to_Yxy`** & **`Yxy_to_XYZ`** | Converts between XYZ and Yxy colors. |
+| **`XYZ_to_DCDM`** & **`DCDM_to_XYZ`** | Converts between XYZ and the DCDM X'Y'Z' codes of digital cinema, with XYZ relative to the 48 cd/m^2 cinema white or in cd/m^2. |
 ___
-#### **`rgb_to_cmyk`** & **`cmyk_to_rgb`**
+#### **`RGB_to_CMYK`** & **`CMYK_to_RGB`**
 Converts an RGB color to its CMYK (Cyan, Magenta, Yellow, Key) representation and vice-versa, with the
 multiplicative or the PostScript/PDF formula. These are device CMYK formulas without color management, so
 the results differ from those of applications like Adobe Photoshop, which convert through an ICC profile.
 |  |  |
 | --- | --- |
-| **`rgb_to_ycbcr`** & **`ycbcr_to_rgb`** | Converts an R'G'B' color to Y'CbCr (luma and color differences) and vice-versa, for the BT.601, BT.709, BT.2020, BT.470-6 and SMPTE 240M standards, at any bit depth (input and output depths can differ), with legal (video) or full range codes (ITU-T H.273). BT.601 with full range codes at 8 bits is JPEG's Y'CbCr. |
-| **`convert_range`** | Converts a number in a given range to the same position in a new range. |
+| **`RGB_to_YCbCr`** & **`YCbCr_to_RGB`** | Converts an R'G'B' color to Y'CbCr (luma and color differences) and vice-versa, for the BT.601, BT.709, BT.2020, BT.470-6 and SMPTE 240M standards, at any bit depth (input and output depths can differ), with legal (video) or full range codes (ITU-T H.273). BT.601 with full range codes at 8 bits is JPEG's Y'CbCr. |
 
 
 ### **color_utils**
@@ -235,24 +234,25 @@ It contains the following functions:
 | **`get_mean_color`** | Takes an unlimited number of colors and returns the mean (average) color of all, mixed in encoded sRGB (the default), linear sRGB, CIE Lab or Oklab, as in [CSS Color 4](https://www.w3.org/TR/css-color-4/#interpolation-space). |
 | **`interpolate_color`** | Takes two colors and returns a color between them based on a factor, mixed in the same spaces. |
 | **`get_gradient`** & **`get_gradient_alt`** | Takes two or more colors and returns a gradient through them, with the desired amount of equally spaced colors between each pair. The alt version does the same, except that it uses the interpolate_color function to do so, which makes it 1.6 to 2.7 times slower. |
-| **`half_color`** | Takes an RGB color and makes it darker or brighter by half. There are 2 alternative calculation methods commented inside. They may be included as a "method" parameter in the future. |
+| **`halve_color`** | Takes an RGB color and makes it darker or brighter by half. There are 2 alternative calculation methods commented inside. They may be included as a "method" parameter in the future. |
 | **`get_hue`** | Takes an RGB color and returns its Hue. This function is used by most of the functions converting to/from representations that include Hue. This makes the other functions a bit slower but the code a lot cleaner. |
-| **`get_luv_saturation`** | Returns the CIE 1976 u,v saturation (s_uv) of a CIE L*u*v* color. |
-| **`get_delta_e_2000`** | Returns the CIEDE2000 color difference of two CIE L*a*b* colors (CIE 015:2018). |
-| **`get_delta_e_ok`** | Returns the deltaEOK color difference of two Oklab colors (CSS Color 4). |
+| **`get_Luv_saturation`** | Returns the CIE 1976 u,v saturation (s_uv) of a CIE L*u*v* color. |
+| **`get_DeltaE2000`** | Returns the CIEDE2000 color difference of two CIE L*a*b* colors (CIE 015:2018). |
+| **`get_DeltaE_OK`** | Returns the deltaEOK color difference of two Oklab colors (CSS Color 4). |
 | **`is_in_gamut`** | Checks whether an XYZ color is inside the gamut of an RGB color space. |
 | **`map_into_gamut`** | Maps R, G, B values outside the gamut (as `Gamut.KEEP` gives them) into it, as `Gamut.MAP` does. |
 | **`get_max_chroma`** | Returns the largest OkLCh chroma an RGB color space can show at an OkLCh lightness and hue. |
-| **`color_change`** | Takes an RGB color and brightens/darkens it based on a value and mode (RGB, HSL, HSV, HSP or HSI). |
+| **`change_color_brightness`** | Takes an RGB color and brightens/darkens it based on a value and mode (RGB, HSL, HSV, HSP or HSI). |
 | **`saturate`** & **`desaturate`** | Takes an RGB color and saturates/desaturates it based on a value and mode (RGB, HSL, HSV, HSP or HSI). A negative value does the opposite. The RGB mode uses the `saturate()` filter of [Filter Effects](https://www.w3.org/TR/filter-effects-1/#funcdef-filter-saturate). |
-| **`complementary_color`** | Takes an RGB color and returns its complementary color. |
-| **`monochrome_scheme`** | Takes an RGB color and returns a desired amount of new colors with the same Hue but varying Saturation and Brightness based on a seed and mode. |
-| **`monochrome_scheme_alt`** | Takes an RGB color and returns new colors (4 by default) with the same Hue and lightness values spaced around the input's. The spacing and its random variation can be set. It offers a lot more parameters and is much more flexible than `monochrome_scheme` in creating a variety of different schemes. |
-| **`analogous_scheme`** | Takes an RGB color and returns it with new colors whose hue is the same or 30 degrees away, with random saturation and brightness based on a seed and mode. |
-| **`triadic_scheme`** | Takes an RGB color and returns two new colors forming a triad or a split complementary with the input color. |
-| **`tetradic_scheme`** | Takes an RGB color and returns three new colors forming a tetrad with the input color. |
+| **`get_complementary_color`** | Takes an RGB color and returns its complementary color. |
+| **`make_monochrome_scheme`** | Takes an RGB color and returns a desired amount of new colors with the same Hue but varying Saturation and Brightness based on a seed and mode. |
+| **`make_monochrome_scheme_alt`** | Takes an RGB color and returns new colors (4 by default) with the same Hue and lightness values spaced around the input's. The spacing and its random variation can be set. It offers a lot more parameters and is much more flexible than `make_monochrome_scheme` in creating a variety of different schemes. |
+| **`make_analogous_scheme`** | Takes an RGB color and returns it with new colors whose hue is the same or 30 degrees away, with random saturation and brightness based on a seed and mode. |
+| **`make_triadic_scheme`** | Takes an RGB color and returns two new colors forming a triad or a split complementary with the input color. |
+| **`make_tetradic_scheme`** | Takes an RGB color and returns three new colors forming a tetrad with the input color. |
 | **`convert_bit_depth`** | Takes an RGB color in given bit depth and returns it in the desired bit depth. |
-| **`blend`** & **`alpha_blend`** | These two take 2 RGBA colors (an RGB color is fully opaque) and return the new RGBA color. `alpha_blend` places the first color over the second (W3C Compositing Level 1), and `blend` mixes the two by a percentage (CSS Color 4). |
+| **`convert_range`** | Converts a number in a given range to the same position in a new range. |
+| **`interpolate_color_with_alpha`** & **`composite_colors`** | These two take 2 RGBA colors (an RGB color is fully opaque) and return the new RGBA color. `composite_colors` places the first color over the second (W3C Compositing Level 1), and `interpolate_color_with_alpha` mixes the two by a percentage (CSS Color 4). |
 
 
 ### **xyz_data**
@@ -276,7 +276,7 @@ It contains the following functions:
 | **`apply_chromatic_adaptation`** | Takes an X, Y, Z color and uses `get_adaptation_matrix()` to apply chromatic adaptation to it. |
 | **`check_white`** | Checks a white given as X, Y, Z values and returns it scaled to Y = 1. |
 | **`estimate_10_degrees`** | Turns an RGB -> XYZ matrix for the 2° observer into an estimate for the 10° observer (ICC White Paper 55). |
-| **`working_space_matrix`** & **`working_space_matrix_custom`** | Create a matrix for converting between R, G, B and X, Y, Z colors in various color spaces and illuminants, or, in the custom version, for a white given as X, Y, Z values. |  
+| **`get_working_space_matrix`** & **`get_working_space_matrix_custom`** | Create a matrix for converting between R, G, B and X, Y, Z colors in various color spaces and illuminants, or, in the custom version, for a white given as X, Y, Z values. |  
 
 
 ### **settings**
@@ -313,11 +313,11 @@ and legacy functions, but not the alternative tables or the unfinished work. It 
 * `color_space_props`: unfinished data of the color spaces that the `color_spaces` module doesn't have
 * Older and alternative functions:
     * `get_hue_legacy`: an alternative calculation method for `get_hue()` in `color_utils`
-    * `color_change_legacy`: an old version of `color_change()`
-    * `darker_color_legacy & brighter_color_legacy`: the two functions `color_change` was split into before it
+    * `change_color_brightness_legacy`: an old version of `change_color_brightness()`
+    * `darken_color_legacy & brighten_color_legacy`: the two functions `change_color_brightness` was split into before it
       existed
-    * `interpolate_hsl_legacy`: an alternative to `interpolate_color` that uses HSL and runs slower
-    * `hsl_to_rgb_legacy`: the alternative HSL to RGB formula of Wikipedia's
+    * `interpolate_HSL_legacy`: an alternative to `interpolate_color` that uses HSL and runs slower
+    * `HSL_to_RGB_legacy`: the alternative HSL to RGB formula of Wikipedia's
       [HSL and HSV](https://en.wikipedia.org/wiki/HSL_and_HSV#HSL_to_RGB_alternative) article. Needs speed testing.
     * `convert_to_linear_legacy & convert_linear_to_legacy`: used before the code was refactored to use the
       transfer_functions module

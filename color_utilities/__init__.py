@@ -1,4 +1,5 @@
 """This is a collection of useful functions for working with colors"""
+# pylint: disable=invalid-name
 # converters is imported first: the modules import each other in a loop that only resolves when it
 # starts at converters, color_utils, additionals or internal_helpers. The internal_helpers functions
 # are internal, reachable as color_utilities.internal_helpers.
@@ -21,11 +22,11 @@ __all__ = [
     *transfer_functions.__all__, *color_spaces.__all__, *color_utils.__all__,
     *additionals.__all__, *converters.__all__, *xyz_helpers.__all__, *xyz_data.__all__,
     *constants.__all__, *types.__all__, *settings_module.__all__,
-    "hsv_to_hsi", "hsv_to_hsp", "hsl_to_hsi", "hsl_to_hsp", "hsi_to_hsv", "hsi_to_hsl",
-    "hsi_to_hsp", "hsp_to_hsv", "hsp_to_hsl", "hsp_to_hsi", "rgb_to_lab", "lab_to_rgb",
-    "rgb_to_lchab", "lchab_to_rgb", "rgb_to_luv", "luv_to_rgb", "rgb_to_lchuv", "lchuv_to_rgb",
-    "rgb_to_oklab", "oklab_to_rgb", "rgb_to_oklch", "oklch_to_rgb",
-    "rgb_to_yxy", "yxy_to_rgb", "srgb_to_adobe_rgb", "adobe_rgb_to_srgb"]
+    "HSV_to_HSI", "HSV_to_HSP", "HSL_to_HSI", "HSL_to_HSP", "HSI_to_HSV", "HSI_to_HSL",
+    "HSI_to_HSP", "HSP_to_HSV", "HSP_to_HSL", "HSP_to_HSI", "RGB_to_Lab", "Lab_to_RGB",
+    "RGB_to_LChab", "LChab_to_RGB", "RGB_to_Luv", "Luv_to_RGB", "RGB_to_LChuv", "LChuv_to_RGB",
+    "RGB_to_Oklab", "Oklab_to_RGB", "RGB_to_OkLCh", "OkLCh_to_RGB",
+    "RGB_to_Yxy", "Yxy_to_RGB", "sRGB_to_AdobeRGB", "AdobeRGB_to_sRGB"]
 del settings_module
 
 # TODOs:
@@ -33,7 +34,7 @@ del settings_module
 #   paper (rendering intents, black point compensation)
 
 #* Combo functions
-def hsv_to_hsi(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
+def HSV_to_HSI(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSV values to HSI
 
     ### Args:
@@ -46,10 +47,10 @@ def hsv_to_hsi(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Intensity
     """
-    return rgb_to_hsi(hsv_to_rgb(*HSV, output=RGBOut.NORMALIZED), depth=8, output=output)
+    return RGB_to_HSI(HSV_to_RGB(*HSV, output=RGBOut.NORMALIZED), depth=8, output=output)
 
 
-def hsv_to_hsp(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
+def HSV_to_HSP(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSV values to HSP
 
     ### Args:
@@ -62,10 +63,10 @@ def hsv_to_hsp(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Perceived brightness
     """
-    return rgb_to_hsp(hsv_to_rgb(*HSV, output=RGBOut.NORMALIZED), depth=8, output=output)
+    return RGB_to_HSP(HSV_to_RGB(*HSV, output=RGBOut.NORMALIZED), depth=8, output=output)
 
 
-def hsl_to_hsi(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
+def HSL_to_HSI(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSL values to HSI
 
     ### Args:
@@ -78,10 +79,10 @@ def hsl_to_hsi(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Intensity
     """
-    return rgb_to_hsi(hsl_to_rgb(*HSL, output=RGBOut.NORMALIZED), depth=8, output=output)
+    return RGB_to_HSI(HSL_to_RGB(*HSL, output=RGBOut.NORMALIZED), depth=8, output=output)
 
 
-def hsl_to_hsp(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
+def HSL_to_HSP(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSL values to HSP
 
     ### Args:
@@ -94,10 +95,10 @@ def hsl_to_hsp(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Perceived brightness
     """
-    return rgb_to_hsp(hsl_to_rgb(*HSL, output=RGBOut.NORMALIZED), depth=8, output=output)
+    return RGB_to_HSP(HSL_to_RGB(*HSL, output=RGBOut.NORMALIZED), depth=8, output=output)
 
 
-def hsi_to_hsv(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
+def HSI_to_HSV(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSI values to HSV
 
     ### Args:
@@ -110,10 +111,10 @@ def hsi_to_hsv(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Value
     """
-    return rgb_to_hsv(hsi_to_rgb(*HSI, output=RGBOut.NORMALIZED), depth=8, output=output)
+    return RGB_to_HSV(HSI_to_RGB(*HSI, output=RGBOut.NORMALIZED), depth=8, output=output)
 
 
-def hsi_to_hsl(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
+def HSI_to_HSL(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSI values to HSL
 
     ### Args:
@@ -126,10 +127,10 @@ def hsi_to_hsl(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Lightness
     """
-    return rgb_to_hsl(hsi_to_rgb(*HSI, output=RGBOut.NORMALIZED), depth=8, output=output)
+    return RGB_to_HSL(HSI_to_RGB(*HSI, output=RGBOut.NORMALIZED), depth=8, output=output)
 
 
-def hsi_to_hsp(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
+def HSI_to_HSP(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSI values to HSP
 
     ### Args:
@@ -142,10 +143,10 @@ def hsi_to_hsp(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Perceived brightness
     """
-    return rgb_to_hsp(hsi_to_rgb(*HSI, output=RGBOut.NORMALIZED), depth=8, output=output)
+    return RGB_to_HSP(HSI_to_RGB(*HSI, output=RGBOut.NORMALIZED), depth=8, output=output)
 
 
-def hsp_to_hsv(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
+def HSP_to_HSV(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSP values to HSV
 
     ### Args:
@@ -158,10 +159,10 @@ def hsp_to_hsv(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Value
     """
-    return rgb_to_hsv(hsp_to_rgb(*HSP, output=RGBOut.NORMALIZED), depth=8, output=output)
+    return RGB_to_HSV(HSP_to_RGB(*HSP, output=RGBOut.NORMALIZED), depth=8, output=output)
 
 
-def hsp_to_hsl(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
+def HSP_to_HSL(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSP values to HSL
 
     ### Args:
@@ -174,10 +175,10 @@ def hsp_to_hsl(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Lightness
     """
-    return rgb_to_hsl(hsp_to_rgb(*HSP, output=RGBOut.NORMALIZED), depth=8, output=output)
+    return RGB_to_HSL(HSP_to_RGB(*HSP, output=RGBOut.NORMALIZED), depth=8, output=output)
 
 
-def hsp_to_hsi(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
+def HSP_to_HSI(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSP values to HSI
 
     ### Args:
@@ -190,10 +191,10 @@ def hsp_to_hsi(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Intensity
     """
-    return rgb_to_hsi(hsp_to_rgb(*HSP, output=RGBOut.NORMALIZED), depth=8, output=output)
+    return RGB_to_HSI(HSP_to_RGB(*HSP, output=RGBOut.NORMALIZED), depth=8, output=output)
 
 
-def rgb_to_lab(
+def RGB_to_Lab(
     *color: AnyColor,
     depth: int | None = None,
     illuminant = Illuminant.ICC_D50,
@@ -207,7 +208,7 @@ def rgb_to_lab(
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
-        `depth` (int | None, optional): The bit depth of the input RGB values, as in `rgb_to_xyz`. \
+        `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
         `illuminant` (Illuminant, optional): The illuminant of the output L*ab color. Defaults to ICC_D50, \
             the ICC PCS white used by Photoshop and other ICC applications.
@@ -229,8 +230,8 @@ def rgb_to_lab(
             * ERIMM: `exp_min`, `exp_max`
             * SRGB and DISPLAY_P3: `pure_gamma`
             * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `srgb`, `rec709`, `rec2020`, `pq`,
-              `romm`, `eci`, `smpte240m` and `gamma_function`): `negatives`, for `Gamut.KEEP`
+            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`,
+              `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
     The illuminants and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see
@@ -242,12 +243,12 @@ def rgb_to_lab(
         TupleTriplet: L* > 0 (white=100, more for brighter colors), a* and b* with no fixed range
     """
     white = {"illuminant": illuminant, "observer": observer, "adaptation": adaptation}
-    xyz_val = rgb_to_xyz(*color, depth=depth, color_space=color_space, output=ScaleOut.DIRECT, **white, **kwargs)
-    return xyz_to_lab(
+    xyz_val = RGB_to_XYZ(*color, depth=depth, color_space=color_space, output=ScaleOut.DIRECT, **white, **kwargs)
+    return XYZ_to_Lab(
         xyz_val, xyz_illuminant=illuminant, lab_illuminant=illuminant, observer=observer, adaptation=adaptation, output=output)
 
 
-def lab_to_rgb(
+def Lab_to_RGB(
     *LAB: NumericColor,
     depth: int | None = None,
     illuminant = Illuminant.ICC_D50,
@@ -263,7 +264,7 @@ def lab_to_rgb(
     ### Args:
         `LAB` (NumericColor): L*ab color in 3 consecutive int or float values, L* > 0 (white=100), \
             a* and b* with no fixed range, or list/tuple containing the same values
-        `depth` (int | None, optional): The bit depth of the output RGB values, as in `xyz_to_rgb`. \
+        `depth` (int | None, optional): The bit depth of the output RGB values, as in `XYZ_to_RGB`. \
             None gives 8-bit output. Defaults to None.
         `illuminant` (Illuminant, optional): The illuminant of the input L*ab color. Defaults to ICC_D50, \
             the ICC PCS white used by Photoshop and other ICC applications.
@@ -289,8 +290,8 @@ def lab_to_rgb(
             * ERIMM: `exp_min`, `exp_max`
             * SRGB and DISPLAY_P3: `pure_gamma`
             * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `srgb`, `rec709`, `rec2020`, `pq`,
-              `romm`, `eci`, `smpte240m` and `gamma_function`): `negatives`, for `Gamut.KEEP`
+            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`,
+              `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
     The illuminants and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see
@@ -303,12 +304,12 @@ def lab_to_rgb(
     """
     # The L*a*b* values are relative to the white of `illuminant`, so decode them with that white
     white = {"observer": observer, "adaptation": adaptation}
-    xyz_val = lab_to_xyz(*LAB, lab_illuminant=illuminant, xyz_illuminant=illuminant, **white)
-    return xyz_to_rgb(xyz_val, depth=depth, illuminant=illuminant, color_space=color_space, gamut=gamut,
+    xyz_val = Lab_to_XYZ(*LAB, lab_illuminant=illuminant, xyz_illuminant=illuminant, **white)
+    return XYZ_to_RGB(xyz_val, depth=depth, illuminant=illuminant, color_space=color_space, gamut=gamut,
                       mapping=mapping, output=output, **white, **kwargs)
 
 
-def rgb_to_lchab(
+def RGB_to_LChab(
     *color: AnyColor,
     depth: int | None = None,
     illuminant = Illuminant.ICC_D50,
@@ -322,10 +323,10 @@ def rgb_to_lchab(
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
-        `depth` (int | None, optional): The bit depth of the input RGB values, as in `rgb_to_xyz`. \
+        `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
         `illuminant` (Illuminant, optional): The illuminant of the output LCh color. Defaults to ICC_D50, \
-            as in `rgb_to_lab`.
+            as in `RGB_to_Lab`.
         `observer` (Observer, optional): The observer of the output LCh color. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
@@ -333,14 +334,14 @@ def rgb_to_lchab(
         `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
 
     ### Returns:
-        TupleTriplet: L* (white=100), C*ab (0 or more) and hab in degrees (0-360, 360 excluded). See `lab_to_lchab`.
+        TupleTriplet: L* (white=100), C*ab (0 or more) and hab in degrees (0-360, 360 excluded). See `Lab_to_LChab`.
     """
     white = {"illuminant": illuminant, "observer": observer, "adaptation": adaptation}
-    lab = rgb_to_lab(*color, depth=depth, color_space=color_space, output=LabOut.DIRECT, **white, **kwargs)
-    return lab_to_lchab(lab, output=output)
+    lab = RGB_to_Lab(*color, depth=depth, color_space=color_space, output=LabOut.DIRECT, **white, **kwargs)
+    return Lab_to_LChab(lab, output=output)
 
 
-def lchab_to_rgb(
+def LChab_to_RGB(
     *LCH: NumericColor,
     depth: int | None = None,
     illuminant = Illuminant.ICC_D50,
@@ -356,10 +357,10 @@ def lchab_to_rgb(
     ### Args:
         `LCH` (NumericColor): L*, C*ab and hab in 3 consecutive int or float values, or list/tuple containing \
             the same: L* 0 or more (white=100), C*ab 0 or more, and hab in degrees (any angle)
-        `depth` (int | None, optional): The bit depth of the output RGB values, as in `xyz_to_rgb`. \
+        `depth` (int | None, optional): The bit depth of the output RGB values, as in `XYZ_to_RGB`. \
             None gives 8-bit output. Defaults to None.
         `illuminant` (Illuminant, optional): The illuminant of the input LCh color. Defaults to ICC_D50, \
-            as in `lab_to_rgb`.
+            as in `Lab_to_RGB`.
         `observer` (Observer, optional): The observer of the input LCh color. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
@@ -373,12 +374,12 @@ def lchab_to_rgb(
     ### Returns:
         HexOrTuple: Red, Green, Blue
     """
-    lab = lchab_to_lab(*LCH, output=LabOut.DIRECT)
-    return lab_to_rgb(lab, depth=depth, illuminant=illuminant, observer=observer, adaptation=adaptation,
+    lab = LChab_to_Lab(*LCH, output=LabOut.DIRECT)
+    return Lab_to_RGB(lab, depth=depth, illuminant=illuminant, observer=observer, adaptation=adaptation,
                       color_space=color_space, gamut=gamut, mapping=mapping, output=output, **kwargs)
 
 
-def rgb_to_luv(
+def RGB_to_Luv(
     *color: AnyColor,
     depth: int | None = None,
     illuminant = Illuminant.D65,
@@ -392,7 +393,7 @@ def rgb_to_luv(
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
-        `depth` (int | None, optional): The bit depth of the input RGB values, as in `rgb_to_xyz`. \
+        `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
         `illuminant` (Illuminant, optional): The illuminant of the output L*u*v* color. Defaults to D65.
         `observer` (Observer, optional): The observer of the output L*u*v* color. Defaults to DEG_2.
@@ -402,15 +403,15 @@ def rgb_to_luv(
         `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
 
     ### Returns:
-        TupleTriplet: L* (white=100), u* and v* with no fixed range. See `xyz_to_luv`.
+        TupleTriplet: L* (white=100), u* and v* with no fixed range. See `XYZ_to_Luv`.
     """
     white = {"illuminant": illuminant, "observer": observer, "adaptation": adaptation}
-    xyz_val = rgb_to_xyz(*color, depth=depth, color_space=color_space, output=ScaleOut.DIRECT, **white, **kwargs)
-    return xyz_to_luv(xyz_val, xyz_illuminant=illuminant, luv_illuminant=illuminant, observer=observer,
+    xyz_val = RGB_to_XYZ(*color, depth=depth, color_space=color_space, output=ScaleOut.DIRECT, **white, **kwargs)
+    return XYZ_to_Luv(xyz_val, xyz_illuminant=illuminant, luv_illuminant=illuminant, observer=observer,
                       adaptation=adaptation, output=output)
 
 
-def luv_to_rgb(
+def Luv_to_RGB(
     *LUV: NumericColor,
     depth: int | None = None,
     illuminant = Illuminant.D65,
@@ -426,7 +427,7 @@ def luv_to_rgb(
     ### Args:
         `LUV` (NumericColor): L*u*v* color in 3 consecutive int or float values, L* 0 or more (white=100), \
             u* and v* with no fixed range, or list/tuple containing the same values
-        `depth` (int | None, optional): The bit depth of the output RGB values, as in `xyz_to_rgb`. \
+        `depth` (int | None, optional): The bit depth of the output RGB values, as in `XYZ_to_RGB`. \
             None gives 8-bit output. Defaults to None.
         `illuminant` (Illuminant, optional): The illuminant of the input L*u*v* color. Defaults to D65.
         `observer` (Observer, optional): The observer of the input L*u*v* color. Defaults to DEG_2.
@@ -444,12 +445,12 @@ def luv_to_rgb(
     """
     # The L*u*v* values are relative to the white of `illuminant`, so decode them with that white
     white = {"observer": observer, "adaptation": adaptation}
-    xyz_val = luv_to_xyz(*LUV, luv_illuminant=illuminant, xyz_illuminant=illuminant, **white)
-    return xyz_to_rgb(xyz_val, depth=depth, illuminant=illuminant, color_space=color_space, gamut=gamut,
+    xyz_val = Luv_to_XYZ(*LUV, luv_illuminant=illuminant, xyz_illuminant=illuminant, **white)
+    return XYZ_to_RGB(xyz_val, depth=depth, illuminant=illuminant, color_space=color_space, gamut=gamut,
                       mapping=mapping, output=output, **white, **kwargs)
 
 
-def rgb_to_lchuv(
+def RGB_to_LChuv(
     *color: AnyColor,
     depth: int | None = None,
     illuminant = Illuminant.D65,
@@ -463,10 +464,10 @@ def rgb_to_lchuv(
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
-        `depth` (int | None, optional): The bit depth of the input RGB values, as in `rgb_to_xyz`. \
+        `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
         `illuminant` (Illuminant, optional): The illuminant of the output LCh color. Defaults to D65, \
-            as in `rgb_to_luv`.
+            as in `RGB_to_Luv`.
         `observer` (Observer, optional): The observer of the output LCh color. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
@@ -474,14 +475,14 @@ def rgb_to_lchuv(
         `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
 
     ### Returns:
-        TupleTriplet: L* (white=100), C*uv (0 or more) and huv in degrees (0-360, 360 excluded). See `luv_to_lchuv`.
+        TupleTriplet: L* (white=100), C*uv (0 or more) and huv in degrees (0-360, 360 excluded). See `Luv_to_LChuv`.
     """
     white = {"illuminant": illuminant, "observer": observer, "adaptation": adaptation}
-    luv = rgb_to_luv(*color, depth=depth, color_space=color_space, output=LabOut.DIRECT, **white, **kwargs)
-    return luv_to_lchuv(luv, output=output)
+    luv = RGB_to_Luv(*color, depth=depth, color_space=color_space, output=LabOut.DIRECT, **white, **kwargs)
+    return Luv_to_LChuv(luv, output=output)
 
 
-def lchuv_to_rgb(
+def LChuv_to_RGB(
     *LCH: NumericColor,
     depth: int | None = None,
     illuminant = Illuminant.D65,
@@ -497,10 +498,10 @@ def lchuv_to_rgb(
     ### Args:
         `LCH` (NumericColor): L*, C*uv and huv in 3 consecutive int or float values, or list/tuple containing \
             the same: L* 0 or more (white=100), C*uv 0 or more, and huv in degrees (any angle)
-        `depth` (int | None, optional): The bit depth of the output RGB values, as in `xyz_to_rgb`. \
+        `depth` (int | None, optional): The bit depth of the output RGB values, as in `XYZ_to_RGB`. \
             None gives 8-bit output. Defaults to None.
         `illuminant` (Illuminant, optional): The illuminant of the input LCh color. Defaults to D65, \
-            as in `luv_to_rgb`.
+            as in `Luv_to_RGB`.
         `observer` (Observer, optional): The observer of the input LCh color. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
@@ -514,12 +515,12 @@ def lchuv_to_rgb(
     ### Returns:
         HexOrTuple: Red, Green, Blue
     """
-    luv = lchuv_to_luv(*LCH, output=LabOut.DIRECT)
-    return luv_to_rgb(luv, depth=depth, illuminant=illuminant, observer=observer, adaptation=adaptation,
+    luv = LChuv_to_Luv(*LCH, output=LabOut.DIRECT)
+    return Luv_to_RGB(luv, depth=depth, illuminant=illuminant, observer=observer, adaptation=adaptation,
                       color_space=color_space, gamut=gamut, mapping=mapping, output=output, **kwargs)
 
 
-def rgb_to_oklab(
+def RGB_to_Oklab(
     *color: AnyColor,
     depth: int | None = None,
     adaptation = Adaptation.BRADFORD,
@@ -530,7 +531,7 @@ def rgb_to_oklab(
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
-        `depth` (int | None, optional): The bit depth of the input RGB values, as in `rgb_to_xyz`. \
+        `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
         `adaptation` (Adaptation): The adaptation method from the color space's white to Oklab's white \
             (`Illuminant.CSS_D65`). For the D65 color spaces, it only bridges the rounding of D65's values. \
@@ -539,15 +540,15 @@ def rgb_to_oklab(
         `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
 
     ### Returns:
-        TupleTriplet: L, a, b as floats: L is 0 at black and 1 at white. See `xyz_to_oklab`.
+        TupleTriplet: L, a, b as floats: L is 0 at black and 1 at white. See `XYZ_to_Oklab`.
     """
     # Oklab is relative to CSS_D65 and the 2° observer
     white = {"illuminant": Illuminant.CSS_D65, "observer": Observer.DEG_2, "adaptation": adaptation}
-    xyz_val = rgb_to_xyz(*color, depth=depth, color_space=color_space, output=ScaleOut.NORMALIZED, **white, **kwargs)
-    return xyz_to_oklab(xyz_val, big_float=False, xyz_illuminant=Illuminant.CSS_D65, adaptation=adaptation)
+    xyz_val = RGB_to_XYZ(*color, depth=depth, color_space=color_space, output=ScaleOut.NORMALIZED, **white, **kwargs)
+    return XYZ_to_Oklab(xyz_val, big_float=False, xyz_illuminant=Illuminant.CSS_D65, adaptation=adaptation)
 
 
-def oklab_to_rgb(
+def Oklab_to_RGB(
     *OKLAB: NumericColor,
     depth: int | None = None,
     adaptation = Adaptation.BRADFORD,
@@ -561,7 +562,7 @@ def oklab_to_rgb(
     ### Args:
         `OKLAB` (NumericColor): L, a, b in 3 consecutive int or float values, or list/tuple containing the same: \
             L 0 or more (0 at black, 1 at white), a and b with no fixed range
-        `depth` (int | None, optional): The bit depth of the output RGB values, as in `xyz_to_rgb`. \
+        `depth` (int | None, optional): The bit depth of the output RGB values, as in `XYZ_to_RGB`. \
             None gives 8-bit output. Defaults to None.
         `adaptation` (Adaptation): The adaptation method from Oklab's white (`Illuminant.CSS_D65`) to the \
             color space's white. For the D65 color spaces, it only bridges the rounding of D65's values. \
@@ -578,12 +579,12 @@ def oklab_to_rgb(
         HexOrTuple: Red, Green, Blue
     """
     white = {"illuminant": Illuminant.CSS_D65, "observer": Observer.DEG_2, "adaptation": adaptation}
-    xyz_val = oklab_to_xyz(*OKLAB, xyz_illuminant=Illuminant.CSS_D65, adaptation=adaptation, output=ScaleOut.NORMALIZED)
-    return xyz_to_rgb(xyz_val, big_float=False, depth=depth, color_space=color_space, gamut=gamut, mapping=mapping,
+    xyz_val = Oklab_to_XYZ(*OKLAB, xyz_illuminant=Illuminant.CSS_D65, adaptation=adaptation, output=ScaleOut.NORMALIZED)
+    return XYZ_to_RGB(xyz_val, big_float=False, depth=depth, color_space=color_space, gamut=gamut, mapping=mapping,
                       output=output, **white, **kwargs)
 
 
-def rgb_to_oklch(
+def RGB_to_OkLCh(
     *color: AnyColor,
     depth: int | None = None,
     adaptation = Adaptation.BRADFORD,
@@ -594,7 +595,7 @@ def rgb_to_oklch(
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
-        `depth` (int | None, optional): The bit depth of the input RGB values, as in `rgb_to_xyz`. \
+        `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
         `adaptation` (Adaptation): The adaptation method from the color space's white to Oklab's white \
             (`Illuminant.CSS_D65`). For the D65 color spaces, it only bridges the rounding of D65's values. \
@@ -603,13 +604,13 @@ def rgb_to_oklch(
         `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
 
     ### Returns:
-        TupleTriplet: L, C, h as floats: L is 0 at black and 1 at white, h in degrees. See `oklab_to_oklch`.
+        TupleTriplet: L, C, h as floats: L is 0 at black and 1 at white, h in degrees. See `Oklab_to_OkLCh`.
     """
-    oklab = rgb_to_oklab(*color, depth=depth, adaptation=adaptation, color_space=color_space, **kwargs)
-    return oklab_to_oklch(oklab)
+    oklab = RGB_to_Oklab(*color, depth=depth, adaptation=adaptation, color_space=color_space, **kwargs)
+    return Oklab_to_OkLCh(oklab)
 
 
-def oklch_to_rgb(
+def OkLCh_to_RGB(
     *OKLCH: NumericColor,
     depth: int | None = None,
     adaptation = Adaptation.BRADFORD,
@@ -623,7 +624,7 @@ def oklch_to_rgb(
     ### Args:
         `OKLCH` (NumericColor): L, C and h in 3 consecutive int or float values, or list/tuple containing the \
             same: L 0 or more (0 at black, 1 at white), C 0 or more, and h in degrees (any angle)
-        `depth` (int | None, optional): The bit depth of the output RGB values, as in `xyz_to_rgb`. \
+        `depth` (int | None, optional): The bit depth of the output RGB values, as in `XYZ_to_RGB`. \
             None gives 8-bit output. Defaults to None.
         `adaptation` (Adaptation): The adaptation method from Oklab's white (`Illuminant.CSS_D65`) to the \
             color space's white. For the D65 color spaces, it only bridges the rounding of D65's values. \
@@ -639,12 +640,12 @@ def oklch_to_rgb(
     ### Returns:
         HexOrTuple: Red, Green, Blue
     """
-    oklab = oklch_to_oklab(*OKLCH)
-    return oklab_to_rgb(oklab, depth=depth, adaptation=adaptation, color_space=color_space, gamut=gamut,
+    oklab = OkLCh_to_Oklab(*OKLCH)
+    return Oklab_to_RGB(oklab, depth=depth, adaptation=adaptation, color_space=color_space, gamut=gamut,
                         mapping=mapping, output=output, **kwargs)
 
 
-def rgb_to_yxy(
+def RGB_to_Yxy(
     *color: AnyColor,
     depth: int | None = None,
     illuminant = Illuminant.D65,
@@ -658,7 +659,7 @@ def rgb_to_yxy(
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
-        `depth` (int | None, optional): The bit depth of the input RGB values, as in `rgb_to_xyz`. \
+        `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
         `illuminant` (Illuminant): The illuminant for the output Yxy values. Defaults to D65.
         `observer` (Observer): The observer of the output Yxy values. Defaults to DEG_2.
@@ -680,8 +681,8 @@ def rgb_to_yxy(
             * ERIMM: `exp_min`, `exp_max`
             * SRGB and DISPLAY_P3: `pure_gamma`
             * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `srgb`, `rec709`, `rec2020`, `pq`,
-              `romm`, `eci`, `smpte240m` and `gamma_function`): `negatives`, for `Gamut.KEEP`
+            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`,
+              `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
     The illuminants and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see
@@ -695,12 +696,12 @@ def rgb_to_yxy(
         YxyTriplet: Y, x, y
     """
     white = {"illuminant": illuminant, "observer": observer}
-    xyz_ = rgb_to_xyz(*color, depth=depth, adaptation=adaptation, color_space=color_space,
+    xyz_ = RGB_to_XYZ(*color, depth=depth, adaptation=adaptation, color_space=color_space,
                       output=ScaleOut.NORMALIZED, **white, **kwargs)
-    return xyz_to_yxy(xyz_, big_float=False, output=output, **white)
+    return XYZ_to_Yxy(xyz_, big_float=False, output=output, **white)
 
 
-def yxy_to_rgb(
+def Yxy_to_RGB(
     *Yxy: NumericColor,
     big_float: bool = True,
     depth: int | None = None,
@@ -718,7 +719,7 @@ def yxy_to_rgb(
         `Yxy` (NumericColor): Y as an int(0, 100), float(0, 100) or float(0, 1), and x, y in range 0-1,
             in 3 consecutive values or a list/tuple containing the same
         `big_float` (bool, optional): Whether a float Y is on the 0-100 scale (an int Y always is). Defaults to True.
-        `depth` (int | None, optional): The bit depth of the output RGB values, as in `xyz_to_rgb`. \
+        `depth` (int | None, optional): The bit depth of the output RGB values, as in `XYZ_to_RGB`. \
             None gives 8-bit output. Defaults to None.
         `illuminant` (Illuminant, optional): The illuminant of the input Yxy color. Defaults to D65.
         `observer` (Observer, optional): The observer of the input Yxy color. Defaults to DEG_2.
@@ -743,8 +744,8 @@ def yxy_to_rgb(
             * ERIMM: `exp_min`, `exp_max`
             * SRGB and DISPLAY_P3: `pure_gamma`
             * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `srgb`, `rec709`, `rec2020`, `pq`,
-              `romm`, `eci`, `smpte240m` and `gamma_function`): `negatives`, for `Gamut.KEEP`
+            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`,
+              `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
     The illuminants and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see
@@ -757,8 +758,8 @@ def yxy_to_rgb(
     ### Returns:
         HexOrTuple: Red, Green, Blue
     """
-    xyz_val = yxy_to_xyz(*Yxy, big_float=big_float, output=ScaleOut.NORMALIZED)
-    return xyz_to_rgb(
+    xyz_val = Yxy_to_XYZ(*Yxy, big_float=big_float, output=ScaleOut.NORMALIZED)
+    return XYZ_to_RGB(
         xyz_val,
         big_float=False,
         depth=depth,
@@ -772,7 +773,7 @@ def yxy_to_rgb(
         **kwargs)
 
 
-def srgb_to_adobe_rgb(
+def sRGB_to_AdobeRGB(
     *color: AnyColor,
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
@@ -794,12 +795,12 @@ def srgb_to_adobe_rgb(
     """
     # Both color spaces have the D65 white, so no adaptation takes place
     white = {"illuminant": Illuminant.D65, "observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
-    xyz_val = srgb_to_xyz(*color, output=ScaleOut.NORMALIZED, **white)
-    return xyz_to_rgb(xyz_val, big_float=False, color_space=ColorSpace.ADOBE_RGB, gamut=gamut, mapping=mapping,
+    xyz_val = sRGB_to_XYZ(*color, output=ScaleOut.NORMALIZED, **white)
+    return XYZ_to_RGB(xyz_val, big_float=False, color_space=ColorSpace.ADOBE_RGB, gamut=gamut, mapping=mapping,
                       output=output, **white)
 
 
-def adobe_rgb_to_srgb(
+def AdobeRGB_to_sRGB(
     *color: AnyColor,
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
@@ -819,5 +820,5 @@ def adobe_rgb_to_srgb(
     """
     # Both color spaces have the D65 white, so no adaptation takes place
     white = {"illuminant": Illuminant.D65, "observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
-    xyz_val = rgb_to_xyz(*color, color_space=ColorSpace.ADOBE_RGB, output=ScaleOut.NORMALIZED, **white)
-    return xyz_to_srgb(xyz_val, big_float=False, gamut=gamut, mapping=mapping, output=output, **white)
+    xyz_val = RGB_to_XYZ(*color, color_space=ColorSpace.ADOBE_RGB, output=ScaleOut.NORMALIZED, **white)
+    return XYZ_to_sRGB(xyz_val, big_float=False, gamut=gamut, mapping=mapping, output=output, **white)
