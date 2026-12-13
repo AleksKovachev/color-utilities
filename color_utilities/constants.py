@@ -7,7 +7,7 @@ __all__ = [
     "SRGB_SLOPE", "SRGB_ENCODED_THRESHOLD", "SRGB_LINEAR_THRESHOLD", "CIE_E", "CIE_K", "ROMM_LINEAR_THRESHOLD",
     "REDLOG_BLACK_OFFSET", "REDLOGFILM_BLACK_OFFSET", "Adaptation", "BrightnessChange", "BrightnessMethod",
     "CMYKFormula", "ColorModel", "ColorSpace", "Gamut", "GamutMapping", "HueInterpolation", "Illuminant",
-    "MatrixSource", "MixSpace", "Negatives", "Observer", "RGBOut", "HueOut", "ScaleOut", "LabOut", "YCbCrStandard",
+    "MatrixSource", "MixSpace", "Negatives", "Observer", "RGBOut", "HueOut", "ScaleOut", "LStarOut", "YCbCrStandard",
     "YCBCR_WEIGHTS"]
 
 # sRGB transfer function constants from IEC 61966-2-1, as quoted in the ICC sRGB specification:
@@ -58,7 +58,7 @@ REDLOGFILM_BLACK_OFFSET: Final[float] = 10 ** ((95 - 685) / 300)
 
 
 class Adaptation(Enum):
-    """Chromatic adaptation transforms (CATs) for converting XYZ values between illuminants
+    """### Chromatic adaptation transforms (CATs) for converting XYZ values between illuminants
 
     The matrices are in `xyz_data.ADAPTATION_MATRICES`. `BRADFORD` (the default) is the one the ICC recommends.
 
@@ -86,13 +86,13 @@ class Adaptation(Enum):
 
 
 class BrightnessChange(Enum):
-    """Whether a function makes a color darker or brighter"""
+    """### Whether a function makes a color darker or brighter"""
     DARKEN = 0
     BRIGHTEN = 1
 
 
 class BrightnessMethod(Enum):
-    """Methods for measuring how bright a color is, used by `color_utils.get_color_brightness`
+    """### Methods for measuring how bright a color is, used by `color_utils.get_color_brightness`
 
     * `HSV_VALUE`         : the largest of R, G and B (V in HSV)
     * `HSI_INTENSITY`     : the average of R, G and B (I in HSI)
@@ -127,14 +127,14 @@ class BrightnessMethod(Enum):
 
 
 class CMYKFormula(Enum):
-    """Formulas for converting between RGB and CMYK without an ICC profile. Both take K from the
-    largest of R, G and B, so K is the same; they differ in C, M and Y.
+    """### Formulas for converting between RGB and CMYK without an ICC profile. Both take K from the \
+        largest of R, G and B, so K is the same; they differ in C, M and Y.
 
-    * `MULTIPLICATIVE`: C, M and Y are relative to the part of the color that isn't black, so dark
+    * `MULTIPLICATIVE`: C, M and Y are relative to the part of the color that isn't black, so dark \
         colors keep their full hue in them.
-    * `POSTSCRIPT`: C, M and Y are the ink left after black replaces the grey part (black generation
-        and undercolor removal both equal to K). PDF uses the same formulas. The black generation
-        and undercolor removal functions are device settings; returning K
+    * `POSTSCRIPT`: C, M and Y are the ink left after black replaces the grey part (black generation \
+        and undercolor removal both equal to K). PDF uses the same formulas. The black generation \
+        and undercolor removal functions are device settings; returning K \
         unchanged is one of the choices both documents allow.
 
     ### References:
@@ -148,7 +148,7 @@ class CMYKFormula(Enum):
 
 
 class ColorModel(Enum):
-    """Color models a function can work in. Each function lists the ones it supports.
+    """### Color models a function can work in. Each function lists the ones it supports.
 
     * `RGB`: red, green and blue
     * `HSL`: hue, saturation and lightness
@@ -168,45 +168,45 @@ class ColorModel(Enum):
 
 
 class ColorSpace(Enum):
-    """RGB color spaces. Their primaries, white points, matrices and transfer functions are in
-    `color_spaces.COLOR_SPACES`, keyed by these members.
+    """### RGB color spaces. Their primaries, white points, matrices and transfer functions are in \
+        `color_spaces.COLOR_SPACES`, keyed by these members.
 
     Aliases are other names of the same color space: `ColorSpace.BT_709 is ColorSpace.REC_709`.
 
-    `REC_2100` uses the PQ transfer function, whose linear 1.0 is 10000 cd/m^2, so a 100 cd/m^2 white
-    gives Y = 0.01 (Y = 1 in the 0-100 range).
+    `REC_2100` uses the PQ transfer function, whose linear 1.0 is 10000 cd/m^2, so a 100 cd/m^2 white \
+        gives Y = 0.01 (Y = 1 in the 0-100 range).
 
-    `SCRGB` is the 16-bit encoding of scRGB (IEC 61966-2-2): sRGB's primaries and white, with the codes
-    0-65535 holding linear values from -0.5 to 7.4999. Pass `depth=16` for its codes. `Gamut.CLIP` clips to
-    that range. The float scRGB of Windows is `SRGB_LINEAR` with `Gamut.KEEP`, which has no range limit.
+    `SCRGB` is the 16-bit encoding of scRGB (IEC 61966-2-2): sRGB's primaries and white, with the codes \
+        0-65535 holding linear values from -0.5 to 7.4999. Pass `depth=16` for its codes. `Gamut.CLIP` clips \
+        to that range. The float scRGB of Windows is `SRGB_LINEAR` with `Gamut.KEEP`, which has no range limit.
 
-    Transfer function options: the converters that take a `color_space` pass their extra keyword
-    arguments (`**kwargs`) to its transfer function, in the `transfer_functions` module. These color
-    spaces have options (the transfer function in parentheses):
+    Transfer function options: the converters that take a `color_space` pass their extra keyword \
+        arguments (`**kwargs`) to its transfer function, in the `transfer_functions` module. These \
+        color spaces have options (the transfer function in parentheses):
 
-    * ARRI_WIDE_GAMUT_3 (`ARRI_LogC3`): `EI`, the exposure index, 160 to 1600 (default 800);
-        `firmware`, 2 or 3 (default 3); `linear`, True for the linear scene exposure factor (the
+    * ARRI_WIDE_GAMUT_3 (`ARRI_LogC3`): `EI`, the exposure index, 160 to 1600 (default 800); \
+        `firmware`, 2 or 3 (default 3); `linear`, True for the linear scene exposure factor (the \
         default) or False for the normalized sensor signal
-    * F_GAMUT (`FLog`), N_GAMUT (`NLog`), S_GAMUT (`SLog2`), S_GAMUT3, S_GAMUT3_CINE,
-        VENICE_S_GAMUT3, VENICE_S_GAMUT3_CINE (`SLog3`) and V_GAMUT (`VLog`): `reflection`,
-        whether the light to the camera is reflected (default True); `norm_range`, whether the
+    * F_GAMUT (`FLog`), N_GAMUT (`NLog`), S_GAMUT (`SLog2`), S_GAMUT3, S_GAMUT3_CINE, \
+        VENICE_S_GAMUT3, VENICE_S_GAMUT3_CINE (`SLog3`) and V_GAMUT (`VLog`): `reflection`, \
+        whether the light to the camera is reflected (default True); `norm_range`, whether the \
         values are normalized code values (default True)
-    * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4 (`REDlogFilm`): `black_offset`
+    * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4 (`REDlogFilm`): `black_offset` \
         (default ~0.0108)
     * REDWIDEGAMUTRGB (`Log3G10`): `method`, the Log3G10 version, 1, 2 or 3 (default 3)
-    * FILMLIGHT_E_GAMUT (`FilmLight_TLog`): `w`, the x value for y = 1 (default 128); `g`, the
+    * FILMLIGHT_E_GAMUT (`FilmLight_TLog`): `w`, the x value for y = 1 (default 128); `g`, the \
         gradient at x = 0 (default 16); `o`, the y value for x = 0 (default 0.075)
     * RIMM (`RIMM`): `exposure`, the maximum exposure level (default 2)
-    * ERIMM (`ERIMM`): `exp_min` and `exp_max`, the minimum and maximum exposure (defaults 0.001
+    * ERIMM (`ERIMM`): `exp_min` and `exp_max`, the minimum and maximum exposure (defaults 0.001 \
         and 316.2)
-    * SRGB and DISPLAY_P3 (`sRGB`): `pure_gamma`, True to use a pure 2.2 power instead of the
+    * SRGB and DISPLAY_P3 (`sRGB`): `pure_gamma`, True to use a pure 2.2 power instead of the \
         piecewise sRGB curve (default False)
-    * REC_601_525, REC_709 (`Rec709`) and REC_2020 (`Rec2020`): `bt1886`, True to use the
-        reference display EOTF of ITU-R BT.1886 instead of the camera OETF (default False); `LW` and
-        `LB`, its white and black luminance (defaults 1 and 0, a pure 2.4 power)
-    * The color spaces with a power curve (`sRGB`, `Rec709`, `Rec2020`, `PQ`, `ROMM`, `ECI`,
-        `SMPTE_240M` and `gamma_function`): `negatives`, what values below 0 encode and decode to, a
-        `Negatives` member (default MIRROR). It matters only with `Gamut.KEEP`.
+    * REC_601_525, REC_709 (`Rec709`) and REC_2020 (`Rec2020`): `bt1886`, True to use the \
+        reference display EOTF of ITU-R BT.1886 instead of the camera OETF (default False); `LW` \
+        and `LB`, its white and black luminance (defaults 1 and 0, a pure 2.4 power)
+    * The color spaces with a power curve (`sRGB`, `Rec709`, `Rec2020`, `PQ`, `ROMM`, `ECI`, \
+        `SMPTE_240M` and `gamma_function`): `negatives`, what values below 0 encode and decode to, \
+        a `Negatives` member (default MIRROR). It matters only with `Gamut.KEEP`.
     The converters set the transfer function's `depth` from their own `depth` argument.
 
     ### References:
@@ -302,8 +302,8 @@ class ColorSpace(Enum):
 
 
 class Gamut(Enum):
-    """What a conversion does with a color outside the range of the target RGB space (R, G or B below 0 or
-    above 1).
+    """### What a conversion does with a color outside the range of the target RGB space \
+        (R, G or B below 0 or above 1).
 
     * `CLIP`: each of R, G and B is clipped to 0-1. The color stays displayable, but its hue can shift.
     * `KEEP`: the values stay as they are, so the color is exact. `NORMALIZED` and `DIRECT` outputs return \
@@ -334,19 +334,19 @@ class Gamut(Enum):
 
 
 class GamutMapping(Enum):
-    """The algorithms `Gamut.MAP` can use, from CSS Color 4, 14.2. All three lower the chroma in OkLCh, at the \
-        same lightness and hue, until the color fits, and their results are close. They differ in how they \
-        find the edge of the gamut:
+    """### The algorithms `Gamut.MAP` can use, from CSS Color 4, 14.2. All three lower the chroma \
+        in OkLCh, at the same lightness and hue, until the color fits, and their results are close. \
+        They differ in how they find the edge of the gamut:
 
-    * `BINARY_SEARCH`: halves the range of chromas until clipping the color changes it by less than a just \
-        noticeable difference, and returns the clipped color. The default, as in Color.js.
-    * `EDGE_SEEKER`: reads the edge from a lookup table of the most colorful color of each hue. The table is \
-        built once per color space (and transfer function options), on first use, and kept. It can't be \
-        built for the color spaces whose primaries are far outside the real colors, such as ProPhoto RGB, \
-        ACES2065-1 and most camera gamuts: they raise a ValueError.
-    * `RAY_TRACE`: in linear RGB, where the gamut is a cube, finds where a line from the gray of the same \
-        lightness and hue to the color leaves the cube. It corrects that point's lightness and hue and \
-        repeats, four times at most.
+    * `BINARY_SEARCH`: halves the range of chromas until clipping the color changes it by less than \
+        a just noticeable difference, and returns the clipped color. The default, as in Color.js.
+    * `EDGE_SEEKER`: reads the edge from a lookup table of the most colorful color of each hue. \
+        The table is built once per color space (and transfer function options), on first use, and \
+        kept. It can't be built for the color spaces whose primaries are far outside the real \
+        colors, such as ProPhoto RGB, ACES2065-1 and most camera gamuts: they raise a ValueError.
+    * `RAY_TRACE`: in linear RGB, where the gamut is a cube, finds where a line from the gray of \
+        the same lightness and hue to the color leaves the cube. It corrects that point's lightness \
+        and hue and repeats, four times at most.
 
     ### References:
         - CSS Color 4, 14.2: https://www.w3.org/TR/css-color-4/#css-gamut-mapping
@@ -358,7 +358,7 @@ class GamutMapping(Enum):
 
 
 class HueInterpolation(Enum):
-    """The ways to go from one hue to another when interpolating, CSS Color 4, 13.6
+    """### The ways to go from one hue to another when interpolating, CSS Color 4, 13.6
 
     The hues are angles on a circle, so there are two arcs between them:
 
@@ -377,8 +377,8 @@ class HueInterpolation(Enum):
 
 
 class Illuminant(Enum):
-    """CIE illuminants and other reference whites. Their tristimulus values are in
-    `xyz_data.ILLUMINANTS`, per observer, keyed by these members.
+    """### CIE illuminants and other reference whites. Their tristimulus values are in \
+        `xyz_data.ILLUMINANTS`, per observer, keyed by these members.
 
     * `A`  : Incandescent/tungsten
     * `B`  : Old direct sunlight at noon (deprecated by CIE 015:2018)
@@ -421,8 +421,8 @@ class Illuminant(Enum):
     `F1`-`F12` are aliases of `FL1`-`FL12`, their names before CIE 015:2018.
 
     With the 10° observer, `ICC_D50` and `CSS_D50` use the 10° values of `D50`, and `CSS_D65` those of
-    `D65`: they are D50 and D65, rounded for the 2° observer. `ACES`, `DCI_P3` and `BLACKMAGIC_WIDE_GAMUT`
-    are chromaticities defined for 2° only, with no 10° values, so they raise.
+    `D65`: they are D50 and D65, rounded for the 2° observer. `ACES`, `DCI_P3` and `BLACKMAGIC_WIDE_GAMUT` \
+        are chromaticities defined for 2° only, with no 10° values, so they raise.
 
     ### References:
         - CIE 015:2018, 4.1 and 11.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
@@ -505,7 +505,7 @@ class Illuminant(Enum):
 
 
 class MatrixSource(Enum):
-    """Where the RGB <-> XYZ matrices of the color spaces come from, set with `settings.matrix_source`
+    """### Where the RGB <-> XYZ matrices of the color spaces come from, set with `settings.matrix_source`
 
     * `CALCULATED_XY_WHITE`: calculated from the color space's primaries and its own xy white point, both \
         as its standard defines them. The standards' printed matrices, CSS Color 4 and Color.js do the same. \
@@ -534,7 +534,7 @@ class MatrixSource(Enum):
 
 
 class MixSpace(Enum):
-    """Color spaces for averaging or mixing sRGB colors. Each gives different results, CSS Color 4, 13.3
+    """### Color spaces for averaging or mixing sRGB colors. Each gives different results, CSS Color 4, 13.3
 
     * `SRGB`       : the gamma-encoded sRGB values as they are.
     * `SRGB_LINEAR`: linear-light sRGB, which mixes colors as colored lights physically mix
@@ -551,15 +551,15 @@ class MixSpace(Enum):
 
 
 class Negatives(Enum):
-    """How a transfer function with a power curve (sRGB, Rec. 709, gamma 2.2, PQ, ...) encodes and decodes
-    values below 0. Above 1 the curve just goes on. Such values come from colors outside the gamut of the
-    RGB space, kept with `Gamut.KEEP`.
+    """### How a transfer function with a power curve (sRGB, Rec. 709, gamma 2.2, PQ, ...) encodes \
+        and decodes values below 0. Above 1 the curve just goes on. Such values come from colors \
+        outside the gamut of the RGB space, kept with `Gamut.KEEP`.
 
-    * `MIRROR`: f(-x) = -f(x), the curve turned around 0. sYCC, scRGB-nl and xvYCC (IEC 61966-2-1 Amd. 1,
-      2-2, 2-4), CSS Color 4 (section 19 sample code), Apple, Android and Skia do this.
-    * `LINEAR`: the curve's linear segment near 0 goes on below 0 (sRGB: 12.92 x), which is the piecewise \
-        formula of the standard as written. colour-science, Little CMS and OpenColorIO (by default) do this. \
-        A curve without a linear segment (gamma 2.2, PQ, HLG) mirrors instead.
+    * `MIRROR`: f(-x) = -f(x), the curve turned around 0. sYCC, scRGB-nl and xvYCC \
+        (IEC 61966-2-1 Amd. 1, 2-2, 2-4), CSS Color 4 (section 19 sample code), Apple, Android and Skia do this.
+    * `LINEAR`: the curve's linear segment near 0 goes on below 0 (sRGB: 12.92 x), which is the \
+        piecewise formula of the standard as written. colour-science, Little CMS and OpenColorIO \
+        (by default) do this. A curve without a linear segment (gamma 2.2, PQ, HLG) mirrors instead.
     * `CLAMP`: values below 0 become 0.
 
     The styles agree from 0 up. For sRGB, a linear -0.1 encodes to -0.349 (MIRROR), -1.292 (LINEAR) or 0 (CLAMP).
@@ -577,9 +577,9 @@ class Negatives(Enum):
 
 
 class Observer(Enum):
-    """The CIE standard colorimetric observers, CIE 015:2018, 3.1 and 3.2
+    """### The CIE standard colorimetric observers, CIE 015:2018, 3.1 and 3.2
 
-    * `DEG_2` : the CIE 1931 standard colorimetric observer (2°), for fields of about 1° to 4°.
+    * `DEG_2` : the CIE 1931 standard colorimetric observer (2°), for fields of about 1° to 4°. \
                 RGB color spaces define their colors with it.
     * `DEG_10`: the CIE 1964 standard colorimetric observer (10°), for fields larger than 4°
 
@@ -591,8 +591,8 @@ class Observer(Enum):
 
 
 class RGBOut(Enum):
-    """Output formats of the functions that return an RGB color. The ranges are for 8 bits: with another
-    bit depth, the largest value is 2^depth - 1 instead of 255.
+    """### Output formats of the functions that return an RGB color. The ranges are for 8 bits: \
+        with another bit depth, the largest value is 2^depth - 1 instead of 255.
 
     * `HEX`       : a hex string, "c0ffee"
     * `HEXP`      : a hex string with a pound sign, "#c0ffee"
@@ -610,7 +610,7 @@ class RGBOut(Enum):
 
 
 class HueOut(Enum):
-    """Output formats of the functions that return a color of a hue model (HSL, HSV, HSI, HSP, HLS, IHLS).
+    """### Output formats of the functions that return a color of a hue model (HSL, HSV, HSI, HSP, HLS, IHLS).
     The hue (H) is in degrees, and the other two values (S and L, V, I or P) are percentages.
 
     * `ROUND`          : a tuple of ints: H in range 0-359, the other two in range 0-100
@@ -627,7 +627,7 @@ class HueOut(Enum):
 
 
 class ScaleOut(Enum):
-    """Output formats of the functions that return values on a scale, usually 0-100 (XYZ, CMYK, a brightness).
+    """### Output formats of the functions that return values on a scale, usually 0-100 (XYZ, CMYK, a brightness).
     Each function says its scale: a hue, for example, has the scale 0-360.
 
     * `ROUND`     : ints on the scale
@@ -641,12 +641,13 @@ class ScaleOut(Enum):
     DIRECT = 2
 
 
-class LabOut(Enum):
-    """Output formats of the functions that return CIE L*a*b* values. L* is in range 0-100, and a* and b*
-    have no fixed range, so there is no normalized form. CIE L*u*v*, LCh(ab) and LCh(uv) use it too.
+class LStarOut(Enum):
+    """### Output formats of the functions that return values with the CIE lightness L*: \
+        CIE L*a*b*, LCh(ab), L*u*v* and LCh(uv). L* is in range 0-100, and a*, b*, u*, v* and the \
+        chroma have no fixed range, so there is no normalized form.
 
-    * `ROUND` : a tuple (L*, a*, b*) of ints
-    * `DIRECT`: a tuple (L*, a*, b*) of floats
+    * `ROUND` : a tuple of ints, for example (L*, a*, b*)
+    * `DIRECT`: a tuple of floats
 
     `ROUND` rounds the values, so don't use it for values that will be converted further.
     """
@@ -655,8 +656,8 @@ class LabOut(Enum):
 
 
 class YCbCrStandard(Enum):
-    """Standards for converting between R'G'B' and Y'CbCr. They differ in their luma weights (Kr, Kb),
-    which are in `YCBCR_WEIGHTS`, keyed by these members.
+    """### Standards for converting between R'G'B' and Y'CbCr. They differ in their luma weights \
+        (Kr, Kb), which are in `YCBCR_WEIGHTS`, keyed by these members.
 
     * `BT_601`    : ITU-R BT.601, standard definition TV. With full range codes at 8 bits, JPEG.
     * `BT_709`    : ITU-R BT.709, HDTV

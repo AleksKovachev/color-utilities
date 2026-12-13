@@ -13,6 +13,113 @@ If you spot any issues, please don't hesitate to contact me.
 Install it if you want to be able to view all comments color coded and use the settings at the bottom of this file.
 
 
+### **Which color space to use**
+Most work only needs sRGB colors, the hex and R, G, B values of screens and the web, and the functions for them:
+generating colors, schemes and gradients, and changing the hue, saturation and brightness. The other spaces are
+for special cases when those aren't enough. The words in *italics* are explained in the vocabulary below.
+
+#### *Color spaces*
+**The sRGB color and other ways to describe it**
+* **sRGB**: the standard color space of screens. Web pages, phones, most monitors and most image files (JPEG, PNG)
+  use it. Hex strings and 8-bit R, G, B values are sRGB unless they're said to be in another color space.
+* **HSL and HSV** (and **HLS**, HSL with its values in another order): an sRGB color described by
+  its *hue*, its *saturation* and its *lightness* (HSL) or *value* (HSV). Color pickers in design and
+  drawing programs use them. The scheme, saturation and brightness functions can work in them (`ColorModel`).
+* **HSI**: like HSV, but its brightness (the *intensity*) is the average of R, G and B. Mostly used
+  in computer vision and image analysis.
+* **HSP**: like HSV, but its brightness weighs the colors the way the eye does (*perceived brightness*):
+  green looks brightest and blue darkest. Used to tell how bright a color looks.
+* **HCL**: hue, chroma and luminance by Sarifuddin and Missaoui (2005), made for searching images
+  and videos by their colors.
+* **IHLS**: an improved HLS by Hanbury and Serra (2002), made for image analysis.
+* **CMYK**: the amounts of cyan, magenta, yellow and black (key) ink, for printing. The library has only
+  the simple formulas without an ICC profile, so the result is an estimate of what a real printer needs.
+
+**Other RGB color spaces** (the `color_space` argument, see `ColorSpace`)
+* **Display P3**: more saturated colors than sRGB. Apple's devices and other wide-gamut screens use it.
+* **Adobe RGB**: more saturated colors than sRGB, made to hold most colors printers can print. Used
+  in photography and in preparing images for print.
+* **ProPhoto RGB**: a very large color space by Kodak, for editing photos without losing colors.
+* **Rec. 709**: HD television and video. **Rec. 2020**: Ultra HD (4K and 8K) television.
+  **Rec. 2100**: *HDR* television and video.
+* **DCI-P3**: digital cinema projection.
+* **ACES**: the film industry's system for passing footage between cameras, visual effects and
+  editing without losing colors.
+* **Camera color spaces** (ARRI, Sony, RED, Panasonic, Canon, ...): footage as it comes out of
+  professional cameras, before it's color graded.
+* **scRGB**: sRGB extended past its limits, with values below 0 for more saturated colors and above
+  1 for brighter ones. Windows uses it to put together the screen in HDR mode.
+* **Y'CbCr**: a color as its brightness (*luma*) and two color differences. Video files, digital
+  television and JPEG images store their colors this way. It isn't a different set of colors: it's
+  the R, G, B values of an RGB color space (sRGB in a JPEG) written in another form, and it's turned
+  back into R, G, B for the screen. The form lets files keep less color detail than brightness detail,
+  which the eye notices less. That's why a TV's or a computer's "RGB or YCbCr" setting should show
+  the same colors either way. The differences you might see: with YCbCr 4:2:2 or 4:2:0, fine colored
+  details such as small colored text can look a little blurred. Video also often uses a narrower
+  range of codes (16 to 235 at 8 bits instead of 0 to 255), and if the device and the TV disagree on
+  the range, blacks look gray and washed out, or dark details turn black.
+
+**Color spaces that don't depend on a device**
+* **XYZ** (CIE 1931): a color as its three *tristimulus values*. Every color a person can see has
+  XYZ values, whatever device shows it, so conversions between color spaces go through XYZ, and
+  color measuring instruments report it. Y is the *luminance*.
+* **Yxy**: XYZ split into the luminance Y and the *chromaticity* x, y. Standards use x, y to give the
+  *white points* and the *primaries* of screens, and the horseshoe-shaped chromaticity diagram is drawn with them.
+* **L\*a\*b\* (CIELAB)**: CIE 1976, the *lightness* L\* with a\* (green to red) and b\* (blue to yellow),
+  spaced so that equal distances look about equally different. Printing, paint, textiles and other
+  industries use it to measure color differences (*delta E*), and ICC profiles and Photoshop's Lab mode use it too.
+* **LCh(ab)**: L\*a\*b\* in *polar form*: the lightness, the *chroma* and the *hue*. Used to change
+  a color's colorfulness or hue without changing its lightness.
+* **L\*u\*v\* (CIELUV)** and **LCh(uv)**: the other CIE 1976 color space and its polar form, built on another
+  chromaticity diagram (u', v'). Used in computer graphics and other work with colored lights.
+* **Oklab** and **OkLCh**: a newer color space (Ottosson, 2020) and its polar form, more even than L\*a\*b\*,
+  especially in hue and in the blues. CSS mixes colors and makes gradients in it, and fits colors into a screen's
+  *gamut* with it. Here it's a `MixSpace`, and `get_DeltaE_OK`, `get_max_chroma` and the gamut mapping use it.
+
+#### *Vocabulary*
+* **Color space**: a way to describe colors with numbers, usually three. The same color has different numbers in
+  different color spaces.
+* **Hue**: which color it is: red, orange, yellow, green, blue, purple. It's given as an angle around a color
+  circle, 0 to 360 degrees.
+* **Saturation** and **chroma**: how strong a color is, from gray to its most vivid. Chroma is the colorfulness
+  itself, and saturation is the colorfulness compared with how light the color is.
+* **Lightness**: how light or dark a color looks, from black to white. L\* is the CIE's lightness: 0 for black
+  and 100 for white, spaced about the way people see lightness.
+* **Polar form**: a way to give the same color with other numbers. L\*a\*b\* says how far a color is toward red
+  or green and toward yellow or blue, like a position on a grid. The polar form gives the distance from gray (the
+  chroma) and the direction around the color circle (the hue), like a compass direction and a distance on a map.
+* **Tristimulus values**: the eye has three kinds of color receptors, so any color can be matched by
+  mixing three lights in the right amounts. Those amounts are the color's tristimulus values. The
+  CIE's three lights are imaginary ones, chosen so that the amounts are never negative for a real
+  color, and their amounts are X, Y and Z.
+* **Luminance** and **luma**: the luminance (Y) is how much light a color gives, weighted the way
+  the eye sees it. Luma (Y') is a similar sum of the *encoded* R, G, B values, which video uses.
+* **Chromaticity**: the color without its brightness: the same chromaticity can be dark or bright.
+  It's given as x, y (CIE 1931) or u', v' (CIE 1976), a point on a chromaticity diagram.
+* **Primaries**: the red, green and blue an RGB color space mixes all its colors from. Primaries
+  farther apart give more saturated colors.
+* **Gamut**: all the colors a color space or a device can show. A color from a larger color space
+  can fall outside it, and `Gamut` decides whether it's clipped, kept as it is or mapped into it.
+* **Encoded and linear values**: the R, G, B values in files and hex strings are encoded with a
+  *transfer function* (a gamma curve), which gives more of the values to the dark tones, where the eye
+  notices small steps more. Linear values are proportional to the light. Mixing light, the conversion
+  matrices and the luminance need linear values; the `transfer_functions` module converts between the two.
+* **Transfer function**: the curve that encodes linear values and decodes them back. Each RGB color
+  space has its own.
+* **Illuminant** and **white point**: the light a color is seen under, and the white of a color space.
+  D65 (average daylight) is the white of sRGB, the web and television; D50 (a warmer daylight) is the
+  white of print and ICC profiles.
+* **Chromatic adaptation**: the eye adjusts to the light around it, so white paper looks white both
+  in daylight and under a lamp. A chromatic adaptation converts a color from one illuminant to another
+  in the same way (`Adaptation`).
+* **Observer**: the CIE measured how real people, the observers, match colors, and averaged the results into a
+  "standard observer", a model of normal color vision. The 2° observer (1931) is for small spots of color seen
+  in the center of vision, and the 10° observer (1964) for larger areas. RGB color spaces use the 2° observer.
+* **Delta E**: the difference between two colors, 0 for the same color. About 2 in `get_DeltaE2000`
+  and about 0.02 in `get_DeltaE_OK` is just big enough to see.
+* **HDR** (high dynamic range): video with much brighter highlights than standard video. The PQ curve
+  gives absolute brightness up to 10000 cd/m^2, and the HLG curve gives brightness relative to the screen.
+
 ### **Start with `constants` and `types`**
 Every option of the functions is an enum member. The enums are in the `constants` module, and each
 enum's docstring describes its members. The custom types of the function signatures (`AnyColor`,
@@ -88,7 +195,7 @@ Contains the constants and the enums used throughout the library.
 | `Negatives` | how the power curves (sRGB, gamma, PQ, ...) encode values below 0: mirror, linear or clamp |
 | `Observer` | the CIE 1931 (2°) and CIE 1964 (10°) standard observers |
 | `RGBOut`, `HueOut` and `ScaleOut` | the output forms of different color values: **hex**, **rounded**, **normalized** or **direct**. |
-| `LabOut` | the output forms of CIE L*a*b* values: rounded or direct |
+| `LStarOut` | the output forms of values with the CIE lightness L* (L*a*b*, LCh(ab), L*u*v*, LCh(uv)): rounded or direct |
 | `YCbCrStandard` | the Y'CbCr standards (BT.601, BT.709, BT.2020, BT.470-6, SMPTE 240M) |
 
 

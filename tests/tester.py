@@ -249,7 +249,7 @@ class TestXYZConverters(unittest.TestCase):
         res = XYZ_to_Lab(*xyz_, xyz_illuminant=Illuminant.D65, lab_illuminant=Illuminant.D65)
         expected = (89.06627604445214, 2.031819905858656, 41.13931492256056)
         self.assertTrue(all_close(res, expected, 1e-9), res)
-        res = XYZ_to_Lab(*xyz_, xyz_illuminant=Illuminant.D65, lab_illuminant=Illuminant.D65, output=LabOut.ROUND)
+        res = XYZ_to_Lab(*xyz_, xyz_illuminant=Illuminant.D65, lab_illuminant=Illuminant.D65, output=LStarOut.ROUND)
         self.assertEqual(res, (89, 2, 41))
         with self.assertRaises(TypeError):
             XYZ_to_Lab(*xyz_, output=ScaleOut.ROUND)
@@ -466,7 +466,7 @@ class TestOklabAndLCh(unittest.TestCase):
         self.assertTrue(all_close(LChab_to_Lab(50, 5, 53.13010235415598 - 360), (50, 3, 4), 1e-12))
         # A chroma of 0.0015 or less has no hue (CSS's limit), and 359.6 rounds to 0
         self.assertEqual(Lab_to_LChab(50, 0.001, 0.001)[2], 0.0)
-        self.assertEqual(Lab_to_LChab(50, 3, -0.02, output=LabOut.ROUND), (50, 3, 0))
+        self.assertEqual(Lab_to_LChab(50, 3, -0.02, output=LStarOut.ROUND), (50, 3, 0))
         for call, error in ((lambda: Lab_to_LChab(50, 3, 4, output="round"), TypeError),
                             (lambda: LChab_to_Lab(50, -1, 0), ValueError),
                             (lambda: OkLCh_to_Oklab(0.5, -0.1, 0), ValueError),
@@ -542,7 +542,7 @@ class TestCIELUV(unittest.TestCase):
                 self.assertTrue(all_close(LChuv_to_Luv(Luv_to_LChuv(luv)), luv, 1e-12))
         self.assertTrue(all_close(LChuv_to_Luv(50, 5, 53.13010235415598 - 360), (50, 3, 4), 1e-12))
         self.assertEqual(Luv_to_LChuv(50, 0.001, 0.001)[2], 0.0)
-        self.assertEqual(Luv_to_LChuv(50, 3, -0.02, output=LabOut.ROUND), (50, 3, 0))
+        self.assertEqual(Luv_to_LChuv(50, 3, -0.02, output=LStarOut.ROUND), (50, 3, 0))
 
     def test_saturation(self):
         """Test s_uv against CIE 015:2018, 8.2.2.2: 13 times the distance from the white's u', v'. The same

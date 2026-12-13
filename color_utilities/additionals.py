@@ -581,8 +581,8 @@ def get_hue_legacy(*color: AnyColor, output = ScaleOut.DIRECT) -> int | float:
     """### Takes a color and returns its Hue
 
     ### Args:
-        `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range 0-255 or
-                float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range \
+                0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-360 degrees.
 
     ### Returns:
@@ -634,7 +634,7 @@ def change_color_brightness_legacy(
     operation = BrightnessChange.DARKEN,
     output = RGBOut.HEXP) -> HexOrTuple:
     """### Takes a hex color and brightens/darkens it based on the value. \
-    Converts the hex color to r, g, b integers and increases/decreases the number by <value>
+        Converts the hex color to r, g, b integers and increases/decreases the number by <value>
 
     ### Args:
         `color` (str): A hex color in the form of "AABBCC" or "#AABBCC"
@@ -749,7 +749,7 @@ def interpolate_HSL_legacy(color1, color2, factor=50, hue_method = HueInterpolat
     ### Args:
         `color1, color2` (ColorSeq):
         *       `str`: If a string is passed, it should be in the form of a hex color "FFFFFF" or "#FFFFFF"
-        *       `tuple | list`: If any of these is passed, it should be ordered as (R, G, B)
+        *       `tuple | list`: If any of these is passed, it should be ordered as (R, G, B) \
                     where all elements are either in int range(0, 255) or in float range(0, 1)
 
         `factor` (int | float, optional): Range 0-100. 0 == color1, 100 == color2. Defaults to 50.

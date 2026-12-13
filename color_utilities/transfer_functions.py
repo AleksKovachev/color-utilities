@@ -312,13 +312,13 @@ def HLG(
         TypeError: If `negatives` isn't a Negatives member, or encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
-    NOTE: To go from HLG's decoded scene light E to actual display light F_D, BT.2100 applies a
-    separate OOTF (opto-optical transfer function) with a system gamma of 1.2 for a display with a
-    nominal peak luminance (L_W) of 1000 cd/m^2, adjusted for other peak luminances.
+    NOTE: To go from HLG's decoded scene light E to actual display light F_D, BT.2100 applies a \
+        separate OOTF (opto-optical transfer function) with a system gamma of 1.2 for a display \
+        with a nominal peak luminance (L_W) of 1000 cd/m^2, adjusted for other peak luminances.
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats, in range 0-1 for encoded values in range 0-1. \
-            When encoding, the encoded values in the form set by `output`
+        HexOrTuple: When decoding, linear values as floats, in range 0-1 for encoded values in \
+            range 0-1. When encoding, the encoded values in the form set by `output`
 
     ### References:
         - https://www.itu.int/rec/r-rec-bt.2100
@@ -1282,19 +1282,19 @@ def Log3G10(RGB: Triplet, method: int = 3, decode: bool = False, depth: int = 10
         TypeError: If encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
-    -   The *Log3G10* *v1* log encoding curve is the one used in
-        *REDCINE-X Beta 42*. *Resolve 12.5.2* also uses the *v1* curve. *RED*
-        is planning to use the *Log3G10* *v2* log encoding curve in the release
+    -   The *Log3G10* *v1* log encoding curve is the one used in \
+        *REDCINE-X Beta 42*. *Resolve 12.5.2* also uses the *v1* curve. *RED* \
+        is planning to use the *Log3G10* *v2* log encoding curve in the release \
         version of the *RED SDK*.
-    -   The intent of the *Log3G10* *v1* log encoding curve is that zero maps
-        to zero, 0.18 maps to 1/3, and 10 stops above 0.18 maps to 1.0.
-        The name indicates this in a similar way to the naming conventions of
+    -   The intent of the *Log3G10* *v1* log encoding curve is that zero maps \
+        to zero, 0.18 maps to 1/3, and 10 stops above 0.18 maps to 1.0. \
+        The name indicates this in a similar way to the naming conventions of \
         *Sony HyperGamma* curves.
 
-        The constants used in the functions do not in fact quite hit these
-        values, but rather than use corrected constants, the functions here
-        use the official *RED* values, in order to match the output of the
-        *RED SDK*.
+        The constants used in the functions do not in fact quite hit these \
+            values, but rather than use corrected constants, the functions here \
+            use the official *RED* values, in order to match the output of the \
+            *RED SDK*.
 
         Methods 2 and 3 usually give the same results!
 

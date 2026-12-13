@@ -38,7 +38,7 @@ def HSV_to_HSI(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSV values to HSI
 
     ### Args:
-        `HSV` (NumericColor): Hue, Saturation, Value either H in int range 0-359, SV range 0-100
+        `HSV` (NumericColor): Hue, Saturation, Value either H in int range 0-359, SV range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
 
@@ -54,7 +54,7 @@ def HSV_to_HSP(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSV values to HSP
 
     ### Args:
-        `HSV` (NumericColor): Hue, Saturation, Value either H in int range 0-359, SV range 0-100
+        `HSV` (NumericColor): Hue, Saturation, Value either H in int range 0-359, SV range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
 
@@ -70,7 +70,7 @@ def HSL_to_HSI(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSL values to HSI
 
     ### Args:
-        `HSL` (NumericColor): Hue, Saturation, Lightness either H in int range 0-359, SL range 0-100
+        `HSL` (NumericColor): Hue, Saturation, Lightness either H in int range 0-359, SL range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
 
@@ -86,7 +86,7 @@ def HSL_to_HSP(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSL values to HSP
 
     ### Args:
-        `HSL` (NumericColor): Hue, Saturation, Lightness either H in int range 0-359, SL range 0-100
+        `HSL` (NumericColor): Hue, Saturation, Lightness either H in int range 0-359, SL range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
 
@@ -102,7 +102,7 @@ def HSI_to_HSV(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSI values to HSV
 
     ### Args:
-        `HSI` (NumericColor): Hue, Saturation, Intensity either H in int range 0-359, SI range 0-100
+        `HSI` (NumericColor): Hue, Saturation, Intensity either H in int range 0-359, SI range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
 
@@ -118,7 +118,7 @@ def HSI_to_HSL(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSI values to HSL
 
     ### Args:
-        `HSI` (NumericColor): Hue, Saturation, Intensity either H in int range 0-359, SI range 0-100
+        `HSI` (NumericColor): Hue, Saturation, Intensity either H in int range 0-359, SI range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
 
@@ -134,7 +134,7 @@ def HSI_to_HSP(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSI values to HSP
 
     ### Args:
-        `HSI` (NumericColor): Hue, Saturation, Intensity either H in int range 0-359, SI range 0-100
+        `HSI` (NumericColor): Hue, Saturation, Intensity either H in int range 0-359, SI range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
 
@@ -150,7 +150,7 @@ def HSP_to_HSV(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSP values to HSV
 
     ### Args:
-        `HSP` (NumericColor): Hue, Saturation, Perceived brightness either H in int range 0-359, SP range 0-100
+        `HSP` (NumericColor): Hue, Saturation, Perceived brightness either H in int range 0-359, SP range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
 
@@ -166,7 +166,7 @@ def HSP_to_HSL(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSP values to HSL
 
     ### Args:
-        `HSP` (NumericColor): Hue, Saturation, Perceived brightness either H in int range 0-359, SP range 0-100
+        `HSP` (NumericColor): Hue, Saturation, Perceived brightness either H in int range 0-359, SP range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
 
@@ -182,7 +182,7 @@ def HSP_to_HSI(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSP values to HSI
 
     ### Args:
-        `HSP` (NumericColor): Hue, Saturation, Perceived brightness either H in int range 0-359, SP range 0-100
+        `HSP` (NumericColor): Hue, Saturation, Perceived brightness either H in int range 0-359, SP range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
 
@@ -201,12 +201,12 @@ def RGB_to_Lab(
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
-    output = LabOut.DIRECT,
+    output = LStarOut.DIRECT,
     **kwargs) -> TupleTriplet:
     """### Takes an RGB color in any color space and returns its CIE L*ab values
 
     ### Args:
-        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
         `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
@@ -215,13 +215,13 @@ def RGB_to_Lab(
         `observer` (Observer, optional): The observer of the output L*ab. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
-        `output` (LabOut, optional): The output format, see `LabOut`.
+        `output` (LStarOut, optional): The output format, see `LStarOut`.
 
         `kwargs`: The options of the color space's transfer function, described in the \
             `ColorSpace` docstring. An option the transfer function doesn't take raises a \
             TypeError. Only these color spaces have options:
             * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
-            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3,
+            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
               VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
             * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4: `black_offset`
             * REDWIDEGAMUTRGB: `method`
@@ -230,12 +230,12 @@ def RGB_to_Lab(
             * ERIMM: `exp_min`, `exp_max`
             * SRGB and DISPLAY_P3: `pure_gamma`
             * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`,
+            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
               `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
     The illuminants and observers are described in the Illuminant and Observer enums.
-    RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see
-    `xyz_helpers.estimate_10_degrees`).
+    RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see \
+        `xyz_helpers.estimate_10_degrees`).
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
@@ -285,7 +285,7 @@ def Lab_to_RGB(
             `ColorSpace` docstring. An option the transfer function doesn't take raises a \
             TypeError. Only these color spaces have options:
             * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
-            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3,
+            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
               VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
             * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4: `black_offset`
             * REDWIDEGAMUTRGB: `method`
@@ -294,12 +294,12 @@ def Lab_to_RGB(
             * ERIMM: `exp_min`, `exp_max`
             * SRGB and DISPLAY_P3: `pure_gamma`
             * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`,
+            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
               `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
     The illuminants and observers are described in the Illuminant and Observer enums.
-    RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see
-    `xyz_helpers.estimate_10_degrees`).
+    RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see \
+        `xyz_helpers.estimate_10_degrees`).
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
@@ -324,12 +324,12 @@ def RGB_to_LChab(
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
-    output = LabOut.DIRECT,
+    output = LStarOut.DIRECT,
     **kwargs) -> TupleTriplet:
     """### Takes an RGB color in any color space and returns its CIE LCh(ab) values (lightness, chroma, hue)
 
     ### Args:
-        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
         `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
@@ -338,14 +338,14 @@ def RGB_to_LChab(
         `observer` (Observer, optional): The observer of the output LCh color. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
-        `output` (LabOut, optional): The output format, see `LabOut`. `ROUND` gives the hue in range 0-359.
+        `output` (LStarOut, optional): The output format, see `LStarOut`. `ROUND` gives the hue in range 0-359.
         `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
 
     ### Returns:
         TupleTriplet: L* (white=100), C*ab (0 or more) and hab in degrees (0-360, 360 excluded). See `Lab_to_LChab`.
     """
     white = {"illuminant": illuminant, "observer": observer, "adaptation": adaptation}
-    lab = RGB_to_Lab(*color, depth=depth, color_space=color_space, output=LabOut.DIRECT, **white, **kwargs)
+    lab = RGB_to_Lab(*color, depth=depth, color_space=color_space, output=LStarOut.DIRECT, **white, **kwargs)
     return Lab_to_LChab(lab, output=output)
 
 
@@ -382,7 +382,7 @@ def LChab_to_RGB(
     ### Returns:
         HexOrTuple: Red, Green, Blue
     """
-    lab = LChab_to_Lab(*LCH, output=LabOut.DIRECT)
+    lab = LChab_to_Lab(*LCH, output=LStarOut.DIRECT)
     return Lab_to_RGB(lab, depth=depth, illuminant=illuminant, observer=observer, adaptation=adaptation,
                       color_space=color_space, gamut=gamut, mapping=mapping, output=output, **kwargs)
 
@@ -394,12 +394,12 @@ def RGB_to_Luv(
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
-    output = LabOut.DIRECT,
+    output = LStarOut.DIRECT,
     **kwargs) -> TupleTriplet:
     """### Takes an RGB color in any color space and returns its CIE L*u*v* (CIELUV) values
 
     ### Args:
-        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
         `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
@@ -407,7 +407,7 @@ def RGB_to_Luv(
         `observer` (Observer, optional): The observer of the output L*u*v* color. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
-        `output` (LabOut, optional): The output format, see `LabOut`.
+        `output` (LStarOut, optional): The output format, see `LStarOut`.
         `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
 
     ### Returns:
@@ -465,12 +465,12 @@ def RGB_to_LChuv(
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
-    output = LabOut.DIRECT,
+    output = LStarOut.DIRECT,
     **kwargs) -> TupleTriplet:
     """### Takes an RGB color in any color space and returns its CIE LCh(uv) values (lightness, chroma, hue)
 
     ### Args:
-        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
         `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
@@ -479,14 +479,14 @@ def RGB_to_LChuv(
         `observer` (Observer, optional): The observer of the output LCh color. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
-        `output` (LabOut, optional): The output format, see `LabOut`. `ROUND` gives the hue in range 0-359.
+        `output` (LStarOut, optional): The output format, see `LStarOut`. `ROUND` gives the hue in range 0-359.
         `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
 
     ### Returns:
         TupleTriplet: L* (white=100), C*uv (0 or more) and huv in degrees (0-360, 360 excluded). See `Luv_to_LChuv`.
     """
     white = {"illuminant": illuminant, "observer": observer, "adaptation": adaptation}
-    luv = RGB_to_Luv(*color, depth=depth, color_space=color_space, output=LabOut.DIRECT, **white, **kwargs)
+    luv = RGB_to_Luv(*color, depth=depth, color_space=color_space, output=LStarOut.DIRECT, **white, **kwargs)
     return Luv_to_LChuv(luv, output=output)
 
 
@@ -523,7 +523,7 @@ def LChuv_to_RGB(
     ### Returns:
         HexOrTuple: Red, Green, Blue
     """
-    luv = LChuv_to_Luv(*LCH, output=LabOut.DIRECT)
+    luv = LChuv_to_Luv(*LCH, output=LStarOut.DIRECT)
     return Luv_to_RGB(luv, depth=depth, illuminant=illuminant, observer=observer, adaptation=adaptation,
                       color_space=color_space, gamut=gamut, mapping=mapping, output=output, **kwargs)
 
@@ -537,7 +537,7 @@ def RGB_to_Oklab(
     """### Takes an RGB color in any color space and returns its Oklab values
 
     ### Args:
-        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
         `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
@@ -601,7 +601,7 @@ def RGB_to_OkLCh(
     """### Takes an RGB color in any color space and returns its OkLCh values (lightness, chroma, hue)
 
     ### Args:
-        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
         `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
@@ -665,7 +665,7 @@ def RGB_to_Yxy(
     """### Takes an RGB color in any color space and returns its Yxy values (where Y is Luminance)
 
     ### Args:
-        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
         `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
@@ -680,7 +680,7 @@ def RGB_to_Yxy(
             `ColorSpace` docstring. An option the transfer function doesn't take raises a \
             TypeError. Only these color spaces have options:
             * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
-            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3,
+            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
               VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
             * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4: `black_offset`
             * REDWIDEGAMUTRGB: `method`
@@ -689,12 +689,12 @@ def RGB_to_Yxy(
             * ERIMM: `exp_min`, `exp_max`
             * SRGB and DISPLAY_P3: `pure_gamma`
             * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`,
+            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
               `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
     The illuminants and observers are described in the Illuminant and Observer enums.
-    RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see
-    `xyz_helpers.estimate_10_degrees`).
+    RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see \
+        `xyz_helpers.estimate_10_degrees`).
 
     The adaptation methods are described in the Adaptation enum.
 
@@ -728,7 +728,7 @@ def Yxy_to_RGB(
     """### Takes a Yxy color and returns its RGB values in any color space
 
     ### Args:
-        `Yxy` (NumericColor): Y as an int(0, 100), float(0, 100) or float(0, 1), and x, y in range 0-1,
+        `Yxy` (NumericColor): Y as an int(0, 100), float(0, 100) or float(0, 1), and x, y in range 0-1, \
             in 3 consecutive values or a list/tuple containing the same
         `big_float` (bool, optional): Whether a float Y is on the 0-100 scale (an int Y always is). Defaults to True.
         `depth` (int | None, optional): The bit depth of the output RGB values, as in `XYZ_to_RGB`. \
@@ -747,7 +747,7 @@ def Yxy_to_RGB(
             `ColorSpace` docstring. An option the transfer function doesn't take raises a \
             TypeError. Only these color spaces have options:
             * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
-            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3,
+            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
               VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
             * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4: `black_offset`
             * REDWIDEGAMUTRGB: `method`
@@ -756,12 +756,12 @@ def Yxy_to_RGB(
             * ERIMM: `exp_min`, `exp_max`
             * SRGB and DISPLAY_P3: `pure_gamma`
             * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`,
+            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
               `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
     The illuminants and observers are described in the Illuminant and Observer enums.
-    RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see
-    `xyz_helpers.estimate_10_degrees`).
+    RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see \
+        `xyz_helpers.estimate_10_degrees`).
 
     The adaptation methods are described in the Adaptation enum.
 
@@ -797,7 +797,7 @@ def sRGB_to_AdobeRGB(
     """### Takes an sRGB color and returns its Adobe RGB representation
 
     ### Args:
-        `color` (AnyColor): String "decade", "#facade", consecutive values either int in range 0-255 or
+        `color` (AnyColor): String "decade", "#facade", consecutive values either int in range 0-255 or \
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `gamut` (Gamut, optional): What a color outside the Adobe RGB range gets, see `Gamut`. Some sRGB \
             colors are just outside it (red has G = -0.000076), so `KEEP` with a float output keeps \
@@ -824,7 +824,7 @@ def AdobeRGB_to_sRGB(
     """### Takes an Adobe RGB color and returns its sRGB representation
 
     ### Args:
-        `color` (AnyColor): String "add1c7", "#effec7", consecutive values either int in range 0-255 or
+        `color` (AnyColor): String "add1c7", "#effec7", consecutive values either int in range 0-255 or \
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `gamut` (Gamut, optional): What a color outside the sRGB range gets, see `Gamut`. Defaults to CLIP.
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \

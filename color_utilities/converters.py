@@ -9,7 +9,7 @@ from . import transfer_functions as tf
 from . import color_utils as cu
 from . import xyz_helpers as xh
 from .color_spaces import COLOR_SPACES as CS
-from .constants import (RGBOut, HueOut, ScaleOut, LabOut, Adaptation, CMYKFormula, ColorSpace, Gamut, GamutMapping,
+from .constants import (RGBOut, HueOut, ScaleOut, LStarOut, Adaptation, CMYKFormula, ColorSpace, Gamut, GamutMapping,
                         Illuminant, Negatives, Observer, YCbCrStandard, CIE_E, CIE_K)
 from .settings import settings
 from .xyz_data import ILLUMINANTS, OKLAB_MATRICES
@@ -701,12 +701,12 @@ def RGB_to_HCL(
     depth: int = 8,
     output = HueOut.DIRECT) -> TupleTriplet:
     """### Takes an RGB color and returns its HCL (Hue, Chroma, Luminance) representation \
-    according to Sarifuddin and Missaoui (2005) method.
+        according to Sarifuddin and Missaoui (2005) method.
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range 0-255
+        `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range 0-255 \
                 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `gamma` (int | float, optional): The paper's correction factor, which scales C and L up as the share \
             of white grows, 0 or more. Defaults to 3, the paper's value.
@@ -917,7 +917,7 @@ def RGB_to_IHLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueT
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range 0-255 or
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range 0-255 or \
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `output` (HueOut, optional): The output format, see `HueOut`.
@@ -1030,8 +1030,8 @@ def sRGB_to_XYZ(
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
 
     The illuminants and observers are described in the Illuminant and Observer enums.
-    RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see
-    `xyz_helpers.estimate_10_degrees`).
+    RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see \
+        `xyz_helpers.estimate_10_degrees`).
 
     The adaptation methods are described in the Adaptation enum.
 
@@ -1094,7 +1094,7 @@ def RGB_to_XYZ(
             `ColorSpace` docstring. An option the transfer function doesn't take raises a \
             TypeError. Only these color spaces have options:
             * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
-            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3,
+            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
               VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
             * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4: `black_offset`
             * REDWIDEGAMUTRGB: `method`
@@ -1103,12 +1103,12 @@ def RGB_to_XYZ(
             * ERIMM: `exp_min`, `exp_max`
             * SRGB and DISPLAY_P3: `pure_gamma`
             * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`,
+            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
               `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
     The illuminants and observers are described in the Illuminant and Observer enums.
-    RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see
-    `xyz_helpers.estimate_10_degrees`).
+    RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see \
+        `xyz_helpers.estimate_10_degrees`).
 
     The adaptation methods are described in the Adaptation enum.
 
@@ -1176,7 +1176,7 @@ def RGB_to_XYZ_custom(
             `ColorSpace` docstring. An option the transfer function doesn't take raises a \
             TypeError. Only these color spaces have options:
             * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
-            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3,
+            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
               VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
             * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4: `black_offset`
             * REDWIDEGAMUTRGB: `method`
@@ -1185,11 +1185,11 @@ def RGB_to_XYZ_custom(
             * ERIMM: `exp_min`, `exp_max`
             * SRGB and DISPLAY_P3: `pure_gamma`
             * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`,
+            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
               `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
-    RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see
-    `xyz_helpers.estimate_10_degrees`). The adaptation methods are described in the Adaptation enum.
+    RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see \
+        `xyz_helpers.estimate_10_degrees`). The adaptation methods are described in the Adaptation enum.
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
@@ -1261,7 +1261,7 @@ def XYZ_to_RGB(
             `ColorSpace` docstring. An option the transfer function doesn't take raises a \
             TypeError. Only these color spaces have options:
             * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
-            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3,
+            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
               VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
             * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4: `black_offset`
             * REDWIDEGAMUTRGB: `method`
@@ -1270,12 +1270,12 @@ def XYZ_to_RGB(
             * ERIMM: `exp_min`, `exp_max`
             * SRGB and DISPLAY_P3: `pure_gamma`
             * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`,
+            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
               `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
     The illuminants and observers are described in the Illuminant and Observer enums.
-    RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see
-    `xyz_helpers.estimate_10_degrees`).
+    RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see \
+        `xyz_helpers.estimate_10_degrees`).
 
     The adaptation methods are described in the Adaptation enum.
 
@@ -1371,7 +1371,7 @@ def XYZ_to_RGB_custom(
             `ColorSpace` docstring. An option the transfer function doesn't take raises a \
             TypeError. Only these color spaces have options:
             * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
-            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3,
+            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
               VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
             * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4: `black_offset`
             * REDWIDEGAMUTRGB: `method`
@@ -1380,11 +1380,11 @@ def XYZ_to_RGB_custom(
             * ERIMM: `exp_min`, `exp_max`
             * SRGB and DISPLAY_P3: `pure_gamma`
             * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`,
+            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
               `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
-    RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see
-    `xyz_helpers.estimate_10_degrees`). The adaptation methods are described in the Adaptation enum.
+    RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see \
+        `xyz_helpers.estimate_10_degrees`). The adaptation methods are described in the Adaptation enum.
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
@@ -1466,8 +1466,8 @@ def XYZ_to_sRGB(
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     The illuminants and observers are described in the Illuminant and Observer enums.
-    RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see
-    `xyz_helpers.estimate_10_degrees`).
+    RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see \
+        `xyz_helpers.estimate_10_degrees`).
 
     The adaptation methods are described in the Adaptation enum.
 
@@ -1523,7 +1523,7 @@ def XYZ_to_Lab(
     lab_illuminant = Illuminant.ICC_D50,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
-    output = LabOut.DIRECT) -> TupleTriplet:
+    output = LStarOut.DIRECT) -> TupleTriplet:
     """### Takes XYZ color and returns its CIE L*ab values
 
     ### Args:
@@ -1535,14 +1535,14 @@ def XYZ_to_Lab(
             the ICC PCS white used by Photoshop and other ICC applications.
         `observer` (Observer, optional): The observer of the XYZ and L*ab colors. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
-        `output` (LabOut, optional): The output format, see `LabOut`.
+        `output` (LStarOut, optional): The output format, see `LStarOut`.
 
     The illuminants and observers are described in the Illuminant and Observer enums.
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Raises:
-        TypeError: If `output` isn't a LabOut member
+        TypeError: If `output` isn't an LStarOut member
 
     ### Returns:
         TupleTriplet: L* > 0 (white=100, more for brighter colors), a* and b* with no fixed range
@@ -1553,7 +1553,7 @@ def XYZ_to_Lab(
         - EasyRGB, XYZ to CIE-L*ab, with the rounded slope 7.787 of the commented alternative: \
             http://www.easyrgb.com/en/math.php
     """
-    if not isinstance(output, LabOut):
+    if not isinstance(output, LStarOut):
         raise TypeError("Wrong output type!")
     # Refine arguments to be the correct type and form
     xyz_illuminant, observer, *_ = ih.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
@@ -1582,7 +1582,7 @@ def XYZ_to_Lab(
     B = 200 * (Y - Z)
 
     # Lab has no normalized form, so the values are on a scale of 1
-    return ih.return_scale((L, A, B), ScaleOut.ROUND if output == LabOut.ROUND else ScaleOut.DIRECT, scales=1)
+    return ih.return_scale((L, A, B), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
 
 
 def Lab_to_XYZ(
@@ -1657,7 +1657,7 @@ def Lab_to_XYZ(
     return ih.return_scale((X, Y, Z), output)
 
 
-def Lab_to_LChab(*LAB: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
+def Lab_to_LChab(*LAB: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     """### Converts a CIE L*a*b* color to CIE LCh(ab): lightness, chroma and hue angle
 
     The color keeps the illuminant and observer of its L*a*b* values.
@@ -1668,11 +1668,11 @@ def Lab_to_LChab(*LAB: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
         `LAB` (NumericColor): L*a*b* color in 3 consecutive int or float values, L* 0 or more (white=100; \
             below 0 only for imaginary colors), a* and b* with no fixed range, or list/tuple containing the same \
             values
-        `output` (LabOut, optional): The output format, see `LabOut`. `ROUND` gives the hue in range 0-359. \
+        `output` (LStarOut, optional): The output format, see `LStarOut`. `ROUND` gives the hue in range 0-359. \
             Defaults to DIRECT.
 
     ### Raises:
-        TypeError: If a value isn't a number, or `output` isn't a LabOut member
+        TypeError: If a value isn't a number, or `output` isn't an LStarOut member
         ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is below 0 while \
             `settings.allow_imaginary_colors` is False
 
@@ -1685,7 +1685,7 @@ def Lab_to_LChab(*LAB: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
         - CSS Color 4, the chroma limit in the sample code, section 19: \
             https://www.w3.org/TR/css-color-4/#color-conversion-code
     """
-    if not isinstance(output, LabOut):
+    if not isinstance(output, LStarOut):
         raise TypeError("Wrong output type!")
     L, A, B = ih.check_Lab(LAB)
 
@@ -1693,22 +1693,22 @@ def Lab_to_LChab(*LAB: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
     C = sqrt(A ** 2 + B ** 2)
     # atan2 picks the quadrant from the signs of a* and b*
     H = ih.wrap_hue(degrees(atan2(B, A))) if C > 0.0015 else 0.0
-    if output == LabOut.ROUND:
+    if output == LStarOut.ROUND:
         H = ih.wrap_hue(ih.round_half_up(H)) # 359.6 rounds to 360, which is 0
-    return ih.return_scale((L, C, H), ScaleOut.ROUND if output == LabOut.ROUND else ScaleOut.DIRECT, scales=1)
+    return ih.return_scale((L, C, H), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
 
 
-def LChab_to_Lab(*LCH: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
+def LChab_to_Lab(*LCH: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     """### Converts a CIE LCh(ab) color (lightness, chroma, hue angle) to CIE L*a*b*, the inverse of `Lab_to_LChab`
 
     ### Args:
         `LCH` (NumericColor): L*, C*ab and hab in 3 consecutive int or float values, or list/tuple containing \
             the same: L* 0 or more (white=100; below 0 only for imaginary colors), C*ab 0 or more, and hab in \
             degrees (any angle)
-        `output` (LabOut, optional): The output format, see `LabOut`. Defaults to DIRECT.
+        `output` (LStarOut, optional): The output format, see `LStarOut`. Defaults to DIRECT.
 
     ### Raises:
-        TypeError: If a value isn't a number, or `output` isn't a LabOut member
+        TypeError: If a value isn't a number, or `output` isn't an LStarOut member
         ValueError: If there aren't 3 values, a value is NaN or infinite, C*ab is negative, or L* is below 0 \
             while `settings.allow_imaginary_colors` is False
 
@@ -1718,7 +1718,7 @@ def LChab_to_Lab(*LCH: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
     ### References:
         - CIE 015:2018, 8.2.1.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
-    if not isinstance(output, LabOut):
+    if not isinstance(output, LStarOut):
         raise TypeError("Wrong output type!")
     L, C, H = ih.check_numbers(LCH, 3, "L*, C*, h")
     ih.check_limits((C,), ((0, inf),), ("C*",))
@@ -1728,7 +1728,7 @@ def LChab_to_Lab(*LCH: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
     # a* = C*ab * cos(hab) and b* = C*ab * sin(hab)
     H = radians(H)
     return ih.return_scale(
-        (L, C * cos(H), C * sin(H)), ScaleOut.ROUND if output == LabOut.ROUND else ScaleOut.DIRECT, scales=1)
+        (L, C * cos(H), C * sin(H)), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
 
 
 def XYZ_to_Luv(
@@ -1738,7 +1738,7 @@ def XYZ_to_Luv(
     luv_illuminant = Illuminant.D65,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
-    output = LabOut.DIRECT) -> TupleTriplet:
+    output = LStarOut.DIRECT) -> TupleTriplet:
     """### Takes an XYZ color and returns its CIE L*u*v* (CIELUV) values
 
     L* is the same as CIELAB's. u* and v* come from the CIE 1976 UCS chromaticity (u', v') of the color and of \
@@ -1752,10 +1752,10 @@ def XYZ_to_Luv(
         `luv_illuminant` (Illuminant, optional): The illuminant of the output L*u*v* color. Defaults to D65.
         `observer` (Observer, optional): The observer of the XYZ and L*u*v* colors. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
-        `output` (LabOut, optional): The output format, see `LabOut`. Defaults to DIRECT.
+        `output` (LStarOut, optional): The output format, see `LStarOut`. Defaults to DIRECT.
 
     ### Raises:
-        TypeError: If a value isn't a number, or `output` isn't a LabOut member
+        TypeError: If a value isn't a number, or `output` isn't an LStarOut member
         ValueError: If there aren't 3 values, or a value is NaN or infinite
 
     ### Returns:
@@ -1765,7 +1765,7 @@ def XYZ_to_Luv(
     ### References:
         - CIE 015:2018, 8.1 and 8.2.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
-    if not isinstance(output, LabOut):
+    if not isinstance(output, LStarOut):
         raise TypeError("Wrong output type!")
     xyz_illuminant, observer, *_ = ih.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
     luv_illuminant = ih.check_colorimetry(illuminant=luv_illuminant, observer=observer)[0]
@@ -1783,7 +1783,7 @@ def XYZ_to_Luv(
 
     # u* = 13 * L* * (u' - u'n) and v* = 13 * L* * (v' - v'n). Black gives 0, since L* is 0.
     return ih.return_scale((L, 13 * L * (u_prime - u_white), 13 * L * (v_prime - v_white)),
-                           ScaleOut.ROUND if output == LabOut.ROUND else ScaleOut.DIRECT, scales=1)
+                           ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
 
 
 def Luv_to_XYZ(
@@ -1845,7 +1845,7 @@ def Luv_to_XYZ(
     return ih.return_scale((X, Y, Z), output)
 
 
-def Luv_to_LChuv(*LUV: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
+def Luv_to_LChuv(*LUV: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     """### Converts a CIE L*u*v* color to CIE LCh(uv): lightness, chroma and hue angle
 
     The color keeps the illuminant and observer of its L*u*v* values.
@@ -1855,11 +1855,11 @@ def Luv_to_LChuv(*LUV: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
         `LUV` (NumericColor): L*u*v* color in 3 consecutive int or float values, L* 0 or more (white=100; \
             below 0 only for imaginary colors), u* and v* with no fixed range, or list/tuple containing the same \
             values
-        `output` (LabOut, optional): The output format, see `LabOut`. `ROUND` gives the hue in range 0-359. \
+        `output` (LStarOut, optional): The output format, see `LStarOut`. `ROUND` gives the hue in range 0-359. \
             Defaults to DIRECT.
 
     ### Raises:
-        TypeError: If a value isn't a number, or `output` isn't a LabOut member
+        TypeError: If a value isn't a number, or `output` isn't an LStarOut member
         ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is below 0 while \
             `settings.allow_imaginary_colors` is False
 
@@ -1869,7 +1869,7 @@ def Luv_to_LChuv(*LUV: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
     ### References:
         - CIE 015:2018, 8.2.2.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
-    if not isinstance(output, LabOut):
+    if not isinstance(output, LStarOut):
         raise TypeError("Wrong output type!")
     L, U, V = ih.check_numbers(LUV, 3, "L*, u*, v*")
     if not settings.allow_imaginary_colors:
@@ -1879,23 +1879,23 @@ def Luv_to_LChuv(*LUV: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
     C = sqrt(U ** 2 + V ** 2)
     # atan2 picks the quadrant from the signs of u* and v*
     H = ih.wrap_hue(degrees(atan2(V, U))) if C > 0.0015 else 0.0
-    if output == LabOut.ROUND:
+    if output == LStarOut.ROUND:
         H = ih.wrap_hue(ih.round_half_up(H)) # 359.6 rounds to 360, which is 0
     return ih.return_scale(
-        (float(L), C, H), ScaleOut.ROUND if output == LabOut.ROUND else ScaleOut.DIRECT, scales=1)
+        (float(L), C, H), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
 
 
-def LChuv_to_Luv(*LCH: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
+def LChuv_to_Luv(*LCH: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     """### Converts a CIE LCh(uv) color (lightness, chroma, hue angle) to CIE L*u*v*, the inverse of `Luv_to_LChuv`
 
     ### Args:
         `LCH` (NumericColor): L*, C*uv and huv in 3 consecutive int or float values, or list/tuple containing \
             the same: L* 0 or more (white=100; below 0 only for imaginary colors), C*uv 0 or more, and huv in \
             degrees (any angle)
-        `output` (LabOut, optional): The output format, see `LabOut`. Defaults to DIRECT.
+        `output` (LStarOut, optional): The output format, see `LStarOut`. Defaults to DIRECT.
 
     ### Raises:
-        TypeError: If a value isn't a number, or `output` isn't a LabOut member
+        TypeError: If a value isn't a number, or `output` isn't an LStarOut member
         ValueError: If there aren't 3 values, a value is NaN or infinite, C*uv is negative, or L* is below 0 \
             while `settings.allow_imaginary_colors` is False
 
@@ -1905,7 +1905,7 @@ def LChuv_to_Luv(*LCH: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
     ### References:
         - CIE 015:2018, 8.2.2.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
-    if not isinstance(output, LabOut):
+    if not isinstance(output, LStarOut):
         raise TypeError("Wrong output type!")
     L, C, H = ih.check_numbers(LCH, 3, "L*, C*, h")
     ih.check_limits((C,), ((0, inf),), ("C*",))
@@ -1915,7 +1915,7 @@ def LChuv_to_Luv(*LCH: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
     # u* = C*uv * cos(huv) and v* = C*uv * sin(huv)
     H = radians(H)
     return ih.return_scale(
-        (L, C * cos(H), C * sin(H)), ScaleOut.ROUND if output == LabOut.ROUND else ScaleOut.DIRECT, scales=1)
+        (L, C * cos(H), C * sin(H)), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
 
 
 def XYZ_to_Oklab(

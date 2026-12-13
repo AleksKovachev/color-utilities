@@ -13,7 +13,7 @@ from . import converters as co
 from . import transfer_functions as tf
 from . import xyz_helpers as xh
 from .color_spaces import COLOR_SPACES as CS
-from .constants import (RGBOut, HueOut, ScaleOut, LabOut, ColorModel, Gamut, GamutMapping, HueInterpolation, MixSpace,
+from .constants import (RGBOut, HueOut, ScaleOut, LStarOut, ColorModel, Gamut, GamutMapping, HueInterpolation, MixSpace,
                         Adaptation, ColorSpace, Illuminant, MatrixSource, Negatives, Observer, YCbCrStandard,
                         YCBCR_WEIGHTS)
 from .settings import settings
@@ -244,7 +244,7 @@ def sRGB_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet
         return co.XYZ_to_Oklab(XYZ, xyz_illuminant=Illuminant.CSS_D65, adaptation=Adaptation.BRADFORD)
     XYZ = co.sRGB_to_XYZ(normalized, illuminant=Illuminant.CSS_D50, output=ScaleOut.DIRECT, **white)
     LAB = co.XYZ_to_Lab(XYZ, xyz_illuminant=Illuminant.CSS_D50, lab_illuminant=Illuminant.CSS_D50,
-                        output=LabOut.DIRECT, **white)
+                        output=LStarOut.DIRECT, **white)
     return tuple(float(i) for i in LAB)
 
 
@@ -725,11 +725,11 @@ def pick_scheme_lightness(
     rng) -> list[float]:
     """### Returns the lightness of `count` colors spaced around `start`, for color_utils.make_monochrome_scheme_alt
 
-    The gaps on each side of `start` begin at `step` and grow by `growth`. With `step_variation`, each gap is \
-    random, up to +/- `step_variation` from that size, but no smaller than 0.02 (or than the gap \
-    itself, when it is smaller). The `count` points nearest to `start` inside `lightness_range` \
-    are kept. When fewer fit, the part of each gap above 0.02 shrinks by the same factor until \
-    enough fit. Only when gaps of 0.02 don't fit either do all the gaps shrink further.
+    The gaps on each side of `start` begin at `step` and grow by `growth`. With `step_variation`, each gap \
+        is random, up to +/- `step_variation` from that size, but no smaller than 0.02 (or than the gap \
+        itself, when it is smaller). The `count` points nearest to `start` inside `lightness_range` \
+        are kept. When fewer fit, the part of each gap above 0.02 shrinks by the same factor \
+        until enough fit. Only when gaps of 0.02 don't fit either do all the gaps shrink further.
 
     ### Args:
         `start` (float): The lightness the gaps start from, inside `lightness_range`
@@ -1030,9 +1030,9 @@ def check_colorimetry(
         ValueError: If the illuminant has no values for the observer
 
     ### Returns:
-        tuple: Always 5 values: (illuminant, observer, color_space, adaptation, rgb_illum), where rgb_illum is
-        the illuminant of the chosen color_space. With the 10° observer, ICC_D50 and CSS_D50 become D50,
-        and CSS_D65 becomes D65. Arguments that weren't given (and rgb_illum without a color_space) are None.
+        tuple: Always 5 values: (illuminant, observer, color_space, adaptation, rgb_illum), where rgb_illum is \
+            the illuminant of the chosen color_space. With the 10° observer, ICC_D50 and CSS_D50 become D50, \
+            and CSS_D65 becomes D65. Arguments that weren't given (and rgb_illum without a color_space) are None.
     """
     if illuminant is not None and not isinstance(illuminant, Illuminant):
         raise TypeError(f"Illuminant must be an Illuminant member, one of: {[i.name for i in Illuminant]}")
@@ -1272,7 +1272,7 @@ class RGBGamut:
     @cached_property
     def get_edge_seeker_lut(self) -> tuple[tuple, tuple]:
         """The EdgeSeeker lookup table, built on first use: the cusps (the most colorful color of each hue) as \
-            (lightness, chroma, hue, curvature), sorted by hue from 0° to 360°, and a tuple of their hues alone.
+            (lightness, chroma, hue, curvature), sorted by hue from 0° to 360°, and a tuple of their hues alone. \
             Raises a ValueError for a color space it can't be built for.
 
         ### References:
@@ -1337,9 +1337,9 @@ def _get_RGB_gamut(
     adaptation: Adaptation,
     options: tuple,
     matrix_source: MatrixSource) -> RGBGamut:  # pylint: disable=unused-argument
-    """Builds the gamut for `get_RGB_gamut`. `matrix_source` is only part of the cache key: `RGBGamut`
-    reads the same setting through `get_working_space_matrix`. The matrix source is used so that the
-    cache stores one gamut for each matrix source"""
+    """Builds the gamut for `get_RGB_gamut`. `matrix_source` is only part of the cache key: \
+        `RGBGamut` reads the same setting through `get_working_space_matrix`. The matrix source is \
+        used so that the cache stores one gamut for each matrix source"""
     return RGBGamut(color_space, adaptation, options)
 
 
@@ -1352,8 +1352,8 @@ def interpolate_by_hue(color1: tuple, color2: tuple, target_hue: float) -> tuple
     ### Args:
         `color1` (tuple): The (lightness, chroma, hue) of one color
         `color2` (tuple): The (lightness, chroma, hue) of the other color
-        `target_hue` (float): The hue of the result, in degrees. A hue outside the two colors' hues gives the \
-            nearer color's lightness and chroma.
+        `target_hue` (float): The hue of the result, in degrees. A hue outside the two colors' \
+            hues gives the nearer color's lightness and chroma.
 
     ### Returns:
         tuple: (lightness, chroma, `target_hue`)

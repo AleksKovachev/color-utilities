@@ -78,18 +78,17 @@ def apply_chromatic_adaptation(
     illum_dst: Illuminant,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD) -> numpy.ndarray:
-    """### Applies a chromatic adaptation matrix to convert XYZ values between
-    illuminants. It is important to recognize that color transformation results
-    in color errors, determined by how far the original illuminant is from the
-    target illuminant. For example, D65 to A could result in very high maximum
-    deviance.
+    """### Applies a chromatic adaptation matrix to convert XYZ values between illuminants.
+        It is important to recognize that color transformation results in color errors, \
+        determined by how far the original illuminant is from the target illuminant. \
+        For example, D65 to A could result in very high maximum deviance.
 
     ### Args:
         `XYZ` (Triplet): The X, Y, Z values we want to apply the chromatic adaptation to
         `illum_src` (Illuminant): The illuminant of the XYZ color
         `illum_dst` (Illuminant): The illuminant we want to convert the XYZ values to
         `observer` (Observer, optional): The observer of the illuminants. Defaults to DEG_2.
-        `adaptation` (Adaptation, optional): The adaptation method (matrix) to be used for the conversion.
+        `adaptation` (Adaptation, optional): The adaptation method (matrix) to be used for the conversion. \
             Defaults to BRADFORD.
 
     The illuminants and observers are described in the Illuminant and Observer enums.
@@ -130,12 +129,12 @@ def apply_chromatic_adaptation(
 def check_white(white: Triplet | numpy.ndarray, normalize: bool = True) -> TupleTriplet:
     """### Checks a white given as X, Y, Z values and returns them as floats, scaled to Y = 1 by default
 
-    #### Scaled to Y = 1, only the chromaticity of a white is kept, so any scale works: (95.047, 100, 108.883) \
-        and (0.95047, 1, 1.08883) are the same white.
+    #### Scaled to Y = 1, only the chromaticity of a white is kept, so any scale works: \
+        (95.047, 100, 108.883) and (0.95047, 1, 1.08883) are the same white.
 
     ### Args:
-        `white` (Triplet | numpy.ndarray): The X, Y, Z values of the white, in any scale: a tuple, a list \
-            or a 1-D numpy array
+        `white` (Triplet | numpy.ndarray): The X, Y, Z values of the white, in any scale: a tuple, \
+            a list or a 1-D numpy array
         `normalize` (bool, optional): True scales the white to Y = 1, the form of `xyz_data.ILLUMINANTS`. \
             False keeps its scale. Defaults to True.
 
@@ -191,15 +190,15 @@ def get_working_space_matrix(
 
     #### How the matrix is found
     * `settings.matrix_source` picks it (see `MatrixSource`): calculated from the color space's \
-        "primaries" at full precision, with the white of its illuminant in the illuminant table (the \
-        default) or its own xy "whitepoint", or the "published matrix" of its standard
-    * If `illuminant` isn't the color space's own illuminant, the matrix is chromatically adapted to it
-        with `adaptation`
+        "primaries" at full precision, with the white of its illuminant in the illuminant table \
+        (the default) or its own xy "whitepoint", or the "published matrix" of its standard
+    * If `illuminant` isn't the color space's own illuminant, the matrix is chromatically adapted \
+        to it with `adaptation`
     * The XYZ -> RGB matrix is the exact inverse of that matrix. With `PUBLISHED`, it's the printed \
         "to RGB" matrix instead, with the same adaptation undone
-    * For the 2° observer, the adaptation starts from the white the matrix itself gives, so RGB
+    * For the 2° observer, the adaptation starts from the white the matrix itself gives, so RGB \
         white becomes exactly the requested illuminant's white
-    * For the 10° observer, the matrix is an estimate made with `estimate_10_degrees` (ICC White
+    * For the 10° observer, the matrix is an estimate made with `estimate_10_degrees` (ICC White \
         Paper 55): RGB colors define 2° colorimetry, and exact 10° values need spectral data
 
     #### In every matrix converting to XYZ, the sum of all values in a row equals the illuminant's corresponding value
@@ -208,13 +207,13 @@ def get_working_space_matrix(
 
     ### Args:
         `color_space` (ColorSpace): The color space that the values will be calculated for
-        `illuminant` (Illuminant, optional): The illuminant of the X, Y, Z values we want to convert to/from.
+        `illuminant` (Illuminant, optional): The illuminant of the X, Y, Z values we want to convert to/from. \
                                     Defaults to the color space's own illuminant.
-        `observer` (Observer, optional): The observer of the X, Y, Z values we want to convert to/from.
+        `observer` (Observer, optional): The observer of the X, Y, Z values we want to convert to/from. \
                                     Defaults to DEG_2.
-        `adaptation` (Adaptation, optional): The adaptation method (matrix) to be used for the conversion.
+        `adaptation` (Adaptation, optional): The adaptation method (matrix) to be used for the conversion. \
             Defaults to BRADFORD.
-        `to_xyz` (bool, optional): If the generated matrix will be used for converting to XYZ values or
+        `to_xyz` (bool, optional): If the generated matrix will be used for converting to XYZ values or \
                                     from XYZ values to something else. Defaults to True (Converting to XYZ).
 
     The illuminants and observers are described in the Illuminant and Observer enums.
@@ -260,9 +259,9 @@ def get_working_space_matrix_custom(
         `color_space` (ColorSpace): The color space that the values will be calculated for
         `white` (Triplet): The X, Y, Z values of the white, in any scale (see `check_white`)
         `observer` (Observer, optional): The observer of `white`. Defaults to DEG_2.
-        `adaptation` (Adaptation, optional): The adaptation method (matrix) to be used for the conversion.
+        `adaptation` (Adaptation, optional): The adaptation method (matrix) to be used for the conversion. \
             Defaults to BRADFORD.
-        `to_xyz` (bool, optional): If the generated matrix will be used for converting to XYZ values or
+        `to_xyz` (bool, optional): If the generated matrix will be used for converting to XYZ values or \
                                     from XYZ values to something else. Defaults to True (Converting to XYZ).
 
     ### Returns:

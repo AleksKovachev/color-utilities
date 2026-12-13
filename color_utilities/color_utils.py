@@ -31,8 +31,8 @@ def get_color_brightness(
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range 0-255 or
-                float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range \
+                0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `method` (BrightnessMethod, optional): How to measure the brightness. Defaults to CIE_LIGHTNESS (L*).
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
@@ -133,7 +133,7 @@ def get_mean_color(*colors: AnyColor, depth: int = 8, space = MixSpace.SRGB, out
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `colors` (AnyColor): Input colors as string "c0ffee", "#decaff", consecutive values either int
+        `colors` (AnyColor): Input colors as string "c0ffee", "#decaff", consecutive values either int \
             in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `space` (MixSpace, optional): The color space the mean is taken in. Defaults to SRGB.
@@ -198,7 +198,7 @@ def interpolate_color(
     ### Args:
         `color1, color2` (ColorSeq):
         *       `str`: Strings should be passed in the form of a hex color "add1c7" or "#effec7"
-        *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements
+        *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements \
                                 are either int in range 0-255 or float in range 0-1
 
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
@@ -243,7 +243,7 @@ def get_gradient(
     ### Args:
         `colors` (ColorSeq): Two or more colors, each one as a separate argument, in any of these forms:
         *       `str`: Strings should be passed in the form of a hex color "c0ffee" or "#decaff"
-        *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements
+        *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements \
                                 are either int in range 0-255 or float in range 0-1
 
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
@@ -306,7 +306,7 @@ def get_gradient_alt(
     ### Args:
         `colors` (ColorSeq): Two or more colors, each one as a separate argument, in any of these forms:
         *       `str`: Strings should be passed in the form of a hex color "c0ffed" or "#dec1de"
-        *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements
+        *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements \
                                 are either int in range 0-255 or float in range 0-1
 
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
@@ -356,13 +356,13 @@ def halve_color(*color: AnyColor, depth: int = 8, operation = BrightnessChange.D
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
-    Darken keeps half of each R, G, B value, so the color is half as bright. Brighten adds another
-    half of each value on top, so the color is one and a half times as bright. Values can't go above
-    the maximum, so a color that is already bright stops there and can come out a little paler.
+    Darken keeps half of each R, G, B value, so the color is half as bright. Brighten adds another \
+        half of each value on top, so the color is one and a half times as bright. Values can't go above \
+        the maximum, so a color that is already bright stops there and can come out a little paler.
 
     ### Args:
-        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range 0-255 or
-                float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range \
+                0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `operation` (BrightnessChange, optional): DARKEN or BRIGHTEN. Defaults to DARKEN.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
@@ -394,7 +394,7 @@ def get_hue(*color: AnyColor, depth: int = 8, output = ScaleOut.DIRECT) -> int |
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (AnyColor): String "add1c7", "#effec7", consecutive values either int in range 0-255 or
+        `color` (AnyColor): String "add1c7", "#effec7", consecutive values either int in range 0-255 or \
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-360 degrees: \
@@ -743,10 +743,10 @@ def change_color_brightness(
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range 0-255 or
-                float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range \
+                0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `value` (int | float, optional): How much to brighten/darken the color, 0 or more. Defaults to 5.
+        `value` (int | float, optional): How much to brighten/darken the color, 0 or more. Defaults to 5. \
             The value is in code values (0-255) for RGB and in percent (0-100) for the others. \
             Larger values stop at the min/max.
         `operation` (BrightnessChange, optional): DARKEN or BRIGHTEN. Defaults to DARKEN.
@@ -809,8 +809,8 @@ def saturate(
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either int in range 0-255 or
-                float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either int in range \
+                0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `value` (int | float, optional): How much to saturate the color, in percent: -100 or more. \
                 A negative value desaturates, as `desaturate` does. Defaults to 5.
@@ -874,8 +874,8 @@ def desaturate(
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range 0-255 or
-                float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range \
+                0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `value` (int | float, optional): How much to desaturate the color, in percent: 100 or less. \
                 A negative value saturates, as `saturate` does. Defaults to 5.
@@ -909,8 +909,8 @@ def get_complementary_color(*color: AnyColor, depth: int = 8, output = RGBOut.HE
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (AnyColor): String "add1c7", "#effec7", consecutive values either int in range 0-255 or
-                float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `color` (AnyColor): String "add1c7", "#effec7", consecutive values either int in range \
+                0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
@@ -941,8 +941,8 @@ def make_monochrome_scheme(
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (AnyColor): String "decade", "#facade", consecutive values either int in range 0-255 or
-                float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `color` (AnyColor): String "decade", "#facade", consecutive values either int in range \
+                0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `new_colors` (int, optional): How many new colors to be generated, at most 95. Defaults to 4.
         `seed` (int, optional): Use if you want to get the same colors every time. Defaults to None (different).
@@ -1103,8 +1103,8 @@ def make_analogous_scheme(
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (AnyColor): String "decade", "#facade", consecutive values either int in range 0-255 or
-                float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `color` (AnyColor): String "decade", "#facade", consecutive values either int in range \
+                0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `output_colors` (int, optional): How many colors to return, the input one included. Defaults to 3.
         `seed` (int, optional): Use if you want to get the same colors every time. Defaults to None (different).
@@ -1194,13 +1194,13 @@ def make_triadic_scheme(
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either int in range 0-255 or
-                float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either int in range \
+                0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `angle` (int | float, optional): The angle in degrees, in range 0-120. If no angle is specified, \
             120 degree angle will be used which will generate the triadic scheme. If angle != 120, \
             2 new colors will be generated equally distanced from the input color.
-        `complementary` (bool, optional): If True, the new colors will be split complementary (on the opposite
+        `complementary` (bool, optional): If True, the new colors will be split complementary (on the opposite \
             side of the color wheel) of the input color. Otherwise, the new colors will be analogous. Defaults to True.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
@@ -1240,10 +1240,10 @@ def make_tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, outp
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range 0-255 or
-                float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range \
+                0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `angle` (int | float, optional): The angle to subtract from the adjacent colors hues [-90...90].
+        `angle` (int | float, optional): The angle to subtract from the adjacent colors hues [-90...90]. \
             You can use an angle of zero to generate a square tetrad.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
@@ -1273,8 +1273,8 @@ def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: i
     """### Converts a color to a different bit depth. Ex. 8-bit color in range 0-255 to 10-bit in range 0-1023
 
     ### Args:
-        `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either int in range 0-255 or
-                float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either int in range \
+                0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `base_depth` (int | float): The bit depth of the input color
         `target_depth` (int | float): The target bit depth
         `output` (RGBOut, optional): The output format, see `RGBOut`, for the target bit depth.
@@ -1330,19 +1330,19 @@ def composite_colors(color1: ColorSeq, color2: ColorSeq, depth: int = 8, output 
     Simple alpha compositing (source-over) from W3C Compositing and Blending Level 1, 5.1.
 
     ### Args:
-        `color1, color2` (ColorSeq): color1 is placed over color2 (the backdrop). The alpha (opacity) is the \
-            4th component, in the same form as R, G and B, and a color without one is fully opaque.
+        `color1, color2` (ColorSeq): color1 is placed over color2 (the backdrop). The alpha (opacity) is \
+            the 4th component, in the same form as R, G and B, and a color without one is fully opaque.
         *       `str`: Strings should be passed in the form of a hex color "c0ffee" or "#decaff80"
-        *       `tuple | list`: These should be passed ordered as (R, G, B, A) or (R, G, B) where all elements
+        *       `tuple | list`: These should be passed ordered as (R, G, B, A) or (R, G, B) where all elements \
                                 are either int in range 0-255 or float in range 0-1
 
         `depth` (int | float): The bit depth of the input values. Defaults to 8-bit (range 0-255)
-        `output` (RGBOut, optional): The output format, see `RGBOut`. The alpha is the 4th component, in the \
-            same form as R, G and B: `HEX` and `HEXP` add its hex digits at the end, "ffe1c2d6".
+        `output` (RGBOut, optional): The output format, see `RGBOut`. The alpha is the 4th component, \
+            in the same form as R, G and B: `HEX` and `HEXP` add its hex digits at the end, "ffe1c2d6".
 
     ### Returns:
-        HexOrTuple: The resulting color with its alpha. If both alphas are 0, nothing is visible: the color is \
-            black and the alpha is 0.
+        HexOrTuple: The resulting color with its alpha. If both alphas are 0, nothing is visible: \
+            the color is black and the alpha is 0.
         >>> composite_colors((255, 128, 0, 51), (255, 255, 255, 204), output=RGBOut.ROUND)
         (255, 225, 194, 214)
         >>> composite_colors("ff800033", "ffffffcc")
@@ -1386,8 +1386,8 @@ def interpolate_color_with_alpha(
         `color1, color2` (ColorSeq): The alpha (opacity) is the 4th component, in the same form as R, G and B, \
             and a color without one is fully opaque.
         *       `str`: Strings should be passed in the form of a hex color "c0ffee" or "#decaff80"
-        *       `tuple | list`: These should be passed ordered as (R, G, B, A) or (R, G, B) where all elements
-                                are either int in range 0-255 or float in range 0-1
+        *       `tuple | list`: These should be passed ordered as (R, G, B, A) or (R, G, B) where \
+                                all elements are either int in range 0-255 or float in range 0-1
 
         `percent` (int | float, optional): How far the mix goes from color1 to color2: 0 gives color1 and 100 \
             gives color2. An int in range 0-100 or a float in range 0-1. Defaults to 50 (equal parts).
