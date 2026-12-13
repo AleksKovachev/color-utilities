@@ -743,9 +743,8 @@ def brighten_color_legacy(*color: AnyColor, level, mode = ColorModel.HSV, output
 def interpolate_HSL_legacy(color1, color2, factor=50, hue_method = HueInterpolation.SHORTER, output = RGBOut.HEX) -> HexOrTuple:
     """### Mixes color1 and color2 in HSL, `factor` percent of the way from color1 to color2
 
-    As CSS Color 4 interpolates in HSL (13.4 and 13.6): https://www.w3.org/TR/css-color-4/#interpolation \
-        A gray (saturation 0) has no hue, so it takes the other color's hue: white and green mix to a light \
-        green, not through red's hue 0.
+    As CSS Color 4 interpolates in HSL (13.4 and 13.6). A gray (saturation 0) has no hue, so it \
+        takes the other color's hue: white and green mix to a light green, not through red's hue 0.
 
     ### Args:
         `color1, color2` (ColorSeq):
@@ -761,6 +760,9 @@ def interpolate_HSL_legacy(color1, color2, factor=50, hue_method = HueInterpolat
     ### Returns:
         HexOrTuple: The color in one of the following formats:
         >>>   "AABBCC" | "#AABBCC" | (170, 187, 204) | (0.66, 0.73, 0.8)
+
+    ### References:
+        - CSS Color 4, 13.4 and 13.6: https://www.w3.org/TR/css-color-4/#interpolation
     """
     factor /= 100
     H1, S1, L1 = co.RGB_to_HSL(color1, output=HueOut.NORMALIZED)

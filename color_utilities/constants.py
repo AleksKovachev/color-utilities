@@ -61,6 +61,15 @@ class Adaptation(Enum):
     """Chromatic adaptation transforms (CATs) for converting XYZ values between illuminants
 
     The matrices are in `xyz_data.ADAPTATION_MATRICES`. `BRADFORD` (the default) is the one the ICC recommends.
+
+    ### References:
+        - Bruce Lindbloom, the chromatic adaptation equations (XYZ_SCALING, BRADFORD and VON_KRIES): \
+            http://brucelindbloom.com/index.html?Eqn_ChromAdapt.html
+        - ICC.1:2022, Annex E, the Bradford recommendation: https://www.color.org/specification/ICC.1-2022-05.pdf
+        - colour-science 0.4.7, the matrices from BRADFORD to PC_BIANCO2010: \
+            https://github.com/colour-science/colour/blob/v0.4.7/colour/adaptation/datasets/cat.py
+        - Wikipedia, CIECAM02, post-adaptation (HUNT_POINTER_ESTEVEZ): \
+            https://en.wikipedia.org/wiki/CIECAM02#Post-adaptation
     """
     XYZ_SCALING = 0
     BRADFORD = 1
@@ -98,6 +107,9 @@ class BrightnessMethod(Enum):
     * `RELATIVE_LUMINANCE`: relative luminance (Y) of the decoded (linear) sRGB values
     * `CIE_LIGHTNESS`     : CIE L*, the perceived lightness of L*a*b*
     * `PDF_GRAY`          : DeviceRGB to DeviceGray in PDF and PostScript (0.3 R + 0.59 G + 0.11 B)
+
+    ### References:
+        - The references of `color_utils.get_color_brightness`
     """
     HSV_VALUE = 1
     HSI_INTENSITY = 2
@@ -124,9 +136,11 @@ class CMYKFormula(Enum):
         and undercolor removal both equal to K). PDF uses the same formulas. The black generation
         and undercolor removal functions are device settings; returning K
         unchanged is one of the choices both documents allow.
-        - Adobe PostScript Language Reference, 3rd edition, 7.2.3 and 7.2.4:
+
+    ### References:
+        - Adobe PostScript Language Reference, 3rd edition, 7.2.3 and 7.2.4 (the POSTSCRIPT formula): \
             https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf
-        - ISO 32000-1:2008 (PDF 1.7), 10.3.4 and 10.3.5:
+        - ISO 32000-1:2008 (PDF 1.7), 10.3.4 and 10.3.5 (the POSTSCRIPT formula): \
             https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf
     """
     MULTIPLICATIVE = 0 # C = (1 - R - K) / (1 - K), back with R = (1 - C)(1 - K).
@@ -141,6 +155,10 @@ class ColorModel(Enum):
     * `HSV`: hue, saturation and value
     * `HSP`: hue, saturation and perceived brightness
     * `HSI`: hue, saturation and intensity
+
+    ### References:
+        - Wikipedia, HSL and HSV (HSL, HSV and HSI): https://en.wikipedia.org/wiki/HSL_and_HSV
+        - HSP: http://alienryderflex.com/hsp.html
     """
     RGB = 0
     HSL = 1
@@ -165,30 +183,37 @@ class ColorSpace(Enum):
     Transfer function options: the converters that take a `color_space` pass their extra keyword
     arguments (`**kwargs`) to its transfer function, in the `transfer_functions` module. These color
     spaces have options (the transfer function in parentheses):
-        * ARRI_WIDE_GAMUT_3 (`ARRI_LogC3`): `EI`, the exposure index, 160 to 1600 (default 800);
-          `firmware`, 2 or 3 (default 3); `linear`, True for the linear scene exposure factor (the
-          default) or False for the normalized sensor signal
-        * F_GAMUT (`FLog`), N_GAMUT (`NLog`), S_GAMUT (`SLog2`), S_GAMUT3, S_GAMUT3_CINE,
-          VENICE_S_GAMUT3, VENICE_S_GAMUT3_CINE (`SLog3`) and V_GAMUT (`VLog`): `reflection`,
-          whether the light to the camera is reflected (default True); `norm_range`, whether the
-          values are normalized code values (default True)
-        * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4 (`REDlogFilm`): `black_offset`
-          (default ~0.0108)
-        * REDWIDEGAMUTRGB (`Log3G10`): `method`, the Log3G10 version, 1, 2 or 3 (default 3)
-        * FILMLIGHT_E_GAMUT (`FilmLight_TLog`): `w`, the x value for y = 1 (default 128); `g`, the
-          gradient at x = 0 (default 16); `o`, the y value for x = 0 (default 0.075)
-        * RIMM (`RIMM`): `exposure`, the maximum exposure level (default 2)
-        * ERIMM (`ERIMM`): `exp_min` and `exp_max`, the minimum and maximum exposure (defaults 0.001
-          and 316.2)
-        * SRGB and DISPLAY_P3 (`sRGB`): `pure_gamma`, True to use a pure 2.2 power instead of the
-          piecewise sRGB curve (default False)
-        * REC_601_525, REC_709 (`Rec709`) and REC_2020 (`Rec2020`): `bt1886`, True to use the
-          reference display EOTF of ITU-R BT.1886 instead of the camera OETF (default False); `LW` and
-          `LB`, its white and black luminance (defaults 1 and 0, a pure 2.4 power)
-        * The color spaces with a power curve (`sRGB`, `Rec709`, `Rec2020`, `PQ`, `ROMM`, `ECI`,
-          `SMPTE_240M` and `gamma_function`): `negatives`, what values below 0 encode and decode to, a
-          `Negatives` member (default MIRROR). It matters only with `Gamut.KEEP`.
+
+    * ARRI_WIDE_GAMUT_3 (`ARRI_LogC3`): `EI`, the exposure index, 160 to 1600 (default 800);
+        `firmware`, 2 or 3 (default 3); `linear`, True for the linear scene exposure factor (the
+        default) or False for the normalized sensor signal
+    * F_GAMUT (`FLog`), N_GAMUT (`NLog`), S_GAMUT (`SLog2`), S_GAMUT3, S_GAMUT3_CINE,
+        VENICE_S_GAMUT3, VENICE_S_GAMUT3_CINE (`SLog3`) and V_GAMUT (`VLog`): `reflection`,
+        whether the light to the camera is reflected (default True); `norm_range`, whether the
+        values are normalized code values (default True)
+    * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4 (`REDlogFilm`): `black_offset`
+        (default ~0.0108)
+    * REDWIDEGAMUTRGB (`Log3G10`): `method`, the Log3G10 version, 1, 2 or 3 (default 3)
+    * FILMLIGHT_E_GAMUT (`FilmLight_TLog`): `w`, the x value for y = 1 (default 128); `g`, the
+        gradient at x = 0 (default 16); `o`, the y value for x = 0 (default 0.075)
+    * RIMM (`RIMM`): `exposure`, the maximum exposure level (default 2)
+    * ERIMM (`ERIMM`): `exp_min` and `exp_max`, the minimum and maximum exposure (defaults 0.001
+        and 316.2)
+    * SRGB and DISPLAY_P3 (`sRGB`): `pure_gamma`, True to use a pure 2.2 power instead of the
+        piecewise sRGB curve (default False)
+    * REC_601_525, REC_709 (`Rec709`) and REC_2020 (`Rec2020`): `bt1886`, True to use the
+        reference display EOTF of ITU-R BT.1886 instead of the camera OETF (default False); `LW` and
+        `LB`, its white and black luminance (defaults 1 and 0, a pure 2.4 power)
+    * The color spaces with a power curve (`sRGB`, `Rec709`, `Rec2020`, `PQ`, `ROMM`, `ECI`,
+        `SMPTE_240M` and `gamma_function`): `negatives`, what values below 0 encode and decode to, a
+        `Negatives` member (default MIRROR). It matters only with `Gamut.KEEP`.
     The converters set the transfer function's `depth` from their own `depth` argument.
+
+    ### References:
+        - IEC 61966-2-2:2003 (scRGB), 4.2 and 4.3, read in the free preview: \
+            https://cdn.standards.iteh.ai/samples/35876/24e0310d04e54233abf5d067e49a8eb7/IEC-61966-2-2-2003.pdf
+        - ITU-R BT.1886: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.1886-0-201103-I!!PDF-E.pdf
+        - The references of each transfer function, in the `transfer_functions` module
     """
     ACES2065_1                = "ACES2065-1"
     ACES                      = "ACES2065-1" # Alias
@@ -297,9 +322,11 @@ class Gamut(Enum):
         transfer function encodes values below 0 as its `negatives` option says, see `Negatives`.
 
     CSS Color 4, 14.1.1 calls clipping "the simplest and least acceptable method", and keeps out-of-range \
-        values in intermediate calculations: https://www.w3.org/TR/css-color-4/#gamut-mapping
-    Reference (CSS Color 4, 14.2, the gamut mapping `MAP` follows): \
-        https://www.w3.org/TR/css-color-4/#css-gamut-mapping
+        values in intermediate calculations.
+
+    ### References:
+        - CSS Color 4, 14.1.1: https://www.w3.org/TR/css-color-4/#gamut-mapping
+        - CSS Color 4, 14.2, the gamut mapping `MAP` follows: https://www.w3.org/TR/css-color-4/#css-gamut-mapping
     """
     CLIP = 0
     KEEP = 1
@@ -321,7 +348,9 @@ class GamutMapping(Enum):
         lightness and hue to the color leaves the cube. It corrects that point's lightness and hue and \
         repeats, four times at most.
 
-    Reference: https://www.w3.org/TR/css-color-4/#css-gamut-mapping
+    ### References:
+        - CSS Color 4, 14.2: https://www.w3.org/TR/css-color-4/#css-gamut-mapping
+        - Color.js, gamut mapping, its default method: https://colorjs.io/docs/gamut-mapping
     """
     BINARY_SEARCH = 0  # Stops at a deltaEOK of 0.02 (the JND) between the color and its clipped version
     EDGE_SEEKER = 1    # Cusps from HSL (h, 100%, 50%); above them, arcs through HSL (h, 100%, 75%)
@@ -329,8 +358,7 @@ class GamutMapping(Enum):
 
 
 class HueInterpolation(Enum):
-    """The ways to go from one hue to another when interpolating, CSS Color 4, 13.6:
-        https://www.w3.org/TR/css-color-4/#hue-interpolation
+    """The ways to go from one hue to another when interpolating, CSS Color 4, 13.6
 
     The hues are angles on a circle, so there are two arcs between them:
 
@@ -338,6 +366,9 @@ class HueInterpolation(Enum):
     * `LONGER`    : the longer arc
     * `INCREASING`: the arc of growing angles
     * `DECREASING`: the arc of falling angles
+
+    ### References:
+        - CSS Color 4, 13.6: https://www.w3.org/TR/css-color-4/#hue-interpolation
     """
     SHORTER = 0    # If h2 - h1 > 180, h1 += 360; if h2 - h1 < -180, h2 += 360.
     LONGER = 1     # If 0 < h2 - h1 < 180, h1 += 360; if -180 < h2 - h1 <= 0, h2 += 360.
@@ -392,6 +423,15 @@ class Illuminant(Enum):
     With the 10° observer, `ICC_D50` and `CSS_D50` use the 10° values of `D50`, and `CSS_D65` those of
     `D65`: they are D50 and D65, rounded for the 2° observer. `ACES`, `DCI_P3` and `BLACKMAGIC_WIDE_GAMUT`
     are chromaticities defined for 2° only, with no 10° values, so they raise.
+
+    ### References:
+        - CIE 015:2018, 4.1 and 11.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+        - The CIE's data tables, the spectra of the illuminants: https://cie.co.at/data-tables
+        - Wikipedia, Standard illuminant, the white points and their descriptions: \
+            https://en.wikipedia.org/wiki/Standard_illuminant#White_points_of_standard_illuminants
+        - ICC.1:2022, 7.2.16 and Annex A (ICC_D50): https://www.color.org/specification/ICC.1-2022-05.pdf
+        - CSS Color 4, 2 (CSS_D50): https://www.w3.org/TR/css-color-4/#d50
+        - CSS Color 4, 19, the sample code (CSS_D65): https://www.w3.org/TR/css-color-4/#color-conversion-code
     """
     A = "A"
     B = "B"
@@ -480,6 +520,13 @@ class MatrixSource(Enum):
         different XYZ. Bruce RGB and Mac have none and use `CALCULATED_XY_WHITE`.
 
     The matrices are adapted to other illuminants the same way for all three.
+
+    ### References:
+        - Bruce Lindbloom, the RGB to XYZ matrix from the primaries and the white: \
+            http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
+        - SMPTE RP 177, the matrix derivation: https://pub.smpte.org/pub/rp177/rp0177-1993_stable2010.pdf
+        - CSS Color 4, 19, matrices calculated from the xy of R, G, B and W: \
+            https://www.w3.org/TR/css-color-4/#color-conversion-code
     """
     CALCULATED_XY_WHITE = 0
     CALCULATED_TABLE_WHITE = 1
@@ -487,13 +534,15 @@ class MatrixSource(Enum):
 
 
 class MixSpace(Enum):
-    """Color spaces for averaging or mixing sRGB colors. Each gives different results, CSS Color 4, 13.3:
-        https://www.w3.org/TR/css-color-4/#interpolation-space \
+    """Color spaces for averaging or mixing sRGB colors. Each gives different results, CSS Color 4, 13.3
 
     * `SRGB`       : the gamma-encoded sRGB values as they are.
     * `SRGB_LINEAR`: linear-light sRGB, which mixes colors as colored lights physically mix
     * `LAB`        : CIE L*a*b* with the CSS D50 white, as in CSS, for mixes that look evenly spaced
     * `OKLAB`      : Oklab, CSS's default interpolation space, more even than L*a*b* in hue and in the blues
+
+    ### References:
+        - CSS Color 4, 13.3: https://www.w3.org/TR/css-color-4/#interpolation-space
     """
     SRGB = 0
     SRGB_LINEAR = 1
@@ -514,6 +563,13 @@ class Negatives(Enum):
     * `CLAMP`: values below 0 become 0.
 
     The styles agree from 0 up. For sRGB, a linear -0.1 encodes to -0.349 (MIRROR), -1.292 (LINEAR) or 0 (CLAMP).
+
+    ### References:
+        - IEC 61966-2-1:1999/AMD1:2003 (sYCC): https://webstore.iec.ch/en/publication/6168
+        - IEC 61966-2-2:2003 (scRGB-nl), read in the free preview: \
+            https://cdn.standards.iteh.ai/samples/35876/24e0310d04e54233abf5d067e49a8eb7/IEC-61966-2-2-2003.pdf
+        - IEC 61966-2-4:2006 (xvYCC): https://webstore.iec.ch/en/publication/6173
+        - CSS Color 4, 19, the sample code: https://www.w3.org/TR/css-color-4/#color-conversion-code
     """
     MIRROR = 0
     LINEAR = 1
@@ -526,6 +582,9 @@ class Observer(Enum):
     * `DEG_2` : the CIE 1931 standard colorimetric observer (2°), for fields of about 1° to 4°.
                 RGB color spaces define their colors with it.
     * `DEG_10`: the CIE 1964 standard colorimetric observer (10°), for fields larger than 4°
+
+    ### References:
+        - CIE 015:2018, 3.1 and 3.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
     DEG_2 = 2
     DEG_10 = 10
@@ -604,6 +663,15 @@ class YCbCrStandard(Enum):
     * `BT_2020`   : ITU-R BT.2020, UHDTV (non-constant luminance)
     * `BT_470_6`  : ITU-R BT.470-6, analogue TV. The same weights as BT.601.
     * `SMPTE_240M`: SMPTE 240M, early HDTV
+
+    ### References:
+        - ITU-R BT.601-7, 2.5.1: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
+        - ITU-T T.871, 7 (JPEG): https://www.itu.int/rec/T-REC-T.871
+        - ITU-R BT.709-6, item 3.2: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.709-6-201506-I!!PDF-E.pdf
+        - ITU-R BT.2020-2, Table 4: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
+        - ITU-R BT.470-6, Table 2, item 2.4: \
+            https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.470-6-199811-S!!PDF-E.pdf
+        - ITU-T H.273, Table 4, value 7 (SMPTE_240M): https://www.itu.int/rec/T-REC-H.273
     """
     BT_601 = "ITU-R BT.601"
     BT_709 = "ITU-R BT.709"

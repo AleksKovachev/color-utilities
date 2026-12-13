@@ -57,6 +57,21 @@ def get_color_brightness(
 
     ### Returns:
         int | float: How bright the color is on the scale 0-100 | 0-1
+
+    ### References:
+        - Wikipedia, HSL and HSV, lightness (V, I, L and luma): https://en.wikipedia.org/wiki/HSL_and_HSV#Lightness
+        - HSP, the HSP_BRIGHTNESS and HSP_BRIGHTNESS_OLD weights: http://alienryderflex.com/hsp.html
+        - ITU-R BT.709-6, item 3.2 (LUMA_BT709): \
+            https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.709-6-201506-I!!PDF-E.pdf
+        - ITU-T H.273, Table 4, value 7 (LUMA_SMPTE_240M): https://www.itu.int/rec/T-REC-H.273
+        - ITU-R BT.2020-2, Table 4 (LUMA_BT2020): \
+            https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
+        - CSS Color 4, 11.3 (RELATIVE_LUMINANCE): https://www.w3.org/TR/css-color-4/#calculating-luminance
+        - CIE 015:2018, 8.2.1 (CIE_LIGHTNESS): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+        - ISO 32000-1:2008 (PDF 1.7), 10.3.2 (PDF_GRAY): \
+            https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf
+        - Adobe PostScript Language Reference, 3rd edition, 7.2.1 (PDF_GRAY): \
+            https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf
     """
     if not isinstance(method, BrightnessMethod):
         raise TypeError("method must be a BrightnessMethod member!")
@@ -88,16 +103,13 @@ def get_color_brightness(
         # Geometric Mean of the R, G, B Components. It is 0 when any of them is 0.
         case BrightnessMethod.GEOMETRIC_MEAN:
             brightness = (R * G * B) ** (1 / 3)
-        # Luma, ITU-R BT.709 / Rec.709 / sRGB (HDTV)
-        # https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.709-6-201506-I!!PDF-E.pdf
+        # Luma, ITU-R BT.709-6, item 3.2 / Rec.709 / sRGB (HDTV)
         case BrightnessMethod.LUMA_BT709:
             brightness = (0.2126 * R) + (0.7152 * G) + (0.0722 * B)
-        # Luma, SMPTE 240M / ITU-T H.273
-        # https://www.itu.int/rec/T-REC-H.273
+        # Luma, SMPTE_240M / ITU-T H.273
         case BrightnessMethod.LUMA_SMPTE_240M:
             brightness = (0.212 * R) + (0.701 * G) + (0.087 * B)
-        # Luma, ITU-R BT.2020 / Rec.2020 (UHDTV, HDR)
-        # https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
+        # Luma, ITU-R BT.2020-2, Table 4 / Rec.2020 (UHDTV, HDR)
         case BrightnessMethod.LUMA_BT2020:
             brightness = (0.2627 * R) + (0.678 * G) + (0.0593 * B)
         # Relative luminance (Y) of the linear sRGB values, and L* (from L*ab) of that Y
@@ -109,8 +121,6 @@ def get_color_brightness(
             else:
                 brightness = (Y * (24389 / 27) if Y <= 216 / 24389 else Y ** (1 / 3) * 116 - 16) / 100
         # Gray in PDF (ISO 32000-1, 10.3.2) and PostScript (PLRM 7.2.1), on the encoded values
-        # https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf
-        # https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf
         case BrightnessMethod.PDF_GRAY:
             brightness = (0.3 * R) + (0.59 * G) + (0.11 * B)
 
@@ -141,6 +151,9 @@ def get_mean_color(*colors: AnyColor, depth: int = 8, space = MixSpace.SRGB, out
         TypeError: If `space` isn't a MixSpace member
         ValueError: If there are no colors, or the consecutive values don't make whole colors (their count \
             isn't a multiple of 3)
+
+    ### References:
+        - CSS Color 4, 13.3, the color spaces of `space`: https://www.w3.org/TR/css-color-4/#interpolation-space
     """
     if not isinstance(space, MixSpace):
         raise TypeError("space must be a MixSpace member!")
@@ -200,6 +213,10 @@ def interpolate_color(
 
     ### Raises:
         TypeError: If `space` isn't a MixSpace member
+
+    ### References:
+        - CSS Color 4, 13 and 13.3: https://www.w3.org/TR/css-color-4/#interpolation
+        - CSS Color 5, 3, the color-mix() function: https://www.w3.org/TR/css-color-5/#color-mix
     """
     if not 0 <= factor <= 100:  # Check factor validity
         raise ValueError("factor must be int | float in range 0-100")
@@ -247,6 +264,9 @@ def get_gradient(
     ### Raises:
         TypeError: If `space` isn't a MixSpace member or `steps` isn't an int
         ValueError: If there are fewer than 2 colors or `steps` is below 1
+
+    ### References:
+        - CSS Color 4, 13 and 13.3: https://www.w3.org/TR/css-color-4/#interpolation
     """
     steps, = ih.check_numbers((steps,), 1, "steps")
     if not isinstance(steps, int):
@@ -310,6 +330,9 @@ def get_gradient_alt(
 
     ### N/B: Although this function is much simpler than get_gradient, it runs 1.6 to 2.7 times slower: \
         1.6 to 2 times in SRGB, 2 to 2.3 times in SRGB_LINEAR and 2.5 to 2.7 times in LAB, more with more steps
+
+    ### References:
+        - CSS Color 4, 13 and 13.3: https://www.w3.org/TR/css-color-4/#interpolation
     """
     steps, = ih.check_numbers((steps,), 1, "steps")
     if not isinstance(steps, int):
@@ -380,6 +403,10 @@ def get_hue(*color: AnyColor, depth: int = 8, output = ScaleOut.DIRECT) -> int |
     ### Returns:
         int | float: Hue in the range given by `output`: an int for `ROUND`, a float for the others. \
             A gray has no hue and gets 0.
+
+    ### References:
+        - Wikipedia, HSL and HSV, hue and chroma: https://en.wikipedia.org/wiki/HSL_and_HSV#Hue_and_chroma
+        - CSS Color 4, 7.2 (rgbToHsl): https://www.w3.org/TR/css-color-4/#rgb-to-hsl
     """
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True, depth=depth)
@@ -421,10 +448,11 @@ def get_Luv_saturation(*LUV: NumericColor) -> float:
         ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is below 0 while \
             `settings.allow_imaginary_colors` is False
 
-    Reference (CIE 015:2018, 8.2.2.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
-
     ### Returns:
         float: s_uv, 0 or more (0 for white and grays)
+
+    ### References:
+        - CIE 015:2018, 8.2.2.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
     L, U, V = ih.check_numbers(LUV, 3, "L*, u*, v*")
     if not settings.allow_imaginary_colors:
@@ -461,12 +489,15 @@ def get_DeltaE2000(
         ValueError: If a color doesn't have 3 values, a value is NaN or infinite, a weight isn't \
             above 0, or an L* is below 0 while `settings.allow_imaginary_colors` is False
 
-    Reference 1 (CIE 015:2018, 8.3.1): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
-    Reference 2 (Sharma, Wu and Dalal 2005, the implementation notes and test data): \
-        https://hajim.rochester.edu/ece/sites/gsharma/ciede2000/
-
     ### Returns:
         float: The difference, 0 or more
+
+    ### References:
+        - CIE 015:2018, 8.3.1: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+        - Sharma, Wu and Dalal 2005, the implementation notes and test data: \
+            https://hajim.rochester.edu/ece/sites/gsharma/ciede2000/
+        - CSS Color 4, 14.2.1, a difference of 2 as just big enough to see: \
+            https://www.w3.org/TR/css-color-4/#GMA-Binary-local-MINDE
     """
     L1, A1, B1 = ih.check_Lab(LAB1)
     L2, A2, B2 = ih.check_Lab(LAB2)
@@ -543,10 +574,11 @@ def get_DeltaE_OK(OKLAB1: NumericColor, OKLAB2: NumericColor) -> float:
         ValueError: If a color doesn't have 3 values, a value is NaN or infinite, or an L is below \
             0 while `settings.allow_imaginary_colors` is False
 
-    Reference (CSS Color 4, 20.3): https://www.w3.org/TR/css-color-4/#color-difference-OK
-
     ### Returns:
         float: The difference, 0 or more
+
+    ### References:
+        - CSS Color 4, 20.3: https://www.w3.org/TR/css-color-4/#color-difference-OK
     """
     OKLAB1 = ih.check_numbers(OKLAB1, 3, "L, a, b")
     OKLAB2 = ih.check_numbers(OKLAB2, 3, "L, a, b")
@@ -588,6 +620,9 @@ def is_in_gamut(
 
     ### Returns:
         bool: Whether the color is inside the gamut
+
+    ### References:
+        - CSS Color 4, 2, out of gamut: https://www.w3.org/TR/css-color-4/#out-of-gamut
     """
     illuminant, observer, color_space, adaptation, _ = ih.check_colorimetry(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
@@ -634,6 +669,9 @@ def map_into_gamut(
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - CSS Color 4, 14.2: https://www.w3.org/TR/css-color-4/#css-gamut-mapping
     """
     _, _, color_space, adaptation, _ = ih.check_colorimetry(color_space=color_space, adaptation=adaptation)
     if not isinstance(mapping, GamutMapping):
@@ -680,6 +718,10 @@ def get_max_chroma(
 
     ### Returns:
         float: The chroma. Black, the white and any lightness outside them give 0.
+
+    ### References:
+        - Ottosson, "sRGB gamut clipping", 2021, the gamut edges as cubic polynomials: \
+            https://bottosson.github.io/posts/gamutclipping/
     """
     _, _, color_space, adaptation, _ = ih.check_colorimetry(color_space=color_space, adaptation=adaptation)
     L, h = ih.check_numbers((L, h), 2, "L, h")
@@ -725,6 +767,12 @@ def change_color_brightness(
         TypeError: If `operation` isn't a BrightnessChange member, `mode` isn't a ColorModel member \
             or `value` isn't an int or a float
         ValueError: If `value` is below 0
+
+    ### References:
+        - Sass, the lighten() and darken() functions (the HSL mode): \
+            https://sass-lang.com/documentation/modules/color/#lighten
+        - Wikipedia, HSL and HSV: https://en.wikipedia.org/wiki/HSL_and_HSV
+        - HSP: http://alienryderflex.com/hsp.html
     """
     if not isinstance(operation, BrightnessChange):
         raise TypeError("operation must be a BrightnessChange member!")
@@ -772,8 +820,7 @@ def saturate(
                 have inside the RGB range. A gray has no hue, so it stays gray.
         *     RGB uses the saturate() filter of Filter Effects with an amount of 100 + `value` percent: \
                 it keeps the luminance and pushes R, G and B away from it, clamped to the min/max. \
-                -100 gives the gray of the same luminance. \
-                https://www.w3.org/TR/filter-effects-1/#funcdef-filter-saturate
+                -100 gives the gray of the same luminance.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
@@ -783,6 +830,10 @@ def saturate(
     ### Raises:
         TypeError: If `mode` isn't a ColorModel member or `value` isn't an int or a float
         ValueError: If `value` is below -100
+
+    ### References:
+        - Filter Effects 1, the saturate() function: https://www.w3.org/TR/filter-effects-1/#funcdef-filter-saturate
+        - Sass, the saturate() function (the HSL mode): https://sass-lang.com/documentation/modules/color/#saturate
     """
     if not isinstance(mode, ColorModel):
         raise TypeError("mode must be a ColorModel member!")
@@ -794,7 +845,7 @@ def saturate(
     RGB = ih.check_color(color, normalized=True, depth=depth)
 
     if mode == ColorModel.RGB:
-        # Filter functions work on the sRGB values as they are:
+        # Filter functions work on the sRGB values as they are.
         # https://www.w3.org/TR/filter-effects-1/#FilterProperty
         new_color = ih.apply_color_matrix(RGB, ih.get_saturate_matrix(1 + change))
         return ih.return_RGB(new_color, normalized_input=True, depth=depth, output=output)
@@ -832,8 +883,7 @@ def desaturate(
         *     HSL, HSV, HSP and HSI subtract `value` percent from the saturation and keep the lightness, \
                 value, perceived brightness or intensity
         *     RGB uses the saturate() filter of Filter Effects with an amount of 100 - `value` percent: \
-                it keeps the luminance and pulls R, G and B toward it. 100 gives the gray of the same luminance. \
-                https://www.w3.org/TR/filter-effects-1/#funcdef-filter-saturate
+                it keeps the luminance and pulls R, G and B toward it. 100 gives the gray of the same luminance.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
@@ -843,6 +893,11 @@ def desaturate(
     ### Raises:
         TypeError: If `mode` isn't a ColorModel member or `value` isn't an int or a float
         ValueError: If `value` is above 100
+
+    ### References:
+        - Filter Effects 1, the saturate() function: https://www.w3.org/TR/filter-effects-1/#funcdef-filter-saturate
+        - Sass, the desaturate() function (the HSL mode): \
+            https://sass-lang.com/documentation/modules/color/#desaturate
     """
     value, = ih.check_numbers((value,), 1, "value")
     return saturate(*color, depth=depth, value=-value, mode=mode, output=output)
@@ -862,6 +917,10 @@ def get_complementary_color(*color: AnyColor, depth: int = 8, output = RGBOut.HE
     ### Returns:
         HexOrTuple: The color in one of the following formats:
         >>>   "dec0de" | "#0ff1ce" | (222, 192, 222) | (0.0705882, 0.94509803, 0.8078431)
+
+    ### References:
+        - Sass, the complement() function: https://sass-lang.com/documentation/modules/color/#complement
+        - Wikipedia, Color scheme, complementary colors: https://en.wikipedia.org/wiki/Color_scheme#Complementary
     """
     # Get the color at the opposite side of the color wheel
     H, S, L = co.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
@@ -903,6 +962,10 @@ def make_monochrome_scheme(
     ### Raises:
         TypeError: If `mode` isn't a ColorModel member or `new_colors` isn't an int
         ValueError: If `new_colors` is outside the range 0-95
+
+    ### References:
+        - Wikipedia, Monochrome, the monochromatic color scheme: https://en.wikipedia.org/wiki/Monochrome#Color_scheme
+        - Wikipedia, Tint, shade and tone (the RGB mode): https://en.wikipedia.org/wiki/Tint,_shade_and_tone
     """
     if not isinstance(mode, ColorModel):
         raise TypeError("mode must be a ColorModel member!")
@@ -983,6 +1046,10 @@ def make_monochrome_scheme_alt(
         TypeError: If `new_colors` isn't an int
         ValueError: If `new_colors` is below 1, `step`, `step_variation` or `saturation_variation` is below 0, \
             `growth` isn't above 0, or `lightness_range` isn't (low, high) with 0 <= low <= high <= 1
+
+    ### References:
+        - Wikipedia, Monochrome, the monochromatic color scheme: https://en.wikipedia.org/wiki/Monochrome#Color_scheme
+        - Wikipedia, HSL and HSV, chroma (`keep_chroma`): https://en.wikipedia.org/wiki/HSL_and_HSV#Hue_and_chroma
     """
     low, high = lightness_range
     new_colors, = ih.check_numbers((new_colors,), 1, "new_colors")
@@ -1053,8 +1120,7 @@ def make_analogous_scheme(
         *     RGB turns the input with the hue-rotate() filter of Filter Effects by 0 or +/- 30 degrees, and \
                 mixes it with random grays (tints, tones and shades): the random saturation is how much of the \
                 color is kept and the random lightness is the gray's. The filter keeps the luminance, and its \
-                rotation isn't the HSL/HSV hue angle: 30 degrees can move the HSV hue by more or less than 30. \
-                https://www.w3.org/TR/filter-effects-1/#funcdef-filter-hue-rotate
+                rotation isn't the HSL/HSV hue angle: 30 degrees can move the HSV hue by more or less than 30.
         *     A gray has no hue, so in every mode a gray gives grays.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
@@ -1066,6 +1132,11 @@ def make_analogous_scheme(
         TypeError: If `mode` isn't a ColorModel member, a range isn't two ints or `output_colors` isn't an int
         ValueError: If a range is outside 0-100 or reversed, or `output_colors` is below 1 or needs more \
             values than a range has
+
+    ### References:
+        - Filter Effects 1, the hue-rotate() function: \
+            https://www.w3.org/TR/filter-effects-1/#funcdef-filter-hue-rotate
+        - Wikipedia, Color scheme, analogous colors: https://en.wikipedia.org/wiki/Color_scheme#Analogous
     """
     if not isinstance(mode, ColorModel):
         raise TypeError("mode must be a ColorModel member!")
@@ -1140,6 +1211,11 @@ def make_triadic_scheme(
     ### Raises:
         TypeError: If `angle` isn't an int or a float
         ValueError: If `angle` is outside 0-120
+
+    ### References:
+        - Wikipedia, Color scheme, the triadic scheme: https://en.wikipedia.org/wiki/Color_scheme#Evenly_spaced_hues
+        - Wikipedia, Color scheme, the split-complementary scheme: \
+            https://en.wikipedia.org/wiki/Color_scheme#Complementary
     """
     angle, = ih.check_numbers((angle,), 1, "angle")
     ih.check_limits((angle,), ((0, 120),), ("angle",))
@@ -1178,6 +1254,9 @@ def make_tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, outp
     ### Raises:
         TypeError: If `angle` isn't an int or a float
         ValueError: If `angle` is outside -90 to 90
+
+    ### References:
+        - Wikipedia, Color scheme, the tetradic scheme: https://en.wikipedia.org/wiki/Color_scheme#Evenly_spaced_hues
     """
     angle, = ih.check_numbers((angle,), 1, "angle")
     ih.check_limits((angle,), ((-90, 90),), ("angle",))
@@ -1202,6 +1281,10 @@ def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: i
 
     ### Returns:
         HexOrTuple: The input color in the target bit depth
+
+    ### References:
+        - Microsoft, Direct3D data conversion rules, UNORM to and from FLOAT: \
+            https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-data-conversion#integer-conversion
     """
     base_depth, target_depth = ih.check_depth(base_depth), ih.check_depth(target_depth)
     color = ih.check_color(color, depth=base_depth)
@@ -1244,8 +1327,7 @@ def composite_colors(color1: ColorSeq, color2: ColorSeq, depth: int = 8, output 
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
-    Simple alpha compositing (source-over) from W3C Compositing and Blending Level 1, 5.1:
-        https://www.w3.org/TR/compositing-1/#simplealphacompositing
+    Simple alpha compositing (source-over) from W3C Compositing and Blending Level 1, 5.1.
 
     ### Args:
         `color1, color2` (ColorSeq): color1 is placed over color2 (the backdrop). The alpha (opacity) is the \
@@ -1265,6 +1347,9 @@ def composite_colors(color1: ColorSeq, color2: ColorSeq, depth: int = 8, output 
         (255, 225, 194, 214)
         >>> composite_colors("ff800033", "ffffffcc")
         'ffe1c2d6'
+
+    ### References:
+        - W3C Compositing and Blending Level 1, 5.1: https://www.w3.org/TR/compositing-1/#simplealphacompositing
     """
     # The formulas use normalized values (in range[0, 1]) and W3C's names:
     # alpha_s: source (color1, on top), alpha_b: backdrop (color2, below), alpha_o: output.
@@ -1296,7 +1381,6 @@ def interpolate_color_with_alpha(
     Interpolation with alpha from CSS Color 4, 13.5: each color is multiplied by its alpha (premultiplied), \
         the premultiplied colors and the alphas are mixed, and the result is divided by the mixed alpha. \
         This way a fully transparent color doesn't pull the mix toward its own color.
-        https://www.w3.org/TR/css-color-4/#interpolation-alpha
 
     ### Args:
         `color1, color2` (ColorSeq): The alpha (opacity) is the 4th component, in the same form as R, G and B, \
@@ -1316,6 +1400,9 @@ def interpolate_color_with_alpha(
             is black and the alpha is 0.
         >>> interpolate_color_with_alpha((0.5, 0.0, 0.2), (1.0, 1.0, 0.6), output=RGBOut.NORMALIZED)
         (0.75, 0.5, 0.4, 1.0)
+
+    ### References:
+        - CSS Color 4, 13.5: https://www.w3.org/TR/css-color-4/#interpolation-alpha
     """
     *RGB1, alpha1 = ih.check_RGBA(color1, depth=depth)
     *RGB2, alpha2 = ih.check_RGBA(color2, depth=depth)

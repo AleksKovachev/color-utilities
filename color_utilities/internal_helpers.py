@@ -168,7 +168,7 @@ def check_RGBA(color: ColorSeq, depth: int = 8) -> tuple[float, float, float, fl
 
     The alpha is the 4th value, in the same form as R, G and B: as many more hex digits as each of R, G and B \
         has ("ff800080" at 8 bits), an int in range 0-255 or a float in range 0-1. A color without one is \
-        fully opaque, as in CSS Color 4, 5.2: https://www.w3.org/TR/css-color-4/#hex-notation
+        fully opaque, as in CSS Color 4, 5.2.
 
     ### Args:
         `color` (ColorSeq): String "c0ffee", "#decaff80", or a tuple/list/1-D numpy array (R, G, B) or \
@@ -181,6 +181,9 @@ def check_RGBA(color: ColorSeq, depth: int = 8) -> tuple[float, float, float, fl
 
     ### Returns:
         tuple(R, G, B, A): The 4 values as floats in range 0-1
+
+    ### References:
+        - CSS Color 4, 5.2: https://www.w3.org/TR/css-color-4/#hex-notation
     """
     depth = check_depth(depth)
     max_value = (2 ** depth) - 1
@@ -214,7 +217,7 @@ def sRGB_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet
         `RGB` (Triplet): R, G, B in range 0-(2^depth - 1), as `check_color` gives them with `normalized=False`
         `space` (MixSpace): SRGB keeps the values, SRGB_LINEAR decodes them to linear light (range 0-1), LAB \
             converts them to CIE L*a*b* with the CSS D50 white, adapted from sRGB's D65 with Bradford as CSS \
-            Color 4 does: https://www.w3.org/TR/css-color-4/#predefined-to-lab, and OKLAB to Oklab
+            Color 4 does, and OKLAB to Oklab
         `depth` (int | float): The bit depth of the R, G, B values. Defaults to 8-bit (range 0-255).
 
     ### Raises:
@@ -222,6 +225,9 @@ def sRGB_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet
 
     ### Returns:
         TupleTriplet: The 3 values in `space`, as floats (or the input values for SRGB)
+
+    ### References:
+        - CSS Color 4, the conversion from sRGB to Lab: https://www.w3.org/TR/css-color-4/#predefined-to-lab
     """
     if not isinstance(space, MixSpace):
         raise TypeError("space must be a MixSpace member!")
@@ -284,12 +290,15 @@ def wrap_hue(H: int | float, full_turn: int | float = 360) -> int | float:
     """### Wraps a hue of any angle to [0, `full_turn`): 360 and 720 give 0, 400 gives 40, -30 gives 330
 
     Hues are angles, so any angle is a hue. Joblove & Greenberg (SIGGRAPH 1978, eq. 2) give the hue "in \
-        revolutions modulo 1": https://doi.org/10.1145/965139.807362. CSS Color 4, 4.3 normalizes any hue \
-        to [0, 360): https://www.w3.org/TR/css-color-4/#hue-syntax
+        revolutions modulo 1". CSS Color 4, 4.3 normalizes any hue to [0, 360).
 
     ### Args:
         `H` (int | float): The hue
         `full_turn` (int | float, optional): One full turn: 360 for degrees, 1 for normalized hues. Defaults to 360.
+
+    ### References:
+        - Joblove & Greenberg, SIGGRAPH 1978, eq. 2: https://doi.org/10.1145/965139.807362
+        - CSS Color 4, 4.3: https://www.w3.org/TR/css-color-4/#hue-syntax
     """
     H %= full_turn
     # A tiny negative float wraps to full_turn itself (-1e-17 % 360 is 360.0), which is 0
@@ -297,8 +306,7 @@ def wrap_hue(H: int | float, full_turn: int | float = 360) -> int | float:
 
 
 def interpolate_hue(H1: float, H2: float, factor: float, method: HueInterpolation) -> float:
-    """### Interpolates between two hues (in turns, 0-1) the way `method` says, CSS Color 4, 13.6:
-        https://www.w3.org/TR/css-color-4/#hue-interpolation
+    """### Interpolates between two hues (in turns, 0-1) the way `method` says, CSS Color 4, 13.6
 
     ### Args:
         `H1, H2` (float): The hues in range 0-1
@@ -310,6 +318,9 @@ def interpolate_hue(H1: float, H2: float, factor: float, method: HueInterpolatio
 
     ### Returns:
         float: The hue in range 0-1
+
+    ### References:
+        - CSS Color 4, 13.6: https://www.w3.org/TR/css-color-4/#hue-interpolation
     """
     if not isinstance(method, HueInterpolation):
         raise TypeError("hue_method must be a HueInterpolation member!")
@@ -461,10 +472,13 @@ def round_half_up(value: int | float) -> int:
 
     CSS Color 4 rounds a color component that can't keep its precision "towards +∞" (5.1), and so does \
         every serialization of color values (16). Python's round() gives halves to the even integer (2.5 gives 2).
-        https://www.w3.org/TR/css-color-4/#rgb-functions
 
     ### Args:
         `value` (int | float): The number to round
+
+    ### References:
+        - CSS Color 4, 5.1: https://www.w3.org/TR/css-color-4/#rgb-functions
+        - CSS Color 4, 16: https://www.w3.org/TR/css-color-4/#serializing-color-values
     """
     whole = floor(value)
     return whole + 1 if value - whole >= 0.5 else whole
@@ -539,8 +553,7 @@ def get_max_saturation(H: float, W: float, model: ColorModel) -> float:
 def apply_color_matrix(RGB: Triplet, matrix: tuple) -> TupleTriplet:
     """### Multiplies normalized R, G, B by a 3x3 matrix and clamps the result to range 0-1
 
-    Filter Effects clamps the result of every filter primitive to the allowed range:
-        https://www.w3.org/TR/filter-effects-1/#FilterPrimitivesOverviewIntro
+    Filter Effects clamps the result of every filter primitive to the allowed range.
 
     ### Args:
         `RGB` (Triplet): R, G, B in range 0-1
@@ -548,6 +561,10 @@ def apply_color_matrix(RGB: Triplet, matrix: tuple) -> TupleTriplet:
 
     ### Returns:
         TupleTriplet: The new R, G, B as floats in range 0-1
+
+    ### References:
+        - Filter Effects 1, the filter primitives overview: \
+            https://www.w3.org/TR/filter-effects-1/#FilterPrimitivesOverviewIntro
     """
     return tuple(min(max(sum(coefficient * channel for coefficient, channel in zip(row, RGB)), 0.0), 1.0)
                  for row in matrix)
@@ -555,7 +572,6 @@ def apply_color_matrix(RGB: Triplet, matrix: tuple) -> TupleTriplet:
 
 def get_saturate_matrix(amount: float) -> tuple:
     """### The feColorMatrix "saturate" matrix of Filter Effects Level 1
-    https://www.w3.org/TR/filter-effects-1/#attr-valuedef-type-saturate
 
     The coefficients 0.213, 0.715 and 0.072 are luminance weights. Each row adds up to 1, so greys stay grey.
 
@@ -564,6 +580,10 @@ def get_saturate_matrix(amount: float) -> tuple:
 
     ### Returns:
         tuple: 3 rows of 3 coefficients
+
+    ### References:
+        - Filter Effects 1, feColorMatrix "saturate": \
+            https://www.w3.org/TR/filter-effects-1/#attr-valuedef-type-saturate
     """
     return ((0.213 + 0.787 * amount, 0.715 - 0.715 * amount, 0.072 - 0.072 * amount),
             (0.213 - 0.213 * amount, 0.715 + 0.285 * amount, 0.072 - 0.072 * amount),
@@ -572,7 +592,6 @@ def get_saturate_matrix(amount: float) -> tuple:
 
 def get_hue_rotate_matrix(degrees: float) -> tuple:
     """### The feColorMatrix "hueRotate" matrix of Filter Effects Level 1
-    https://www.w3.org/TR/filter-effects-1/#attr-valuedef-type-huerotate
 
     It rotates the color around the grey axis while keeping its luminance. Each row adds up to 1, so greys \
         stay grey.
@@ -582,6 +601,10 @@ def get_hue_rotate_matrix(degrees: float) -> tuple:
 
     ### Returns:
         tuple: 3 rows of 3 coefficients
+
+    ### References:
+        - Filter Effects 1, feColorMatrix "hueRotate": \
+            https://www.w3.org/TR/filter-effects-1/#attr-valuedef-type-huerotate
     """
     cos_angle, sin_angle = cos(radians(degrees)), sin(radians(degrees))
     luminance = (0.213, 0.715, 0.072)
@@ -628,17 +651,19 @@ def make_scheme_color(
 
     ### Returns:
         TupleTriplet: R, G, B as floats in range 0-1
+
+    ### References:
+        - CSS Color 4, 4.4.1: https://www.w3.org/TR/css-color-4/#powerless
     """
     if model == ColorModel.RGB:
         # Tints, tones and shades: mixing a color with a grey keeps its hue. `saturation` is how much of the
         # color is kept, and `lightness` is the lightness of the grey.
         return tuple(i * saturation + lightness * (1 - saturation) for i in RGB)
-    # A grey has no hue, so it gets no saturation: with hue 0 it would turn red.
-    # CSS Color 4, 4.4.1: https://www.w3.org/TR/css-color-4/#powerless
+    # A grey has no hue, so it gets no saturation: with hue 0 it would turn red. CSS Color 4, 4.4.1.
     if max(RGB) == min(RGB):
         saturation = 0.0
-    # HSP and HSI can describe colors brighter than R, G and B allow. Clamping R, G or B would change the
-    # hue, so the brightness is lowered to the most the hue and saturation allow.
+    # HSP and HSI can describe colors brighter than R, G and B allow. Clamping R, G or B would
+    # change the hue, so the brightness is lowered to the most the hue and saturation allow.
     lightness = min(lightness, get_max_brightness(H, saturation, model))
     return get_model_converters(model)[1](H, saturation, lightness, depth=depth, output=RGBOut.NORMALIZED)
 
@@ -820,6 +845,9 @@ def check_XYZ(XYZ, normalized: bool = False, big_float: bool = True) -> TupleTri
 
     ### Returns:
         tuple: X, Y, Z as floats
+
+    ### References:
+        - CIE 015:2018, Table 9.1: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
     X, Y, Z = check_numbers(XYZ, 3, "X, Y, Z")
     if not settings.allow_imaginary_colors:
@@ -854,6 +882,9 @@ def check_Lab(LAB) -> TupleTriplet:
 
     ### Returns:
         TupleTriplet: L*, a*, b* as floats
+
+    ### References:
+        - CIE 015:2018, 8.2.1: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
     L, A, B = check_numbers(LAB, 3, "L*, a*, b*")
     if not settings.allow_imaginary_colors:
@@ -865,6 +896,9 @@ def get_UCS_chromaticity(X: float, Y: float, Z: float) -> tuple[float, float]:
     """### Returns the CIE 1976 UCS chromaticity u', v' of X, Y, Z (CIE 015:2018, 8.1)
 
     Black has no chromaticity and gives (0, 0): CIELUV multiplies it by L*, which is 0 there.
+
+    ### References:
+        - CIE 015:2018, 8.1: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
     # u' = 4X / (X + 15Y + 3Z) and v' = 9Y / (X + 15Y + 3Z)
     denominator = X + 15 * Y + 3 * Z
@@ -1129,20 +1163,24 @@ class RGBGamut:
         `color_space` (ColorSpace): The color space
         `adaptation` (Adaptation): The adaptation method from the white of `color_space` to Oklab's white
         `options` (tuple): The options of the color space's transfer function, as (name, value) pairs
+
+    ### References:
+        - CSS Color 4, 14.1.1, clipping: https://www.w3.org/TR/css-color-4/#GM-clip
+        - CSS Color 4, 14.2: https://www.w3.org/TR/css-color-4/#css-gamut-mapping
     """
 
     def __init__(self, color_space: ColorSpace, adaptation: Adaptation, options: tuple) -> None:
         self.color_space = color_space
         self.transfer = CS[color_space]["transfer function"]
         self.options = dict(options)
-        # Oklab's white is CSS_D65, so the white of the space becomes L = 1, a = b = 0. RGB values define 2°
-        # colorimetry, whatever the observer of the XYZ values they came from.
+        # Oklab's white is CSS_D65, so the white of the space becomes L = 1, a = b = 0. RGB values
+        # define 2° colorimetry, whatever the observer of the XYZ values they came from.
         self.to_xyz = xh.get_working_space_matrix(color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, to_xyz=True)
         self.from_xyz = xh.get_working_space_matrix(
             color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, to_xyz=False)
         self.lowest = CS[color_space].get("linear minimum", 0.0)
-        # The gamut is a cube in linear light, from encoded 0 to encoded 1. Log curves decode 0 a little below
-        # the lowest linear value, so the cube starts at the higher of the two.
+        # The gamut is a cube in linear light, from encoded 0 to encoded 1. Log curves decode 0 a
+        # little below the lowest linear value, so the cube starts at the higher of the two.
         self.cube = (max(self.lowest, self.decode((0.0, 0.0, 0.0))[0]), self.decode((1.0, 1.0, 1.0))[0])
         # The white is the space's brightest gray. It's L = 1 for display spaces, and more for the
         # scene-referred ones, where CSS's L >= 1 would lose the highlights.
@@ -1202,7 +1240,12 @@ class RGBGamut:
 
     def find_edge_chroma(self, L: float, H: float) -> float:
         """Finds the largest chroma inside the gamut at an OkLCh lightness and hue (in radians), exactly. \
-            Near some hues, a few chromas below it are outside the gamut."""
+            Near some hues, a few chromas below it are outside the gamut.
+
+        ### References:
+            - Ottosson, "sRGB gamut clipping", 2021, the gamut edges as cubic polynomials: \
+                https://bottosson.github.io/posts/gamutclipping/
+        """
         # At a fixed L and h, LMS = L * column 0 + C * (cos(h) * column 1 + sin(h) * column 2) of "Lab to LMS".
         # The cubes of LMS go through a 3x3 matrix to linear RGB, so each linear value is a cubic in C. The
         # chroma leaves or enters the gamut where one of them crosses the low or the high end of the cube.
@@ -1230,10 +1273,14 @@ class RGBGamut:
     def get_edge_seeker_lut(self) -> tuple[tuple, tuple]:
         """The EdgeSeeker lookup table, built on first use: the cusps (the most colorful color of each hue) as \
             (lightness, chroma, hue, curvature), sorted by hue from 0° to 360°, and a tuple of their hues alone.
-            Raises a ValueError for a color space it can't be built for."""
-        # CSS Color 4, 14.2.4: the cusps are HSL (h, 100%, 50%) and the curve points HSL (h, 100%, 75%), for
-        # 400 hues in each 60° region, both ends included. HSL gives encoded values of the space, which are
-        # kept inside the cube, since log curves decode 0 below it.
+            Raises a ValueError for a color space it can't be built for.
+
+        ### References:
+            - CSS Color 4, 14.2.4: https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
+        """
+        # CSS Color 4, 14.2.4: the cusps are HSL (h, 100%, 50%) and the curve points
+        # HSL (h, 100%, 75%), for 400 hues in each 60° region, both ends included. HSL gives encoded
+        # values of the space, which are kept inside the cube, since log curves decode 0 below it.
         cusps, curve = [], []
         try:
             for region in range(6):
@@ -1310,6 +1357,9 @@ def interpolate_by_hue(color1: tuple, color2: tuple, target_hue: float) -> tuple
 
     ### Returns:
         tuple: (lightness, chroma, `target_hue`)
+
+    ### References:
+        - CSS Color 4, 14.2.4: https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
     """
     # The fraction of the way from color1's hue to color2's hue, kept inside 0-1. It's 0 for equal hues.
     factor = 0.0 if color2[2] == color1[2] else min(max((target_hue - color1[2]) / (color2[2] - color1[2]), 0.0), 1.0)
@@ -1325,13 +1375,14 @@ def remove_hue_folds(colors: list[tuple]) -> list[tuple]:
     ### Args:
         `colors` (list[tuple]): The colors, one (lightness, chroma, hue) tuple each, with the hues in degrees
 
-    Reference (CSS Color 4, 14.2.4): https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
-
     ### Raises:
         ValueError: If a fold has no color before it, as with primaries far outside the real colors
 
     ### Returns:
         list[tuple]: The colors without the folds, in the same form
+
+    ### References:
+        - CSS Color 4, 14.2.4: https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
     """
     def is_forward(start: float, end: float) -> bool:
         # A step forward is half a turn or less, counted up from start
@@ -1372,6 +1423,9 @@ def complete_hue_circle(colors: list[tuple]) -> list[tuple]:
 
     ### Returns:
         list[tuple]: The sorted colors, in the same form, from 0° to 360°
+
+    ### References:
+        - CSS Color 4, 14.2.4: https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
     """
     colors = sorted(colors, key=lambda color: color[2])
     # The color at 360° is interpolated between the last color and the first one, a turn later
@@ -1388,10 +1442,11 @@ def find_curvature(cusp: tuple, curve_point: tuple, white_lightness: float) -> f
         `curve_point` (tuple): The (lightness, chroma) of a lighter color on the edge, at the same hue
         `white_lightness` (float): The Oklab lightness of the space's white
 
-    Reference (CSS Color 4, 14.2.4): https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
-
     ### Returns:
         float: The signed curvature. A section it can't describe gives infinity.
+
+    ### References:
+        - CSS Color 4, 14.2.4: https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
     """
     if cusp[1] <= 0 or not curve_point[0] < white_lightness or cusp[0] >= white_lightness:
         return inf
@@ -1421,10 +1476,11 @@ def find_arc_chroma(position: float, curvature: float) -> float:
         `position` (float): The normalized position along the lightness: 0 at white, 1 at the cusp
         `curvature` (float): The curvature of the edge, between -1 and 1
 
-    Reference (CSS Color 4, 14.2.4): https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
-
     ### Returns:
         float: The normalized chroma: 0 at white, 1 at the cusp
+
+    ### References:
+        - CSS Color 4, 14.2.4: https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
     """
     # The edge is an arc of the circle through (0, 0) (white) and (1, 1) (the cusp) with this curvature.
     # The circle's equation, multiplied by the curvature, becomes a quadratic in the chroma:
@@ -1451,10 +1507,11 @@ def find_max_chroma(lut: tuple[tuple, tuple], L: float, hue: float, white_lightn
         `hue` (float): The OkLCh hue in degrees
         `white_lightness` (float): The Oklab lightness of the space's white
 
-    Reference (CSS Color 4, 14.2.4): https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
-
     ### Returns:
         float: The chroma. Black, white and anything outside them give 0.
+
+    ### References:
+        - CSS Color 4, 14.2.4: https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
     """
     if not 0 < L < white_lightness:
         return 0.0
@@ -1483,10 +1540,11 @@ def intersect_ray_with_cube(start: Triplet, end: Triplet, low: float, high: floa
         `low` (float): The lowest value of the cube on each axis
         `high` (float): The highest value of the cube on each axis
 
-    Reference (CSS Color 4, 14.2.6): https://www.w3.org/TR/css-color-4/#pseudo-raytrace
-
     ### Returns:
         TupleTriplet | None: The intersection, or None if the ray misses the cube or is too short
+
+    ### References:
+        - CSS Color 4, 14.2.6: https://www.w3.org/TR/css-color-4/#pseudo-raytrace
     """
     near, far = -inf, inf
     direction = tuple(b - a for a, b in zip(start, end))
@@ -1520,10 +1578,11 @@ def map_by_binary_search(space: RGBGamut, L: float, C: float, H: float) -> Tuple
         `space` (RGBGamut): The gamut to map into
         `L`, `C`, `H` (float): The OkLCh color, with the hue in radians and L between black's and white's
 
-    Reference (CSS Color 4, 14.2.2): https://www.w3.org/TR/css-color-4/#pseudo-binsearch
-
     ### Returns:
         TupleTriplet: The encoded R, G, B on the 0-1 scale
+
+    ### References:
+        - CSS Color 4, 14.2.2: https://www.w3.org/TR/css-color-4/#pseudo-binsearch
     """
     jnd, epsilon = 0.02, 0.0001
     current = (L, C, H)
@@ -1560,10 +1619,11 @@ def map_by_edge_seeker(space: RGBGamut, lut: tuple[tuple, tuple], L: float, C: f
         `lut` (tuple[tuple, tuple]): The space's table, from `RGBGamut.get_edge_seeker_lut`
         `L`, `C`, `H` (float): The OkLCh color, with the hue in radians and L between black's and white's
 
-    Reference (CSS Color 4, 14.2.4): https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
-
     ### Returns:
         TupleTriplet: The encoded R, G, B on the 0-1 scale
+
+    ### References:
+        - CSS Color 4, 14.2.4: https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
     """
     # The table's hues are in degrees
     max_chroma = find_max_chroma(lut, L, H * 180 / pi, space.white_lightness)
@@ -1578,10 +1638,11 @@ def map_by_ray_trace(space: RGBGamut, L: float, C: float, H: float) -> TupleTrip
         `space` (RGBGamut): The gamut to map into
         `L`, `C`, `H` (float): The OkLCh color, with the hue in radians and L between black's and white's
 
-    Reference (CSS Color 4, 14.2.6): https://www.w3.org/TR/css-color-4/#pseudo-raytrace
-
     ### Returns:
         TupleTriplet: The encoded R, G, B on the 0-1 scale
+
+    ### References:
+        - CSS Color 4, 14.2.6: https://www.w3.org/TR/css-color-4/#pseudo-raytrace
     """
     low, high = space.cube
     # The anchor is the gray of the same lightness and hue. Rounding can leave it a little outside the cube.
@@ -1624,13 +1685,14 @@ def map_gamut(
         `mapping` (GamutMapping): The algorithm, see `GamutMapping`
         `kwargs`: The options of the color space's transfer function
 
-    Reference (CSS Color 4, 14.2): https://www.w3.org/TR/css-color-4/#css-gamut-mapping
-
     ### Raises:
         ValueError: With `EDGE_SEEKER`, for a color space its table can't be built for
 
     ### Returns:
         TupleTriplet: The encoded R, G, B on the 0-1 scale
+
+    ### References:
+        - CSS Color 4, 14.2: https://www.w3.org/TR/css-color-4/#css-gamut-mapping
     """
     space = get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items())))
     # EdgeSeeker's table is found or built first, so a color space it can't map into raises for every color
@@ -1736,8 +1798,6 @@ def apply_BT1886(
 
     The signal 0 gives the luminance `LB` and 1 gives `LW`.
 
-    Reference (BT.1886, Annex 1): https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.1886-0-201103-I!!PDF-E.pdf
-
     ### Args:
         `values` (Triplet): The normalized signal V (decoding) or the luminance L on the scale of `LW` (encoding)
         `negatives` (Negatives): What values below 0 get, see `Negatives`. The curve has no linear segment, \
@@ -1752,6 +1812,9 @@ def apply_BT1886(
 
     ### Returns:
         TupleTriplet: L (decoding) or V (encoding) for each value
+
+    ### References:
+        - BT.1886, Annex 1: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.1886-0-201103-I!!PDF-E.pdf
     """
     LW, LB = check_numbers((LW, LB), 2, "LW, LB")
     check_limits((LB,), ((0, inf),), ("LB",))
@@ -1817,12 +1880,14 @@ def return_HSW(HSW: tuple | list, output: HueOut, normalized_input: bool = False
 
     ### Returns:
         tuple[H, S, W]: ints for `ROUND` (and the hue of `HALF_NORMALIZED`), Python floats for the rest
+
+    ### References:
+        - CSS Color 4, 4.3: https://www.w3.org/TR/css-color-4/#hue-syntax
     """
     H, S, W = (float(i) for i in HSW)
     if not normalized_input:
         H, S, W = H / 360, S / 100, W / 100
-    # The hue wraps to [0, 360) in every output: 359.6 rounds to 360, which is 0 (red), not 359.
-    # CSS Color 4, 4.3: https://www.w3.org/TR/css-color-4/#hue-syntax
+    # The hue wraps to [0, 360) in every output: 359.6 rounds to 360, which is 0 (red), not 359. CSS Color 4, 4.3.
     H = wrap_hue(H, 1)
     # Float noise can put S or W a hair above 1
     S, W = min(S, 1.0), min(W, 1.0)

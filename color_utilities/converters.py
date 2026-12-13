@@ -36,6 +36,9 @@ def RGB_to_WebSafe(*color: AnyColor, output = RGBOut.ROUND) -> HexOrTuple:
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - Wikipedia, Web colors, the web-safe colors: https://en.wikipedia.org/wiki/Web_colors#Web-safe_colors
     """
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True)
@@ -61,6 +64,9 @@ def Hex_to_RGB(color: str, *, depth: int | float = 8, output = RGBOut.ROUND) -> 
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - CSS Color 4, 5.2: https://www.w3.org/TR/css-color-4/#hex-notation
     """
     if not isinstance(color, str):
         raise TypeError(f"A hex color must be a string, got {type(color).__name__}!")
@@ -95,6 +101,9 @@ def RGB_to_Hex(*color: AnyColor, depth: int | float = 8, pound: bool = True) -> 
 
     ### Returns:
         str: Hex string in either `add1c7` | `#effec7` form
+
+    ### References:
+        - CSS Color 4, 5.2: https://www.w3.org/TR/css-color-4/#hex-notation
     """
     depth = ih.check_depth(depth)
     # Check color integrity: ints (and hex) as code values, floats in range 0-1
@@ -128,6 +137,10 @@ def RGB_to_HSL(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
 
     ### Returns:
         HueTriplet: Hue, Saturation, Lightness
+
+    ### References:
+        - Wikipedia, HSL and HSV, from RGB: https://en.wikipedia.org/wiki/HSL_and_HSV#From_RGB
+        - CSS Color 4, 7.2 (rgbToHsl): https://www.w3.org/TR/css-color-4/#rgb-to-hsl
     """
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True, depth=depth)
@@ -169,6 +182,9 @@ def RGB_to_HLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
 
     ### Returns:
         HueTriplet: Hue, Lightness, Saturation
+
+    ### References:
+        - Python's colorsys module, rgb_to_hls: https://github.com/python/cpython/blob/3.13/Lib/colorsys.py
     """
     RGB = ih.check_color(color, normalized=True, depth=depth)
 
@@ -206,7 +222,6 @@ def RGB_to_HLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
 
 def HLS_to_RGB(*HLS: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> HexOrTuple:
     """### Converts HLS values to RGB
-    Reference: https://en.wikipedia.org/wiki/HSL_and_HSV#HSL_to_RGB
 
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -221,6 +236,10 @@ def HLS_to_RGB(*HLS: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - Python's colorsys module, hls_to_rgb: https://github.com/python/cpython/blob/3.13/Lib/colorsys.py
+        - https://en.wikipedia.org/wiki/HSL_and_HSV#HSL_to_RGB
     """
     depth = ih.check_depth(depth)
 
@@ -251,7 +270,6 @@ def HLS_to_RGB(*HLS: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
 
 def HSL_to_RGB(*HSL: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> HexOrTuple:
     """### Converts HSL values to RGB
-    #### Reference: https://en.wikipedia.org/wiki/HSL_and_HSV
 
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -266,6 +284,9 @@ def HSL_to_RGB(*HSL: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - Wikipedia, HSL and HSV: https://en.wikipedia.org/wiki/HSL_and_HSV
     """
     depth = ih.check_depth(depth)
 
@@ -313,6 +334,10 @@ def RGB_to_HSV(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
 
     ### Returns:
         HueTriplet: Hue, Saturation, Value
+
+    ### References:
+        - Smith, "Color Gamut Transform Pairs", SIGGRAPH 1978: http://alvyray.com/Papers/CG/color78.pdf
+        - Wikipedia, HSL and HSV, from RGB: https://en.wikipedia.org/wiki/HSL_and_HSV#From_RGB
     """
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True, depth=depth)
@@ -352,6 +377,10 @@ def HSV_to_RGB(*HSV: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - Smith, "Color Gamut Transform Pairs", SIGGRAPH 1978: http://alvyray.com/Papers/CG/color78.pdf
+        - Smith & Lyons, "HWB", JGT 1996: http://alvyray.com/Papers/CG/HWB_JGTv208.pdf
     """
     depth = ih.check_depth(depth)
 
@@ -363,8 +392,7 @@ def HSV_to_RGB(*HSV: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
         return ih.return_RGB((V, V, V), normalized_input=True, depth=depth, output=output)
 
     # Find primary and secondary color on the color wheel (Smith's hexcone model).
-    # Smith, "Color Gamut Transform Pairs", SIGGRAPH 1978: http://alvyray.com/Papers/CG/color78.pdf
-    # Smith & Lyons, "HWB", JGT 1996: http://alvyray.com/Papers/CG/HWB_JGTv208.pdf
+    # Smith, "Color Gamut Transform Pairs" and  Smith & Lyons, "HWB"
     primary_color = int(H * 6) % 6  # Red, Green, Blue
     secondary_color = H * 6 - primary_color  # Cyan, Magenta, Yellow
     # Calculate R, G, B Values
@@ -400,15 +428,18 @@ def HSV_to_HSL(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
 
     ### Returns:
         HueTriplet: Hue, Saturation, Lightness
+
+    ### References:
+        - Joblove & Greenberg (SIGGRAPH 1978): https://doi.org/10.1145/965139.807362
+        - CSS Color 4, 7.2 (rgbToHsl): https://www.w3.org/TR/css-color-4/#rgb-to-hsl
     """
     # Check values integrity
     H, S, V = ih.check_HSW(HSV, output=HueOut.NORMALIZED)
 
     # Find Lightness
     L = ((1/2) * V) * (2 - S)
-    # Find Saturation for HSL using Saturation from HSV. Black (L = 0) and white (L = 1) are grey. Joblove
-    # & Greenberg (SIGGRAPH 1978) leave their saturation undefined: https://doi.org/10.1145/965139.807362
-    # CSS Color 4, 7.2 (rgbToHsl) sets it to 0: https://www.w3.org/TR/css-color-4/#rgb-to-hsl
+    # Find Saturation for HSL using Saturation from HSV. Black (L = 0) and white (L = 1) are grey.
+    # Joblove & Greenberg (SIGGRAPH 1978) leave their saturation undefined. CSS Color 4, 7.2 (rgbToHsl) sets it to 0.
     S = 0.0 if L in (0, 1) else (V * S) / (1 - abs(2 * L - 1))
 
     return ih.return_HSW((H, S, L), normalized_input=True, output=output)
@@ -426,6 +457,9 @@ def HSL_to_HSV(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
 
     ### Returns:
         HueTriplet: Hue, Saturation, Value
+
+    ### References:
+        - Wikipedia, HSL and HSV, HSL to HSV: https://en.wikipedia.org/wiki/HSL_and_HSV#HSL_to_HSV
     """
     # Check values integrity
     H, S, L = ih.check_HSW(HSL, output=HueOut.NORMALIZED)
@@ -454,6 +488,10 @@ def RGB_to_HSI(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
 
     ### Returns:
         HueTriplet: Hue, Saturation, Intensity
+
+    ### References:
+        - Wikipedia, HSL and HSV, the intensity: https://en.wikipedia.org/wiki/HSL_and_HSV#Lightness
+        - Wikipedia, HSL and HSV, the HSI saturation: https://en.wikipedia.org/wiki/HSL_and_HSV#Saturation
     """
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True, depth=depth)
@@ -473,7 +511,6 @@ def HSI_to_RGB(
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND) -> HexOrTuple:
     """### Converts HSI values to RGB
-    #### Reference: https://en.wikipedia.org/wiki/HSL_and_HSV#HSI_to_RGB
 
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
@@ -496,6 +533,9 @@ def HSI_to_RGB(
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - Wikipedia, HSL and HSV, HSI to RGB: https://en.wikipedia.org/wiki/HSL_and_HSV#HSI_to_RGB
     """
     depth = ih.check_depth(depth)
     if not isinstance(mapping, GamutMapping):
@@ -549,10 +589,11 @@ def RGB_to_HSP(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
-    Reference: http://alienryderflex.com/hsp.html
-
     ### Returns:
         HueTriplet: Hue, Saturation, Perceived brightness
+
+    ### References:
+        - http://alienryderflex.com/hsp.html
     """
     # Check color integrity
     R, G, B = ih.check_color(color, depth=depth, normalized=True)
@@ -585,11 +626,15 @@ def HSP_to_RGB(*HSP: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
-    Reference: http://alienryderflex.com/hsp.html
     The weights 0.299, 0.587 and 0.114 are those of ITU-R BT.601 luma, but HSP applies them to squared values.
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - http://alienryderflex.com/hsp.html
+        - ITU-R BT.601-7, 2.5.1, the weights: \
+            https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
     """
     depth = ih.check_depth(depth)
 
@@ -672,10 +717,6 @@ def RGB_to_HCL(
             range depends on `gamma` and `Y0`, and only `ROUND` rounds them. With the defaults and 8 bits, \
             C is up to 170 and L up to about 135.
 
-    - Reference https://en.wikipedia.org/wiki/HCL_color_space
-    - Reference https://web.archive.org/web/20190220074017/http://pdfs.semanticscholar.org/206c/a4c4bb4a5b6c7b614b8a8f4461c0c6b87710.pdf
-    - Reference (the author's code) https://www.mathworks.com/matlabcentral/fileexchange/133897-rgb2hcl
-
     #### N/B: This is Sarifuddin & Missaoui's HCL, calculated directly from RGB. It isn't CIE LCh(uv) or \
         LCh(ab), the polar forms of CIELUV and CIELAB, which some libraries also call HCL.
 
@@ -689,6 +730,11 @@ def RGB_to_HCL(
 
     #### N/B : Don't compare the results with the colour science library! While the formula is the same, their return \
         value for Hue is in radians ~[-pi, pi] while this one is in degrees [0, 359]
+
+    ### References:
+        - https://en.wikipedia.org/wiki/HCL_color_space
+        - https://web.archive.org/web/20190220074017/http://pdfs.semanticscholar.org/206c/a4c4bb4a5b6c7b614b8a8f4461c0c6b87710.pdf
+        - The author's code: https://www.mathworks.com/matlabcentral/fileexchange/133897-rgb2hcl
     """
     gamma, Y0 = ih.check_numbers((gamma, Y0), 2, "gamma and Y0")
     ih.check_limits((gamma,), ((0, inf),), ("gamma",))
@@ -718,9 +764,9 @@ def RGB_to_HCL(
     else:
         H = 0 if G == B else copysign(pi / 2, G - B)
 
-    # To allow hue values to vary in a larger interval going from -180 to 180 degrees (eq. 5). The paper
-    # prints 3/4 H - 180 for the last case. The author's own RGB2HCL code uses 2/3 H - pi, which joins
-    # up with blue at -120 degrees: https://www.mathworks.com/matlabcentral/fileexchange/133897-rgb2hcl
+    # To allow hue values to vary in a larger interval going from -180 to 180 degrees (eq. 5).
+    # The paper prints 3/4 H - 180 for the last case. The author's own RGB2HCL code uses 2/3 H - pi,
+    # which joins up with blue at -120 degrees.
     if R < G:
         H = 2/3 * H - pi if G < B else pi + 4/3 * H
     else:
@@ -788,10 +834,6 @@ def HCL_to_RGB(
             rather than in range 0-1 (H too, when it's a float). Defaults to True.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
-    - Reference https://en.wikipedia.org/wiki/HCL_color_space
-    - Reference https://web.archive.org/web/20190220074017/http://pdfs.semanticscholar.org/206c/a4c4bb4a5b6c7b614b8a8f4461c0c6b87710.pdf
-    - Reference (the author's code) https://www.mathworks.com/matlabcentral/fileexchange/133902-hcl2rgb
-
     #### N/B: This is Sarifuddin & Missaoui's HCL, calculated directly from RGB. It isn't CIE LCh(uv) or \
         LCh(ab), the polar forms of CIELUV and CIELAB, which some libraries also call HCL.
 
@@ -802,6 +844,11 @@ def HCL_to_RGB(
         TypeError: If `gamma` or `Y0` isn't an int or a float
         ValueError: If `gamma` is below 0, `Y0` isn't above 0, or gamma / Y0 is so large that Q overflows \
             (from about 700)
+
+    ### References:
+        - https://en.wikipedia.org/wiki/HCL_color_space
+        - https://web.archive.org/web/20190220074017/http://pdfs.semanticscholar.org/206c/a4c4bb4a5b6c7b614b8a8f4461c0c6b87710.pdf
+        - The author's code: https://www.mathworks.com/matlabcentral/fileexchange/133902-hcl2rgb
     """
     gamma, Y0 = ih.check_numbers((gamma, Y0), 2, "gamma and Y0")
     ih.check_limits((gamma,), ((0, inf),), ("gamma",))
@@ -814,8 +861,8 @@ def HCL_to_RGB(
     if L == 0:
         return ih.return_RGB((0.0, 0.0, 0.0), normalized_input=True, depth=depth, output=output)
 
-    # The paper gives no inverse. These are the equations of the author's HCL2RGB code (linked in the
-    # docstring), which colour-science's HCL_to_RGB also uses.
+    # The paper gives no inverse. These are the equations of the author's HCL2RGB code (linked in
+    # the docstring), which colour-science's HCL_to_RGB also uses.
     # Min and Max follow exactly from eq. 1 and 2 once Q is known, but Q = e^(gamma * Min / (Max * Y0))
     # depends on them. The author estimates Min / Max as 1 - 3C / 4L, which is exact only for Q = 1
     # (off by up to 0.055 of an 8-bit code). With `exact`, iterate from that estimate to the exact Q.
@@ -877,14 +924,16 @@ def RGB_to_IHLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueT
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
-    Reference 1 https://sites.google.com/site/mcvibot2011sep/Modules/IHLSNHS
-    Reference 2 https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
-
     ### Returns:
         HueTriplet: Hue (degrees), Luminance, Saturation
 
     #### N/B: The Hue value is slightly different than the one in the standard conversion to HSL/HSV/HSI and the get_hue
         function. In most cases the rounded value is the same but sometimes there's a difference.
+
+    ### References:
+        - https://sites.google.com/site/mcvibot2011sep/Modules/IHLSNHS
+        - https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
+        - Alternative method: https://academicjournals.org/journal/SRE/article-full-text-pdf/770C53228330
     """
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True, depth=depth)
@@ -899,7 +948,6 @@ def RGB_to_IHLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueT
     S = max(R, G, B) - min(R, G, B)
 
     #+ Alternative calculation method with similar results:
-    # Reference https://academicjournals.org/journal/SRE/article-full-text-pdf/770C53228330
     # H = radians(cu.get_hue(R, G, B, depth=depth))
     # Y = 0.213*R + 0.715*G + 0.072*B
     # S = max(R, G, B) - min(R, G, B)
@@ -929,15 +977,16 @@ def IHLS_to_RGB(
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
-    Reference 1 https://sites.google.com/site/mcvibot2011sep/Modules/IHLSNHS
-    Reference 2 https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
-
     ### Raises:
         TypeError: If `mapping` isn't a GamutMapping member
         ValueError: With `Gamut.KEEP`, for a color outside the RGB range and a `HEX`, `HEXP` or `ROUND` output
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - https://sites.google.com/site/mcvibot2011sep/Modules/IHLSNHS
+        - https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
     """
     depth = ih.check_depth(depth)
     if not isinstance(mapping, GamutMapping):
@@ -990,6 +1039,12 @@ def sRGB_to_XYZ(
 
     ### Returns:
         TupleTriplet: X, Y, Z
+
+    ### References:
+        - IEC 61966-2-1, as quoted by the ICC: https://registry.color.org/rgb-registry/files/sRGB.pdf
+        - Bruce Lindbloom, the RGB to XYZ matrix: http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
+        - ICC White Paper 55, the 10° estimate: \
+            https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
     # Check color integrity. Values outside 0-1 are colors outside the gamut (see Gamut.KEEP).
     R, G, B = ih.check_color(color, depth=depth, normalized=True, limits=None)
@@ -1061,6 +1116,13 @@ def RGB_to_XYZ(
 
     ### Returns:
         TupleTriplet: X, Y, Z
+
+    ### References:
+        - Bruce Lindbloom, the RGB to XYZ matrix: http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
+        - Bruce Lindbloom, the chromatic adaptation equations: http://brucelindbloom.com/index.html?Eqn_ChromAdapt.html
+        - ICC White Paper 55, the 10° estimate: \
+            https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
+        - The references of the color space's transfer function, in the `transfer_functions` module
     """
 
     illuminant, observer, color_space, adaptation, _ = ih.check_colorimetry(
@@ -1133,6 +1195,13 @@ def RGB_to_XYZ_custom(
 
     ### Returns:
         TupleTriplet: X, Y, Z
+
+    ### References:
+        - Bruce Lindbloom, the RGB to XYZ matrix: http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
+        - Bruce Lindbloom, the chromatic adaptation equations: http://brucelindbloom.com/index.html?Eqn_ChromAdapt.html
+        - ICC White Paper 55, the 10° estimate: \
+            https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
+        - The references of the color space's transfer function, in the `transfer_functions` module
     """
     _, observer, color_space, adaptation, _ = ih.check_colorimetry(
         observer=observer, color_space=color_space, adaptation=adaptation)
@@ -1219,6 +1288,14 @@ def XYZ_to_RGB(
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - Bruce Lindbloom, the RGB to XYZ matrix: http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
+        - Bruce Lindbloom, the chromatic adaptation equations: http://brucelindbloom.com/index.html?Eqn_ChromAdapt.html
+        - ICC White Paper 55, the 10° estimate: \
+            https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
+        - The references of the color space's transfer function, in the `transfer_functions` module
+        - The references of `GamutMapping`, for `Gamut.MAP`
     """
     # Refine arguments to be the correct type and form
     illuminant, observer, color_space, adaptation, _ = ih.check_colorimetry(
@@ -1318,6 +1395,14 @@ def XYZ_to_RGB_custom(
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - Bruce Lindbloom, the RGB to XYZ matrix: http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
+        - Bruce Lindbloom, the chromatic adaptation equations: http://brucelindbloom.com/index.html?Eqn_ChromAdapt.html
+        - ICC White Paper 55, the 10° estimate: \
+            https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
+        - The references of the color space's transfer function, in the `transfer_functions` module
+        - The references of `GamutMapping`, for `Gamut.MAP`
     """
     # Refine arguments to be the correct type and form
     _, observer, color_space, adaptation, _ = ih.check_colorimetry(
@@ -1394,6 +1479,13 @@ def XYZ_to_sRGB(
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - IEC 61966-2-1, as quoted by the ICC: https://registry.color.org/rgb-registry/files/sRGB.pdf
+        - Bruce Lindbloom, the RGB to XYZ matrix: http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
+        - ICC White Paper 55, the 10° estimate: \
+            https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
+        - The references of `GamutMapping`, for `Gamut.MAP`
     """
     # Refine arguments to be the correct type and form
     illuminant, observer, _, adaptation, _ = ih.check_colorimetry(
@@ -1454,6 +1546,12 @@ def XYZ_to_Lab(
 
     ### Returns:
         TupleTriplet: L* > 0 (white=100, more for brighter colors), a* and b* with no fixed range
+
+    ### References:
+        - CIE 015:2018, 8.2.1: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+        - Bruce Lindbloom, XYZ to Lab: http://www.brucelindbloom.com/index.html?Eqn_XYZ_to_Lab.html
+        - EasyRGB, XYZ to CIE-L*ab, with the rounded slope 7.787 of the commented alternative: \
+            http://www.easyrgb.com/en/math.php
     """
     if not isinstance(output, LabOut):
         raise TypeError("Wrong output type!")
@@ -1515,6 +1613,15 @@ def Lab_to_XYZ(
 
     ### Returns:
         TupleTriplet: X, Y, Z on the 0-100 or 0-1 scale (Y above it for L* > 100)
+
+    ### References:
+        - CIE 015:2018, 8.2.1: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+        - EasyRGB, CIE-L*ab to XYZ, the commented alternative with the rounded slope 7.787: \
+            http://www.easyrgb.com/en/math.php
+        - Bruce Lindbloom, Lab to XYZ, the commented "Alternative": \
+            http://www.brucelindbloom.com/index.html?Eqn_Lab_to_XYZ.html
+        - Wikipedia, CIELAB, from CIELAB to CIEXYZ, the commented "Alternative 2": \
+            https://en.wikipedia.org/wiki/CIELAB_color_space#From_CIELAB_to_CIEXYZ
     """
     # Check values integrity. a* and b* have no fixed range in CIELAB (CIE 015:2018, 8.2.1).
     L, A, B = ih.check_Lab(LAB)
@@ -1529,14 +1636,16 @@ def Lab_to_XYZ(
     Z = Y - B / 200
     # Inverse of CIE 015:2018, 8.2.1 with the exact constants, matching XYZ_to_Lab
     X, Y, Z = [i**3 if i**3 > CIE_E else (116 * i - 16) / CIE_K for i in (X, Y, Z)]
-    # Reference with the rounded slope 7.787: http://www.easyrgb.com/en/math.php
 
-    # Alternative: http://brucelindbloom.com/
+    # Reference with the rounded slope 7.787: http://www.easyrgb.com/en/math.php
+    # X, Y, Z = [i**3 if i**3 > CIE_E else (i - 16 / 116) / 7.787 for i in (X, Y, Z)]
+
+    # Alternative
     # X = X ** 3 if X ** 3 > CIE_E else (116 * X - 16) / CIE_K
     # Y = ((L + 16) / 116) ** 3 if L > CIE_E * CIE_K else L / CIE_K
     # Z = Z ** 3 if Z ** 3 > CIE_E else (116 * Z - 16) / CIE_K
 
-    # Alternative 2: https://en.wikipedia.org/wiki/CIELAB_color_space#RGB_and_CMYK_conversions
+    # Alternative 2
     # X, Y, Z = [i**3 if i > 6/29 else 3 * (6/29)**2 * (i - 4/29) for i in (X, Y, Z)]
 
     # Calculate reference white
@@ -1567,13 +1676,14 @@ def Lab_to_LChab(*LAB: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
         ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is below 0 while \
             `settings.allow_imaginary_colors` is False
 
-    Reference 1 (CIE 015:2018, 8.2.1.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
-    Reference 2 (CSS Color 4, 9.5, the powerless hue): https://www.w3.org/TR/css-color-4/#lab-to-lch
-    Reference 3 (CSS Color 4, the chroma limit in the sample code, section 19): \
-        https://www.w3.org/TR/css-color-4/#color-conversion-code
-
     ### Returns:
         TupleTriplet: L* (the same as the input's), C*ab (0 or more) and hab in degrees (0-360, 360 excluded)
+
+    ### References:
+        - CIE 015:2018, 8.2.1.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+        - CSS Color 4, 9.5, the powerless hue: https://www.w3.org/TR/css-color-4/#lab-to-lch
+        - CSS Color 4, the chroma limit in the sample code, section 19: \
+            https://www.w3.org/TR/css-color-4/#color-conversion-code
     """
     if not isinstance(output, LabOut):
         raise TypeError("Wrong output type!")
@@ -1602,10 +1712,11 @@ def LChab_to_Lab(*LCH: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
         ValueError: If there aren't 3 values, a value is NaN or infinite, C*ab is negative, or L* is below 0 \
             while `settings.allow_imaginary_colors` is False
 
-    Reference (CIE 015:2018, 8.2.1.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
-
     ### Returns:
         TupleTriplet: L*, a* and b*
+
+    ### References:
+        - CIE 015:2018, 8.2.1.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
     if not isinstance(output, LabOut):
         raise TypeError("Wrong output type!")
@@ -1647,11 +1758,12 @@ def XYZ_to_Luv(
         TypeError: If a value isn't a number, or `output` isn't a LabOut member
         ValueError: If there aren't 3 values, or a value is NaN or infinite
 
-    Reference (CIE 015:2018, 8.1 and 8.2.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
-
     ### Returns:
         TupleTriplet: L* 0 or more (white=100, more for brighter colors), u* and v* with no fixed range. \
             Black gives (0, 0, 0).
+
+    ### References:
+        - CIE 015:2018, 8.1 and 8.2.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
     if not isinstance(output, LabOut):
         raise TypeError("Wrong output type!")
@@ -1698,11 +1810,12 @@ def Luv_to_XYZ(
         ValueError: If there aren't 3 values, a value is NaN or infinite, L* is below 0 while \
             `settings.allow_imaginary_colors` is False, or u*, v* give the chromaticity v' = 0, which no color has
 
-    Reference (CIE 015:2018, 8.1 and 8.2.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
-
     ### Returns:
         TupleTriplet: X, Y, Z on the 0-100 or 0-1 scale (Y above it for L* > 100). u*, v* outside the colors \
             that exist can give negative values.
+
+    ### References:
+        - CIE 015:2018, 8.1 and 8.2.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
     L, U, V = ih.check_numbers(LUV, 3, "L*, u*, v*")
     if not settings.allow_imaginary_colors:
@@ -1750,10 +1863,11 @@ def Luv_to_LChuv(*LUV: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
         ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is below 0 while \
             `settings.allow_imaginary_colors` is False
 
-    Reference (CIE 015:2018, 8.2.2.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
-
     ### Returns:
         TupleTriplet: L* (the same as the input's), C*uv (0 or more) and huv in degrees (0-360, 360 excluded)
+
+    ### References:
+        - CIE 015:2018, 8.2.2.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
     if not isinstance(output, LabOut):
         raise TypeError("Wrong output type!")
@@ -1785,10 +1899,11 @@ def LChuv_to_Luv(*LCH: NumericColor, output = LabOut.DIRECT) -> TupleTriplet:
         ValueError: If there aren't 3 values, a value is NaN or infinite, C*uv is negative, or L* is below 0 \
             while `settings.allow_imaginary_colors` is False
 
-    Reference (CIE 015:2018, 8.2.2.2): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
-
     ### Returns:
         TupleTriplet: L*, u* and v*
+
+    ### References:
+        - CIE 015:2018, 8.2.2.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
     if not isinstance(output, LabOut):
         raise TypeError("Wrong output type!")
@@ -1825,13 +1940,13 @@ def XYZ_to_Oklab(
         TypeError: If a value isn't a number, or `xyz_illuminant` or `adaptation` isn't a member of its enum
         ValueError: If there aren't 3 values, or a value is NaN or infinite
 
-    Reference 1 (Ottosson, "A perceptual color space for image processing", 2020): \
-        https://bottosson.github.io/posts/oklab/
-    Reference 2 (CSS Color 4, 9.2 and the sample code of section 19): https://www.w3.org/TR/css-color-4/#ok-lab
-
     ### Returns:
         TupleTriplet: L, a, b as floats: L is 0 at black and 1 at white, a and b are about -0.4 to 0.4 for real \
             colors
+
+    ### References:
+        - Ottosson, "A perceptual color space for image processing", 2020: https://bottosson.github.io/posts/oklab/
+        - CSS Color 4, 9.2 and the sample code of section 19: https://www.w3.org/TR/css-color-4/#ok-lab
     """
     xyz_illuminant, _, _, adaptation, _ = ih.check_colorimetry(
         illuminant=xyz_illuminant, observer=Observer.DEG_2, adaptation=adaptation)
@@ -1873,6 +1988,10 @@ def Oklab_to_XYZ(
     ### Returns:
         TupleTriplet: X, Y, Z on the 0-100 or 0-1 scale. Oklab values outside the colors that exist can give \
             negative values.
+
+    ### References:
+        - Ottosson, "A perceptual color space for image processing", 2020: https://bottosson.github.io/posts/oklab/
+        - CSS Color 4, 9.2 and the sample code of section 19: https://www.w3.org/TR/css-color-4/#ok-lab
     """
     L, A, B = ih.check_numbers(OKLAB, 3, "L, a, b")
     if not settings.allow_imaginary_colors:
@@ -1906,13 +2025,14 @@ def Oklab_to_OkLCh(*OKLAB: NumericColor) -> TupleTriplet:
         ValueError: If there aren't 3 values, a value is NaN or infinite, or L is below 0 while \
             `settings.allow_imaginary_colors` is False
 
-    Reference 1 (CSS Color 4, 9.5, the powerless hue): https://www.w3.org/TR/css-color-4/#lab-to-lch
-    Reference 2 (CSS Color 4, the chroma limit in the sample code, section 19): \
-        https://www.w3.org/TR/css-color-4/#color-conversion-code
-
     ### Returns:
         TupleTriplet: L, C, h as floats: L as in the input, C 0 or more (about 0.4 at most for real colors), and \
             h in degrees (0-360, 360 excluded)
+
+    ### References:
+        - CSS Color 4, 9.5, the powerless hue: https://www.w3.org/TR/css-color-4/#lab-to-lch
+        - CSS Color 4, the chroma limit in the sample code, section 19: \
+            https://www.w3.org/TR/css-color-4/#color-conversion-code
     """
     L, A, B = ih.check_numbers(OKLAB, 3, "L, a, b")
     if not settings.allow_imaginary_colors:
@@ -1940,6 +2060,9 @@ def OkLCh_to_Oklab(*OKLCH: NumericColor) -> TupleTriplet:
 
     ### Returns:
         TupleTriplet: L, a, b as floats
+
+    ### References:
+        - CSS Color 4, 9.6: https://www.w3.org/TR/css-color-4/#lch-to-lab
     """
     L, C, H = ih.check_numbers(OKLCH, 3, "L, C, h")
     ih.check_limits((C,), ((0, inf),), ("C",))
@@ -1978,6 +2101,11 @@ def XYZ_to_Yxy(
 
     ### Returns:
         YxyTriplet: Y, x, y
+
+    ### References:
+        - CIE 015:2018, 7.3: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+        - Bruce Lindbloom, XYZ to xyY, with the white's chromaticity for black: \
+            http://www.brucelindbloom.com/index.html?Eqn_XYZ_to_xyY.html
     """
     X, Y, Z = ih.check_XYZ(XYZ, big_float=big_float, normalized=True)
     illuminant, observer, *_ = ih.check_colorimetry(illuminant=illuminant, observer=observer)
@@ -2012,6 +2140,10 @@ def Yxy_to_XYZ(*Yxy: NumericColor, big_float: bool = True, output = ScaleOut.DIR
 
     ### Returns:
         TupleTriplet: X, Y, Z
+
+    ### References:
+        - CIE 015:2018, 7.3: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+        - Bruce Lindbloom, xyY to XYZ: http://www.brucelindbloom.com/index.html?Eqn_xyY_to_XYZ.html
     """
     Y, x, y = ih.check_Yxy(Yxy, big_float=big_float)
 
@@ -2047,14 +2179,15 @@ def XYZ_to_DCDM(
         ValueError: If a value is below 0 or above 52.37 cd/m^2 (relative: above 109.1 or 1.091), the largest \
             value the codes can hold
 
-    Reference 1 (ITU-T H.273, Table 3, value 17, which relates 1 to 48 cd/m^2): https://www.itu.int/rec/T-REC-H.273
-    Reference 2 (DCI Digital Cinema System Specification 1.5.1, 3.2.2.2, the 12-bit codes): \
-        https://documents.dcimovies.com/DCSS/release/1.5.1/
-
     ### Returns:
         HexOrTuple: X', Y', Z' in the form set by `output`
         >>> XYZ_to_DCDM(100, 100, 100)
         (3960, 3960, 3960)
+
+    ### References:
+        - ITU-T H.273, Table 3, value 17, which relates 1 to 48 cd/m^2: https://www.itu.int/rec/T-REC-H.273
+        - DCI Digital Cinema System Specification 1.5.1, 3.2.2.2, the 12-bit codes: \
+            https://documents.dcimovies.com/DCSS/release/1.5.1/
     """
     if not isinstance(absolute, bool):
         raise TypeError(f"absolute must be a bool, got {absolute!r}!")
@@ -2095,12 +2228,13 @@ def DCDM_to_XYZ(*encoded: AnyColor, absolute: bool = False, depth: int = 12, out
         TypeError: If `absolute` isn't a bool, or a value isn't a number
         ValueError: If a value is outside 0-4095 (at 12 bits) or 0-1
 
-    Reference 1 (ITU-T H.273, Table 3, value 17, which relates 1 to 48 cd/m^2): https://www.itu.int/rec/T-REC-H.273
-    Reference 2 (DCI Digital Cinema System Specification 1.5.1, 3.2.2.2, the 12-bit codes): \
-        https://documents.dcimovies.com/DCSS/release/1.5.1/
-
     ### Returns:
         TupleTriplet: X, Y, Z. Relative values can pass 100 (or 1): the codes reach 52.37 cd/m^2.
+
+    ### References:
+        - ITU-T H.273, Table 3, value 17, which relates 1 to 48 cd/m^2: https://www.itu.int/rec/T-REC-H.273
+        - DCI Digital Cinema System Specification 1.5.1, 3.2.2.2, the 12-bit codes: \
+            https://documents.dcimovies.com/DCSS/release/1.5.1/
     """
     if not isinstance(absolute, bool):
         raise TypeError(f"absolute must be a bool, got {absolute!r}!")
@@ -2132,13 +2266,14 @@ def RGB_to_CMYK(*color: AnyColor, depth: int = 8, formula = CMYKFormula.MULTIPLI
         `formula` (CMYKFormula, optional): MULTIPLICATIVE or POSTSCRIPT (see CMYKFormula). Defaults to MULTIPLICATIVE.
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
 
-    - Reference for POSTSCRIPT: Adobe PostScript Language Reference, 3rd edition, 7.2.3:
-        https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf
-    - Reference for POSTSCRIPT: ISO 32000-1:2008 (PDF 1.7), 10.3.4:
-        https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf
-
     ### Returns:
         CMYKColor: Cyan, Magenta, Yellow, Key
+
+    ### References:
+        - Adobe PostScript Language Reference, 3rd edition, 7.2.3 (the POSTSCRIPT formula): \
+            https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf
+        - ISO 32000-1:2008 (PDF 1.7), 10.3.4 (the POSTSCRIPT formula): \
+            https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf
     """
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True, depth=depth)
@@ -2181,13 +2316,14 @@ def CMYK_to_RGB(*CMYK: NumericColor, formula = CMYKFormula.MULTIPLICATIVE, outpu
         `formula` (CMYKFormula, optional): MULTIPLICATIVE or POSTSCRIPT (see CMYKFormula). Defaults to MULTIPLICATIVE.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
-    - Reference for POSTSCRIPT: Adobe PostScript Language Reference, 3rd edition, 7.2.4:
-        https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf
-    - Reference for POSTSCRIPT: ISO 32000-1:2008 (PDF 1.7), 10.3.5:
-        https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf
-
     ### Returns:
         HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - Adobe PostScript Language Reference, 3rd edition, 7.2.4 (the POSTSCRIPT formula): \
+            https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf
+        - ISO 32000-1:2008 (PDF 1.7), 10.3.5 (the POSTSCRIPT formula): \
+            https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf
     """
     # Check values integrity
     CMYK = ih.check_numbers(CMYK, 4, "C, M, Y, K")
@@ -2245,17 +2381,16 @@ def RGB_to_YCbCr(
         *     `DIRECT` returns the same code values as floats, not clipped
         *     `NORMALIZED` returns the signals E'Y in range 0-1 and E'CB, E'CR in range -0.5 to 0.5
 
-    - Reference ITU-T H.273, 8.3 (both ranges, any bit depth): https://www.itu.int/rec/T-REC-H.273
-    - Reference ITU-T T.871, 7 (JPEG): https://www.itu.int/rec/T-REC-T.871
-    - Reference ITU-R BT.601-7, 2.5:
-        https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
-    - Reference ITU-R BT.709-6, items 3.2 to 3.4:
-        https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.709-6-201506-I!!PDF-E.pdf
-    - Reference ITU-R BT.2020-2, Table 4:
-        https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
-
     ### Returns:
         TupleTriplet: Y', Cb, Cr
+
+    ### References:
+        - ITU-T H.273, 8.3 (both ranges, any bit depth): https://www.itu.int/rec/T-REC-H.273
+        - ITU-T T.871, 7 (JPEG): https://www.itu.int/rec/T-REC-T.871
+        - ITU-R BT.601-7, 2.5: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
+        - ITU-R BT.709-6, items 3.2 to 3.4: \
+            https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.709-6-201506-I!!PDF-E.pdf
+        - ITU-R BT.2020-2, Table 4: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
     """
     # Ints for int and hex input, floats for float input
     depth = ih.check_depth(depth)
@@ -2367,10 +2502,16 @@ def YCbCr_to_RGB(
             RGB from 10-bit codes. None uses `depth`. Defaults to None.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
-    - Reference: as in RGB_to_YCbCr
-
     ### Returns:
         HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - ITU-T H.273, 8.3 (both ranges, any bit depth): https://www.itu.int/rec/T-REC-H.273
+        - ITU-T T.871, 7 (JPEG): https://www.itu.int/rec/T-REC-T.871
+        - ITU-R BT.601-7, 2.5: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
+        - ITU-R BT.709-6, items 3.2 to 3.4: \
+            https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.709-6-201506-I!!PDF-E.pdf
+        - ITU-R BT.2020-2, Table 4: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
     """
     depth = ih.check_depth(depth)
     target_depth = depth if target_depth is None else ih.check_depth(target_depth)

@@ -241,6 +241,10 @@ def RGB_to_Lab(
 
     ### Returns:
         TupleTriplet: L* > 0 (white=100, more for brighter colors), a* and b* with no fixed range
+
+    ### References:
+        - ICC White Paper 55, the 10° estimate: \
+            https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
     white = {"illuminant": illuminant, "observer": observer, "adaptation": adaptation}
     xyz_val = RGB_to_XYZ(*color, depth=depth, color_space=color_space, output=ScaleOut.DIRECT, **white, **kwargs)
@@ -301,6 +305,10 @@ def Lab_to_RGB(
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - ICC White Paper 55, the 10° estimate: \
+            https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
     # The L*a*b* values are relative to the white of `illuminant`, so decode them with that white
     white = {"observer": observer, "adaptation": adaptation}
@@ -694,6 +702,10 @@ def RGB_to_Yxy(
 
     ### Returns:
         YxyTriplet: Y, x, y
+
+    ### References:
+        - ICC White Paper 55, the 10° estimate: \
+            https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
     white = {"illuminant": illuminant, "observer": observer}
     xyz_ = RGB_to_XYZ(*color, depth=depth, adaptation=adaptation, color_space=color_space,
@@ -757,6 +769,10 @@ def Yxy_to_RGB(
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - ICC White Paper 55, the 10° estimate: \
+            https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
     xyz_val = Yxy_to_XYZ(*Yxy, big_float=big_float, output=ScaleOut.NORMALIZED)
     return XYZ_to_RGB(

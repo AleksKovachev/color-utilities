@@ -38,15 +38,15 @@ def get_adaptation_matrix(
 
     The adaptation methods are described in the Adaptation enum.
 
-    ### Detailed conversion documentation is available at:
-    http://brucelindbloom.com/Eqn_ChromAdapt.html
-
     ### Raises:
         TypeError: If `adaptation` isn't an Adaptation member, or a white isn't 3 numbers
         ValueError: If a white doesn't have 3 values, or a value isn't a finite number greater than 0
 
     ### Returns:
         numpy.ndarray: 3x3 matrix for calculating values between illuminants
+
+    ### References:
+        - Bruce Lindbloom, the chromatic adaptation equations: http://brucelindbloom.com/Eqn_ChromAdapt.html
     """
     adaptation = ih.check_colorimetry(adaptation=adaptation)[3]
     # Their scale stays: the matrix takes wp_src to wp_dst as given
@@ -84,9 +84,6 @@ def apply_chromatic_adaptation(
     target illuminant. For example, D65 to A could result in very high maximum
     deviance.
 
-    ### An informative article with estimate average Delta E values for each
-    illuminant conversion may be found at: http://brucelindbloom.com/ChromAdaptEval.html
-
     ### Args:
         `XYZ` (Triplet): The X, Y, Z values we want to apply the chromatic adaptation to
         `illum_src` (Illuminant): The illuminant of the XYZ color
@@ -107,6 +104,10 @@ def apply_chromatic_adaptation(
 
     ### Returns:
         numpy.ndarray: An array of the 3 new X, Y, Z values
+
+    ### References:
+        - Bruce Lindbloom, the average Delta E of each illuminant conversion: \
+            http://brucelindbloom.com/ChromAdaptEval.html
     """
     # Any scale works (0-1 or 0-100), as the adaptation is linear. Negative values are colors
     # outside the spectral locus (see check_XYZ).
@@ -167,6 +168,10 @@ def estimate_10_degrees(M, white: Triplet, adaptation = Adaptation.BRADFORD) -> 
 
     ### Returns:
         numpy.ndarray: The RGB -> XYZ matrix for the 10° observer. RGB white gives exactly `white`.
+
+    ### References:
+        - ICC White Paper 55, Table 1: \
+            https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
     M = numpy.asarray(M)
     # Start from the white the matrix itself gives (RGB 1, 1, 1 = the row sums)
@@ -216,15 +221,16 @@ def get_working_space_matrix(
 
     The adaptation methods are described in the Adaptation enum.
 
-    ### References:
-    http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
-    http://brucelindbloom.com/index.html?Eqn_ChromAdapt.html
-    https://www.color.org/chadtag/
-    https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
-
     ### Returns:
         tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]:
         A 3x3 conversion matrix in the form of a tuple
+
+    ### References:
+        - Bruce Lindbloom, the RGB to XYZ matrix: http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
+        - Bruce Lindbloom, the chromatic adaptation equations: http://brucelindbloom.com/index.html?Eqn_ChromAdapt.html
+        - The ICC's chromatic adaptation tag: https://www.color.org/chadtag/
+        - ICC White Paper 55, profiling with D65 and the 10 degree observer: \
+            https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
 
     # If target illuminant isn't specified, assume it's the color space's default illuminant
@@ -262,6 +268,9 @@ def get_working_space_matrix_custom(
     ### Returns:
         tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]:
         A 3x3 conversion matrix in the form of a tuple
+
+    ### References:
+        - The references of `get_working_space_matrix`
     """
     _, observer, color_space, adaptation, _ = ih.check_colorimetry(
         observer=observer, color_space=color_space, adaptation=adaptation)
@@ -272,7 +281,12 @@ def get_working_space_matrix_custom(
 
 
 def _get_native_matrix(color_space: ColorSpace, matrix_source: MatrixSource) -> numpy.ndarray:
-    """Returns the RGB -> XYZ matrix of a color space for its own white and the 2° observer"""
+    """Returns the RGB -> XYZ matrix of a color space for its own white and the 2° observer
+
+    ### References:
+        - Bruce Lindbloom, the RGB to XYZ matrix: http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
+        - SMPTE RP 177, the matrix derivation: https://pub.smpte.org/pub/rp177/rp0177-1993_stable2010.pdf
+    """
     published = CS[color_space].get("published matrix")
     if matrix_source is MatrixSource.PUBLISHED and published:
         return numpy.array(published["to XYZ"])
@@ -306,7 +320,13 @@ def _get_inverse_matrix(
 
 
 def _adapt_matrix(M: numpy.ndarray, white: tuple, observer: Observer, adaptation: Adaptation) -> numpy.ndarray:
-    """Adapts an RGB -> XYZ matrix for the 2° observer to `white` (Y = 1) of `observer`"""
+    """Adapts an RGB -> XYZ matrix for the 2° observer to `white` (Y = 1) of `observer`
+
+    ### References:
+        - Bruce Lindbloom, the chromatic adaptation equations: http://brucelindbloom.com/index.html?Eqn_ChromAdapt.html
+        - ICC White Paper 55, for the 10° observer: \
+            https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
+    """
     if observer is Observer.DEG_10:
         return estimate_10_degrees(M, white, adaptation)
     # Start from the white the matrix itself gives (RGB 1, 1, 1 = the row sums), so RGB white
