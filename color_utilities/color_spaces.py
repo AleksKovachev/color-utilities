@@ -15,12 +15,35 @@ __all__ = ["COLOR_SPACES"]
 
 # Note that 525-line and 625-line encodings were previously designated NTSC and PAL respectively in ITU-R BT.1700.
 #! A published matrix is the one printed by the color space's standard or inventor, usually rounded.
-#! It's kept for reference only: xyz_helpers.get_working_space_matrix always calculates the matrix from the
-#! primaries and the white point at full precision, and its inverse exactly. The published matrices
+#! It's used only with settings.matrix_source = MatrixSource.PUBLISHED: by default the matrices are
+#! calculated from the primaries and the white point at full precision. The published matrices
 #! differ from the calculated ones by up to 2.1e-4, and two color spaces with the same primaries
 #! (sRGB and Rec. 709) would give different XYZ with them. Display gamma = EOTF!
+#! "to XYZ" and "to RGB" convert to and from XYZ. "to XYZ adapted" holds printed RGB -> XYZ matrices for
+#! another white, keyed by its Illuminant; the XYZ -> RGB one is their inverse. "to" holds the printed matrices
+#! from this color space's linear RGB to another's, keyed by the other ColorSpace, for converters.RGB_to_RGB.
+#! A printed matrix keeps the chromatic adaptation its document chose, whatever adaptation is asked for.
 #+ Some transfer functions take options (EI, reflection, ...), which the converters pass on from
 #+ their **kwargs. The ColorSpace docstring lists them for each color space.
+
+# ACES2065-1 (AP0) <-> AP1 (ACEScg, ACEScc, ACEScct and ACESproxy), to 10 significant digits, calculated from the
+# primaries with SMPTE RP 177 and no adaptation (both have the ACES white). The same pair is printed in all four:
+# ACEScg, S-2014-004, 4.6.1 and 4.6.2: http://j.mp/S-2014-004
+# ACEScc, S-2014-003: http://j.mp/S-2014-003
+# ACEScct, S-2016-001: http://j.mp/S-2016-001
+# ACESproxy, S-2013-001: http://j.mp/S-2013-001
+ACES_MATRICES = {
+    "AP0 to AP1": ((1.4514393161, -0.2365107469, -0.2149285693), (-0.0765537734, 1.1762296998, -0.0996759264), ( 0.0083161484, -0.0060324498, 0.9977163014)),
+    "AP1 to AP0": ((0.6954522414,  0.1406786965,  0.1638690622), ( 0.0447945634, 0.8596711185,  0.0955343182), (-0.0055258826,  0.0040252103, 1.0015006723))
+}
+
+# sRGB -> XYZ for the ICC D50 white of ICC profiles: the ICC's sRGB note, B.2, for ICC Matrix/TRC sRGB profiles.
+# It's the note's D65 -> D50 Bradford matrix combined with the inverse of its XYZ -> sRGB matrix of A.7:
+# https://registry.color.org/rgb-registry/files/sRGB.pdf
+SRGB_TO_ICC_D50 = ((0.436030342570117, 0.385101860087134, 0.143067806654203),
+                   (0.222438466210245, 0.716942745571917, 0.060618777416563),
+                   (0.013897440074263, 0.097076381494207, 0.713926257896652))
+
 COLOR_SPACES = {
     ColorSpace.ACES2065_1: {
         "illuminant": Illuminant.ACES,
@@ -32,7 +55,14 @@ COLOR_SPACES = {
         "whitepoint": (0.32168, 0.33767),
         "published matrix": {
             "to RGB": ((1.04981102, 0.0, -0.00009748), (-0.49590302, 1.37331305, 0.09824004), (0.0, 0.0, 0.99125202)),
-            "to XYZ": ((0.9525524,  0.0,  0.00009368), ( 0.34396645, 0.7281661, -0.07213255), (0.0, 0.0, 1.00882518))
+            "to XYZ": ((0.9525524,  0.0,  0.00009368), ( 0.34396645, 0.7281661, -0.07213255), (0.0, 0.0, 1.00882518)),
+            "to": {
+                ColorSpace.ACESCC: ACES_MATRICES["AP0 to AP1"], ColorSpace.ACESCCT:   ACES_MATRICES["AP0 to AP1"],
+                ColorSpace.ACESCG: ACES_MATRICES["AP0 to AP1"], ColorSpace.ACESPROXY: ACES_MATRICES["AP0 to AP1"],
+                # RED's white paper, with the REDWIDEGAMUTRGB matrices
+                ColorSpace.REDWIDEGAMUTRGB: (
+                    (1.265561, -0.135228, -0.130321), (-0.020568, 0.943172, 0.077377), (0.062575, 0.206536, 0.730792))
+            }
         }, #+ Calculation should be the same as published
         "transfer function": tf.linear},  # http://j.mp/TB-2014-004
 
@@ -46,7 +76,8 @@ COLOR_SPACES = {
         "whitepoint": (0.32168, 0.33767),
         "published matrix": {
             "to RGB": ((1.64102338, -0.32480329, -0.2364247),  (-0.66366286, 1.61533159, 0.01675635), ( 0.01172189, -0.00828444, 0.98839486)),
-            "to XYZ": ((0.66245418,  0.13400421,  0.15618769), ( 0.27222872, 0.67408177, 0.05368952), (-0.00557465,  0.00406073, 1.0103391))
+            "to XYZ": ((0.66245418,  0.13400421,  0.15618769), ( 0.27222872, 0.67408177, 0.05368952), (-0.00557465,  0.00406073, 1.0103391)),
+            "to": {ColorSpace.ACES2065_1: ACES_MATRICES["AP1 to AP0"]}
         }, #+ Calculation should be the same as published
         "transfer function": tf.ACEScc},
 
@@ -60,7 +91,8 @@ COLOR_SPACES = {
         "whitepoint": (0.32168, 0.33767),
         "published matrix": {
             "to RGB": ((1.64102338, -0.32480329, -0.2364247),  (-0.66366286, 1.61533159, 0.01675635), ( 0.01172189, -0.00828444, 0.98839486)),
-            "to XYZ": ((0.66245418,  0.13400421,  0.15618769), ( 0.27222872, 0.67408177, 0.05368952), (-0.00557465,  0.00406073, 1.0103391))
+            "to XYZ": ((0.66245418,  0.13400421,  0.15618769), ( 0.27222872, 0.67408177, 0.05368952), (-0.00557465,  0.00406073, 1.0103391)),
+            "to": {ColorSpace.ACES2065_1: ACES_MATRICES["AP1 to AP0"]}
         }, #+ Calculation should be the same as published
         "transfer function": tf.ACEScct},
 
@@ -74,7 +106,8 @@ COLOR_SPACES = {
         "whitepoint": (0.32168, 0.33767),
         "published matrix": {
             "to RGB": ((1.64102338, -0.32480329, -0.2364247),  (-0.66366286, 1.61533159, 0.01675635), ( 0.01172189, -0.00828444, 0.98839486)),
-            "to XYZ": ((0.66245418,  0.13400421,  0.15618769), ( 0.27222872, 0.67408177, 0.05368952), (-0.00557465,  0.00406073, 1.0103391))
+            "to XYZ": ((0.66245418,  0.13400421,  0.15618769), ( 0.27222872, 0.67408177, 0.05368952), (-0.00557465,  0.00406073, 1.0103391)),
+            "to": {ColorSpace.ACES2065_1: ACES_MATRICES["AP1 to AP0"]}
         }, #+ Calculation should be the same as published
         "transfer function": tf.linear},  # http://j.mp/S-2014-004
 
@@ -88,7 +121,8 @@ COLOR_SPACES = {
         "whitepoint": (0.32168, 0.33767),
         "published matrix": {
             "to RGB": ((1.64102338, -0.32480329, -0.2364247),  (-0.66366286, 1.61533159, 0.01675635), ( 0.01172189, -0.00828444, 0.98839486)),
-            "to XYZ": ((0.66245418,  0.13400421,  0.15618769), ( 0.27222872, 0.67408177, 0.05368952), (-0.00557465,  0.00406073, 1.0103391))
+            "to XYZ": ((0.66245418,  0.13400421,  0.15618769), ( 0.27222872, 0.67408177, 0.05368952), (-0.00557465,  0.00406073, 1.0103391)),
+            "to": {ColorSpace.ACES2065_1: ACES_MATRICES["AP1 to AP0"]}
         }, #+ Calculation should be the same as published
         "transfer function": tf.ACESproxy},
 
@@ -100,10 +134,17 @@ COLOR_SPACES = {
             "xb": 0.0861, "yb": -0.102,
         },
         "whitepoint": (0.3127, 0.329),
-        "published matrix": {  # "to ACES" adapts the D65 white to the ACES white with CAT02
+        "published matrix": {
             "to RGB":  ((1.789066, -0.482534, -0.200076), (-0.639849, 1.3964,    0.194432), (-0.041532,  0.082335, 0.878868)),
             "to XYZ":  ((0.638008,  0.214704,  0.097744), ( 0.291954, 0.823841, -0.115795), ( 0.002798, -0.067034, 1.153294)),
-            "to ACES": ((0.680205,  0.236137,  0.083658), ( 0.085415, 1.017471, -0.102886), ( 0.002057, -0.062563, 1.060506))
+            # ARRI, "ALEXA Log C Curve - Usage in VFX": ACES adapts the D65 white to the ACES white with CAT02. Rec.
+            # 709 is the linear conversion, not the less saturated one ARRI gives for use after its tone-mapping.
+            "to": {
+                ColorSpace.ACES2065_1: (
+                    (0.680205, 0.236137, 0.083658), (0.085415, 1.017471, -0.102886), (0.002057, -0.062563, 1.060506)),
+                ColorSpace.REC_709: (
+                    (1.617523, -0.537287, -0.080237), (-0.070573, 1.334613, -0.26404), (-0.021102, -0.226954, 1.248056))
+            }
         }, #+ Actual published matrix
         "transfer function": tf.ARRI_LogC3},
 
@@ -115,14 +156,17 @@ COLOR_SPACES = {
             "xb": 0.0991, "yb": -0.0308,
         },
         "whitepoint": (0.3127, 0.329),
-        "published matrix": {  # "to ACES" adapts the D65 white to the ACES white with CAT02
+        "published matrix": {
             "to RGB": ((1.50921547, -0.25059735, -0.16881148), (-0.49154545, 1.36124555, 0.09728294), (0.0, 0.0, 0.91822495)),
             "to XYZ": ((0.704858320407232064, 0.129760295170463003, 0.115837311473976537),
                         (0.254524176404027025, 0.781477732712002049, -0.036001909116029039),
                         (0.0, 0.0, 1.089057750759878429)),
-            "to ACES": ((0.750957362824734131, 0.144422786709757084, 0.104619850465508965),
-                        (0.000821837079380207, 1.007397584885003194, -0.008219421964383583),
-                        (-0.000499952143533471, -0.000854177231436971, 1.001354129374970370))
+            # ARRI LogC4 specification, 4.3.2: adapts the D65 white to the ACES white with CAT02
+            "to": {
+                ColorSpace.ACES2065_1: ((0.750957362824734131, 0.144422786709757084, 0.104619850465508965),
+                                        (0.000821837079380207, 1.007397584885003194, -0.008219421964383583),
+                                        (-0.000499952143533471, -0.000854177231436971, 1.001354129374970370))
+            }
         }, #+ Actual published matrix
         "transfer function": tf.ARRI_LogC4},
 
@@ -342,8 +386,8 @@ COLOR_SPACES = {
         "published matrix": {
             "to RGB":            ((1.7257, -0.4314, -0.1917), (-0.6025, 1.3906,  0.1671), (-0.0156,  0.0905, 0.8489)),
             "to XYZ":            ((0.6482,  0.194,   0.1082), ( 0.283,  0.8132, -0.0962), (-0.0183, -0.0832, 1.1903)),
-            "D-Gamut to Rec709": ((1.6746, -0.5797, -0.0949), (-0.0981, 1.3340, -0.2359), (-0.0410, -0.2430, 1.2840)),
-            "Rec709 to D-Gamut": ((0.6163,  0.2857,  0.0980), ( 0.0505, 0.7990,  0.1505), ( 0.0292,  0.1604, 0.8104))
+            # DJI's white paper. Its Rec. 709 to D-Gamut matrix is with REC_709.
+            "to": {ColorSpace.REC_709: ((1.6746, -0.5797, -0.0949), (-0.0981, 1.3340, -0.2359), (-0.0410, -0.2430, 1.2840))}
         }, #+ Actual published matrix
         "transfer function": tf.DJI_DLog},
 
@@ -710,7 +754,17 @@ COLOR_SPACES = {
         "whitepoint": (0.3127, 0.329),
         "published matrix": {
             "to RGB": ((3.24096994, -1.53738318, -0.49861076), (-0.96924364, 1.8759675, 0.04155506), (0.05563008, -0.20397696, 1.05697151)),
-            "to XYZ": ((0.4123908, 0.35758434, 0.18048079), (0.21263901, 0.71516868, 0.07219232), (0.01933082, 0.11919478, 0.95053215))
+            "to XYZ": ((0.4123908, 0.35758434, 0.18048079), (0.21263901, 0.71516868, 0.07219232), (0.01933082, 0.11919478, 0.95053215)),
+            "to": {
+                # ITU-R BT.2087-0, M2, rounded to 4 decimals:
+                #   https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2087-0-201510-I!!PDF-E.pdf
+                ColorSpace.REC_2020: ((0.6274, 0.3293, 0.0433), (0.0691, 0.9195, 0.0114), (0.0164, 0.0880, 0.8956)),
+                # DJI's D-Log and D-Gamut white paper, with the DJI_D_GAMUT matrices
+                ColorSpace.DJI_D_GAMUT: ((0.6163, 0.2857, 0.0980), (0.0505, 0.7990, 0.1505), (0.0292, 0.1604, 0.8104)),
+                # RED's white paper, with the REDWIDEGAMUTRGB matrices
+                ColorSpace.REDWIDEGAMUTRGB: (
+                    (0.541973, 0.360148, 0.097891), (0.076993, 0.767969, 0.155019), (0.058875, 0.273495, 0.667533))
+            }
         }, #+ Calculation should be the same as published
         "transfer function": tf.Rec709},  # The camera OETF, or the BT.1886 display EOTF with bt1886=True
 
@@ -726,7 +780,15 @@ COLOR_SPACES = {
         "whitepoint": (0.3127, 0.329),
         "published matrix": {
             "to RGB": ((1.71665119, -0.35567078, -0.25336628), (-0.66668435, 1.61648124, 0.01576855), (0.01763986, -0.04277061, 0.94210312)),
-            "to XYZ": ((0.63695805, 0.1446169, 0.16888098), (0.26270021, 0.67799807, 0.05930172), (0, 0.02807269, 1.06098506))
+            "to XYZ": ((0.63695805, 0.1446169, 0.16888098), (0.26270021, 0.67799807, 0.05930172), (0, 0.02807269, 1.06098506)),
+            "to": {
+                # ITU-R BT.2407-0, 2.2, equation (1), rounded to 4 decimals:
+                #   https://www.itu.int/dms_pub/itu-r/opb/rep/R-REP-BT.2407-2017-PDF-E.pdf
+                ColorSpace.REC_709: ((1.6605, -0.5876, -0.0728), (-0.1246, 1.1329, -0.0083), (-0.0182, -0.1006, 1.1187)),
+                # RED's white paper, with the REDWIDEGAMUTRGB matrices
+                ColorSpace.REDWIDEGAMUTRGB: (
+                    (0.853263, 0.079695, 0.067042), (0.029375, 0.809195, 0.161430), (0.051575, 0.208097, 0.740329))
+            }
         }, #+ Calculation should be the same as published
         "transfer function": tf.Rec2020},  # The camera OETF, or the BT.1886 display EOTF with bt1886=True
 
@@ -819,12 +881,15 @@ COLOR_SPACES = {
         "published matrix": {
             "to RGB":          ((1.41280661, -0.17752237, -0.15177038), (-0.48620319, 1.29069621, 0.15740028), (-0.03713878, 0.28637576, 0.68767961)),
             "to XYZ":          ((0.735275,    0.068609,    0.146571),   ( 0.286694,   0.842979,  -0.129673),   (-0.079681,  -0.347343,   1.516082)),
-            "RWG to ACES AP0": ((0.785043,    0.083844,    0.131118),   ( 0.023172,   1.087892,  -0.111055),   (-0.073769,  -0.314639,   1.388537)),
-            "ACES AP0 to RWG": ((1.265561,   -0.135228,   -0.130321),   (-0.020568,   0.943172,   0.077377),   ( 0.062575,   0.206536,   0.730792)),
-            "RWG to Rec709":   ((1.981880,   -0.900388,   -0.081540),   (-0.178143,   1.500467,  -0.322325),   (-0.101811,  -0.535343,   1.637304)),
-            "Rec709 to RWG":   ((0.541973,    0.360148,    0.097891),   ( 0.076993,   0.767969,   0.155019),   ( 0.058875,   0.273495,   0.667533)),
-            "RWG to Rec2020":  ((1.180431,   -0.094040,   -0.086391),   (-0.028017,   1.311442,  -0.283425),   (-0.074360,  -0.362078,   1.436437)),
-            "Rec2020 to RWG":  ((0.853263,    0.079695,    0.067042),   ( 0.029375,   0.809195,   0.161430),   ( 0.051575,   0.208097,   0.740329))
+            # RED's white paper. The matrices from ACES AP0, Rec. 709 and Rec. 2020 to RWG are with those spaces.
+            "to": {
+                ColorSpace.ACES2065_1: (
+                    (0.785043, 0.083844, 0.131118), (0.023172, 1.087892, -0.111055), (-0.073769, -0.314639, 1.388537)),
+                ColorSpace.REC_709: (
+                    (1.981880, -0.900388, -0.081540), (-0.178143, 1.500467, -0.322325), (-0.101811, -0.535343, 1.637304)),
+                ColorSpace.REC_2020: (
+                    (1.180431, -0.094040, -0.086391), (-0.028017, 1.311442, -0.283425), (-0.074360, -0.362078, 1.436437))
+            }
         },  #+ Actual published matrix
         "transfer function": tf.Log3G10},
 
@@ -967,7 +1032,8 @@ COLOR_SPACES = {
         "whitepoint": (0.3127, 0.329),
         "published matrix": {
             "to RGB": ((3.2406255, -1.5372080, -0.4986286), (-0.9689307, 1.8757561, 0.0415175), (0.0557101, -0.2040211, 1.0569959)),
-            "to XYZ": ((0.4124, 0.3576, 0.1805), (0.2126, 0.7152, 0.0722), (0.0193, 0.1192, 0.9505))
+            "to XYZ": ((0.4124, 0.3576, 0.1805), (0.2126, 0.7152, 0.0722), (0.0193, 0.1192, 0.9505)),
+            "to XYZ adapted": {Illuminant.ICC_D50: SRGB_TO_ICC_D50}
         },  #+ Actual published matrix
         # The sRGB encoding: a 2.4 power with an offset and a linear segment near black, close to a 2.2 gamma.
         # pure_gamma=True uses the pure 2.2 power instead.
@@ -985,7 +1051,8 @@ COLOR_SPACES = {
         "whitepoint": (0.3127, 0.329),
         "published matrix": {
             "to RGB": ((3.2406255, -1.5372080, -0.4986286), (-0.9689307, 1.8757561, 0.0415175), (0.0557101, -0.2040211, 1.0569959)),
-            "to XYZ": ((0.4124, 0.3576, 0.1805), (0.2126, 0.7152, 0.0722), (0.0193, 0.1192, 0.9505))
+            "to XYZ": ((0.4124, 0.3576, 0.1805), (0.2126, 0.7152, 0.0722), (0.0193, 0.1192, 0.9505)),
+            "to XYZ adapted": {Illuminant.ICC_D50: SRGB_TO_ICC_D50}
         },  #+ Actual published matrix, the one of SRGB
         "transfer function": tf.linear},
 
@@ -999,7 +1066,15 @@ COLOR_SPACES = {
         "whitepoint": (0.3127, 0.329),
         "published matrix": {
             "to RGB": ((1.589012, -0.313204, -0.180965), (-0.534053, 1.396011, 0.102458), (0.011179, 0.003194, 0.905535)),
-            "to XYZ": ((0.679644, 0.152211, 0.1186), (0.260686, 0.774894, -0.03558), (-0.00931, -0.004612, 1.10298))
+            "to XYZ": ((0.679644, 0.152211, 0.1186), (0.260686, 0.774894, -0.03558), (-0.00931, -0.004612, 1.10298)),
+            # Panasonic's V-Log/V-Gamut reference manual, 4.2. Its ACES matrix includes a chromatic adaptation it
+            # doesn't name; Bradford comes nearest, within 2.4e-4.
+            "to": {
+                ColorSpace.REC_709: (
+                    (1.806576, -0.695697, -0.110879), (-0.170090, 1.305955, -0.135865), (-0.025206, -0.154468, 1.179674)),
+                ColorSpace.ACES2065_1: (
+                    (0.724383, 0.166748, 0.108497), (0.021354, 0.985138, -0.006319), (-0.009234, -0.001043, 1.010273))
+            }
         },  #+ Actual published matrix
         "transfer function": tf.VLog},
 

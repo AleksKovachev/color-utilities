@@ -154,6 +154,13 @@ differ slightly from tools that use the printed ones:
 
 In return, two color spaces with the same primaries (sRGB and Rec. 709) always give the same XYZ.
 
+With `PUBLISHED`, `RGB_to_RGB` also uses the matrices some documents print from one RGB color space
+to another (the `"to"` matrices in `color_spaces`): ITU-R BT.2087 and BT.2407 between Rec. 709 and
+Rec. 2020, the ACES specifications between ACES2065-1 and AP1, and ARRI's, DJI's, Panasonic's and
+RED's for their cameras. sRGB in the ICC D50 white (`Illuminant.ICC_D50`, the default of `RGB_to_Lab`)
+uses the ICC's printed sRGB -> XYZ matrix for ICC profiles. A printed matrix keeps the chromatic
+adaptation its document chose.
+
 
 ## **Contents**
 
@@ -313,6 +320,7 @@ Ray Trace.
 | --- | --- |
 **`sRGB_to_XYZ`** & **`XYZ_to_sRGB`** | The same as `RGB_to_XYZ` and `XYZ_to_RGB`, for sRGB only. |
 | **`RGB_to_XYZ_custom`** & **`XYZ_to_RGB_custom`** | The same as `RGB_to_XYZ` and `XYZ_to_RGB`, with a white given as X, Y, Z values instead of an illuminant, such as a measured white. |
+| **`RGB_to_RGB`** | Converts an RGB color from one color space to another with one matrix, a printed one with `MatrixSource.PUBLISHED` when a document prints it. |
 | **`XYZ_to_Lab`** & **`Lab_to_XYZ`** | Converts an XYZ color to its CIE L*ab representation and vice-versa. |
 | **`Lab_to_LChab`** & **`LChab_to_Lab`** | Converts a CIE L*ab color to CIE LCh(ab) (lightness, chroma, hue angle) and vice-versa (CIE 015:2018). |
 | **`XYZ_to_Luv`** & **`Luv_to_XYZ`** | Converts an XYZ color to CIE L*u*v* (CIELUV) and vice-versa (CIE 015:2018). |
@@ -384,6 +392,7 @@ It contains the following functions:
 | **`check_white`** | Checks a white given as X, Y, Z values and returns it scaled to Y = 1. |
 | **`estimate_10_degrees`** | Turns an RGB -> XYZ matrix for the 2° observer into an estimate for the 10° observer (ICC White Paper 55). |
 | **`get_working_space_matrix`** & **`get_working_space_matrix_custom`** | Create a matrix for converting between R, G, B and X, Y, Z colors in various color spaces and illuminants, or, in the custom version, for a white given as X, Y, Z values. |  
+| **`get_conversion_matrix`** | Returns the matrix from one color space's linear R, G, B to another's, which `RGB_to_RGB` uses. |
 
 
 ### **settings**

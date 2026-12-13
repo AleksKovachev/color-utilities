@@ -517,7 +517,10 @@ class MatrixSource(Enum):
         for EBU Tech 3213 and Mac, whose xy white is (0.313, 0.329).
     * `PUBLISHED`: the matrices printed in the color space's standard, both directions as printed. They're \
         rounded, so round trips aren't exact, and two color spaces with the same primaries can give \
-        different XYZ. Bruce RGB and Mac have none and use `CALCULATED_XY_WHITE`.
+        different XYZ. Bruce RGB and Mac have none and use `CALCULATED_XY_WHITE`. `converters.RGB_to_RGB` \
+        also uses the matrices documents print from one RGB color space to another, with the chromatic \
+        adaptation each document chose (see `xyz_helpers.get_conversion_matrix`). sRGB in the `ICC_D50` \
+        white uses the ICC's printed matrix for ICC profiles instead of an adaptation.
 
     The matrices are adapted to other illuminants the same way for all three.
 

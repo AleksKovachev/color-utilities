@@ -19,10 +19,10 @@ __all__ = [
     "RGB_to_WebSafe", "Hex_to_RGB", "RGB_to_Hex", "RGB_to_HSL", "RGB_to_HLS", "HLS_to_RGB", "HSL_to_RGB", "RGB_to_HSV",
     "HSV_to_RGB", "HSV_to_HSL", "HSL_to_HSV", "RGB_to_HSI", "HSI_to_RGB", "RGB_to_HSP", "HSP_to_RGB", "RGB_to_HCL",
     "HCL_to_RGB", "RGB_to_IHLS", "IHLS_to_RGB", "sRGB_to_XYZ", "RGB_to_XYZ", "RGB_to_XYZ_custom", "XYZ_to_RGB",
-    "XYZ_to_RGB_custom", "XYZ_to_sRGB", "XYZ_to_Lab", "Lab_to_XYZ", "Lab_to_LChab", "LChab_to_Lab", "XYZ_to_Luv",
-    "Luv_to_XYZ", "Luv_to_LChuv", "LChuv_to_Luv", "XYZ_to_Oklab", "Oklab_to_XYZ", "Oklab_to_OkLCh", "OkLCh_to_Oklab",
-    "XYZ_to_Yxy", "Yxy_to_XYZ", "XYZ_to_DCDM", "DCDM_to_XYZ", "RGB_to_CMYK", "CMYK_to_RGB", "RGB_to_YCbCr",
-    "YCbCr_to_RGB"]
+    "XYZ_to_RGB_custom", "XYZ_to_sRGB", "RGB_to_RGB", "XYZ_to_Lab", "Lab_to_XYZ", "Lab_to_LChab", "LChab_to_Lab",
+    "XYZ_to_Luv", "Luv_to_XYZ", "Luv_to_LChuv", "LChuv_to_Luv", "XYZ_to_Oklab", "Oklab_to_XYZ", "Oklab_to_OkLCh",
+    "OkLCh_to_Oklab", "XYZ_to_Yxy", "Yxy_to_XYZ", "XYZ_to_DCDM", "DCDM_to_XYZ", "RGB_to_CMYK", "CMYK_to_RGB",
+    "RGB_to_YCbCr", "YCbCr_to_RGB"]
 
 
 def RGB_to_WebSafe(*color: AnyColor, output = RGBOut.ROUND) -> HexOrTuple:
@@ -1514,6 +1514,94 @@ def XYZ_to_sRGB(
     RGB = ih.apply_gamut(RGB, gamut, output, depth=depth)
 
     return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+
+
+def RGB_to_RGB(
+    *color: AnyColor,
+    source: ColorSpace,
+    target: ColorSpace,
+    depth: int | None = None,
+    target_depth: int | None = None,
+    adaptation = Adaptation.BRADFORD,
+    gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
+    source_options: dict | None = None,
+    target_options: dict | None = None,
+    output = RGBOut.ROUND) -> HexOrTuple:
+    """### Converts an RGB color from one color space to another
+
+    #### The values are decoded with the source's transfer function, converted with one matrix from \
+        the source's linear RGB to the target's (see `xyz_helpers.get_conversion_matrix`), and \
+        encoded with the target's. With `settings.matrix_source` set to `PUBLISHED`, the matrix a \
+        document prints for the pair is used when there is one, for example ITU-R BT.2087's from \
+        Rec. 709 to Rec. 2020. It keeps its document's chromatic adaptation, whatever `adaptation` says.
+
+    ### Args:
+        `color` (AnyColor): String "decade", "#facade", consecutive values either \
+                in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
+        `source` (ColorSpace): The color space of the input values
+        `target` (ColorSpace): The color space of the output values
+        `depth` (int | None, optional): The bit depth of the input RGB values, also passed to the source's transfer \
+            function. None reads ints as 8-bit and leaves the transfer function its own default depth. \
+            Defaults to None.
+        `target_depth` (int | None, optional): The bit depth of the output RGB values, also passed to the target's \
+            transfer function. None uses `depth`. Defaults to None.
+        `adaptation` (Adaptation, optional): The adaptation method from the source's white to the target's, also \
+            used by `Gamut.MAP`. Defaults to BRADFORD.
+        `gamut` (Gamut, optional): What a color outside the target's range gets, see `Gamut`. Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
+        `source_options` (dict | None, optional): The options of the source's transfer function, as for the \
+            `kwargs` of `RGB_to_XYZ` (listed in the `ColorSpace` docstring). Defaults to None.
+        `target_options` (dict | None, optional): The options of the target's transfer function, as for the \
+            `kwargs` of `XYZ_to_RGB`. Defaults to None.
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
+
+    #### N/B: Don't use round if the output color is going to be used to further conversion!
+
+    ### Raises:
+        TypeError: If an argument isn't a member of its enum, or a transfer function doesn't take an option
+
+    ### Returns:
+        HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - The references of `xyz_helpers.get_conversion_matrix`
+        - The references of the two color spaces' transfer functions, in the `transfer_functions` module
+        - The references of `GamutMapping`, for `Gamut.MAP`
+    """
+    _, _, source, adaptation, _ = ih.check_colorimetry(color_space=source, adaptation=adaptation)
+    target = ih.check_colorimetry(color_space=target)[2]
+    if not isinstance(gamut, Gamut):
+        raise TypeError("gamut must be a Gamut member!")
+    if not isinstance(mapping, GamutMapping):
+        raise TypeError("mapping must be a GamutMapping member!")
+    # Copies, so the caller's dictionaries keep their contents
+    source_options, target_options = dict(source_options or {}), dict(target_options or {})
+    # None reads ints as 8-bit (and gives 8-bit output) and leaves the transfer functions their own default depths
+    if depth is not None:
+        depth = ih.check_depth(depth)
+        source_options["depth"] = depth
+    target_depth = depth if target_depth is None else ih.check_depth(target_depth)
+    if target_depth is not None:
+        target_options["depth"] = target_depth
+
+    # Check color integrity. Values outside 0-1 are colors outside the gamut (see Gamut.KEEP).
+    RGB = ih.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
+    linear = CS[source]["transfer function"](RGB, decode=True, output=RGBOut.NORMALIZED, **source_options)
+
+    matrix = xh.get_conversion_matrix(source, target, adaptation)
+    RGB = [(linear[0] * matrix[i][0]) + (linear[1] * matrix[i][1]) + (linear[2] * matrix[i][2]) for i in range(3)]
+    # CLIP raises values below the target's lowest linear value, as in XYZ_to_RGB
+    if gamut == Gamut.CLIP:
+        lowest = CS[target].get("linear minimum", 0.0)
+        RGB = [max(c, lowest) for c in RGB]
+
+    # Apply gamma. MAP maps the linear values first.
+    RGB = ih.encode_linear_RGB(RGB, target, gamut, mapping, adaptation, **target_options)
+    out_depth = 8 if target_depth is None else target_depth
+    RGB = ih.apply_gamut(RGB, gamut, output, depth=out_depth)
+    return ih.return_RGB(RGB, depth=out_depth, normalized_input=True, clamp=False, output=output)
 
 
 def XYZ_to_Lab(

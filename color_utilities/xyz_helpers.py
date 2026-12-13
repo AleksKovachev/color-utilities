@@ -21,7 +21,7 @@ from .types import Triplet, TupleTriplet
 from .xyz_data import ILLUMINANTS, ADAPTATION_MATRICES, MAT_D65_10_TO_D50_2
 
 __all__ = ["get_adaptation_matrix", "apply_chromatic_adaptation", "check_white",
-    "estimate_10_degrees", "get_working_space_matrix", "get_working_space_matrix_custom"]
+    "estimate_10_degrees", "get_working_space_matrix", "get_working_space_matrix_custom", "get_conversion_matrix"]
 
 
 def get_adaptation_matrix(
@@ -196,6 +196,9 @@ def get_working_space_matrix(
         to it with `adaptation`
     * The XYZ -> RGB matrix is the exact inverse of that matrix. With `PUBLISHED`, it's the printed \
         "to RGB" matrix instead, with the same adaptation undone
+    * With `PUBLISHED` and the 2° observer, a matrix a document prints for the requested illuminant is used \
+        instead of an adaptation, and its inverse for XYZ -> RGB: the ICC's sRGB -> XYZ matrix for the \
+        `ICC_D50` white of ICC profiles. It keeps the ICC's Bradford adaptation, whatever `adaptation` says.
     * For the 2° observer, the adaptation starts from the white the matrix itself gives, so RGB \
         white becomes exactly the requested illuminant's white
     * For the 10° observer, the matrix is an estimate made with `estimate_10_degrees` (ICC White \
@@ -228,6 +231,8 @@ def get_working_space_matrix(
         - Bruce Lindbloom, the RGB to XYZ matrix: http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
         - Bruce Lindbloom, the chromatic adaptation equations: http://brucelindbloom.com/index.html?Eqn_ChromAdapt.html
         - The ICC's chromatic adaptation tag: https://www.color.org/chadtag/
+        - The ICC's sRGB note, B.2, the sRGB -> XYZ matrix for ICC D50: \
+            https://registry.color.org/rgb-registry/files/sRGB.pdf
         - ICC White Paper 55, profiling with D65 and the 10 degree observer: \
             https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
@@ -277,6 +282,49 @@ def get_working_space_matrix_custom(
     # check_white returns a tuple, which the cache needs
     return _get_working_space_matrix_custom(color_space, check_white(white, normalize=True), observer, adaptation, to_xyz,
                                         settings.matrix_source)
+
+
+def get_conversion_matrix(
+    source: ColorSpace,
+    target: ColorSpace,
+    adaptation = Adaptation.BRADFORD) -> tuple[tuple[float, ...], ...]:
+    """### Returns the matrix from the linear RGB values of one color space to the linear RGB values of another
+
+    #### How the matrix is found
+    * Two color spaces with the same primaries and white get the identity matrix: only their transfer \
+        functions differ, as for ACEScg and ACEScct.
+    * With `settings.matrix_source` set to `PUBLISHED`, a document's printed matrix for the pair is used when \
+        there is one, or the inverse of the one printed for the other direction. They're the `"to"` matrices \
+        of `color_spaces.COLOR_SPACES`. A printed matrix keeps the chromatic adaptation its document chose, so \
+        `adaptation` doesn't change it.
+    * Otherwise, the source's RGB -> XYZ matrix adapted to the target's white with `adaptation`, followed by \
+        the target's XYZ -> RGB matrix, both as `get_working_space_matrix` finds them.
+
+    ### Args:
+        `source` (ColorSpace): The color space of the input values
+        `target` (ColorSpace): The color space of the output values
+        `adaptation` (Adaptation, optional): The adaptation method from the source's white to the target's. \
+            Defaults to BRADFORD.
+
+    ### Raises:
+        TypeError: If an argument isn't a member of its enum
+
+    ### Returns:
+        tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]: \
+            The 3x3 matrix, for RGB values as a column
+
+    ### References:
+        - The references of `get_working_space_matrix`
+        - ITU-R BT.2087-0, M2 (Rec. 709 to Rec. 2020): \
+            https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2087-0-201510-I!!PDF-E.pdf
+        - ITU-R BT.2407-0, 2.2 (Rec. 2020 to Rec. 709): \
+            https://www.itu.int/dms_pub/itu-r/opb/rep/R-REP-BT.2407-2017-PDF-E.pdf
+        - ACES S-2014-004, 4.6 (ACES2065-1 to and from AP1): http://j.mp/S-2014-004
+        - The camera makers' documents linked in `color_spaces.py` (ARRI, DJI, Panasonic and RED)
+    """
+    _, _, source, adaptation, _ = ih.check_colorimetry(color_space=source, adaptation=adaptation)
+    target = ih.check_colorimetry(color_space=target)[2]
+    return _get_conversion_matrix(source, target, adaptation, settings.matrix_source)
 
 
 def _get_native_matrix(color_space: ColorSpace, matrix_source: MatrixSource) -> numpy.ndarray:
@@ -347,6 +395,12 @@ def _get_working_space_matrix(
     to_xyz: bool,
     matrix_source: MatrixSource) -> tuple[tuple[float, ...], ...]:
     """Calculates the matrix for `get_working_space_matrix`, with its arguments already checked"""
+    # A matrix printed for this white keeps its document's adaptation
+    adapted = CS[color_space].get("published matrix", {}).get("to XYZ adapted", {}).get(illuminant)
+    if matrix_source is MatrixSource.PUBLISHED and observer is Observer.DEG_2 and adapted:
+        M = numpy.array(adapted)
+        return tuple(tuple(float(i) for i in row) for row in (M if to_xyz else pinv(M)))
+
     native = M = _get_native_matrix(color_space, matrix_source)
     if observer is Observer.DEG_10 or illuminant is not rgb_illum:
         M = _adapt_matrix(native, ILLUMINANTS[observer][illuminant], observer, adaptation)
@@ -366,3 +420,28 @@ def _get_working_space_matrix_custom(
     native = _get_native_matrix(color_space, matrix_source)
     M = _adapt_matrix(native, white, observer, adaptation)
     return tuple(tuple(i) for i in (M if to_xyz else _get_inverse_matrix(color_space, matrix_source, native, M)))
+
+
+@lru_cache(maxsize=256)
+def _get_conversion_matrix(
+    source: ColorSpace,
+    target: ColorSpace,
+    adaptation: Adaptation,
+    matrix_source: MatrixSource) -> tuple[tuple[float, ...], ...]:
+    """Calculates the matrix for `get_conversion_matrix`, with its arguments already checked"""
+    if all(CS[source].get(key) == CS[target].get(key) for key in ("primaries", "whitepoint", "illuminant")):
+        return tuple(tuple(float(i == j) for j in range(3)) for i in range(3))
+
+    if matrix_source is MatrixSource.PUBLISHED:
+        printed = CS[source].get("published matrix", {}).get("to", {}).get(target)
+        if printed:
+            return tuple(tuple(float(i) for i in row) for row in printed)
+        printed = CS[target].get("published matrix", {}).get("to", {}).get(source)
+        if printed:
+            return tuple(tuple(float(i) for i in row) for row in pinv(numpy.array(printed)))
+
+    # RGB values are 2° colorimetry, so both matrices are for the 2° observer
+    white = CS[target]["illuminant"]
+    to_xyz = get_working_space_matrix(source, white, Observer.DEG_2, adaptation, to_xyz=True)
+    from_xyz = get_working_space_matrix(target, white, Observer.DEG_2, adaptation, to_xyz=False)
+    return tuple(tuple(float(i) for i in row) for row in numpy.array(from_xyz) @ numpy.array(to_xyz))
