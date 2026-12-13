@@ -2,7 +2,8 @@
 
 This is a package I put up for working with colors. It's sole purpose is to be as simple to use as possible which
 is why I took the procedural approach with it. Everything inside is over-commented and every function has a detailed
-docstring.
+docstring. Don't worry, though, I haven't forgotten about you! Yes, you! The one that likes OOP! I added a `Color`
+class inside a new `color_class.py` module just for you!
 
 ### The package is still in development! There are things that are not yet tested or documented.
 If you spot any issues, please don't hesitate to contact me.
@@ -197,6 +198,7 @@ Contains the constants and the enums used throughout the library.
 | `GamutMapping` | the algorithms `Gamut.MAP` can use: binary search (the default), EdgeSeeker or Ray Trace, as in CSS Color 4 |
 | `HueInterpolation` | the ways from one hue to another (shorter, longer, increasing, decreasing), as in CSS Color 4 |
 | `Illuminant` | the illuminants and other reference whites |
+| `IndependentSpace` | the color spaces that don't depend on a device (XYZ, Yxy, L*a*b*, LCh(ab), L*u*v*, LCh(uv), Oklab, OkLCh), for `Color` |
 | `MatrixSource` | where the RGB <-> XYZ matrices come from: calculated with the xy white (the default) or the illuminant table's white, or published |
 | `MixSpace` | the spaces colors are averaged or mixed in (encoded sRGB, linear sRGB, CIE Lab or Oklab) |
 | `Negatives` | how the power curves (sRGB, gamma, PQ, ...) encode values below 0: mirror, linear or clamp |
@@ -398,6 +400,41 @@ It contains the following functions:
 ### **settings**
 Contains `settings`, the library-wide settings object described at the top. Each setting is checked when it's
 set, and a `with cu.settings(...)` block keeps its values to its own thread.
+
+
+### **color_class**
+Contains `Color`, for working with color objects instead of functions. A color is stored as it was given (R, G,
+B values in an RGB color space, or the values of an `IndependentSpace` with its illuminant and observer), with
+an alpha, and can't be changed: its methods call the library's functions and return new colors.
+```python
+from color_utilities import Color, ColorSpace, IndependentSpace, MatrixSource
+
+color = Color("ff8040")                                   # An sRGB color
+p3 = color.convert_to(ColorSpace.DISPLAY_P3)              # The same color in Display P3
+lab = color.convert_to(IndependentSpace.LAB)              # In L*a*b*, keeping sRGB's D65 white
+p3.get_hex(), lab.values, color.get_DeltaE2000(p3)        # "#ef8750", (67.33, 44.13, 55.35), ~0
+gradient = color.get_gradient("0000ff", steps=1)          # Colors "#ff8040", "#8040a0" and "#0000ff"
+glass = Color.from_HSL(20, 100, 63, alpha=0.5)            # A half-transparent sRGB color from HSL
+published = Color("ff8040", settings={"matrix_source": MatrixSource.PUBLISHED})  # Settings of its own
+```
+* `convert_to`: to any `ColorSpace` or `IndependentSpace`, with `RGB_to_RGB` between RGB color spaces, directly
+  between a space and its polar form, and through XYZ otherwise
+* `from_HSL`, `from_HLS`, `from_HSV`, `from_HSI`, `from_HSP`, `from_HCL`, `from_IHLS`, `from_CMYK`, `from_YCbCr`
+  and `from_DCDM`: new colors from the values of other color models
+* `get_RGB`, `get_hex`, `get_HSL`, `get_HLS`, `get_HSV`, `get_HSI`, `get_HSP`, `get_HCL`, `get_IHLS`, `get_CMYK`,
+  `get_YCbCr` and `get_WebSafe_color`: an RGB color's values in other forms
+* The `color_utils` functions for RGB colors, under their own names: `get_color_brightness`, `get_hue`,
+  `saturate`, `desaturate`, `change_color_brightness`, `halve_color`, `get_complementary_color`, the five
+  `make_..._scheme` functions, `interpolate_color`, `get_gradient`, `get_mean_color`, `composite_colors`,
+  `interpolate_color_with_alpha` and `map_into_gamut`. They read the values as sRGB, as the functions do.
+* The methods that take other colors take a `Color` (converted to this color's color space), or a hex string or
+  values read in this color's color space and bit depth
+* For any color: `is_in_gamut`, `get_max_chroma`, `get_Luv_saturation`, `get_DCDM`, `get_DeltaE2000` and
+  `get_DeltaE_OK`
+* `alpha`: given as a 4th value, 8 hex digits or the `alpha` argument. Every method keeps it, the mixing methods
+  mix it, and `get_RGB` and `get_hex` add it on request.
+* `settings`: the color's own settings, which hold instead of the library's only inside its methods, and pass to
+  the colors they return. `change_settings` returns the same color with other ones.
 
 
 ### **internal_helpers**

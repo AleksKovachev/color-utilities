@@ -7,8 +7,8 @@ __all__ = [
     "SRGB_SLOPE", "SRGB_ENCODED_THRESHOLD", "SRGB_LINEAR_THRESHOLD", "CIE_E", "CIE_K", "ROMM_LINEAR_THRESHOLD",
     "REDLOG_BLACK_OFFSET", "REDLOGFILM_BLACK_OFFSET", "Adaptation", "BrightnessChange", "BrightnessMethod",
     "CMYKFormula", "ColorModel", "ColorSpace", "Gamut", "GamutMapping", "HueInterpolation", "Illuminant",
-    "MatrixSource", "MixSpace", "Negatives", "Observer", "RGBOut", "HueOut", "ScaleOut", "LStarOut", "YCbCrStandard",
-    "YCBCR_WEIGHTS"]
+    "IndependentSpace", "MatrixSource", "MixSpace", "Negatives", "Observer", "RGBOut", "HueOut", "ScaleOut",
+    "LStarOut", "YCbCrStandard", "YCBCR_WEIGHTS"]
 
 # sRGB transfer function constants from IEC 61966-2-1, as quoted in the ICC sRGB specification:
 # https://registry.color.org/rgb-registry/files/sRGB.pdf
@@ -502,6 +502,31 @@ class Illuminant(Enum):
     F10 = "FL10"
     F11 = "FL11"
     F12 = "FL12"
+
+
+class IndependentSpace(Enum):
+    """### The color spaces that don't depend on a device, for `color_class.Color`
+
+    * `XYZ`  : CIE 1931 XYZ, on the 0-1 scale (Y = 1 at the white)
+    * `YXY`  : Yxy, the luminance Y on the 0-1 scale and the chromaticity x, y
+    * `LAB`  : CIE L*a*b* (CIELAB)
+    * `LCHAB`: CIE LCh(ab), the polar form of L*a*b*
+    * `LUV`  : CIE L*u*v* (CIELUV)
+    * `LCHUV`: CIE LCh(uv), the polar form of L*u*v*
+    * `OKLAB`: Oklab, always with the `CSS_D65` white and the 2° observer
+    * `OKLCH`: OkLCh, the polar form of Oklab
+
+    Each has an illuminant and an observer, except Oklab and OkLCh, whose white is fixed. \
+        The RGB color spaces are the `ColorSpace` members.
+    """
+    XYZ = "XYZ"
+    YXY = "Yxy"
+    LAB = "L*a*b*"
+    LCHAB = "LCh(ab)"
+    LUV = "L*u*v*"
+    LCHUV = "LCh(uv)"
+    OKLAB = "Oklab"
+    OKLCH = "OkLCh"
 
 
 class MatrixSource(Enum):

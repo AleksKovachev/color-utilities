@@ -4,7 +4,7 @@
 # starts at converters, color_utils, additionals or internal_helpers. The internal_helpers functions
 # are internal, reachable as color_utilities.internal_helpers.
 from color_utilities import (converters, transfer_functions, color_spaces, color_utils, additionals,
-                             xyz_helpers, xyz_data, constants, types)
+                             xyz_helpers, xyz_data, constants, types, color_class)
 # The settings object takes the name of its module, so the module is reached under another name
 from color_utilities import settings as settings_module
 from color_utilities.converters import *
@@ -17,11 +17,12 @@ from color_utilities.xyz_data import *
 from color_utilities.constants import *
 from color_utilities.types import *
 from color_utilities.settings import *
+from color_utilities.color_class import *
 
 __all__ = [
     *transfer_functions.__all__, *color_spaces.__all__, *color_utils.__all__,
     *additionals.__all__, *converters.__all__, *xyz_helpers.__all__, *xyz_data.__all__,
-    *constants.__all__, *types.__all__, *settings_module.__all__,
+    *constants.__all__, *types.__all__, *settings_module.__all__, *color_class.__all__,
     "HSV_to_HSI", "HSV_to_HSP", "HSL_to_HSI", "HSL_to_HSP", "HSI_to_HSV", "HSI_to_HSL",
     "HSI_to_HSP", "HSP_to_HSV", "HSP_to_HSL", "HSP_to_HSI", "RGB_to_Lab", "Lab_to_RGB",
     "RGB_to_LChab", "LChab_to_RGB", "RGB_to_Luv", "Luv_to_RGB", "RGB_to_LChuv", "LChuv_to_RGB",
