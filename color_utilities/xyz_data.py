@@ -14,12 +14,13 @@ __all__ = ["ILLUMINANTS", "ADAPTATION_MATRICES", "MAT_D65_10_TO_D50_2", "OKLAB_M
 # Tristimulus values (Y = 1) of the illuminants, per observer.
 # A, C, D50, D55, D65, D75, FL2, FL7 and FL11: ASTM E308 white points, the only illuminants
 #   ASTM E308 lists. ASTM E308 is paywalled; these are its widely quoted values. A calculation from the
-#   CIE's own 1 nm spectral data (additionals.ILLUMINANTS_CALCULATED) gives A, C, D65 and the 2° FL2, FL7
-#   and FL11 to within 2e-5, and D50, D55, D75 and the 10° FL2, FL7 and FL11 to within 3.7e-4.
+#   CIE's own 1 nm spectral data (ILLUMINANTS_CALCULATED in notes/additionals.ipynb) gives A, C, D65 and
+#   the 2° FL2, FL7 and FL11 to within 2e-5, and D50, D55, D75 and the 10° FL2, FL7 and FL11 to within 3.7e-4.
 # FL1, FL3-FL6, FL8-FL10, FL12: not in ASTM E308. Calculated from the CIE's 1 nm data
-#   per CIE 015:2018, 7.1 (see additionals.ILLUMINANTS_CALCULATED), rounded to 5 decimals.
+#   per CIE 015:2018, 7.1 (see ILLUMINANTS_CALCULATED in notes/additionals.ipynb), rounded to 5 decimals.
 # FL3.1-FL3.15, HP1-HP5 and LED-B1 to LED-V2: the other illuminants of CIE 015:2018 (Tables 10.2, 10.3, 11,
-#   12.1 and 12.2), calculated per its 7.1 (see additionals.ILLUMINANTS_CALCULATED), rounded to 5 decimals.
+#   12.1 and 12.2), calculated per its 7.1 (see ILLUMINANTS_CALCULATED in notes/additionals.ipynb), rounded
+#   to 5 decimals.
 # No standard gives the 10° FL whites, except ASTM E308 for FL2, FL7 and FL11: CIE 015:2018, Table 13.1
 #   prints the FL xy for 2° only, with 4 decimals. Other published 10° tables are their authors' own
 #   calculations, so their values differ slightly. The same goes for FL3.x, HP and LED (Tables 13.2, 13.3,

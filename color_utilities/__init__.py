@@ -1,9 +1,9 @@
 """This is a collection of useful functions for working with colors"""
 # pylint: disable=invalid-name
 # converters is imported first: the modules import each other in a loop that only resolves when it
-# starts at converters, color_utils, additionals or internal_helpers. The internal_helpers functions
+# starts at converters, color_utils or internal_helpers. The internal_helpers functions
 # are internal, reachable as color_utilities.internal_helpers.
-from color_utilities import (converters, transfer_functions, color_spaces, color_utils, additionals,
+from color_utilities import (converters, transfer_functions, color_spaces, color_utils,
                              xyz_helpers, xyz_data, constants, types, color_class)
 # The settings object takes the name of its module, so the module is reached under another name
 from color_utilities import settings as settings_module
@@ -11,7 +11,6 @@ from color_utilities.converters import *
 from color_utilities.transfer_functions import *
 from color_utilities.color_spaces import *
 from color_utilities.color_utils import *
-from color_utilities.additionals import *
 from color_utilities.xyz_helpers import *
 from color_utilities.xyz_data import *
 from color_utilities.constants import *
@@ -21,7 +20,7 @@ from color_utilities.color_class import *
 
 __all__ = [
     *transfer_functions.__all__, *color_spaces.__all__, *color_utils.__all__,
-    *additionals.__all__, *converters.__all__, *xyz_helpers.__all__, *xyz_data.__all__,
+    *converters.__all__, *xyz_helpers.__all__, *xyz_data.__all__,
     *constants.__all__, *types.__all__, *settings_module.__all__, *color_class.__all__,
     "HSV_to_HSI", "HSV_to_HSP", "HSL_to_HSI", "HSL_to_HSP", "HSI_to_HSV", "HSI_to_HSL",
     "HSI_to_HSP", "HSP_to_HSV", "HSP_to_HSL", "HSP_to_HSI", "RGB_to_Lab", "Lab_to_RGB",

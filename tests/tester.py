@@ -11,8 +11,6 @@ import numpy
 import color_utilities
 from color_utilities import *
 from color_utilities import color_utils as cu
-from color_utilities.additionals import (
-    ILLUMINANTS_CALCULATED, interpolate_HSL_legacy, darken_color_legacy, brighten_color_legacy)
 from color_utilities.color_spaces import COLOR_SPACES
 from color_utilities.internal_helpers import (
     check_color, check_depth, check_HSW, check_Lab, check_RGBA, check_XYZ, map_gamut, return_RGB, return_RGBA,
@@ -928,7 +926,7 @@ class TestDataTables(unittest.TestCase):
         self.assertEqual(ILLUMINANTS[Observer.DEG_2][Illuminant.ICC_D50], (0.9642, 1.0, 0.8249))
 
     def test_fluorescent_illuminants(self):
-        """Test the FL, HP and LED whites against the calculation of additionals.ILLUMINANTS_CALCULATED: the
+        """Test the FL, HP and LED whites against the calculation of ILLUMINANTS_CALCULATED: the
         ones ASTM E308 doesn't list are that calculation rounded to 5 decimals, and the ASTM E308 ones (FL2, FL7
         and FL11) are within 2e-5 of it for 2° and 3.7e-4 for 10°"""
         astm = (Illuminant.FL2, Illuminant.FL7, Illuminant.FL11)
@@ -1942,27 +1940,6 @@ class TestColorSchemes(unittest.TestCase):
         self.assertTrue(all_close(result, (0.9, 0.7, 0.2), 1e-12), result)
         result = cu.make_tetradic_scheme(0.2, 0.4, 0.9, angle=0, output=RGBOut.NORMALIZED)
         self.assertTrue(all_close(result[1], (0.9, 0.7, 0.2), 1e-12), result)
-        self.assertEqual(darken_color_legacy(0, 0, 125, level=0, mode=ColorModel.HSL), (0, 0, 125))
-        self.assertEqual(brighten_color_legacy(0, 0, 125, level=0), (0, 0, 125))
-
-    def test_interpolate_hsl(self):
-        """Test the hue interpolation methods of CSS Color 4, 13.6, and grays taking the other hue"""
-        red_magenta, red_orange = (255, 0, 26), (255, 26, 0)  # Hues 354 and 6
-        self.assertEqual(interpolate_HSL_legacy(red_magenta, red_orange, output=RGBOut.ROUND), (255, 0, 0))
-        for method in (HueInterpolation.LONGER, HueInterpolation.DECREASING):
-            with self.subTest(method=method):
-                result = interpolate_HSL_legacy(red_magenta, red_orange, hue_method=method, output=RGBOut.ROUND)
-                self.assertEqual(result, (0, 255, 255))
-        result = interpolate_HSL_legacy(red_orange, red_magenta, hue_method=HueInterpolation.INCREASING,
-                                        output=RGBOut.ROUND)
-        self.assertEqual(result, (0, 255, 255))
-        # A gray has no hue: white and green stay green, gray and blue stay blue
-        result = interpolate_HSL_legacy((255, 255, 255), (0, 128, 0), output=RGBOut.ROUND)
-        self.assertEqual(result, (112, 207, 112))
-        result = interpolate_HSL_legacy((128, 128, 128), (0, 0, 255), output=RGBOut.ROUND)
-        self.assertEqual(result, (64, 64, 191))
-        with self.assertRaises(TypeError):
-            interpolate_HSL_legacy(red_magenta, red_orange, hue_method="shorter")
 
     def test_analogous_ranges(self):
         """Test that the new colors stay inside the ranges, without repeats, for many seeds"""

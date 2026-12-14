@@ -446,16 +446,16 @@ The package doesn't export them.
 This is a data module that contains data for Alexa Log C curve conversion
 
 
-### **additionals**
-This module isn't part of the library's API. It's a notebook of the development: reading material,
+### **notes/additionals.ipynb**
+This Jupyter notebook isn't part of the library. It's a notebook of the development: reading material,
 alternative values according to different standards and formulas, legacy versions of functions and
-unfinished work, kept for reference. The other modules don't use it. The package exports its constants
-and legacy functions, but not the alternative tables or the unfinished work. It contains the following:
+unfinished work, kept for reference. The package doesn't import or export anything from it. It contains the
+following:
 
 * General reading material and references for anything color-related
 * Luma values for various color spaces (`REC2020_LUMA`, `REC2100_LUMA`) and the Y of the NTSC and sRGB primaries
   (`NTSC_PRIMARIES_Y`, `SRGB_PRIMARIES_Y`)
-* `bit_values`: a bit depth cheat sheet
+* A bit depth cheat sheet: pure red at higher bit depths
 * Alternative values for the illuminants: `ILLUMINANTS`, `ILLUMINANTS2`, `ILLUMINANTS_CIE`, `ILLUMINANTS_CALCULATED`
   and `ILLUMINANT_VARIANTS` (5-6 different sets of values for both D65 and D50)
 * White points of the illuminants in both observer angles: `ILLUM_WHITEPOINTS` and `ILLUMINANT_WHITEPOINTS`
