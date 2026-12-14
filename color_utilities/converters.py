@@ -229,7 +229,7 @@ def HLS_to_RGB(*HLS: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
     ### Args:
         `HLS` (NumericColor): Hue, Lightness, Saturation in either int range H 0-360, LS range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
@@ -277,7 +277,7 @@ def HSL_to_RGB(*HSL: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
     ### Args:
         `HSL` (NumericColor): hue, saturation, lightness either in int H range 0-359, SL range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
@@ -370,7 +370,7 @@ def HSV_to_RGB(*HSV: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
     ### Args:
         `HSV` (NumericColor): Hue, Saturation, Value either H in int range 0-360, SV range 0-100, \
             float range 0-1 or H in int range 0-359, SV in float range 0-1 or a tuple/list with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
@@ -518,7 +518,7 @@ def HSI_to_RGB(
     ### Args:
         `HSI` (NumericColor): Hue, Saturation, Intensity either H in int range 0-359, SI range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
         `gamut` (Gamut, optional): What to do with a color brighter than R, G and B allow, see `Gamut`. \
             Not every intensity fits every hue and saturation: (0, 1.0, 0.9) needs R = 2.7. Defaults to CLIP.
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
@@ -621,7 +621,7 @@ def HSP_to_RGB(*HSP: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
     ### Args:
         `HSP` (NumericColor): Hue, Saturation, Perceived brightness either H in int range 0-359, SP range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
@@ -968,7 +968,7 @@ def IHLS_to_RGB(
     ### Args:
         `HYS` (NumericColor): Hue, Luminance, Saturation in either int range H 0-360, LS range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
-        `depth` (int, optional): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int, optional): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
         `gamut` (Gamut, optional): What to do with a combination outside the RGB range, see `Gamut`. \
             Defaults to CLIP.
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
