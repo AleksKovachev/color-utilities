@@ -1389,7 +1389,8 @@ def RGB_to_RGB(
     source_options: dict | None = None,
     target_options: dict | None = None,
     output = RGBOut.ROUND) -> HexOrTuple:
-    """### Converts an RGB color from one color space to another
+    """### Converts an RGB color from one color space to another, for example sRGB to Adobe RGB or \
+        Rec. 709 to Rec. 2020
 
     #### The values are decoded with the source's transfer function, converted with one matrix from \
         the source's linear RGB to the target's (see `xyz_helpers.get_conversion_matrix`), and \

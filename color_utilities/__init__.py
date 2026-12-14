@@ -26,7 +26,7 @@ __all__ = [
     "HSI_to_HSP", "HSP_to_HSV", "HSP_to_HSL", "HSP_to_HSI", "RGB_to_Lab", "Lab_to_RGB",
     "RGB_to_LChab", "LChab_to_RGB", "RGB_to_Luv", "Luv_to_RGB", "RGB_to_LChuv", "LChuv_to_RGB",
     "RGB_to_Oklab", "Oklab_to_RGB", "RGB_to_OkLCh", "OkLCh_to_RGB",
-    "RGB_to_Yxy", "Yxy_to_RGB", "sRGB_to_AdobeRGB", "AdobeRGB_to_sRGB"]
+    "RGB_to_Yxy", "Yxy_to_RGB"]
 del settings_module
 
 # TODOs:
@@ -787,55 +787,3 @@ def Yxy_to_RGB(
         mapping=mapping,
         output=output,
         **kwargs)
-
-
-def sRGB_to_AdobeRGB(
-    *color: AnyColor,
-    gamut = Gamut.CLIP,
-    mapping = GamutMapping.BINARY_SEARCH,
-    output = RGBOut.ROUND) -> HexOrTuple:
-    """### Takes an sRGB color and returns its Adobe RGB representation
-
-    ### Args:
-        `color` (AnyColor): String "decade", "#facade", consecutive values either int in range 0-255 or \
-                float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `gamut` (Gamut, optional): What a color outside the Adobe RGB range gets, see `Gamut`. Some sRGB \
-            colors are just outside it (red has G = -0.000076), so `KEEP` with a float output keeps \
-            sRGB -> Adobe RGB -> sRGB exact. Defaults to CLIP.
-        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
-            BINARY_SEARCH.
-        `output` (RGBOut, optional): The output format, see `RGBOut`.
-
-    ### Returns:
-        HexOrTuple: Red, Green, Blue
-    """
-    # Both color spaces have the D65 white, so no adaptation takes place
-    white = {"illuminant": Illuminant.D65, "observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
-    xyz_val = RGB_to_XYZ(*color, depth=8, color_space=ColorSpace.SRGB, output=ScaleOut.NORMALIZED, **white)
-    return XYZ_to_RGB(xyz_val, big_float=False, color_space=ColorSpace.ADOBE_RGB, gamut=gamut, mapping=mapping,
-                      output=output, **white)
-
-
-def AdobeRGB_to_sRGB(
-    *color: AnyColor,
-    gamut = Gamut.CLIP,
-    mapping = GamutMapping.BINARY_SEARCH,
-    output = RGBOut.ROUND) -> HexOrTuple:
-    """### Takes an Adobe RGB color and returns its sRGB representation
-
-    ### Args:
-        `color` (AnyColor): String "add1c7", "#effec7", consecutive values either int in range 0-255 or \
-                float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `gamut` (Gamut, optional): What a color outside the sRGB range gets, see `Gamut`. Defaults to CLIP.
-        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
-            BINARY_SEARCH.
-        `output` (RGBOut, optional): The output format, see `RGBOut`.
-
-    ### Returns:
-        HexOrTuple: Red, Green, Blue
-    """
-    # Both color spaces have the D65 white, so no adaptation takes place
-    white = {"illuminant": Illuminant.D65, "observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
-    xyz_val = RGB_to_XYZ(*color, color_space=ColorSpace.ADOBE_RGB, output=ScaleOut.NORMALIZED, **white)
-    return XYZ_to_RGB(xyz_val, big_float=False, depth=8, color_space=ColorSpace.SRGB, gamut=gamut, mapping=mapping,
-                      output=output, **white)

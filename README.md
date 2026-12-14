@@ -242,7 +242,6 @@ as some combo functions, each made of two converters:
 | **`RGB_to_Oklab`** & **`Oklab_to_RGB`** | Convert an RGB color in any color space to Oklab and vice-versa. |
 | **`RGB_to_OkLCh`** & **`OkLCh_to_RGB`** | Convert an RGB color in any color space to OkLCh and vice-versa. |
 | **`RGB_to_Yxy`** & **`Yxy_to_RGB`** | Converts an RGB color in any color space to Yxy and vice-versa. |
-| **`sRGB_to_AdobeRGB`** & **`AdobeRGB_to_sRGB`** | Convert a color from sRGB to Adobe RGB and vice-versa. |
 
 
 ### **color_spaces**
@@ -330,6 +329,16 @@ Ray Trace.
 | **`Oklab_to_OkLCh`** & **`OkLCh_to_Oklab`** | Converts an Oklab color to OkLCh (lightness, chroma, hue angle) and vice-versa. |
 | **`XYZ_to_Yxy`** & **`Yxy_to_XYZ`** | Converts between XYZ and Yxy colors. |
 | **`XYZ_to_DCDM`** & **`DCDM_to_XYZ`** | Converts between XYZ and the DCDM X'Y'Z' codes of digital cinema, with XYZ relative to the 48 cd/m^2 cinema white or in cd/m^2. |
+___
+#### Common conversions between RGB color spaces
+`RGB_to_RGB` converts between any two color spaces of `ColorSpace`, for example:
+```python
+RGB_to_RGB("ff8040", source=ColorSpace.SRGB, target=ColorSpace.ADOBE_RGB)         # sRGB to Adobe RGB
+RGB_to_RGB(255, 128, 64, source=ColorSpace.ADOBE_RGB, target=ColorSpace.SRGB)     # Adobe RGB to sRGB
+RGB_to_RGB("ff8040", source=ColorSpace.SRGB, target=ColorSpace.DISPLAY_P3)        # sRGB to Display P3
+RGB_to_RGB(0.2, 0.5, 0.9, source=ColorSpace.REC_709, target=ColorSpace.REC_2020)  # Rec. 709 to Rec. 2020
+RGB_to_RGB("ff8040", source=ColorSpace.SRGB, target=ColorSpace.PROPHOTO)          # sRGB to ProPhoto RGB
+```
 ___
 #### **`RGB_to_CMYK`** & **`CMYK_to_RGB`**
 Converts an RGB color to its CMYK (Cyan, Magenta, Yellow, Key) representation and vice-versa, with the

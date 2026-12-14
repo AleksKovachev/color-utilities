@@ -2025,13 +2025,14 @@ class TestGamut(unittest.TestCase):
     def test_adobe_rgb(self):
         """Test that KEEP makes Adobe RGB -> sRGB -> Adobe RGB exact, while CLIP loses Adobe RGB green's
         negative R and B in sRGB (-0.398 and -0.043 linear)"""
-        normalized = RGBOut.NORMALIZED
-        in_srgb = AdobeRGB_to_sRGB(0.0, 1.0, 0.0, gamut=Gamut.KEEP, output=normalized)
+        to_srgb = {"source": ColorSpace.ADOBE_RGB, "target": ColorSpace.SRGB, "output": RGBOut.NORMALIZED}
+        to_adobe = {"source": ColorSpace.SRGB, "target": ColorSpace.ADOBE_RGB, "output": RGBOut.NORMALIZED}
+        in_srgb = RGB_to_RGB(0.0, 1.0, 0.0, gamut=Gamut.KEEP, **to_srgb)
         self.assertLess(max(in_srgb[0], in_srgb[2]), 0)
-        result = sRGB_to_AdobeRGB(in_srgb, gamut=Gamut.KEEP, output=normalized)
+        result = RGB_to_RGB(in_srgb, gamut=Gamut.KEEP, **to_adobe)
         # Adobe RGB's pure power curve encodes a float error of 1e-16 at 0 as about 1e-7
         self.assertTrue(all_close(result, (0.0, 1.0, 0.0), 1e-6), result)
-        clipped = sRGB_to_AdobeRGB(AdobeRGB_to_sRGB(0.0, 1.0, 0.0, output=normalized), output=normalized)
+        clipped = RGB_to_RGB(RGB_to_RGB(0.0, 1.0, 0.0, **to_srgb), **to_adobe)
         self.assertFalse(all_close(clipped, (0.0, 1.0, 0.0), 1e-4), clipped)
 
     def test_lab_and_yxy(self):
@@ -2598,15 +2599,10 @@ class TestAPI(unittest.TestCase):
         self.assertEqual(Yxy_to_RGB(RGB_to_Yxy('7838d5', color_space=adobe), color_space=adobe), (120, 56, 213))
 
     def test_adobe_rgb(self):
-        """Test the Adobe RGB functions against the generic ones"""
-        adobe = ColorSpace.ADOBE_RGB
-        XYZ = RGB_to_XYZ('7838d5', output=ScaleOut.NORMALIZED)
-        self.assertEqual(sRGB_to_AdobeRGB('7838d5', output=RGBOut.NORMALIZED),
-                         XYZ_to_RGB(XYZ, big_float=False, color_space=adobe, output=RGBOut.NORMALIZED))
-        XYZ = RGB_to_XYZ('7838d5', color_space=adobe, output=ScaleOut.NORMALIZED)
-        self.assertEqual(AdobeRGB_to_sRGB('7838d5', output=RGBOut.NORMALIZED),
-                         XYZ_to_RGB(XYZ, big_float=False, output=RGBOut.NORMALIZED))
-        self.assertEqual(AdobeRGB_to_sRGB(sRGB_to_AdobeRGB('7838d5')), (120, 56, 213))
+        """Test that an 8-bit color comes back from sRGB -> Adobe RGB -> sRGB"""
+        srgb, adobe = ColorSpace.SRGB, ColorSpace.ADOBE_RGB
+        in_adobe = RGB_to_RGB('7838d5', source=srgb, target=adobe)
+        self.assertEqual(RGB_to_RGB(in_adobe, source=adobe, target=srgb), (120, 56, 213))
 
     def test_convert_range(self):
         """Test that the ranges are mapped in the order given"""
