@@ -9,7 +9,7 @@ from . import color_utils as cu
 from . import xyz_helpers as xh
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, LStarOut, Adaptation, CMYKFormula, ColorSpace, Gamut, GamutMapping,
-                        Illuminant, Negatives, Observer, YCbCrStandard, CIE_E, CIE_K)
+                        Illuminant, Observer, YCbCrStandard, CIE_E, CIE_K)
 from .settings import settings
 from .xyz_data import ILLUMINANTS, OKLAB_MATRICES
 from .types import AnyColor, HexOrTuple, HueTriplet, NumericColor, Triplet, TupleTriplet, YxyTriplet, CMYKColor
@@ -17,11 +17,10 @@ from .types import AnyColor, HexOrTuple, HueTriplet, NumericColor, Triplet, Tupl
 __all__ = [
     "RGB_to_WebSafe", "Hex_to_RGB", "RGB_to_Hex", "RGB_to_HSL", "RGB_to_HLS", "HLS_to_RGB", "HSL_to_RGB", "RGB_to_HSV",
     "HSV_to_RGB", "HSV_to_HSL", "HSL_to_HSV", "RGB_to_HSI", "HSI_to_RGB", "RGB_to_HSP", "HSP_to_RGB", "RGB_to_HCL",
-    "HCL_to_RGB", "RGB_to_IHLS", "IHLS_to_RGB", "sRGB_to_XYZ", "RGB_to_XYZ", "RGB_to_XYZ_custom", "XYZ_to_RGB",
-    "XYZ_to_RGB_custom", "XYZ_to_sRGB", "RGB_to_RGB", "XYZ_to_Lab", "Lab_to_XYZ", "Lab_to_LChab", "LChab_to_Lab",
-    "XYZ_to_Luv", "Luv_to_XYZ", "Luv_to_LChuv", "LChuv_to_Luv", "XYZ_to_Oklab", "Oklab_to_XYZ", "Oklab_to_OkLCh",
-    "OkLCh_to_Oklab", "XYZ_to_Yxy", "Yxy_to_XYZ", "XYZ_to_DCDM", "DCDM_to_XYZ", "RGB_to_CMYK", "CMYK_to_RGB",
-    "RGB_to_YCbCr", "YCbCr_to_RGB"]
+    "HCL_to_RGB", "RGB_to_IHLS", "IHLS_to_RGB", "RGB_to_XYZ", "RGB_to_XYZ_custom", "XYZ_to_RGB", "XYZ_to_Luv",
+    "XYZ_to_RGB_custom", "RGB_to_RGB", "XYZ_to_Lab", "Lab_to_XYZ", "Lab_to_LChab", "LChab_to_Lab", "Luv_to_XYZ",
+    "Luv_to_LChuv", "LChuv_to_Luv", "XYZ_to_Oklab", "Oklab_to_XYZ", "Oklab_to_OkLCh", "OkLCh_to_Oklab", "XYZ_to_Yxy",
+    "Yxy_to_XYZ", "XYZ_to_DCDM", "DCDM_to_XYZ", "RGB_to_CMYK", "CMYK_to_RGB", "RGB_to_YCbCr", "YCbCr_to_RGB"]
 
 
 def RGB_to_WebSafe(*color: AnyColor, output = RGBOut.ROUND) -> HexOrTuple:
@@ -1008,61 +1007,6 @@ def IHLS_to_RGB(
     return ih.return_RGB(RGB, normalized_input=True, depth=depth, clamp=False, output=output)
 
 
-def sRGB_to_XYZ(
-    *color: AnyColor,
-    depth: int = 8,
-    illuminant = Illuminant.D65,
-    observer = Observer.DEG_2,
-    adaptation = Adaptation.BRADFORD,
-    output = ScaleOut.DIRECT) -> TupleTriplet:
-    """### Takes an sRGB color and returns its XYZ values (where Y is Luminance)
-
-    #### `RGB_to_XYZ` does the same for any color space.
-
-    ### Args:
-        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
-                in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `illuminant` (Illuminant): The illuminant for the output XYZ values. Defaults to D65.
-        `observer` (Observer): The observer of the output XYZ values. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
-        `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
-
-    The illuminants and observers are described in the Illuminant and Observer enums.
-    RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see \
-        `xyz_helpers.estimate_10_degrees`).
-
-    The adaptation methods are described in the Adaptation enum.
-
-    #### N/B: Don't use round if the output color is going to be used to further conversion!
-
-    ### Returns:
-        TupleTriplet: X, Y, Z
-
-    ### References:
-        - IEC 61966-2-1, as quoted by the ICC: https://registry.color.org/rgb-registry/files/sRGB.pdf
-        - Bruce Lindbloom, the RGB to XYZ matrix: http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
-        - ICC White Paper 55, the 10° estimate: \
-            https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
-    """
-    # Check color integrity. Values outside 0-1 are colors outside the gamut (see Gamut.KEEP).
-    R, G, B = ih.check_color(color, depth=depth, normalized=True, limits=None)
-    # Refine arguments to be the correct type and form
-    illuminant, observer, _, adaptation, _ = ih.check_colorimetry(
-        illuminant=illuminant, observer=observer, adaptation=adaptation)
-
-    # Convert sRGB to Linear RGB
-    R, G, B = tf.sRGB((R, G, B), decode=True, depth=depth, negatives=Negatives.MIRROR)
-
-    # The sRGB matrix (D65, 2°), adapted to the illuminant and observer. The same matrix (inverted)
-    # is used by XYZ_to_RGB and XYZ_to_sRGB, so the round trips are exact (see xyz_helpers.get_working_space_matrix).
-    matrix = xh.get_working_space_matrix(ColorSpace.SRGB, illuminant, observer, adaptation)
-
-    # Get the dot product of the matrix and the RGB colors
-    X, Y, Z = ((R * matrix[i][0]) + (G * matrix[i][1]) + (B * matrix[i][2]) for i in range(3))
-    return ih.return_scale((X, Y, Z), output)
-
-
 def RGB_to_XYZ(
     *color: AnyColor,
     depth: int | None = None,
@@ -1074,8 +1018,7 @@ def RGB_to_XYZ(
     **kwargs) -> TupleTriplet:
     """### Takes an RGB color in any color space and returns its XYZ values (where Y is Luminance)
 
-    #### `sRGB_to_XYZ` does the same for sRGB only, and `RGB_to_XYZ_custom` takes a white given as \
-        X, Y, Z values instead of an illuminant.
+    #### `RGB_to_XYZ_custom` does the same for a white given as X, Y, Z values instead of an illuminant.
 
     ### Args:
         `color` (AnyColor): String "decade", "#facade", consecutive values either \
@@ -1236,8 +1179,7 @@ def XYZ_to_RGB(
     **kwargs) -> HexOrTuple:
     """### Takes XYZ color and returns its RGB values in any color space
 
-    #### `XYZ_to_sRGB` does the same for sRGB only, and `XYZ_to_RGB_custom` takes a white given as \
-        X, Y, Z values instead of an illuminant.
+    #### `XYZ_to_RGB_custom` does the same for a white given as X, Y, Z values instead of an illuminant.
 
     ### Args:
         `XYZ` (NumericColor): XYZ value in 3 consecutive int(0, 100), float(0, 100) or float(0, 1)  \
@@ -1433,85 +1375,6 @@ def XYZ_to_RGB_custom(
     RGB = ih.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return ih.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
-
-
-def XYZ_to_sRGB(
-    *XYZ: NumericColor,
-    big_float: bool = True,
-    depth: int = 8,
-    illuminant = Illuminant.D65,
-    observer = Observer.DEG_2,
-    adaptation = Adaptation.BRADFORD,
-    gamut = Gamut.CLIP,
-    mapping = GamutMapping.BINARY_SEARCH,
-    output = RGBOut.ROUND) -> HexOrTuple:
-    """### Takes XYZ color and returns its sRGB values
-
-    #### `XYZ_to_RGB` does the same for any color space.
-
-    ### Args:
-        `XYZ` (NumericColor): XYZ value in 3 consecutive int(0, 100), float(0, 100) or float(0, 1) or \
-            list/tuple containing the same
-        `big_float` (bool, optional): Whether the input XYZ values are floats in range 0-100. Defaults to True.
-        `depth` (int | float): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
-        `illuminant` (Illuminant, optional): The illuminant of the input XYZ color. Defaults to D65.
-        `observer` (Observer, optional): The observer of the input XYZ color. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
-        `gamut` (Gamut, optional): What a color outside the sRGB range gets, see `Gamut`. With `KEEP`, values \
-            below 0 are encoded with `Negatives.MIRROR`. Defaults to CLIP.
-        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
-            BINARY_SEARCH.
-        `output` (RGBOut, optional): The output format, see `RGBOut`.
-
-    The illuminants and observers are described in the Illuminant and Observer enums.
-    RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see \
-        `xyz_helpers.estimate_10_degrees`).
-
-    The adaptation methods are described in the Adaptation enum.
-
-    #### N/B: Don't use round if the output color is going to be used to further conversion!
-
-    ### Raises:
-        TypeError: If `gamut` isn't a Gamut member or `mapping` isn't a GamutMapping member
-        ValueError: With `Gamut.KEEP`, for a color outside the sRGB range and a `HEX`, `HEXP` or `ROUND` output
-
-    ### Returns:
-        HexOrTuple: Red, Green, Blue
-
-    ### References:
-        - IEC 61966-2-1, as quoted by the ICC: https://registry.color.org/rgb-registry/files/sRGB.pdf
-        - Bruce Lindbloom, the RGB to XYZ matrix: http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
-        - ICC White Paper 55, the 10° estimate: \
-            https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
-        - The references of `GamutMapping`, for `Gamut.MAP`
-    """
-    # Refine arguments to be the correct type and form
-    illuminant, observer, _, adaptation, _ = ih.check_colorimetry(
-        illuminant=illuminant, observer=observer, adaptation=adaptation)
-    if not isinstance(gamut, Gamut):
-        raise TypeError("gamut must be a Gamut member!")
-    if not isinstance(mapping, GamutMapping):
-        raise TypeError("mapping must be a GamutMapping member!")
-
-    # Check values integrity
-    X, Y, Z = ih.check_XYZ(XYZ, normalized=True, big_float=big_float)
-
-    # The inverse of the sRGB matrix (D65, 2°), adapted to the illuminant and observer. The same
-    # matrix is used by sRGB_to_XYZ and RGB_to_XYZ, so the round trips are exact.
-    matrix = xh.get_working_space_matrix(ColorSpace.SRGB, illuminant, observer, adaptation, to_xyz=False)
-
-    # Apply matrix to the X, Y, Z values
-    RGB = [(X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3)]
-    # CLIP: values below 0 become 0 here, and the encoded values are clipped to 0-1 by apply_gamut
-    if gamut == Gamut.CLIP:
-        RGB = [max(c, 0.0) for c in RGB]
-
-    # Apply gamma. MAP maps the linear values first.
-    RGB = ih.encode_linear_RGB(
-        RGB, ColorSpace.SRGB, gamut, mapping, adaptation, depth=depth, negatives=Negatives.MIRROR)
-    RGB = ih.apply_gamut(RGB, gamut, output, depth=depth)
-
-    return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
 def RGB_to_RGB(

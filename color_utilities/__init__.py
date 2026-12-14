@@ -811,7 +811,7 @@ def sRGB_to_AdobeRGB(
     """
     # Both color spaces have the D65 white, so no adaptation takes place
     white = {"illuminant": Illuminant.D65, "observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
-    xyz_val = sRGB_to_XYZ(*color, output=ScaleOut.NORMALIZED, **white)
+    xyz_val = RGB_to_XYZ(*color, depth=8, color_space=ColorSpace.SRGB, output=ScaleOut.NORMALIZED, **white)
     return XYZ_to_RGB(xyz_val, big_float=False, color_space=ColorSpace.ADOBE_RGB, gamut=gamut, mapping=mapping,
                       output=output, **white)
 
@@ -837,4 +837,5 @@ def AdobeRGB_to_sRGB(
     # Both color spaces have the D65 white, so no adaptation takes place
     white = {"illuminant": Illuminant.D65, "observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
     xyz_val = RGB_to_XYZ(*color, color_space=ColorSpace.ADOBE_RGB, output=ScaleOut.NORMALIZED, **white)
-    return XYZ_to_sRGB(xyz_val, big_float=False, gamut=gamut, mapping=mapping, output=output, **white)
+    return XYZ_to_RGB(xyz_val, big_float=False, depth=8, color_space=ColorSpace.SRGB, gamut=gamut, mapping=mapping,
+                      output=output, **white)

@@ -7,6 +7,7 @@ From the project folder:
     python -m tests.characterization write --commit 0ba9600   # Write the record from the library at a commit
     python -m tests.characterization write                    # Write it from the library in the working tree
     python -m tests.characterization compare                  # List every result that differs from the record
+    python -m tests.characterization prune                    # Remove the calls of removed functions from it
 
 `TestCharacterization` allows the float tolerance below; `compare` lists every difference, down to the last digit.
 """
@@ -537,6 +538,17 @@ def write_record(source: str, results: dict) -> None:
     RECORD_PATH.write_text(content, encoding="utf-8")
 
 
+def prune_record() -> list[str]:
+    """Removes the calls the call list no longer has from the record and returns them. The other results and
+    the source stay as they are."""
+    record = read_record()
+    calls = make_calls().calls
+    removed = sorted(record["results"].keys() - calls.keys())
+    kept = {text: result for text, result in record["results"].items() if text in calls}
+    write_record(record["source"], kept)
+    return removed
+
+
 def get_results_at_commit(commit: str) -> dict:
     """Runs the calls on the library of a commit, in another interpreter, and returns the results"""
     archive = subprocess.run(["git", "archive", commit, "color_utilities"], cwd=PROJECT_PATH, capture_output=True,
@@ -626,6 +638,7 @@ def main() -> None:
     write = commands.add_parser("write", help="Write the record")
     write.add_argument("--commit", help="Make the record from the library at this commit")
     commands.add_parser("compare", help="List every result that differs from the record")
+    commands.add_parser("prune", help="Remove the calls the call list no longer has from the record")
     dump = commands.add_parser("dump", help=argparse.SUPPRESS)
     dump.add_argument("path")
     arguments = parser.parse_args()
@@ -640,6 +653,10 @@ def main() -> None:
         record = read_record()
         print(f"Record from {record['source']}")
         print_comparison(record["results"], run_calls())
+    elif arguments.command == "prune":
+        removed = prune_record()
+        names = sorted({text.split("(")[0] for text in removed})
+        print(f"Removed {len(removed)} calls from the record, of {', '.join(names) or 'no functions'}")
     else:
         content = {"library": library.__file__, "results": run_calls()}
         Path(arguments.path).write_text(json.dumps(content), encoding="utf-8")

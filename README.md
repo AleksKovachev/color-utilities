@@ -320,7 +320,6 @@ gamut mapping does. `mapping` picks its algorithm (`GamutMapping`): CSS's binary
 Ray Trace.
 |  |  |
 | --- | --- |
-**`sRGB_to_XYZ`** & **`XYZ_to_sRGB`** | The same as `RGB_to_XYZ` and `XYZ_to_RGB`, for sRGB only. |
 | **`RGB_to_XYZ_custom`** & **`XYZ_to_RGB_custom`** | The same as `RGB_to_XYZ` and `XYZ_to_RGB`, with a white given as X, Y, Z values instead of an illuminant, such as a measured white. |
 | **`RGB_to_RGB`** | Converts an RGB color from one color space to another with one matrix, a printed one with `MatrixSource.PUBLISHED` when a document prints it. |
 | **`XYZ_to_Lab`** & **`Lab_to_XYZ`** | Converts an XYZ color to its CIE L*ab representation and vice-versa. |

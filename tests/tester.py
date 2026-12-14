@@ -202,22 +202,20 @@ class TestXYZConverters(unittest.TestCase):
     (its row sums: 0.9504559, 1, 1.0890578)"""
 
     def test_rgb_to_xyz(self):
-        """Test RGB->XYZ conversion, with sRGB_to_XYZ and with RGB_to_XYZ for sRGB"""
-        res = sRGB_to_XYZ('7838d5', illuminant=Illuminant.D50)
+        """Test RGB->XYZ conversion for sRGB"""
+        res = RGB_to_XYZ('7838d5', illuminant=Illuminant.D50, color_space=ColorSpace.SRGB)
         expected = (19.233534358618137, 11.047520279601853, 48.16692125219864)
         self.assertTrue(all_close(res, expected, 1e-9), res)
-        self.assertEqual(RGB_to_XYZ('7838d5', illuminant=Illuminant.D50, color_space=ColorSpace.SRGB), res)
 
-        res = sRGB_to_XYZ(254/255, 220/255, 145/255, output=ScaleOut.DIRECT)
+        res = RGB_to_XYZ(254/255, 220/255, 145/255, output=ScaleOut.DIRECT)
         expected = (71.57450814706772, 74.30297029704606, 37.36077258089662)
         self.assertTrue(all_close(res, expected, 1e-9), res)
 
     def test_xyz_to_rgb(self):
-        """Test XYZ->RGB conversion, with XYZ_to_sRGB and with XYZ_to_RGB for sRGB"""
-        self.assertEqual(XYZ_to_sRGB(21, 12, 64), (117, 62, 213))
+        """Test XYZ->RGB conversion for sRGB"""
         self.assertEqual(XYZ_to_RGB(21, 12, 64, color_space=ColorSpace.SRGB), (117, 62, 213))
 
-        res = XYZ_to_sRGB(71.57450814706772, 74.30297029704606, 37.36077258089662)
+        res = XYZ_to_RGB(71.57450814706772, 74.30297029704606, 37.36077258089662)
         self.assertEqual(res, (254, 220, 145))
 
     def test_custom_white(self):
@@ -1885,7 +1883,7 @@ class TestOutputs(unittest.TestCase):
 
     def test_python_numbers_and_tuples(self):
         """Test that every result is a tuple of Python ints or floats, never numpy numbers or lists"""
-        results = (XYZ_to_sRGB(40.0, 50.0, 30.0, output=RGBOut.NORMALIZED), RGB_to_XYZ('7838d5'),
+        results = (XYZ_to_RGB(40.0, 50.0, 30.0, output=RGBOut.NORMALIZED), RGB_to_XYZ('7838d5'),
                    RGB_to_IHLS('7838d5', output=HueOut.DIRECT), RGB_to_Lab('7838d5'), RGB_to_Yxy('7838d5'),
                    Lab_to_XYZ(50, 10, 10), RGB_to_CMYK('7838d5'), check_HSW([200, 50, 50]),
                    return_scale([0.1, 0.2, 0.3], ScaleOut.DIRECT))
@@ -1998,7 +1996,6 @@ class TestGamut(unittest.TestCase):
         self.assertEqual(XYZ_to_RGB(green, **normalized), (0.0, 1.0, 0.0))
         kept = XYZ_to_RGB(green, gamut=Gamut.KEEP, **normalized)
         self.assertTrue(kept[0] < 0 and kept[1] > 1 and kept[2] < 0, kept)
-        self.assertEqual(XYZ_to_sRGB(green, gamut=Gamut.KEEP, **normalized), kept)
         # The kept values go back to the same Rec. 2020 green
         back = XYZ_to_RGB(RGB_to_XYZ(kept, output=ScaleOut.NORMALIZED), color_space=ColorSpace.REC_2020,
                           gamut=Gamut.KEEP, **normalized)
@@ -2014,7 +2011,7 @@ class TestGamut(unittest.TestCase):
         # The D65 white is G = 1.0000097 in sRGB: 255.0025 at 8 bits, 65535.63 at 16 bits
         white = (95.047, 100.0, 108.883)
         self.assertEqual(XYZ_to_RGB(white, gamut=Gamut.KEEP), (255, 255, 255))
-        self.assertEqual(XYZ_to_sRGB(white, gamut=Gamut.KEEP, output=RGBOut.HEX), "ffffff")
+        self.assertEqual(XYZ_to_RGB(white, gamut=Gamut.KEEP, output=RGBOut.HEX), "ffffff")
         with self.assertRaises(ValueError):
             XYZ_to_RGB(white, depth=16, gamut=Gamut.KEEP)
 
@@ -2073,7 +2070,6 @@ class TestGamut(unittest.TestCase):
             with self.subTest(space=space, color=color):
                 result = XYZ_to_RGB(XYZ, color_space=ColorSpace.SRGB, **options)
                 self.assertTrue(all_close(result, in_srgb, 1e-12), result)
-                self.assertEqual(XYZ_to_sRGB(XYZ, **options), result)
                 if in_p3 is not None:
                     result = XYZ_to_RGB(XYZ, color_space=ColorSpace.DISPLAY_P3, **options)
                     self.assertTrue(all_close(result, in_p3, 1e-12), result)
@@ -2514,10 +2510,10 @@ class TestSettings(unittest.TestCase):
         the xy white gives b* -0.014"""
         d65 = ILLUMINANTS[Observer.DEG_2][Illuminant.D65]
         with settings(matrix_source=MatrixSource.CALCULATED_TABLE_WHITE):
-            self.assertTrue(all_close(sRGB_to_XYZ(1.0, 1.0, 1.0, output=ScaleOut.NORMALIZED), d65, 1e-15))
-            self.assertTrue(all_close(XYZ_to_Lab(sRGB_to_XYZ(1.0, 1.0, 1.0)), (100, 0, 0), 1e-12))
-            self.assertEqual(XYZ_to_sRGB(sRGB_to_XYZ("7838d5")), (120, 56, 213))
-        self.assertTrue(math.isclose(XYZ_to_Lab(sRGB_to_XYZ(1.0, 1.0, 1.0))[2], -0.014135, abs_tol=1e-6))
+            self.assertTrue(all_close(RGB_to_XYZ(1.0, 1.0, 1.0, output=ScaleOut.NORMALIZED), d65, 1e-15))
+            self.assertTrue(all_close(XYZ_to_Lab(RGB_to_XYZ(1.0, 1.0, 1.0)), (100, 0, 0), 1e-12))
+            self.assertEqual(XYZ_to_RGB(RGB_to_XYZ("7838d5")), (120, 56, 213))
+        self.assertTrue(math.isclose(XYZ_to_Lab(RGB_to_XYZ(1.0, 1.0, 1.0))[2], -0.014135, abs_tol=1e-6))
 
     def test_published(self):
         """Test that PUBLISHED uses both printed matrices, undoes the adaptation with the printed "to RGB", and
@@ -2586,7 +2582,6 @@ class TestAPI(unittest.TestCase):
         """Test the depth of the XYZ functions: of the input, the output and the transfer function"""
         self.assertTrue(all_close(RGB_to_XYZ(1023, 512, 0, depth=10), RGB_to_XYZ(1.0, 512 / 1023, 0.0), 1e-12))
         self.assertEqual(XYZ_to_RGB(RGB_to_XYZ(1023, 512, 0, depth=10), depth=10), (1023, 512, 0))
-        self.assertEqual(XYZ_to_sRGB(sRGB_to_XYZ(1023, 512, 0, depth=10), depth=10), (1023, 512, 0))
         # S-Log of 0.5 depends on the depth (its legal range)
         options = {"color_space": ColorSpace.S_GAMUT, "output": ScaleOut.NORMALIZED}
         self.assertNotEqual(RGB_to_XYZ(0.5, 0.5, 0.5, depth=10, **options),
@@ -2605,12 +2600,12 @@ class TestAPI(unittest.TestCase):
     def test_adobe_rgb(self):
         """Test the Adobe RGB functions against the generic ones"""
         adobe = ColorSpace.ADOBE_RGB
-        XYZ = sRGB_to_XYZ('7838d5', output=ScaleOut.NORMALIZED)
+        XYZ = RGB_to_XYZ('7838d5', output=ScaleOut.NORMALIZED)
         self.assertEqual(sRGB_to_AdobeRGB('7838d5', output=RGBOut.NORMALIZED),
                          XYZ_to_RGB(XYZ, big_float=False, color_space=adobe, output=RGBOut.NORMALIZED))
         XYZ = RGB_to_XYZ('7838d5', color_space=adobe, output=ScaleOut.NORMALIZED)
         self.assertEqual(AdobeRGB_to_sRGB('7838d5', output=RGBOut.NORMALIZED),
-                         XYZ_to_sRGB(XYZ, big_float=False, output=RGBOut.NORMALIZED))
+                         XYZ_to_RGB(XYZ, big_float=False, output=RGBOut.NORMALIZED))
         self.assertEqual(AdobeRGB_to_sRGB(sRGB_to_AdobeRGB('7838d5')), (120, 56, 213))
 
     def test_convert_range(self):

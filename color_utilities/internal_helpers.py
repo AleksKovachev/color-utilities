@@ -239,12 +239,12 @@ def sRGB_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet
     if space == MixSpace.SRGB_LINEAR:
         return tf.sRGB(normalized, depth=depth, decode=True, negatives=Negatives.MIRROR)
     white = {"observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
+    css_d50, css_d65, srgb, direct = Illuminant.CSS_D50, Illuminant.CSS_D65, ColorSpace.SRGB, ScaleOut.DIRECT
     if space == MixSpace.OKLAB:
-        XYZ = co.sRGB_to_XYZ(normalized, illuminant=Illuminant.CSS_D65, output=ScaleOut.DIRECT, **white)
-        return co.XYZ_to_Oklab(XYZ, xyz_illuminant=Illuminant.CSS_D65, adaptation=Adaptation.BRADFORD)
-    XYZ = co.sRGB_to_XYZ(normalized, illuminant=Illuminant.CSS_D50, output=ScaleOut.DIRECT, **white)
-    LAB = co.XYZ_to_Lab(XYZ, xyz_illuminant=Illuminant.CSS_D50, lab_illuminant=Illuminant.CSS_D50,
-                        output=LStarOut.DIRECT, **white)
+        XYZ = co.RGB_to_XYZ(normalized, illuminant=css_d65, color_space=srgb, output=direct, **white)
+        return co.XYZ_to_Oklab(XYZ, xyz_illuminant=css_d65, adaptation=Adaptation.BRADFORD)
+    XYZ = co.RGB_to_XYZ(normalized, illuminant=css_d50, color_space=ColorSpace.SRGB, output=direct, **white)
+    LAB = co.XYZ_to_Lab(XYZ, xyz_illuminant=css_d50, lab_illuminant=css_d50, output=LStarOut.DIRECT, **white)
     return tuple(float(i) for i in LAB)
 
 
@@ -262,7 +262,7 @@ def space_to_sRGB(values: Triplet, space: MixSpace, depth: int = 8) -> TupleTrip
     ### Returns:
         TupleTriplet: R, G, B as floats in range 0-(2^depth - 1), unrounded, the same form `sRGB_to_space` takes. \
             Encoded sRGB values come back as they are, so exact halves stay exact for `return_RGB`. \
-            Lab and Oklab values outside the sRGB gamut are clamped (`XYZ_to_sRGB` clamps them).
+            Lab and Oklab values outside the sRGB gamut are clamped (`XYZ_to_RGB` clamps them).
     """
     match space:
         case MixSpace.SRGB:
@@ -273,16 +273,18 @@ def space_to_sRGB(values: Triplet, space: MixSpace, depth: int = 8) -> TupleTrip
             white = {"observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
             css_d50 = Illuminant.CSS_D50
             XYZ = co.Lab_to_XYZ(tuple(values), lab_illuminant=css_d50, xyz_illuminant=css_d50, **white)
-            RGB = co.XYZ_to_sRGB(XYZ, illuminant=css_d50, gamut=Gamut.CLIP, output=RGBOut.NORMALIZED, **white)
+            RGB = co.XYZ_to_RGB(XYZ, illuminant=css_d50, color_space=ColorSpace.SRGB, gamut=Gamut.CLIP,
+                                output=RGBOut.NORMALIZED, **white)
         case MixSpace.OKLAB:
             white = {"observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
             css_d65 = Illuminant.CSS_D65
             XYZ = co.Oklab_to_XYZ(tuple(values), xyz_illuminant=css_d65, adaptation=Adaptation.BRADFORD)
-            RGB = co.XYZ_to_sRGB(XYZ, illuminant=css_d65, gamut=Gamut.CLIP, output=RGBOut.NORMALIZED, **white)
+            RGB = co.XYZ_to_RGB(XYZ, illuminant=css_d65, color_space=ColorSpace.SRGB, gamut=Gamut.CLIP,
+                                output=RGBOut.NORMALIZED, **white)
         case _:
             raise TypeError("space must be a MixSpace member!")
     max_value = (2 ** depth) - 1
-    # float(): XYZ_to_sRGB gives numpy floats
+    # float(): XYZ_to_RGB gives numpy floats
     return tuple(float(i) * max_value for i in RGB)
 
 
