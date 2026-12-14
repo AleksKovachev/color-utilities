@@ -16,6 +16,8 @@ from color_utilities.internal_helpers import (
     check_color, check_depth, check_HSW, check_Lab, check_RGBA, check_XYZ, map_gamut, return_RGB, return_RGBA,
     return_scale, get_RGB_gamut)
 from color_utilities.settings import Settings, SettingsBlock
+# Imported so the usual test command runs the comparison with the record
+from .characterization import TestCharacterization  # pylint: disable=unused-import
 from .constants import *
 
 
