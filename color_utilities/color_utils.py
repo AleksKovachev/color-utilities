@@ -381,9 +381,6 @@ def halve_color(*color: AnyColor, depth: int = 8, operation = BrightnessChange.D
     darken = operation == BrightnessChange.DARKEN
 
     new_color = [i / 2 if darken else min(i * 1.5, 1.0) for i in RGB]
-    #= Alternatives that are more literal to the title of the function but less useful
-    # new_color = [i / 2 if darken else min(i * 2, 1.0) for i in RGB]
-    # new_color = [max(i - 0.5, 0.0) if darken else min(i + 0.5, 1.0) for i in RGB]
 
     return ih.return_RGB(new_color, normalized_input=True, depth=depth, output=output)
 

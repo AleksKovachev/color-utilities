@@ -63,11 +63,6 @@ def get_adaptation_matrix(
     # Ratio of whitepoint sharpened responses
     m_rat = numpy.diag(rgb_dst / rgb_src)
 
-    #= Manual calculation method
-    # m_rat = ((rgb_dst[0] / rgb_src[0], 0, 0),
-    #          (0, rgb_dst[1] / rgb_src[1], 0),
-    #          (0, 0, rgb_dst[2] / rgb_src[2]))
-
     # Final transformation matrix
     return pinv(Ma) @ m_rat @ Ma
 

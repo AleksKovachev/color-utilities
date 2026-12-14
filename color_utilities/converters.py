@@ -2,7 +2,6 @@
 color representation, bit depth, color spaces, etc."""
 # pylint: disable=invalid-name, unpacking-non-sequence, too-many-lines
 from math import acos, atan, atan2, copysign, cos, degrees, exp, floor, inf, isfinite, pi, radians, sin, sqrt, tan
-# import numpy  # For the commented-out matrix product in XYZ_to_RGB
 
 from . import internal_helpers as ih
 from . import transfer_functions as tf
@@ -1317,7 +1316,6 @@ def XYZ_to_RGB(
 
     # Get the conversion matrix
     RGB = [(X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3)]
-    # RGB = list(numpy.array(matrix) @ (X, Y, Z))
     # CLIP: out-of-gamut values below the color space's lowest linear value (0 for most) are raised
     # to it here, and the encoded values are clipped to 0-1 by apply_gamut, so linear values above 1
     # (the highlights of scene-referred spaces) are still encoded
@@ -1638,8 +1636,6 @@ def XYZ_to_Lab(
     ### References:
         - CIE 015:2018, 8.2.1: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
         - Bruce Lindbloom, XYZ to Lab: http://www.brucelindbloom.com/index.html?Eqn_XYZ_to_Lab.html
-        - EasyRGB, XYZ to CIE-L*ab, with the rounded slope 7.787 of the commented alternative: \
-            http://www.easyrgb.com/en/math.php
     """
     if not isinstance(output, LStarOut):
         raise TypeError("Wrong output type!")
@@ -1659,10 +1655,6 @@ def XYZ_to_Lab(
 
     # Calculate function of X, Y, Z. That's f(x), f(y), f(z)
     X, Y, Z = (i ** (1/3) if i > CIE_E else ((CIE_K * i) + 16) / 116 for i in (X, Y, Z))
-    # Alternative formula
-    # X, Y, Z = (i ** (1/3) if i > CIE_E else (7.787 * i) + (16 / 116) for i in (X, Y, Z))
-    # Alternative values
-    # 7.787 is 841/108 or (1/3) * (29/6) ** 2 and 16 / 116 could be 4/29
 
     # Calculate L*ab based on functions
     L = (116 * Y) - 16
@@ -1704,11 +1696,9 @@ def Lab_to_XYZ(
 
     ### References:
         - CIE 015:2018, 8.2.1: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
-        - EasyRGB, CIE-L*ab to XYZ, the commented alternative with the rounded slope 7.787: \
-            http://www.easyrgb.com/en/math.php
-        - Bruce Lindbloom, Lab to XYZ, the commented "Alternative": \
+        - Bruce Lindbloom, Lab to XYZ, the same inverse with Y taken from L*: \
             http://www.brucelindbloom.com/index.html?Eqn_Lab_to_XYZ.html
-        - Wikipedia, CIELAB, from CIELAB to CIEXYZ, the commented "Alternative 2": \
+        - Wikipedia, CIELAB, from CIELAB to CIEXYZ, the same inverse written with 6/29: \
             https://en.wikipedia.org/wiki/CIELAB_color_space#From_CIELAB_to_CIEXYZ
     """
     # Check values integrity. a* and b* have no fixed range in CIELAB (CIE 015:2018, 8.2.1).
@@ -1724,17 +1714,6 @@ def Lab_to_XYZ(
     Z = Y - B / 200
     # Inverse of CIE 015:2018, 8.2.1 with the exact constants, matching XYZ_to_Lab
     X, Y, Z = [i**3 if i**3 > CIE_E else (116 * i - 16) / CIE_K for i in (X, Y, Z)]
-
-    # Reference with the rounded slope 7.787: http://www.easyrgb.com/en/math.php
-    # X, Y, Z = [i**3 if i**3 > CIE_E else (i - 16 / 116) / 7.787 for i in (X, Y, Z)]
-
-    # Alternative
-    # X = X ** 3 if X ** 3 > CIE_E else (116 * X - 16) / CIE_K
-    # Y = ((L + 16) / 116) ** 3 if L > CIE_E * CIE_K else L / CIE_K
-    # Z = Z ** 3 if Z ** 3 > CIE_E else (116 * Z - 16) / CIE_K
-
-    # Alternative 2
-    # X, Y, Z = [i**3 if i > 6/29 else 3 * (6/29)**2 * (i - 4/29) for i in (X, Y, Z)]
 
     # Calculate reference white
     X, Y, Z = (val * ILLUMINANTS[observer][lab_illuminant][i] for i, val in enumerate((X, Y, Z)))
@@ -2501,12 +2480,6 @@ def RGB_to_YCbCr(
 
         # Each code value as a fraction n / d of the same quantization as below (H.273, 8.3)
         if legal:
-            # Using bitwise operators, below is a less accurate alternative calculation with
-            # integer output with nearest bitwise value output (BT.601, 8 bits, int R, G, B):
-            # Y = 16 + (((R<<6) + (R<<1)+(G<<7) + G + (B<<4)+(B<<3) + B) >> 8)
-            # Cb = 128 + ((-((R<<5) + (R<<2) + (R<<1)) - ((G<<6) + (G<<3)+ (G<<1)) + (B<<7) - (B<<4)) >> 8)
-            # Cr = 128 + ((R<<7) - (R<<4) - ((G<<6) + (G<<5) - (G<<1)) - ((B<<4) + (B<<1)) >> 8)
-
             # The 2^(n - 8) scale of the target depth multiplies the numerator above 8 bits and divides
             # it below
             up, down = (2 ** (target_depth - 8), 1) if target_depth >= 8 else (1, 2 ** (8 - target_depth))
