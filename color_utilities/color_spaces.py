@@ -11,7 +11,7 @@ __all__ = ["COLOR_SPACES"]
 #! The primaries only have x and y values because z = 1 - x - y
 #! The primary Yr, Yg, Yb (Luminance) can be found by using the res = get_working_space_matrix() function
     #! for the desired color space and using the second row of the output res[1]
-# For reference and more info see notes/additionals.ipynb
+# For reference and more info see notebooks/notes.ipynb
 
 # Note that 525-line and 625-line encodings were previously designated NTSC and PAL respectively in ITU-R BT.1700.
 #! A published matrix is the one printed by the color space's standard or inventor, usually rounded.

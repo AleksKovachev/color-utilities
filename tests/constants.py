@@ -181,7 +181,7 @@ BRIGHTNESS_VALUES = (
 )
 
 #* Tristimulus values (Y = 1) of the illuminants, per observer, calculated from the CIE's spectral data.
-# notes/additionals.ipynb describes the calculation and its data.
+# notebooks/notes.ipynb describes the calculation and its data.
 ILLUMINANTS_CALCULATED = {
     "2": {
         'A'   : (1.0985032, 1.0, 0.3558493),

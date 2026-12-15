@@ -10,6 +10,10 @@ If you spot any issues, please don't hesitate to contact me.
 
 ### **Python version: 3.10 or above**
 
+The Jupyter notebook `notebooks/notes.ipynb`, called "the notes" in this file, keeps reference material,
+alternative values and formulas, and older versions of functions. It isn't part of the package (see
+[The notes](#the-notes)).
+
 ##### I'm using VSCode for the development. Along with it, I'm using the extension `better comments` with ID aaron-bond.better-comments
 Install it if you want to be able to view all comments color coded and use the settings at the bottom of this file.
 
@@ -359,7 +363,7 @@ It contains the following functions:
 | **`get_mean_color`** | Takes an unlimited number of colors and returns the mean (average) color of all, mixed in encoded sRGB (the default), linear sRGB, CIE Lab or Oklab, as in [CSS Color 4](https://www.w3.org/TR/css-color-4/#interpolation-space). |
 | **`interpolate_color`** | Takes two colors and returns a color between them based on a factor, mixed in the same spaces. |
 | **`get_gradient`** | Takes two or more colors and returns a gradient through them, with the desired amount of equally spaced colors between each pair. |
-| **`halve_color`** | Takes an RGB color and makes it darker or brighter by half. The notebook `notes/additionals.ipynb` keeps 2 alternative calculation methods, which may become a "method" parameter in the future. |
+| **`halve_color`** | Takes an RGB color and makes it darker or brighter by half. The notes keep 2 alternative calculation methods, which may become a "method" parameter in the future. |
 | **`get_hue`** | Takes an RGB color and returns its Hue. This function is used by most of the functions converting to/from representations that include Hue. This makes the other functions a bit slower but the code a lot cleaner. |
 | **`get_Luv_saturation`** | Returns the CIE 1976 u,v saturation (s_uv) of a CIE L*u*v* color. |
 | **`get_DeltaE2000`** | Returns the CIEDE2000 color difference of two CIE L*a*b* colors (CIE 015:2018). |
@@ -454,11 +458,14 @@ The package doesn't export them.
 This is a data module that contains data for Alexa Log C curve conversion
 
 
-### **notes/additionals.ipynb**
-This Jupyter notebook isn't part of the library. It's a notebook of the development: reading material,
-alternative values according to different standards and formulas, legacy versions of functions and
-unfinished work, kept for reference. The package doesn't import or export anything from it. It contains the
-following:
+## **Notebooks**
+The Jupyter notebooks in the `notebooks` directory. They use the library but aren't part of the package.
+
+
+### **The notes**
+The notes aren't part of the library. They're a notebook of the development: reading material, alternative
+values according to different standards and formulas, legacy versions of functions and unfinished work, kept
+for reference. The package doesn't import or export anything from them. They contain the following:
 
 * General reading material and references for anything color-related
 * Luma values for various color spaces (`REC2020_LUMA`, `REC2100_LUMA`) and the Y of the NTSC and sRGB primaries
@@ -482,9 +489,18 @@ following:
       [HSL and HSV](https://en.wikipedia.org/wiki/HSL_and_HSV#HSL_to_RGB_alternative) article. Needs speed testing.
     * `convert_to_linear_legacy & convert_linear_to_legacy`: used before the code was refactored to use the
       transfer_functions module
+* Alternative formulas, each under the library function it belongs to:
+    * `get_Lab_f_rounded`: `XYZ_to_Lab` with the rounded slope 7.787
+    * `get_Lab_inverse_f_alternatives`: three other forms of the inverse in `Lab_to_XYZ`
+    * `get_RGB_with_numpy`: the matrix product of `XYZ_to_RGB` with numpy
+    * `get_YCbCr_with_bit_shifts`: the integer codes of `RGB_to_YCbCr` with bit shifts
+    * `get_halved_color_alternatives`: the more literal alternatives of `halve_color`
+    * `get_ratio_matrix`: the ratio matrix of `get_adaptation_matrix` written out
+* Alternative implementations, which give the results of a library function in another, slower way:
+    * `get_gradient_alt`: `get_gradient` built from `interpolate_color` calls
 
 
-### **Better comments extension settings**:
+## **Better comments extension settings**:
 If you want to see colored comments for easier reading of the comments in the files,
 paste these in VSCode's settings.json file after installing the
 [Better comments](https://marketplace.visualstudio.com/items?itemName=aaron-bond.better-comments)
