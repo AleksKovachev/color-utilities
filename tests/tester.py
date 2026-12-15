@@ -1490,7 +1490,7 @@ class TestMeanColor(unittest.TestCase):
 
 
 class TestMixing(unittest.TestCase):
-    """Tests for the MixSpace option of interpolate_color, get_gradient and get_gradient_alt"""
+    """Tests for the MixSpace option of interpolate_color and get_gradient"""
 
     black, white = (0, 0, 0), (255, 255, 255)
     pair = ((0, 0, 255), (255, 255, 0))
@@ -1518,31 +1518,30 @@ class TestMixing(unittest.TestCase):
                 self.assertTrue(all_close(result, (value,) * 3, 1e-9), result)
 
     def test_gradients(self):
-        """Test that both gradients give the same colors in every space, with the inputs as they are"""
+        """Test that the gradient gives the colors of interpolate_color at equal steps in every space, with the
+        inputs as they are"""
         for space in MixSpace:
             with self.subTest(space=space):
                 gradient = cu.get_gradient(*self.pair, steps=4, space=space, output=RGBOut.NORMALIZED)
-                gradient_alt = cu.get_gradient_alt(*self.pair, steps=4, space=space, output=RGBOut.NORMALIZED)
+                expected = [cu.interpolate_color(*self.pair, factor=20 * step, space=space, output=RGBOut.NORMALIZED)
+                            for step in range(6)]
                 self.assertEqual(len(gradient), 6)
-                self.assertEqual(len(gradient_alt), 6)
                 self.assertEqual(gradient[0], (0.0, 0.0, 1.0))
                 self.assertEqual(gradient[-1], (1.0, 1.0, 0.0))
-                for color, color_alt in zip(gradient, gradient_alt):
-                    self.assertTrue(all_close(color, color_alt, 1e-9), (color, color_alt))
+                for color, color_expected in zip(gradient, expected):
+                    self.assertTrue(all_close(color, color_expected, 1e-9), (color, color_expected))
 
     def test_gradients_through_colors(self):
-        """Test that both gradients go through every input color, with `steps` colors between each pair that
+        """Test that the gradient goes through every input color, with `steps` colors between each pair that
         are the gradient of that pair alone"""
         colors = ("0000ff", (255, 255, 0), (0.0, 0.5, 0.25), "#ff0000")
-        for gradient_function in (cu.get_gradient, cu.get_gradient_alt):
-            for space in MixSpace:
-                with self.subTest(function=gradient_function.__name__, space=space):
-                    gradient = gradient_function(*colors, steps=3, space=space, output=RGBOut.NORMALIZED)
-                    self.assertEqual(len(gradient), 3 * 4 + 1)
-                    for pair in range(3):
-                        expected = gradient_function(*colors[pair:pair + 2], steps=3, space=space,
-                                                     output=RGBOut.NORMALIZED)
-                        self.assertEqual(gradient[pair * 4:pair * 4 + 5], expected)
+        for space in MixSpace:
+            with self.subTest(space=space):
+                gradient = cu.get_gradient(*colors, steps=3, space=space, output=RGBOut.NORMALIZED)
+                self.assertEqual(len(gradient), 3 * 4 + 1)
+                for pair in range(3):
+                    expected = cu.get_gradient(*colors[pair:pair + 2], steps=3, space=space, output=RGBOut.NORMALIZED)
+                    self.assertEqual(gradient[pair * 4:pair * 4 + 5], expected)
 
     def test_exact_halves(self):
         """Test that the gradient keeps exact halves: 26 + (203 - 26) * 3 / 6 = 114.5 rounds up to 115"""
@@ -1568,10 +1567,9 @@ class TestMixing(unittest.TestCase):
         with self.assertRaises(TypeError):
             cu.get_gradient(self.black, self.white, space="lab")
         # Fewer than 2 colors, and loose R, G, B values instead of colors
-        for gradient in (cu.get_gradient, cu.get_gradient_alt):
-            for colors, error in (((), ValueError), ((self.black,), ValueError), ((0, 0, 0, 255, 255, 255), TypeError)):
-                with self.subTest(function=gradient.__name__, colors=colors), self.assertRaises(error):
-                    gradient(*colors)
+        for colors, error in (((), ValueError), ((self.black,), ValueError), ((0, 0, 0, 255, 255, 255), TypeError)):
+            with self.subTest(colors=colors), self.assertRaises(error):
+                cu.get_gradient(*colors)
 
 
 class TestMonochromeSchemeAlt(unittest.TestCase):
@@ -1827,13 +1825,10 @@ class TestInputChecks(unittest.TestCase):
     def test_counts_and_angles(self):
         """Test the gradient steps, the scheme angles and the HCL options, at their limits and outside them"""
         black, white = (0, 0, 0), (255, 255, 255)
-        for gradient in (cu.get_gradient, cu.get_gradient_alt):
-            with self.subTest(function=gradient.__name__):
-                self.assertEqual(gradient(black, white, steps=1), ["000000", "808080", "ffffff"])
-                for steps, error in ((0, ValueError), (-1, ValueError), (2.0, TypeError), (True, TypeError),
-                                     ("4", TypeError)):
-                    with self.subTest(steps=steps), self.assertRaises(error):
-                        gradient(black, white, steps=steps)
+        self.assertEqual(cu.get_gradient(black, white, steps=1), ["000000", "808080", "ffffff"])
+        for steps, error in ((0, ValueError), (-1, ValueError), (2.0, TypeError), (True, TypeError), ("4", TypeError)):
+            with self.subTest(steps=steps), self.assertRaises(error):
+                cu.get_gradient(black, white, steps=steps)
         # The functions with their count's name and the highest count below their limit
         for function, keyword, too_few in ((cu.make_monochrome_scheme, "new_colors", -1),
                                            (cu.make_monochrome_scheme_alt, "new_colors", 0),

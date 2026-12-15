@@ -13,7 +13,7 @@ from .settings import settings
 from .types import AnyColor, ColorSeq, HexOrTuple, NumericColor
 
 __all__ = [
-    "get_color_brightness", "get_mean_color", "interpolate_color", "get_gradient", "get_gradient_alt",
+    "get_color_brightness", "get_mean_color", "interpolate_color", "get_gradient",
     "halve_color", "get_hue", "get_Luv_saturation", "get_DeltaE2000", "get_DeltaE_OK", "is_in_gamut",
     "map_into_gamut", "get_max_chroma", "change_color_brightness", "saturate", "desaturate",
     "get_complementary_color", "make_monochrome_scheme", "make_monochrome_scheme_alt", "make_analogous_scheme",
@@ -289,64 +289,6 @@ def get_gradient(
             color = tuple(start[channel] + delta[channel] * step for channel in range(3))
             gradient.append(ih.return_RGB(ih.space_to_sRGB(color, space, depth=depth), depth=depth, output=output))
         gradient.append(ih.return_RGB(RGB_end, depth=depth, output=output))
-
-    return gradient
-
-
-def get_gradient_alt(
-    *colors: ColorSeq,
-    depth: int = 8,
-    steps: int = 4,
-    space = MixSpace.SRGB,
-    output = RGBOut.HEX) -> list[HexOrTuple]:
-    """### Calculates a gradient through the colors, with `steps` equally spaced colors between each pair
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
-
-    ### Args:
-        `colors` (ColorSeq): Two or more colors, each one as a separate argument, in any of these forms:
-        *       `str`: Strings should be passed in the form of a hex color "c0ffed" or "#dec1de"
-        *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements \
-                                are either int in range 0-255 or float in range 0-1
-
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
-        `steps` (int, optional): The number of new colors between each pair of neighboring colors, 1 or more. \
-            Defaults to 4
-        `space` (MixSpace, optional): The color space the colors are spaced evenly in, as in `get_mean_color`. \
-            Defaults to SRGB, the gamma-encoded values as they are.
-
-        `output` (RGBOut, optional): The output format, see `RGBOut`.
-
-    ### Returns:
-        list: The input colors with the new colors between them, (number of colors - 1) * (steps + 1) + 1 colors \
-            in one of the following formats:
-        >>>   "c0ffee" | "#decaff" | (192, 255, 238) | (0.8705882, 0.7921568, 1.0)
-        >>> get_gradient_alt("000000", "ffffff", "ff0000", steps=1)
-        ['000000', '808080', 'ffffff', 'ff8080', 'ff0000']
-
-    ### Raises:
-        TypeError: If `space` isn't a MixSpace member or `steps` isn't an int
-        ValueError: If there are fewer than 2 colors or `steps` is below 1
-
-    ### N/B: Although this function is much simpler than get_gradient, it runs 1.6 to 2.7 times slower: \
-        1.6 to 2 times in SRGB, 2 to 2.3 times in SRGB_LINEAR and 2.5 to 2.7 times in LAB, more with more steps
-
-    ### References:
-        - CSS Color 4, 13 and 13.3: https://www.w3.org/TR/css-color-4/#interpolation
-    """
-    steps, = ih.check_numbers((steps,), 1, "steps")
-    if not isinstance(steps, int):
-        raise TypeError(f"steps must be an int, got {steps}!")
-    ih.check_limits((steps,), ((1, inf),), ("steps",))
-    if len(colors) < 2:
-        raise ValueError(f"get_gradient_alt needs at least 2 colors, got {len(colors)}!")
-
-    factor = 100 / (steps + 1)  # The percent of the way between each pair from one color to the next
-
-    # Each pair gives its first color and the new colors, and the last pair gives the last color too
-    gradient = [interpolate_color(color1, color2, depth=depth, factor=factor * step, space=space, output=output)
-                for color1, color2 in zip(colors, colors[1:]) for step in range(steps + 1)]
-    gradient.append(interpolate_color(colors[-2], colors[-1], depth=depth, factor=100, space=space, output=output))
 
     return gradient
 

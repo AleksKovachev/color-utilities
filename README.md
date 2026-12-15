@@ -358,8 +358,8 @@ It contains the following functions:
 | **`get_color_brightness`** | Takes an RGB color and returns its brightness based on the chosen calculation method. There are 13 methods, CIE L* (perceived lightness) by default. |
 | **`get_mean_color`** | Takes an unlimited number of colors and returns the mean (average) color of all, mixed in encoded sRGB (the default), linear sRGB, CIE Lab or Oklab, as in [CSS Color 4](https://www.w3.org/TR/css-color-4/#interpolation-space). |
 | **`interpolate_color`** | Takes two colors and returns a color between them based on a factor, mixed in the same spaces. |
-| **`get_gradient`** & **`get_gradient_alt`** | Takes two or more colors and returns a gradient through them, with the desired amount of equally spaced colors between each pair. The alt version does the same, except that it uses the interpolate_color function to do so, which makes it 1.6 to 2.7 times slower. |
-| **`halve_color`** | Takes an RGB color and makes it darker or brighter by half. There are 2 alternative calculation methods commented inside. They may be included as a "method" parameter in the future. |
+| **`get_gradient`** | Takes two or more colors and returns a gradient through them, with the desired amount of equally spaced colors between each pair. |
+| **`halve_color`** | Takes an RGB color and makes it darker or brighter by half. The notebook `notes/additionals.ipynb` keeps 2 alternative calculation methods, which may become a "method" parameter in the future. |
 | **`get_hue`** | Takes an RGB color and returns its Hue. This function is used by most of the functions converting to/from representations that include Hue. This makes the other functions a bit slower but the code a lot cleaner. |
 | **`get_Luv_saturation`** | Returns the CIE 1976 u,v saturation (s_uv) of a CIE L*u*v* color. |
 | **`get_DeltaE2000`** | Returns the CIEDE2000 color difference of two CIE L*a*b* colors (CIE 015:2018). |

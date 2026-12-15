@@ -141,7 +141,6 @@ SRGB_MATRIX = ((0.4124, 0.3576, 0.1805), (0.2126, 0.7152, 0.0722), (0.0193, 0.11
 SPECIAL_FUNCTIONS = {
     "get_mean_color": {"inputs": {"valid": COLOR_LISTS, "variations": COLOR_LISTS[1:2], "invalid": ((), ("zz",))}},
     "get_gradient": {"inputs": {"valid": COLOR_LISTS, "variations": COLOR_LISTS[1:2], "invalid": ((), ("zz",))}},
-    "get_gradient_alt": {"inputs": {"valid": COLOR_LISTS, "variations": COLOR_LISTS[1:2], "invalid": ((),)}},
     "interpolate_color": {"inputs": {"valid": COLOR_PAIRS, "variations": COLOR_PAIRS[:1], "invalid": (("zz", "00"),)}},
     "composite_colors": {"inputs": {"valid": ALPHA_PAIRS, "variations": ALPHA_PAIRS[:1], "invalid": (("zz", "00"),)}},
     "interpolate_color_with_alpha": {
