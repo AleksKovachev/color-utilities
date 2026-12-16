@@ -459,7 +459,7 @@ This is a data module that contains data for Alexa Log C curve conversion
 
 
 ## **Notebooks**
-The Jupyter notebooks in the `notebooks` directory. They use the library but aren't part of the package.
+The Jupyter notebooks in the `notebooks` directory. They aren't part of the package.
 
 
 ### **The notes**
@@ -498,6 +498,16 @@ for reference. The package doesn't import or export anything from them. They con
     * `get_ratio_matrix`: the ratio matrix of `get_adaptation_matrix` written out
 * Alternative implementations, which give the results of a library function in another, slower way:
     * `get_gradient_alt`: `get_gradient` built from `interpolate_color` calls
+
+
+### **Initial research**
+The research behind the library's first version, `initial_research.ipynb`: how colors work in the digital world,
+from color models and bit depth to HSV, CIE XYZ, CIELAB, chromatic adaptation and color schemes, with its sources.
+It has its own versions of the functions and doesn't use the library. It needs `opencv-python-headless`, `pandas`,
+`scipy`, `seaborn`, `scikit-image` and `matplotlib`.
+
+`make_channel_images.py` makes the notebook's RGB channel images. `--embed` embeds them in the notebook (close it
+in the editor first) and `--output <directory>` saves them as PNG files.
 
 
 ## **Better comments extension settings**:
