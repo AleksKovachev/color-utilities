@@ -103,6 +103,57 @@ def check_limits(values: tuple, limits: tuple, names: tuple) -> None:
             raise ValueError(f"{name} = {value} is outside {lowest}-{highest}!")
 
 
+def parse_Hex(color: str, depth: int = 8) -> list[int]:
+    """### Reads a hex color and returns its R, G, B code values
+    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
+        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
+
+    ### Args:
+        `color` (str): A hex color in the form "dec0de" or "#0ff1ce"
+        `depth` (int): The bit depth of the code values, already checked. Defaults to 8-bit (range 0-255)
+
+    ### Raises:
+        ValueError: If the string isn't 3 hex numbers of the depth's length
+
+    ### Returns:
+        list[int]: Red, Green, Blue as ints in range 0-255
+    """
+    max_value = (2 ** depth) - 1   # The largest code value per channel for the given bit depth
+    # The hex digits per channel: as many as the largest code value has
+    digits = len(f"{max_value:x}")
+
+    color = color.strip().strip("#").strip()
+    if len(color) != digits * 3:    # 3 channels (R, G, B)
+        raise ValueError(f"Input color should be of length {digits * 3} for {depth}-bit color")
+
+    try:
+        return [int(color[i:i+digits], 16) for i in range(0, digits * 3, digits)]
+    except ValueError as error:
+        raise ValueError(f"{color!r} isn't a valid hex color!") from error
+
+
+def format_Hex(codes: tuple[int, ...], depth: int = 8, pound: bool = True) -> str:
+    """### Writes R, G, B code values as a hex color
+    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
+        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
+
+    ### Args:
+        `codes` (tuple[int, ...]): Red, Green, Blue as ints in range 0-255
+        `depth` (int): The bit depth of the code values, already checked. Defaults to 8-bit (range 0-255)
+        `pound` (bool): Whether to return the result with a pound sign prefix "#c0ffed" instead of just "dec1de"
+
+    ### Returns:
+        str: Hex string in either `add1c7` | `#effec7` form
+    """
+    max_value = (2 ** depth) - 1   # The largest code value per channel for the given bit depth
+    # The hex digits per channel: as many as the largest code value has
+    digits = len(f"{max_value:x}")
+    hexed = ''.join(f"{i:0{digits}x}" for i in codes)
+
+    pound_sign = "#" if pound else ""
+    return f"{pound_sign}{hexed}"
+
+
 def check_color(
     color: ColorSeq,
     depth: int = 8,
@@ -127,7 +178,8 @@ def check_color(
 
     ### Raises:
         TypeError: If the color isn't a hex string or 3 numbers, a value is a bool, or ints and floats are mixed
-        ValueError: If there aren't 3 values, or a value is NaN, infinite or outside `limits`
+        ValueError: If a hex string isn't 3 hex numbers of the depth's length, there aren't 3 values, \
+            or a value is NaN, infinite or outside `limits`
 
     ### Returns:
         tuple(R, G, B): R, G, B in the form `normalized` asks for
@@ -138,7 +190,7 @@ def check_color(
     if isinstance(color, (tuple, list)) and len(color) == 1 and isinstance(color[0], str):
         color = color[0]
     if isinstance(color, str):
-        R, G, B = co.Hex_to_RGB(color, depth=depth, output=RGBOut.ROUND)
+        R, G, B = parse_Hex(color, depth=depth)
     else:
         R, G, B = check_numbers(color, 3, "R, G, B")
 
@@ -1083,36 +1135,38 @@ def return_RGB(
     """
     depth = check_depth(depth)
 
-    # Get the max value for the chosen bit depth
-    length = (2 ** depth) - 1
-    # float(): numpy floats (from the matrix functions) become Python floats
-    R, G, B = (float(i) for i in RGB)
+    max_value = (2 ** depth) - 1   # The largest code value per channel for the given bit depth
+    R, G, B = RGB
+    # Int code values stay ints, since floats hold every int only up to 53 bits. The other values become
+    # Python floats, numpy floats (from the matrix functions) included
+    if normalized_input or not (isinstance(R, int) and isinstance(G, int) and isinstance(B, int)):
+        R, G, B = float(R), float(G), float(B)
 
     # Clamp the values to a valid range.
     if clamp:
-        top = 1.0 if normalized_input else length
+        top = 1.0 if normalized_input else max_value
         R, G, B = (max(min(i, top), 0.0) for i in (R, G, B))
 
     # Return desired output type based on input
     match output:
         case RGBOut.HEX | RGBOut.HEXP:
             # Hex digits hold whole numbers, so normalized and DIRECT (float 0-255) values are rounded
-            scale = length if normalized_input else 1
+            scale = max_value if normalized_input else 1
             R, G, B = (round_half_up(i * scale) for i in (R, G, B))
             # Hex digits can't hold values outside the depth's range
-            if not all(0 <= i <= length for i in (R, G, B)):
-                raise ValueError(f"{R, G, B} is outside the {depth}-bit range 0-{length} and can't be written as hex!")
+            if not all(0 <= i <= max_value for i in (R, G, B)):
+                raise ValueError(f"{R, G, B} is outside the {depth}-bit range 0-{max_value} and can't be written as hex!")
 
             # Return new color in hex color format
             pound_sign = output == RGBOut.HEXP
-            return co.RGB_to_Hex(R, G, B, depth=depth, pound=pound_sign)
+            return format_Hex((R, G, B), depth=depth, pound=pound_sign)
         case RGBOut.ROUND:
-            scale = length if normalized_input else 1
+            scale = max_value if normalized_input else 1
             return tuple(round_half_up(i * scale) for i in (R, G, B))
         case RGBOut.NORMALIZED:
-            return (R, G, B) if normalized_input else (R / length, G / length, B / length)
+            return (R, G, B) if normalized_input else (R / max_value, G / max_value, B / max_value)
         case RGBOut.DIRECT:
-            return (R * length, G * length, B * length) if normalized_input else (R, G, B)
+            return (R * max_value, G * max_value, B * max_value) if normalized_input else (float(R), float(G), float(B))
         case _:
             raise TypeError("Wrong output type!")
 

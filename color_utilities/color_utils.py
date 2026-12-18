@@ -1226,8 +1226,16 @@ def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: i
             https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-data-conversion#integer-conversion
     """
     base_depth, target_depth = ih.check_depth(base_depth), ih.check_depth(target_depth)
-    color = ih.check_color(color, depth=base_depth)
-    rgb_color = [ih.round_half_up((2 ** target_depth - 1) / (2 ** base_depth - 1) * i) for i in color]
+    # The largest code value per channel for each bit depth
+    base_max_value, target_max_value = (2 ** base_depth) - 1, (2 ** target_depth) - 1
+    R, G, B = ih.check_color(color, depth=base_depth)
+
+    # check_color gives all ints (code values) or all floats
+    if isinstance(R, int):
+        # i * target_max_value / base_max_value rounded half up, in ints, so it stays exact above 53 bits
+        rgb_color = [(2 * i * target_max_value + base_max_value) // (2 * base_max_value) for i in (R, G, B)]
+    else:
+        rgb_color = [ih.round_half_up(target_max_value / base_max_value * i) for i in (R, G, B)]
     return ih.return_RGB(rgb_color, depth=target_depth, output=output)
 
 

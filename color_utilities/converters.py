@@ -69,18 +69,7 @@ def Hex_to_RGB(color: str, *, depth: int | float = 8, output = RGBOut.ROUND) -> 
     if not isinstance(color, str):
         raise TypeError(f"A hex color must be a string, got {type(color).__name__}!")
     depth = ih.check_depth(depth)
-    max_value = (2 ** depth) - 1   # The number of possible values per channel for the given bit depth
-    # Length of the stringified hexadecimal representation of the max possible value for an RGB element
-    ch_length = len(hex(max_value)[2:])
-
-    color = color.strip().strip("#").strip()
-    if len(color) != ch_length * 3:    # Channel length * 3 channels (R, G, B) for the full color
-        raise ValueError(f"Input color should be of length {ch_length * 3} for {depth}-bit color")
-
-    try:
-        RGB = [int(color[i:i+ch_length], 16) for i in range(0, ch_length * 3, ch_length)]
-    except ValueError as error:
-        raise ValueError(f"{color!r} isn't a valid hex color!") from error
+    RGB = ih.parse_Hex(color, depth=depth)
     return ih.return_RGB(RGB, depth=depth, output=output)
 
 
@@ -97,6 +86,11 @@ def RGB_to_Hex(*color: AnyColor, depth: int | float = 8, pound: bool = True) -> 
         `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `pound` (bool): Whether to return the result with a pound sign prefix "#c0ffed" instead of just "dec1de"
 
+    ### Raises:
+        TypeError: If the color isn't a hex string or 3 numbers, a value is a bool, or ints and floats are mixed
+        ValueError: If a hex string isn't 3 hex numbers of the depth's length, there aren't 3 values, \
+            or a value is NaN, infinite or outside the depth's range
+
     ### Returns:
         str: Hex string in either `add1c7` | `#effec7` form
 
@@ -107,16 +101,12 @@ def RGB_to_Hex(*color: AnyColor, depth: int | float = 8, pound: bool = True) -> 
     # Check color integrity: ints (and hex) as code values, floats in range 0-1
     RGB = ih.check_color(color, depth=depth, normalized=None)
 
-    # The maximum acceptable value per element in given bit depth, and its number of hex digits
+    # The largest code value per channel for the given bit depth
     max_value = (2 ** depth) - 1
-    length = len(f"{max_value:x}")
 
     # Hex digits hold whole numbers, so floats are rounded to code values
-    codes = (i if isinstance(i, int) else ih.round_half_up(i * max_value) for i in RGB)
-    hexed = ''.join(f"{i:0{length}x}" for i in codes)
-
-    pound_sign = "#" if pound else ""
-    return f"{pound_sign}{hexed}"
+    codes = tuple(i if isinstance(i, int) else ih.round_half_up(i * max_value) for i in RGB)
+    return ih.format_Hex(codes, depth=depth, pound=pound)
 
 
 def RGB_to_HSL(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTriplet:
