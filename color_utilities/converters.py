@@ -192,18 +192,8 @@ def RGB_to_HLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
     # Find Saturation
     S = delta / sum_ if L <= 0.5 else delta / (2 - sum_)
 
-    # Find Hue (Alternative to the method used in the hue_kernels.get_hue() function)
-    rc = (Cmax - RGB[0]) / delta
-    gc = (Cmax - RGB[1]) / delta
-    bc = (Cmax - RGB[2]) / delta
-
-    if RGB[0] == Cmax:
-        H = bc - gc
-    elif RGB[1] == Cmax:
-        H = 2 + rc - bc
-    else:
-        H = 4 + gc - rc
-    H = (H / 6) % 1
+    # Find Hue
+    H = hue_kernels.get_hue(*RGB)
 
     return ih.return_HSW((H, L, S), normalized_input=True, output=output)
 

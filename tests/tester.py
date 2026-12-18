@@ -1907,6 +1907,22 @@ class TestOutputs(unittest.TestCase):
         self.assertEqual(XYZ_to_Yxy(12.5, 12.5, 12.5, output=ScaleOut.ROUND)[0], 13)
         self.assertEqual(return_scale((0.025, -0.025), ScaleOut.ROUND), (3, -2))
 
+    def test_noisy_halves_round_up(self):
+        """Test that the hue models round up exact halves that float noise puts a hair below .5"""
+        # The hue of (0, 120, 7) is 123.5, the HSL saturation of (7, 9, 105) and the HSV one of (7, 9, 56) 87.5
+        self.assertEqual(RGB_to_HSL(0, 120, 7)[0], 124)
+        self.assertEqual(RGB_to_HLS(0, 120, 7, output=HueOut.HALF_NORMALIZED)[0], 124)
+        self.assertEqual(cu.get_hue(0, 120, 7, output=ScaleOut.ROUND), 124)
+        self.assertEqual(RGB_to_HSL(7, 9, 105)[1], 88)
+        self.assertEqual(RGB_to_HSV(7, 9, 56)[1], 88)
+
+    def test_noisy_code_value_halves_round_up(self):
+        """Test that code values round up exact halves that float noise puts a hair below .5, at any depth"""
+        # G of HSV (20, 100, 50) is 255 / 6 = 42.5. At 24 bits, G of HSV (2, 100, 100) is 1118481 / 2, and
+        # the noise there is larger than at 8 bits, so the margin has to grow with the value.
+        self.assertEqual(HSV_to_RGB(20, 100, 50), (128, 43, 0))
+        self.assertEqual(HSV_to_RGB(2, 100, 100, depth=24)[1], 559241)
+
     def test_gray_hue(self):
         """Test that a gray's hue is 0, as a float except for ROUND"""
         self.assertEqual(cu.get_hue(5, 5, 5), 0.0)

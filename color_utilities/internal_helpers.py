@@ -525,7 +525,8 @@ def round_half_up(value: int | float) -> int:
     """### Rounds to the nearest integer, with halves towards +infinity: 2.5 gives 3 and -2.5 gives -2
 
     CSS Color 4 rounds a color component that can't keep its precision "towards +∞" (5.1), and so does \
-        every serialization of color values (16). Python's round() gives halves to the even integer (2.5 gives 2).
+        every serialization of color values (16). Python's round() gives halves to the even integer (2.5 gives 2). \
+        A value a hair below a half, an exact half moved by float noise, also rounds up.
 
     ### Args:
         `value` (int | float): The number to round
@@ -535,7 +536,21 @@ def round_half_up(value: int | float) -> int:
         - CSS Color 4, 16: https://www.w3.org/TR/css-color-4/#serializing-color-values
     """
     whole = floor(value)
-    return whole + 1 if value - whole >= 0.5 else whole
+    fraction = value - whole
+    if fraction >= 0.5:
+        return whole + 1
+    # 0.4999 is below 0.5 minus the largest margin, so most values skip the margin
+    if fraction < 0.4999:
+        return whole
+
+    # How far below a half still rounds up: float noise moves exact halves, like the hue 123.5 of
+    # (0, 120, 7), a hair below .5. The noise grows with the value (about 5e-13 for hues and 3e-6 for
+    # 32-bit code values), so the margin is the value times margin_scale, at least min_margin and at
+    # most max_margin, its size at 32-bit code values. A hue or saturation from int code values that
+    # isn't a half is farther from one than the margin up to about 35 bits.
+    min_margin, margin_scale, max_margin = 1e-11, 2 ** -46, 2 ** -14
+    margin = min(max(abs(value) * margin_scale, min_margin), max_margin)
+    return whole + 1 if fraction >= 0.5 - margin else whole
 
 
 def bisect_largest(fits) -> float:
