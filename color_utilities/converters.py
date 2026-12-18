@@ -5,8 +5,8 @@ from math import acos, atan, atan2, copysign, cos, degrees, exp, floor, inf, isf
 
 from . import internal_helpers as ih
 from . import transfer_functions as tf
-from . import color_utils as cu
 from . import xyz_helpers as xh
+from ._kernels import hue_models as hue_kernels
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, LStarOut, Adaptation, CMYKFormula, ColorSpace, Gamut, GamutMapping,
                         Illuminant, Observer, YCbCrStandard, CIE_E, CIE_K)
@@ -149,7 +149,7 @@ def RGB_to_HSL(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
     # Find Saturation and Hue
     S = 0 if delta == 0 else (delta / (1 - abs(2 * L - 1)))
 
-    H = cu.get_hue(R, G, B, output=ScaleOut.NORMALIZED)
+    H = hue_kernels.get_hue(R, G, B)
 
     return ih.return_HSW((H, S, L), normalized_input=True, output=output)
 
@@ -192,7 +192,7 @@ def RGB_to_HLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
     # Find Saturation
     S = delta / sum_ if L <= 0.5 else delta / (2 - sum_)
 
-    # Find Hue (Alternative to the method used in the cu.get_hue() function)
+    # Find Hue (Alternative to the method used in the hue_kernels.get_hue() function)
     rc = (Cmax - RGB[0]) / delta
     gc = (Cmax - RGB[1]) / delta
     bc = (Cmax - RGB[2]) / delta
@@ -336,18 +336,17 @@ def RGB_to_HSV(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
     delta = Cmax - Cmin
 
     # Find Saturation and Value
-    S = 0 if Cmax == 0 else (delta / Cmax) * 100
-    V = Cmax * 100
+    S = 0 if Cmax == 0 else delta / Cmax
+    V = Cmax
 
     # If all elements have the same values, then the color is in the grayscale.
     if Cmax == Cmin:
-        return ih.return_HSW((0.0, 0.0, V), output=output)
+        return ih.return_HSW((0.0, 0.0, V), normalized_input=True, output=output)
 
     # Find Hue
-    H = cu.get_hue(R, G, B)
+    H = hue_kernels.get_hue(R, G, B)
 
-    # H (degrees), S (%), V (%)
-    return ih.return_HSW((H, S, V), output=output)
+    return ih.return_HSW((H, S, V), normalized_input=True, output=output)
 
 
 def HSV_to_RGB(*HSV: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> HexOrTuple:
@@ -487,7 +486,7 @@ def RGB_to_HSI(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
     # Find Hue, Saturation, Intensity
     I = (R + G + B) / 3
     S = 1 - 3 / (R + G + B) * min(R, G, B) if I > 0 else 0.0
-    H = cu.get_hue(R, G, B, depth=depth, output=ScaleOut.NORMALIZED)
+    H = hue_kernels.get_hue(R, G, B)
 
     return ih.return_HSW((H, S, I), normalized_input=True, output=output)
 
@@ -594,7 +593,7 @@ def RGB_to_HSP(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
         return ih.return_HSW((0.0, 0.0, P), normalized_input=True, output=output)
 
     # Get Hue and Saturation
-    H = cu.get_hue(R, G, B, depth=depth, output=ScaleOut.NORMALIZED)
+    H = hue_kernels.get_hue(R, G, B)
     S = (max(R, G, B) - min(R, G, B)) / max(R, G, B)
 
     return ih.return_HSW((H, S, P), normalized_input=True, output=output)
@@ -915,13 +914,12 @@ def RGB_to_IHLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueT
     ### Returns:
         HueTriplet: Hue (degrees), Luminance, Saturation
 
-    #### N/B: The Hue value is slightly different than the one in the standard conversion to HSL/HSV/HSI and the get_hue
-        function. In most cases the rounded value is the same but sometimes there's a difference.
+    #### N/B: The Hue differs from the one of HSL, HSV, HSI and the get_hue function by up to about 1.1 degrees, \
+        so the rounded values differ for most colors.
 
     ### References:
         - https://sites.google.com/site/mcvibot2011sep/Modules/IHLSNHS
         - https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
-        - Alternative method: https://academicjournals.org/journal/SRE/article-full-text-pdf/770C53228330
     """
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True, depth=depth)
@@ -934,11 +932,6 @@ def RGB_to_IHLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueT
 
     H = pi*2 - acos_C1_C2 if C2 > 0 else acos_C1_C2
     S = max(R, G, B) - min(R, G, B)
-
-    #+ Alternative calculation method with similar results:
-    # H = radians(cu.get_hue(R, G, B, depth=depth))
-    # Y = 0.213*R + 0.715*G + 0.072*B
-    # S = max(R, G, B) - min(R, G, B)
 
     return ih.return_HSW((degrees(H), Y*100, S*100), output=output)
 

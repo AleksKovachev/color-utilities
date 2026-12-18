@@ -6,6 +6,7 @@ from . import internal_helpers as ih
 from . import converters as co
 from . import transfer_functions as tf
 from . import xyz_helpers as xh
+from ._kernels import hue_models as hue_kernels
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, Adaptation, BrightnessChange, BrightnessMethod, ColorModel,
                         ColorSpace, Gamut, GamutMapping, Illuminant, MixSpace, Negatives, Observer)
@@ -349,25 +350,10 @@ def get_hue(*color: AnyColor, depth: int = 8, output = ScaleOut.DIRECT) -> int |
     """
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True, depth=depth)
+    H = hue_kernels.get_hue(R, G, B)
 
-    # Get the minimum, maximum and their delta
-    Cmax = max(R, G, B)
-    Cmin = min(R, G, B)
-    delta = Cmax - Cmin
-
-    if delta == 0:
-        H = 0.0
-    # Calculate Hue depending on the color wheel degree of the given color
-    elif R == Cmax:
-        H = 60 * (((G - B) / delta) % 6)
-    elif G == Cmax:
-        H = 60 * (((B - R) / delta) + 2)
-    else:
-        H = 60 * (((R - G) / delta) + 4)
-
-    # Rounding, and float noise like -1e-17 % 6 = 6.0, can reach 360 (1.0 normalized), which is the
-    # same hue as 0. Wrap in the output's own scale.
-    H = ih.return_scale((ih.wrap_hue(H) / 360,), output, scales=360)[0]
+    # Rounding can reach 360 (1.0 normalized), which is the same hue as 0. Wrap in the output's own scale.
+    H = ih.return_scale((H,), output, scales=360)[0]
     return ih.wrap_hue(H, 1) if output == ScaleOut.NORMALIZED else ih.wrap_hue(H)
 
 

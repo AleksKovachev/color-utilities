@@ -16,6 +16,6 @@ requires-python = ">=3.10"
 # 1.21.3: the oldest numpy built for Python 3.10
 dependencies = ["numpy>=1.21.3"]
 
-[tool.setuptools]
-# The package only: tests/ and notebooks/ stay in the repository
-packages = ["color_utilities"]
+[tool.setuptools.packages.find]
+# The package and its subpackages only: tests/ and notebooks/ stay in the repository
+include = ["color_utilities", "color_utilities.*"]
