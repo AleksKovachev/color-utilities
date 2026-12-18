@@ -10,6 +10,14 @@ If you spot any issues, please don't hesitate to contact me.
 
 ### **Python version: 3.10 or above**
 
+### **Installation**
+The only dependency is numpy (1.21.3 or later). From the project folder, `pip install -e .` installs the package
+in editable mode: other projects import it from this folder, and changes take effect without a new install. The
+notes don't need it: they add the project folder to the import path themselves.
+
+### **License**
+MIT, see the `LICENSE` file. The notebooks quote and link material by others, which stays under its own terms.
+
 The Jupyter notebook `notebooks/notes.ipynb`, called "the notes" in this file, keeps reference material,
 alternative values and formulas, and older versions of functions. It isn't part of the package (see
 [The notes](#the-notes)).

@@ -1,0 +1,21 @@
+[build-system]
+# setuptools 77 is the first to read the SPDX license expression below
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "color-utilities"
+version = "0.1.0"
+description = "Conversions between color models and color spaces, color schemes and other color utilities"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Aleksandar Kovachev" }]
+# 3.10: the code uses match statements and X | Y unions at run time
+requires-python = ">=3.10"
+# 1.21.3: the oldest numpy built for Python 3.10
+dependencies = ["numpy>=1.21.3"]
+
+[tool.setuptools]
+# The package only: tests/ and notebooks/ stay in the repository
+packages = ["color_utilities"]
