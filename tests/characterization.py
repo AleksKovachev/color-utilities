@@ -4,7 +4,7 @@ The record holds the result of every call in `make_calls`, written by one commit
 to the library can be checked against that commit. It's kept out of git: `write --commit` makes it again.
 
 From the project folder:
-    python -m tests.characterization write --commit 0ba9600   # Write the record from the library at a commit
+    python -m tests.characterization write --commit 511c27e   # Write the record from the library at a commit
     python -m tests.characterization write                    # Write it from the library in the working tree
     python -m tests.characterization compare                  # List every result that differs from the record
     python -m tests.characterization prune                    # Remove the calls of removed functions from it
