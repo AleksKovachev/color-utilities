@@ -228,23 +228,7 @@ Contains the type aliases of the function signatures.
 
 
 ### **\_\_init__**
-The __init__ file provides a shortcut to every function in the package (`from color_utilities import *`), as well
-as some combo functions, each made of two converters:
-
-| Functions | Description |
-| --- | --- |
-| **`HSV_to_HSI`** & **`HSI_to_HSV`** | Convert HSV color to HSI and vice-versa. |
-| **`HSV_to_HSP`** & **`HSP_to_HSV`** | Convert HSV color to HSP and vice-versa. |
-| **`HSL_to_HSI`** & **`HSI_to_HSL`** | Convert HSL color to HSI and vice-versa. |
-| **`HSL_to_HSP`** & **`HSP_to_HSL`** | Convert HSL color to HSP and vice-versa. |
-| **`HSI_to_HSP`** & **`HSP_to_HSI`** | Convert HSI color to HSP and vice-versa. |
-| **`RGB_to_Lab`** & **`Lab_to_RGB`** | Convert an RGB color in any color space to CIE L*ab and vice-versa. |
-| **`RGB_to_LChab`** & **`LChab_to_RGB`** | Convert an RGB color in any color space to CIE LCh(ab) and vice-versa. |
-| **`RGB_to_Luv`** & **`Luv_to_RGB`** | Convert an RGB color in any color space to CIE L*u*v* (CIELUV) and vice-versa. |
-| **`RGB_to_LChuv`** & **`LChuv_to_RGB`** | Convert an RGB color in any color space to CIE LCh(uv) and vice-versa. |
-| **`RGB_to_Oklab`** & **`Oklab_to_RGB`** | Convert an RGB color in any color space to Oklab and vice-versa. |
-| **`RGB_to_OkLCh`** & **`OkLCh_to_RGB`** | Convert an RGB color in any color space to OkLCh and vice-versa. |
-| **`RGB_to_Yxy`** & **`Yxy_to_RGB`** | Converts an RGB color in any color space to Yxy and vice-versa. |
+The __init__ file provides a shortcut to every function in the package (`from color_utilities import *`).
 
 
 ### **data**
@@ -320,7 +304,7 @@ This module consists of the functions for hexadecimal and web safe colors, and f
 
 
 ### **hue\_models**
-This module consists of functions for converting a color between RGB and the hue models:
+This module consists of functions for converting a color between RGB and the hue models, and from one hue model to another:
 
 | Function | Description |
 | --- | --- |
@@ -340,6 +324,11 @@ different despite sharing the name)
 | --- | --- |
 | **`RGB_to_HCL`** & **`HCL_to_RGB`** | Converts an RGB color to its HCL (Hue, Chroma, Luminance) representation and vice-versa, with the method of Sarifuddin and Missaoui (2005). This isn't CIE LCh, which some libraries also call HCL. |
 | **`RGB_to_IHLS`** & **`IHLS_to_RGB`** | Converts an RGB color to its IHLS (Improved HLS: Hue, Luminance, Saturation) representation and vice-versa. |
+| **`HSV_to_HSI`** & **`HSI_to_HSV`** | Convert HSV color to HSI and vice-versa. |
+| **`HSV_to_HSP`** & **`HSP_to_HSV`** | Convert HSV color to HSP and vice-versa. |
+| **`HSL_to_HSI`** & **`HSI_to_HSL`** | Convert HSL color to HSI and vice-versa. |
+| **`HSL_to_HSP`** & **`HSP_to_HSL`** | Convert HSL color to HSP and vice-versa. |
+| **`HSI_to_HSP`** & **`HSP_to_HSI`** | Convert HSI color to HSP and vice-versa. |
 
 
 ### **cmyk**
@@ -379,8 +368,15 @@ Ray Trace.
 | **`Luv_to_LChuv`** & **`LChuv_to_Luv`** | `cie` | Converts a CIE L*u*v* color to CIE LCh(uv) (lightness, chroma, hue angle) and vice-versa. |
 | **`get_Luv_saturation`** | `cie` | Returns the CIE 1976 u,v saturation (s_uv) of a CIE L*u*v* color. |
 | **`XYZ_to_Yxy`** & **`Yxy_to_XYZ`** | `cie` | Converts between XYZ and Yxy colors. |
+| **`RGB_to_Lab`** & **`Lab_to_RGB`** | `cie` | Convert an RGB color in any color space to CIE L*ab and vice-versa. |
+| **`RGB_to_LChab`** & **`LChab_to_RGB`** | `cie` | Convert an RGB color in any color space to CIE LCh(ab) and vice-versa. |
+| **`RGB_to_Luv`** & **`Luv_to_RGB`** | `cie` | Convert an RGB color in any color space to CIE L*u*v* (CIELUV) and vice-versa. |
+| **`RGB_to_LChuv`** & **`LChuv_to_RGB`** | `cie` | Convert an RGB color in any color space to CIE LCh(uv) and vice-versa. |
+| **`RGB_to_Yxy`** & **`Yxy_to_RGB`** | `cie` | Converts an RGB color in any color space to Yxy and vice-versa. |
 | **`XYZ_to_Oklab`** & **`Oklab_to_XYZ`** | `oklab` | Converts an XYZ color to Oklab (Ottosson 2020, with CSS Color 4's matrices) and vice-versa. |
 | **`Oklab_to_OkLCh`** & **`OkLCh_to_Oklab`** | `oklab` | Converts an Oklab color to OkLCh (lightness, chroma, hue angle) and vice-versa. |
+| **`RGB_to_Oklab`** & **`Oklab_to_RGB`** | `oklab` | Convert an RGB color in any color space to Oklab and vice-versa. |
+| **`RGB_to_OkLCh`** & **`OkLCh_to_RGB`** | `oklab` | Convert an RGB color in any color space to OkLCh and vice-versa. |
 | **`get_adaptation_matrix`** | `adaptation` | Takes the tristimulus values of the source and target whitepoints and the desired adaptation method and returns an adaptation matrix to be used with X, Y, Z values. |
 | **`apply_chromatic_adaptation`** | `adaptation` | Takes an X, Y, Z color and uses `get_adaptation_matrix()` to apply chromatic adaptation to it. |
 | **`check_white`** | `adaptation` | Checks a white given as X, Y, Z values and returns it scaled to Y = 1. |

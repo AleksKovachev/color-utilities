@@ -1,5 +1,9 @@
 """Conversions between RGB and CMYK, without color management"""
 # pylint: disable=invalid-name, unpacking-non-sequence
+
+# TODO: Make the CMYK calculations more accurate by converting through XYZ with ICC profiles of the
+#   inks and paper (rendering intents, black point compensation)
+
 from ._internal import inputs, outputs
 from .options import RGBOut, ScaleOut, CMYKFormula
 from .types import AnyColor, HexOrTuple, NumericColor, CMYKColor

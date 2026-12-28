@@ -1,16 +1,19 @@
-"""Conversions between XYZ, Oklab and OkLCh"""
+"""Conversions between RGB, XYZ, Oklab and OkLCh"""
 # pylint: disable=invalid-name, unpacking-non-sequence
 from math import atan2, copysign, cos, degrees, inf, radians, sin, sqrt
 
 from .adaptation import apply_chromatic_adaptation
+from .rgb_xyz import RGB_to_XYZ, XYZ_to_RGB
 from .._internal import inputs, numeric, outputs
 from .._kernels import colorimetry as colorimetry_kernels
 from ..data.oklab import OKLAB_MATRICES
-from ..options import ScaleOut, Adaptation, Illuminant, Observer
+from ..options import RGBOut, ScaleOut, Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, Observer
 from ..settings import settings
-from ..types import NumericColor, TupleTriplet
+from ..types import AnyColor, HexOrTuple, NumericColor, TupleTriplet
 
-__all__ = ["XYZ_to_Oklab", "Oklab_to_XYZ", "Oklab_to_OkLCh", "OkLCh_to_Oklab"]
+__all__ = [
+    "XYZ_to_Oklab", "Oklab_to_XYZ", "Oklab_to_OkLCh", "OkLCh_to_Oklab", "RGB_to_Oklab",
+    "Oklab_to_RGB", "RGB_to_OkLCh", "OkLCh_to_RGB"]
 
 
 def XYZ_to_Oklab(
@@ -167,3 +170,128 @@ def OkLCh_to_Oklab(*OKLCH: NumericColor) -> TupleTriplet:
     # a = C * cos(h) and b = C * sin(h), as for CIE LCh(ab)
     H = radians(H)
     return float(L), C * cos(H), C * sin(H)
+
+
+def RGB_to_Oklab(
+    *color: AnyColor,
+    depth: int | None = None,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    **kwargs) -> TupleTriplet:
+    """### Takes an RGB color in any color space and returns its Oklab values
+
+    ### Args:
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
+                in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
+        `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
+            None reads ints as 8-bit. Defaults to None.
+        `adaptation` (Adaptation): The adaptation method from the color space's white to Oklab's white \
+            (`Illuminant.CSS_D65`). For the D65 color spaces, it only bridges the rounding of D65's values. \
+            Defaults to BRADFORD.
+        `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+
+    ### Returns:
+        TupleTriplet: L, a, b as floats: L is 0 at black and 1 at white. See `XYZ_to_Oklab`.
+    """
+    # Oklab is relative to CSS_D65 and the 2° observer
+    white = {"illuminant": Illuminant.CSS_D65, "observer": Observer.DEG_2, "adaptation": adaptation}
+    xyz_val = RGB_to_XYZ(*color, depth=depth, color_space=color_space, output=ScaleOut.NORMALIZED, **white, **kwargs)
+    return XYZ_to_Oklab(xyz_val, big_float=False, xyz_illuminant=Illuminant.CSS_D65, adaptation=adaptation)
+
+
+def Oklab_to_RGB(
+    *OKLAB: NumericColor,
+    depth: int | None = None,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
+    output = RGBOut.ROUND,
+    **kwargs) -> HexOrTuple:
+    """### Takes an Oklab color and returns its RGB values in any color space
+
+    ### Args:
+        `OKLAB` (NumericColor): L, a, b in 3 consecutive int or float values, or list/tuple containing the same: \
+            L 0 or more (0 at black, 1 at white), a and b with no fixed range
+        `depth` (int | None, optional): The bit depth of the output RGB values, as in `XYZ_to_RGB`. \
+            None gives 8-bit output. Defaults to None.
+        `adaptation` (Adaptation): The adaptation method from Oklab's white (`Illuminant.CSS_D65`) to the \
+            color space's white. For the D65 color spaces, it only bridges the rounding of D65's values. \
+            Defaults to BRADFORD.
+        `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
+        `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
+            Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+
+    ### Returns:
+        HexOrTuple: Red, Green, Blue
+    """
+    white = {"illuminant": Illuminant.CSS_D65, "observer": Observer.DEG_2, "adaptation": adaptation}
+    xyz_val = Oklab_to_XYZ(*OKLAB, xyz_illuminant=Illuminant.CSS_D65, adaptation=adaptation, output=ScaleOut.NORMALIZED)
+    return XYZ_to_RGB(xyz_val, big_float=False, depth=depth, color_space=color_space, gamut=gamut, mapping=mapping,
+                      output=output, **white, **kwargs)
+
+
+def RGB_to_OkLCh(
+    *color: AnyColor,
+    depth: int | None = None,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    **kwargs) -> TupleTriplet:
+    """### Takes an RGB color in any color space and returns its OkLCh values (lightness, chroma, hue)
+
+    ### Args:
+        `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
+                in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
+        `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
+            None reads ints as 8-bit. Defaults to None.
+        `adaptation` (Adaptation): The adaptation method from the color space's white to Oklab's white \
+            (`Illuminant.CSS_D65`). For the D65 color spaces, it only bridges the rounding of D65's values. \
+            Defaults to BRADFORD.
+        `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+
+    ### Returns:
+        TupleTriplet: L, C, h as floats: L is 0 at black and 1 at white, h in degrees. See `Oklab_to_OkLCh`.
+    """
+    oklab = RGB_to_Oklab(*color, depth=depth, adaptation=adaptation, color_space=color_space, **kwargs)
+    return Oklab_to_OkLCh(oklab)
+
+
+def OkLCh_to_RGB(
+    *OKLCH: NumericColor,
+    depth: int | None = None,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
+    output = RGBOut.ROUND,
+    **kwargs) -> HexOrTuple:
+    """### Takes an OkLCh color and returns its RGB values in any color space
+
+    ### Args:
+        `OKLCH` (NumericColor): L, C and h in 3 consecutive int or float values, or list/tuple containing the \
+            same: L 0 or more (0 at black, 1 at white), C 0 or more, and h in degrees (any angle)
+        `depth` (int | None, optional): The bit depth of the output RGB values, as in `XYZ_to_RGB`. \
+            None gives 8-bit output. Defaults to None.
+        `adaptation` (Adaptation): The adaptation method from Oklab's white (`Illuminant.CSS_D65`) to the \
+            color space's white. For the D65 color spaces, it only bridges the rounding of D65's values. \
+            Defaults to BRADFORD.
+        `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
+        `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
+            Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+
+    ### Returns:
+        HexOrTuple: Red, Green, Blue
+    """
+    oklab = OkLCh_to_Oklab(*OKLCH)
+    return Oklab_to_RGB(oklab, depth=depth, adaptation=adaptation, color_space=color_space, gamut=gamut,
+                        mapping=mapping, output=output, **kwargs)
