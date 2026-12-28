@@ -49,6 +49,32 @@ def get_hue(R: float, G: float, B: float) -> float:
     return numeric.wrap_hue(numeric.wrap_hue(H) / 360, 1)
 
 
+def RGB_to_HSL(R: float, G: float, B: float) -> tuple[float, float, float]:
+    """### Returns the HSL values of an RGB color
+
+    ### Args:
+        `R` (float): Red in range 0-1
+        `G` (float): Green in range 0-1
+        `B` (float): Blue in range 0-1
+
+    ### Returns:
+        tuple[float, float, float]: Hue in turns (1 excluded), Saturation and Lightness, in range 0-1. A gray \
+            gets the hue and saturation 0.
+
+    ### References:
+        - Wikipedia, HSL and HSV, from RGB: https://en.wikipedia.org/wiki/HSL_and_HSV#From_RGB
+        - CSS Color 4, 7.2 (rgbToHsl): https://www.w3.org/TR/css-color-4/#rgb-to-hsl
+    """
+    Cmax = max(R, G, B)
+    Cmin = min(R, G, B)
+    L = (Cmax + Cmin) / 2
+    if Cmin == Cmax:
+        return 0.0, 0.0, L
+
+    S = (Cmax - Cmin) / (1 - abs(2 * L - 1))
+    return get_hue(R, G, B), S, L
+
+
 def HSL_to_RGB(H: float, S: float, L: float) -> tuple[float, float, float]:
     """### Returns the R, G, B values of an HSL color
 
@@ -85,3 +111,304 @@ def HSL_to_RGB(H: float, S: float, L: float) -> tuple[float, float, float]:
     if H6 < 5:
         return middle, smallest, largest
     return largest, smallest, middle
+
+
+def RGB_to_HLS(R: float, G: float, B: float) -> tuple[float, float, float]:
+    """### Returns the HLS values of an RGB color
+
+    ### Args:
+        `R` (float): Red in range 0-1
+        `G` (float): Green in range 0-1
+        `B` (float): Blue in range 0-1
+
+    ### Returns:
+        tuple[float, float, float]: Hue in turns (1 excluded), Lightness and Saturation, in range 0-1. A gray \
+            gets the hue and saturation 0.
+
+    ### References:
+        - Python's colorsys module, rgb_to_hls: https://github.com/python/cpython/blob/3.13/Lib/colorsys.py
+    """
+    Cmax = max(R, G, B)
+    Cmin = min(R, G, B)
+    sum_ = Cmax + Cmin
+    delta = Cmax - Cmin
+    L = sum_ / 2
+    if Cmin == Cmax:
+        return 0.0, L, 0.0
+
+    S = delta / sum_ if L <= 0.5 else delta / (2 - sum_)
+    return get_hue(R, G, B), L, S
+
+
+def HLS_to_RGB(H: float, L: float, S: float) -> tuple[float, float, float]:
+    """### Returns the R, G, B values of an HLS color
+
+    ### Args:
+        `H` (float): Hue in turns, range 0-1 (1 excluded)
+        `L` (float): Lightness in range 0-1
+        `S` (float): Saturation in range 0-1
+
+    ### Returns:
+        tuple[float, float, float]: Red, Green, Blue in range 0-1
+
+    ### References:
+        - Python's colorsys module, hls_to_rgb: https://github.com/python/cpython/blob/3.13/Lib/colorsys.py
+        - Wikipedia, HSL and HSV, HSL to RGB: https://en.wikipedia.org/wiki/HSL_and_HSV#HSL_to_RGB
+    """
+    if S == 0:
+        return L, L, L
+
+    # m1 and m2 are the smallest and the largest of R, G and B
+    m2 = L * (1 + S) if L < 0.5 else L + S - (L * S)
+    m1 = 2 * L - m2
+    return (_get_HLS_channel(m1, m2, H + 1/3), _get_HLS_channel(m1, m2, H),
+            _get_HLS_channel(m1, m2, H - 1/3))
+
+
+def _get_HLS_channel(m1: float, m2: float, H: float) -> float:
+    """Returns one of R, G and B between `m1` and `m2`, for the hue `H` in turns, moved by a third for R and B"""
+    H %= 1
+    if H < 1/6:
+        return m1 + (m2 - m1) * H * 6
+    if H < 0.5:
+        return m2
+    if H < 2/3:
+        return m1 + (m2 - m1) * (2/3 - H) * 6
+    return m1
+
+
+def RGB_to_HSV(R: float, G: float, B: float) -> tuple[float, float, float]:
+    """### Returns the HSV values of an RGB color
+
+    ### Args:
+        `R` (float): Red in range 0-1
+        `G` (float): Green in range 0-1
+        `B` (float): Blue in range 0-1
+
+    ### Returns:
+        tuple[float, float, float]: Hue in turns (1 excluded), Saturation and Value, in range 0-1. A gray gets \
+            the hue and saturation 0.
+
+    ### References:
+        - Smith, "Color Gamut Transform Pairs", SIGGRAPH 1978: http://alvyray.com/Papers/CG/color78.pdf
+        - Wikipedia, HSL and HSV, from RGB: https://en.wikipedia.org/wiki/HSL_and_HSV#From_RGB
+    """
+    Cmax = max(R, G, B)
+    Cmin = min(R, G, B)
+    if Cmin == Cmax:
+        return 0.0, 0.0, Cmax
+
+    return get_hue(R, G, B), (Cmax - Cmin) / Cmax, Cmax
+
+
+def HSV_to_RGB(H: float, S: float, V: float) -> tuple[float, float, float]:
+    """### Returns the R, G, B values of an HSV color
+
+    ### Args:
+        `H` (float): Hue in turns, range 0-1 (1 excluded)
+        `S` (float): Saturation in range 0-1
+        `V` (float): Value in range 0-1
+
+    ### Returns:
+        tuple[float, float, float]: Red, Green, Blue in range 0-1
+
+    ### References:
+        - Smith, "Color Gamut Transform Pairs", SIGGRAPH 1978: http://alvyray.com/Papers/CG/color78.pdf
+        - Smith & Lyons, "HWB", JGT 1996: http://alvyray.com/Papers/CG/HWB_JGTv208.pdf
+    """
+    if S == 0:
+        return V, V, V
+
+    # Find primary and secondary color on the color wheel (Smith's hexcone model)
+    primary_color = int(H * 6) % 6  # Red, Green, Blue
+    secondary_color = H * 6 - primary_color  # Cyan, Magenta, Yellow
+    a = (1 - S) * V
+    b = (1 - S * secondary_color) * V
+    c = (1 - S * (1 - secondary_color)) * V
+
+    if primary_color == 0:  # Red
+        return V, c, a
+    if primary_color == 1:  # Yellow
+        return b, V, a
+    if primary_color == 2:  # Green
+        return a, V, c
+    if primary_color == 3:  # Cyan
+        return a, b, V
+    if primary_color == 4:  # Blue
+        return c, a, V
+    return V, a, b  # Magenta, primary_color == 5 (% 6 allows no other value)
+
+
+def HSV_to_HSL(H: float, S: float, V: float) -> tuple[float, float, float]:
+    """### Returns the HSL values of an HSV color
+
+    ### Args:
+        `H` (float): Hue in turns, range 0-1 (1 excluded)
+        `S` (float): Saturation in range 0-1
+        `V` (float): Value in range 0-1
+
+    ### Returns:
+        tuple[float, float, float]: Hue (the same as the input's), Saturation, Lightness
+
+    ### References:
+        - Joblove & Greenberg (SIGGRAPH 1978): https://doi.org/10.1145/965139.807362
+        - CSS Color 4, 7.2 (rgbToHsl): https://www.w3.org/TR/css-color-4/#rgb-to-hsl
+    """
+    # Not through RGB, which would lose the hue of a gray
+    L = ((1/2) * V) * (2 - S)
+    # Black (L = 0) and white (L = 1) are gray. Joblove & Greenberg leave their saturation undefined.
+    # CSS Color 4, 7.2 (rgbToHsl) sets it to 0.
+    S = 0.0 if L in (0, 1) else (V * S) / (1 - abs(2 * L - 1))
+    return H, S, L
+
+
+def HSL_to_HSV(H: float, S: float, L: float) -> tuple[float, float, float]:
+    """### Returns the HSV values of an HSL color
+
+    ### Args:
+        `H` (float): Hue in turns, range 0-1 (1 excluded)
+        `S` (float): Saturation in range 0-1
+        `L` (float): Lightness in range 0-1
+
+    ### Returns:
+        tuple[float, float, float]: Hue (the same as the input's), Saturation, Value
+
+    ### References:
+        - Wikipedia, HSL and HSV, HSL to HSV: https://en.wikipedia.org/wiki/HSL_and_HSV#HSL_to_HSV
+    """
+    # Not through RGB, which would lose the hue of a gray
+    V = ((2 * L) + S * (1 - abs(2 * L - 1))) / 2
+    # Black (V = 0) is gray, so its saturation is 0, as in Smith & Lyons' RGB_to_HSV (see HSV_to_RGB)
+    S = 0.0 if V == 0 else (2 * (V - L)) / V
+    return H, S, V
+
+
+def RGB_to_HSI(R: float, G: float, B: float) -> tuple[float, float, float]:
+    """### Returns the HSI values of an RGB color
+
+    ### Args:
+        `R` (float): Red in range 0-1
+        `G` (float): Green in range 0-1
+        `B` (float): Blue in range 0-1
+
+    ### Returns:
+        tuple[float, float, float]: Hue in turns (1 excluded), Saturation and Intensity, in range 0-1. A gray \
+            gets the hue 0.
+
+    ### References:
+        - Wikipedia, HSL and HSV, the intensity: https://en.wikipedia.org/wiki/HSL_and_HSV#Lightness
+        - Wikipedia, HSL and HSV, the HSI saturation: https://en.wikipedia.org/wiki/HSL_and_HSV#Saturation
+    """
+    I = (R + G + B) / 3
+    S = 1 - 3 / (R + G + B) * min(R, G, B) if I > 0 else 0.0
+    return get_hue(R, G, B), S, I
+
+
+def HSI_to_RGB(H: float, S: float, I: float) -> tuple[float, float, float]:
+    """### Returns the R, G, B values of an HSI color
+
+    ### Args:
+        `H` (float): Hue in turns, range 0-1 (1 excluded)
+        `S` (float): Saturation in range 0-1
+        `I` (float): Intensity in range 0-1
+
+    ### Returns:
+        tuple[float, float, float]: Red, Green, Blue, 0 or more. Values above 1 are outside the RGB range: not \
+            every intensity fits every hue and saturation.
+
+    ### References:
+        - Wikipedia, HSL and HSV, HSI to RGB: https://en.wikipedia.org/wiki/HSL_and_HSV#HSI_to_RGB
+    """
+    H6 = H * 6  # The 60-degree region of the hue, in range 0-6 (6 excluded)
+    Z = 1 - abs(H6 % 2 - 1)
+    C = (3 * I * S) / (1 + Z) # The chroma
+    X = C * Z
+    m = I * (1 - S)
+
+    if H6 < 1:
+        return C + m, X + m, m
+    if H6 < 2:
+        return X + m, C + m, m
+    if H6 < 3:
+        return m, C + m, X + m
+    if H6 < 4:
+        return m, X + m, C + m
+    if H6 < 5:
+        return X + m, m, C + m
+    return C + m, m, X + m
+
+
+def RGB_to_HSP(R: float, G: float, B: float) -> tuple[float, float, float]:
+    """### Returns the HSP values of an RGB color
+
+    ### Args:
+        `R` (float): Red in range 0-1
+        `G` (float): Green in range 0-1
+        `B` (float): Blue in range 0-1
+
+    ### Returns:
+        tuple[float, float, float]: Hue in turns (1 excluded), Saturation and Perceived brightness, in range \
+            0-1. A gray gets the hue and saturation 0.
+
+    ### References:
+        - http://alienryderflex.com/hsp.html
+    """
+    # The perceived brightness is the weighted Euclidean norm of R, G, B
+    P = (0.299 * R * R + 0.587 * G * G + 0.114 * B * B) ** 0.5
+    # The hue and saturation are those of HSV
+    H, S, _ = RGB_to_HSV(R, G, B)
+    return H, S, P
+
+
+def HSP_to_RGB(H: float, S: float, P: float) -> tuple[float, float, float]:
+    """### Returns the R, G, B values of an HSP color
+
+    ### Args:
+        `H` (float): Hue in turns, range 0-1 (1 excluded)
+        `S` (float): Saturation in range 0-1
+        `P` (float): Perceived brightness in range 0-1
+
+    ### Returns:
+        tuple[float, float, float]: Red, Green, Blue, 0 or more. Values above 1 are outside the RGB range: not \
+            every perceived brightness fits every hue and saturation.
+
+    ### References:
+        - http://alienryderflex.com/hsp.html
+        - ITU-R BT.601-7, 2.5.1, the weights: \
+            https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
+    """
+    Pr, Pg, Pb = 0.299, 0.587, 0.114
+
+    if H < 1 / 6:  # R > G > B
+        B, R, G = _get_HSP_channels(6 * H, S, P, Pr, Pg, Pb)
+    elif H < 2 / 6:  # G > R > B
+        B, G, R = _get_HSP_channels(6 * (-H + 2 / 6), S, P, Pg, Pr, Pb)
+    elif H < 3 / 6:  # G > B > R
+        R, G, B = _get_HSP_channels(6 * (H - 2 / 6), S, P, Pg, Pb, Pr)
+    elif H < 4 / 6:  # B > G > R
+        R, B, G = _get_HSP_channels(6 * (-H + 4 / 6), S, P, Pb, Pg, Pr)
+    elif H < 5 / 6:  # B > R > G
+        G, B, R = _get_HSP_channels(6 * (H - 4 / 6), S, P, Pb, Pr, Pg)
+    else:            # R > B > G
+        G, R, B = _get_HSP_channels(6 * (-H + 1), S, P, Pr, Pb, Pg)
+    return R, G, B
+
+
+def _get_HSP_channels(
+    position: float,
+    S: float,
+    P: float,
+    largest_weight: float,
+    middle_weight: float,
+    smallest_weight: float) -> tuple[float, float, float]:
+    """Returns the smallest, the largest and the middle one of R, G and B of an HSP color, from their weights \
+        and the position of the middle one between the other two (0-1), which the hue gives"""
+    if S >= 1:
+        largest = (P ** 2 / (largest_weight + middle_weight * position ** 2)) ** 0.5
+        return 0.0, largest, largest * position
+
+    min_over_max = 1 - S
+    part = 1 + position * (1 / min_over_max - 1)
+    smallest = P / (largest_weight / min_over_max ** 2 + middle_weight * part ** 2 + smallest_weight) ** 0.5
+    largest = smallest / min_over_max
+    return smallest, largest, smallest + position * (largest - smallest)

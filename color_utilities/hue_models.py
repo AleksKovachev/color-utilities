@@ -36,26 +36,9 @@ def RGB_to_HSL(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
     """
     # Check color integrity
     R, G, B = inputs.check_color(color, normalized=True, depth=depth)
+    HSL = hue_kernels.RGB_to_HSL(R, G, B)
 
-    # Get the minimum and maximum of the channels and their sum and delta
-    Cmax = max(R, G, B)
-    Cmin = min(R, G, B)
-    sum_ = Cmax + Cmin
-    delta = Cmax - Cmin
-
-    # Find Lightness
-    L = sum_ / 2
-
-    # If all elements have the same values, then the color is in the grayscale.
-    if Cmin == Cmax:
-        return outputs.return_HSW((0.0, 0.0, L), normalized_input=True, output=output)
-
-    # Find Saturation and Hue
-    S = 0 if delta == 0 else (delta / (1 - abs(2 * L - 1)))
-
-    H = hue_kernels.get_hue(R, G, B)
-
-    return outputs.return_HSW((H, S, L), normalized_input=True, output=output)
+    return outputs.return_HSW(HSL, normalized_input=True, output=output)
 
 
 def RGB_to_HLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTriplet:
@@ -78,28 +61,11 @@ def RGB_to_HLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
     ### References:
         - Python's colorsys module, rgb_to_hls: https://github.com/python/cpython/blob/3.13/Lib/colorsys.py
     """
-    RGB = inputs.check_color(color, normalized=True, depth=depth)
+    # Check color integrity
+    R, G, B = inputs.check_color(color, normalized=True, depth=depth)
+    HLS = hue_kernels.RGB_to_HLS(R, G, B)
 
-    # Get the minimum and maximum of the channels and their sum and delta
-    Cmax = max(RGB)
-    Cmin = min(RGB)
-    sum_ = Cmax + Cmin
-    delta = Cmax - Cmin
-
-    # Find Lightness
-    L = sum_ / 2
-
-    # If all elements have the same values, then the color is in the grayscale.
-    if Cmin == Cmax:
-        return outputs.return_HSW((0.0, L, 0.0), normalized_input=True, output=output)
-
-    # Find Saturation
-    S = delta / sum_ if L <= 0.5 else delta / (2 - sum_)
-
-    # Find Hue
-    H = hue_kernels.get_hue(*RGB)
-
-    return outputs.return_HSW((H, L, S), normalized_input=True, output=output)
+    return outputs.return_HSW(HLS, normalized_input=True, output=output)
 
 
 def HLS_to_RGB(*HLS: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> HexOrTuple:
@@ -127,27 +93,9 @@ def HLS_to_RGB(*HLS: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
 
     # Check values integrity
     H, L, S = inputs.check_HSW(HLS, output=HueOut.NORMALIZED)
+    RGB = hue_kernels.HLS_to_RGB(H, L, S)
 
-    def hue_to_RGB(m1: float, m2: float, H1: float) -> float:
-        """Returns one of R, G and B, for the hue `H1` (range 0-1) moved by a third for R and B"""
-        # sourcery skip: reintroduce-else
-        H1 = H1 % 1
-        if H1 < 1/6:
-            return m1 + (m2 - m1) * H1 * 6
-        if H1 < 0.5:
-            return m2
-        if H1 < 2/3:
-            return m1 + (m2 - m1) * (2/3 - H1) * 6
-        return m1
-
-    if S == 0:
-        return outputs.return_RGB((L, L, L), normalized_input=True, depth=depth, output=output)
-
-    m2 = L * (1 + S) if L < 0.5 else L + S - (L * S)
-    m1 = 2 * L - m2
-
-    res = hue_to_RGB(m1, m2, H + 1/3), hue_to_RGB(m1, m2, H), hue_to_RGB(m1, m2, H - 1/3)
-    return outputs.return_RGB((res), normalized_input=True, depth=depth, output=output)
+    return outputs.return_RGB(RGB, normalized_input=True, depth=depth, output=output)
 
 
 def HSL_to_RGB(*HSL: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> HexOrTuple:
@@ -201,24 +149,9 @@ def RGB_to_HSV(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
     """
     # Check color integrity
     R, G, B = inputs.check_color(color, normalized=True, depth=depth)
+    HSV = hue_kernels.RGB_to_HSV(R, G, B)
 
-    # Get the minimum and maximum of the channels and their delta
-    Cmax = max(R, G, B)
-    Cmin = min(R, G, B)
-    delta = Cmax - Cmin
-
-    # Find Saturation and Value
-    S = 0 if Cmax == 0 else delta / Cmax
-    V = Cmax
-
-    # If all elements have the same values, then the color is in the grayscale.
-    if Cmax == Cmin:
-        return outputs.return_HSW((0.0, 0.0, V), normalized_input=True, output=output)
-
-    # Find Hue
-    H = hue_kernels.get_hue(R, G, B)
-
-    return outputs.return_HSW((H, S, V), normalized_input=True, output=output)
+    return outputs.return_HSW(HSV, normalized_input=True, output=output)
 
 
 def HSV_to_RGB(*HSV: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> HexOrTuple:
@@ -245,34 +178,9 @@ def HSV_to_RGB(*HSV: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
 
     # Check values integrity
     H, S, V = inputs.check_HSW(HSV, output=HueOut.NORMALIZED)
+    RGB = hue_kernels.HSV_to_RGB(H, S, V)
 
-    # If all elements have the same values, then the color is in the grayscale
-    if S == 0:
-        return outputs.return_RGB((V, V, V), normalized_input=True, depth=depth, output=output)
-
-    # Find primary and secondary color on the color wheel (Smith's hexcone model).
-    # Smith, "Color Gamut Transform Pairs" and  Smith & Lyons, "HWB"
-    primary_color = int(H * 6) % 6  # Red, Green, Blue
-    secondary_color = H * 6 - primary_color  # Cyan, Magenta, Yellow
-    # Calculate R, G, B Values
-    a = (1 - S) * V
-    b = (1 - S * secondary_color) * V
-    c = (1 - S * (1 - secondary_color)) * V
-
-    if primary_color == 0:  # Red
-        R, G, B = V, c, a
-    elif primary_color == 1:  # Yellow
-        R, G, B = b, V, a
-    elif primary_color == 2:  # Green
-        R, G, B = a, V, c
-    elif primary_color == 3:  # Cyan
-        R, G, B = a, b, V
-    elif primary_color == 4:  # Blue
-        R, G, B = c, a, V
-    else:  # Magenta, primary_color == 5 (% 6 allows no other value)
-        R, G, B = V, a, b
-
-    return outputs.return_RGB((R, G, B), normalized_input=True, output=output, depth=depth)
+    return outputs.return_RGB(RGB, normalized_input=True, output=output, depth=depth)
 
 
 def HSV_to_HSL(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
@@ -294,14 +202,9 @@ def HSV_to_HSL(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """
     # Check values integrity
     H, S, V = inputs.check_HSW(HSV, output=HueOut.NORMALIZED)
+    HSL = hue_kernels.HSV_to_HSL(H, S, V)
 
-    # Find Lightness
-    L = ((1/2) * V) * (2 - S)
-    # Find Saturation for HSL using Saturation from HSV. Black (L = 0) and white (L = 1) are grey.
-    # Joblove & Greenberg (SIGGRAPH 1978) leave their saturation undefined. CSS Color 4, 7.2 (rgbToHsl) sets it to 0.
-    S = 0.0 if L in (0, 1) else (V * S) / (1 - abs(2 * L - 1))
-
-    return outputs.return_HSW((H, S, L), normalized_input=True, output=output)
+    return outputs.return_HSW(HSL, normalized_input=True, output=output)
 
 
 def HSL_to_HSV(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
@@ -322,14 +225,9 @@ def HSL_to_HSV(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """
     # Check values integrity
     H, S, L = inputs.check_HSW(HSL, output=HueOut.NORMALIZED)
+    HSV = hue_kernels.HSL_to_HSV(H, S, L)
 
-    # Find Value
-    V = ((2 * L) + S * (1 - abs(2 * L - 1))) / 2
-    # Find Saturation for HSV using Saturation from HSL. Black (V = 0) is grey,
-    # so its saturation is 0, as in Smith & Lyons' RGB_to_HSV (see HSV_to_RGB)
-    S = 0.0 if V == 0 else (2 * (V - L)) / V
-
-    return outputs.return_HSW((H, S, V), normalized_input=True, output=output)
+    return outputs.return_HSW(HSV, normalized_input=True, output=output)
 
 
 def RGB_to_HSI(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTriplet:
@@ -354,13 +252,9 @@ def RGB_to_HSI(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
     """
     # Check color integrity
     R, G, B = inputs.check_color(color, normalized=True, depth=depth)
+    HSI = hue_kernels.RGB_to_HSI(R, G, B)
 
-    # Find Hue, Saturation, Intensity
-    I = (R + G + B) / 3
-    S = 1 - 3 / (R + G + B) * min(R, G, B) if I > 0 else 0.0
-    H = hue_kernels.get_hue(R, G, B)
-
-    return outputs.return_HSW((H, S, I), normalized_input=True, output=output)
+    return outputs.return_HSW(HSI, normalized_input=True, output=output)
 
 
 def HSI_to_RGB(
@@ -402,28 +296,7 @@ def HSI_to_RGB(
 
     # Check values integrity
     H, S, I = inputs.check_HSW(HSI, output=HueOut.NORMALIZED)
-
-    H *= 6  # Get primary color, in range 0-6 (6 excluded)
-    Z = 1 - abs(H % 2 - 1)
-    C = (3 * I * S) / (1 + Z) # Get Chroma
-    X = C * Z
-
-    if H < 1:
-        R, G, B = C, X, 0
-    elif H < 2:
-        R, G, B = X, C, 0
-    elif H < 3:
-        R, G, B = 0, C, X
-    elif H < 4:
-        R, G, B = 0, X, C
-    elif H < 5:
-        R, G, B = X, 0, C
-    else: # H < 6
-        R, G, B = C, 0, X
-
-    # Calculate R, G, B
-    m = I * (1 - S)
-    RGB = (R + m, G + m, B + m)
+    RGB = hue_kernels.HSI_to_RGB(H, S, I)
     # MAP takes the values as sRGB
     if gamut == Gamut.MAP:
         RGB = gamut_kernels.map_encoded_sRGB(RGB, mapping)
@@ -456,19 +329,9 @@ def RGB_to_HSP(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
     """
     # Check color integrity
     R, G, B = inputs.check_color(color, depth=depth, normalized=True)
+    HSP = hue_kernels.RGB_to_HSP(R, G, B)
 
-    # Calculate Weighted Euclidean Norm of the R, G, B Vector (Perceived brightness)
-    P = (0.299 * R * R + 0.587 * G * G + 0.114 * B * B) ** 0.5
-
-    # Check if color is in grayscale.
-    if R == G == B:
-        return outputs.return_HSW((0.0, 0.0, P), normalized_input=True, output=output)
-
-    # Get Hue and Saturation
-    H = hue_kernels.get_hue(R, G, B)
-    S = (max(R, G, B) - min(R, G, B)) / max(R, G, B)
-
-    return outputs.return_HSW((H, S, P), normalized_input=True, output=output)
+    return outputs.return_HSW(HSP, normalized_input=True, output=output)
 
 
 def HSP_to_RGB(*HSP: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> HexOrTuple:
@@ -499,58 +362,9 @@ def HSP_to_RGB(*HSP: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
 
     # Check values integrity
     H, S, P = inputs.check_HSW(HSP, output=HueOut.NORMALIZED)
+    RGB = hue_kernels.HSP_to_RGB(H, S, P)
 
-    def wrap(HSP: tuple | list, c1: float, c2: float, c3: float, S1: bool) -> tuple[float, float, float]:
-        """### This is an internal helper function for the HSP_to_RGB function to lift off some of the calculations.
-        c1, c2, c3 - Pr, Pg, Pb in different order
-
-        ### Args:
-            `HSP` (tuple | list): Hue, Saturation, Perceived brightness in range 0-1
-            `c1` (float): Constant. Either 0.299, 0.587 or 0.114
-            `c2` (float): Constant. Either 0.299, 0.587 or 0.114
-            `c3` (float): Constant. Either 0.299, 0.587 or 0.114
-            `S1` (bool): Whether S (Saturation) is 1 (100%). Defaults to False
-
-        ### Returns:
-            tuple[float, float, float]: R, G, B values in different order depending on the constants.
-        """
-        if S1:
-            ch1 = (HSP[2] ** 2 / (c1 + c2 * HSP[0] ** 2)) ** 0.5
-            ch2 = ch1 * HSP[0]
-            ch3 = 0.0
-            return ch3, ch1, ch2
-
-        min_over_max = 1 - HSP[1]
-        part = 1 + HSP[0] * (1 / min_over_max - 1)
-        ch1 = HSP[2] / (c1 / min_over_max ** 2 + c2 * part ** 2 + c3) ** 0.5
-        ch2 = ch1 / min_over_max
-        ch3 = ch1 + HSP[0] * (ch2 - ch1)
-        return ch1, ch2, ch3
-
-    # Get weights constants
-    Pr, Pg, Pb = 0.299, 0.587, 0.114
-
-    # Calculate R, G, B based on the Hue
-    if H < 1 / 6:  # R > G > B
-        H = 6 * H
-        B, R, G = wrap((H, S, P), Pr, Pg, Pb, S >= 1)
-    elif H < 2 / 6:  # G > R > B
-        H = 6 * (-H + 2 / 6)
-        B, G, R = wrap((H, S, P), Pg, Pr, Pb, S >= 1)
-    elif H < 3 / 6:  # G > B > R
-        H = 6 * (H - 2 / 6)
-        R, G, B = wrap((H, S, P), Pg, Pb, Pr, S >= 1)
-    elif H < 4 / 6:  # B > G > R
-        H = 6 * (-H + 4 / 6)
-        R, B, G = wrap((H, S, P), Pb, Pg, Pr, S >= 1)
-    elif H < 5 / 6:  # B > R > G
-        H = 6 * (H - 4 / 6)
-        G, B, R = wrap((H, S, P), Pb, Pr, Pg, S >= 1)
-    else:            # R > B > G
-        H = 6 * (-H + 1)
-        G, R, B = wrap((H, S, P), Pr, Pb, Pg, S >= 1)
-
-    return outputs.return_RGB((R, G, B), depth=depth, normalized_input=True, output=output)
+    return outputs.return_RGB(RGB, depth=depth, normalized_input=True, output=output)
 
 
 def get_max_brightness(H: float, S: float, model: ColorModel) -> float:
