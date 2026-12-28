@@ -1,11 +1,12 @@
 """Conversions between RGB and XYZ, and from one RGB color space to another"""
 # pylint: disable=invalid-name, unpacking-non-sequence
-from .matrices import get_conversion_matrix, get_working_space_matrix, get_working_space_matrix_custom
+from .adaptation import check_white
 from .._internal import inputs, numeric, outputs
 from .._kernels import colorimetry as colorimetry_kernels
 from .._kernels import gamut as gamut_kernels
 from ..data.color_spaces import COLOR_SPACES as CS
 from ..options import RGBOut, ScaleOut, Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, Observer
+from ..settings import settings
 from ..types import AnyColor, HexOrTuple, NumericColor, Triplet, TupleTriplet
 
 __all__ = ["RGB_to_XYZ", "RGB_to_XYZ_custom", "XYZ_to_RGB", "XYZ_to_RGB_custom", "RGB_to_RGB"]
@@ -84,8 +85,9 @@ def RGB_to_XYZ(
     # Convert to Linear RGB
     R, G, B = CS[color_space].transfer_function(RGB, decode=True, output=RGBOut.NORMALIZED, **kwargs)
 
-    # Published matrix of the color space, adapted to the illuminant when needed
-    matrix = get_working_space_matrix(color_space, illuminant, observer, adaptation)
+    # Matrix of the color space, adapted to the illuminant when needed
+    matrix = colorimetry_kernels.get_working_space_matrix(
+        color_space, illuminant, observer, adaptation, True, settings.matrix_source)
 
     X, Y, Z = numeric.apply_matrix(matrix, (R, G, B))
     return outputs.return_scale((X, Y, Z), output)
@@ -159,11 +161,14 @@ def RGB_to_XYZ_custom(
     # Check color integrity. Values outside 0-1 are colors outside the gamut (see Gamut.KEEP).
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
+    white = check_white(white, normalize=True)
+
     # Convert to Linear RGB
     R, G, B = CS[color_space].transfer_function(RGB, decode=True, output=RGBOut.NORMALIZED, **kwargs)
 
-    # Published matrix of the color space, adapted to the white
-    matrix = get_working_space_matrix_custom(color_space, white, observer, adaptation)
+    # Matrix of the color space, adapted to the white
+    matrix = colorimetry_kernels.get_working_space_matrix_custom(
+        color_space, white, observer, adaptation, True, settings.matrix_source)
 
     X, Y, Z = numeric.apply_matrix(matrix, (R, G, B))
     return outputs.return_scale((X, Y, Z), output)
@@ -257,19 +262,12 @@ def XYZ_to_RGB(
     # Check values integrity
     X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
-    # Published matrix of the color space, adapted to the illuminant when needed
-    matrix = get_working_space_matrix(color_space, illuminant, observer, adaptation, to_xyz=False)
-
-    # Get the conversion matrix
+    # Matrix of the color space, adapted to the illuminant when needed
+    matrix = colorimetry_kernels.get_working_space_matrix(
+        color_space, illuminant, observer, adaptation, False, settings.matrix_source)
     RGB = numeric.apply_matrix(matrix, (X, Y, Z))
-    # CLIP: out-of-gamut values below the color space's lowest linear value (0 for most) are raised
-    # to it here, and the encoded values are clipped to 0-1 by apply_gamut, so linear values above 1
-    # (the highlights of scene-referred spaces) are still encoded
-    if gamut == Gamut.CLIP:
-        lowest = CS[color_space].linear_minimum
-        RGB = [max(c, lowest) for c in RGB]
 
-    # Apply gamma. MAP maps the linear values first.
+    # Apply gamma. CLIP and MAP change the linear values first.
     RGB = gamut_kernels.encode_linear_RGB(RGB, color_space, gamut, mapping, adaptation, **kwargs)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
@@ -364,18 +362,14 @@ def XYZ_to_RGB_custom(
     # Check values integrity
     X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
-    # Published matrix of the color space, adapted to the white
-    matrix = get_working_space_matrix_custom(color_space, white, observer, adaptation, to_xyz=False)
+    white = check_white(white, normalize=True)
 
+    # Matrix of the color space, adapted to the white
+    matrix = colorimetry_kernels.get_working_space_matrix_custom(
+        color_space, white, observer, adaptation, False, settings.matrix_source)
     RGB = numeric.apply_matrix(matrix, (X, Y, Z))
-    # CLIP: out-of-gamut values below the color space's lowest linear value (0 for most) are raised
-    # to it here, and the encoded values are clipped to 0-1 by apply_gamut, so linear values above 1
-    # (the highlights of scene-referred spaces) are still encoded
-    if gamut == Gamut.CLIP:
-        lowest = CS[color_space].linear_minimum
-        RGB = [max(c, lowest) for c in RGB]
 
-    # Apply gamma. MAP maps the linear values first.
+    # Apply gamma. CLIP and MAP change the linear values first.
     RGB = gamut_kernels.encode_linear_RGB(RGB, color_space, gamut, mapping, adaptation, **kwargs)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
@@ -457,14 +451,10 @@ def RGB_to_RGB(
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
     linear = CS[source].transfer_function(RGB, decode=True, output=RGBOut.NORMALIZED, **source_options)
 
-    matrix = get_conversion_matrix(source, target, adaptation)
+    matrix = colorimetry_kernels.get_conversion_matrix(source, target, adaptation, settings.matrix_source)
     RGB = numeric.apply_matrix(matrix, linear)
-    # CLIP raises values below the target's lowest linear value, as in XYZ_to_RGB
-    if gamut == Gamut.CLIP:
-        lowest = CS[target].linear_minimum
-        RGB = [max(c, lowest) for c in RGB]
 
-    # Apply gamma. MAP maps the linear values first.
+    # Apply gamma. CLIP and MAP change the linear values first.
     RGB = gamut_kernels.encode_linear_RGB(RGB, target, gamut, mapping, adaptation, **target_options)
     out_depth = 8 if target_depth is None else target_depth
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=out_depth)

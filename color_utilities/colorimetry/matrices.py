@@ -4,16 +4,9 @@
 # More information: https://ninedegreesbelow.com/photography/srgb-color-space-to-profile.html
 # More information: https://www.easyrgb.com/en/math.php
 
-from functools import lru_cache
-
-import numpy
-from numpy.linalg import pinv
-
-from .adaptation import check_white, estimate_10_degrees, get_adaptation_matrix
+from .adaptation import check_white
 from .._kernels import colorimetry as colorimetry_kernels
-from ..data.color_spaces import COLOR_SPACES as CS
-from ..data.illuminants import ILLUMINANTS
-from ..options import Adaptation, ColorSpace, Illuminant, MatrixSource, Observer
+from ..options import Adaptation, ColorSpace, Illuminant, Observer
 from ..settings import settings
 from ..types import Triplet
 
@@ -81,11 +74,11 @@ def get_working_space_matrix(
     if illuminant is None:
         illuminant = colorimetry_kernels.check_colorimetry(color_space=color_space)[4]
 
-    illuminant, observer, color_space, adaptation, rgb_illum = colorimetry_kernels.check_colorimetry(
+    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
 
-    return _get_working_space_matrix(
-        color_space, illuminant, observer, adaptation, rgb_illum, to_xyz, settings.matrix_source)
+    return colorimetry_kernels.get_working_space_matrix(
+        color_space, illuminant, observer, adaptation, to_xyz, settings.matrix_source)
 
 
 def get_working_space_matrix_custom(
@@ -120,8 +113,10 @@ def get_working_space_matrix_custom(
         observer=observer, color_space=color_space, adaptation=adaptation)
 
     # check_white returns a tuple, which the cache needs
-    return _get_working_space_matrix_custom(color_space, check_white(white, normalize=True), observer, adaptation, to_xyz,
-                                        settings.matrix_source)
+    white = check_white(white, normalize=True)
+
+    return colorimetry_kernels.get_working_space_matrix_custom(
+        color_space, white, observer, adaptation, to_xyz, settings.matrix_source)
 
 
 def get_conversion_matrix(
@@ -164,130 +159,4 @@ def get_conversion_matrix(
     """
     _, _, source, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=source, adaptation=adaptation)
     target = colorimetry_kernels.check_colorimetry(color_space=target)[2]
-    return _get_conversion_matrix(source, target, adaptation, settings.matrix_source)
-
-
-def _get_native_matrix(color_space: ColorSpace, matrix_source: MatrixSource) -> numpy.ndarray:
-    """Returns the RGB -> XYZ matrix of a color space for its own white and the 2° observer
-
-    ### References:
-        - Bruce Lindbloom, the RGB to XYZ matrix: http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
-        - SMPTE RP 177, the matrix derivation: https://pub.smpte.org/pub/rp177/rp0177-1993_stable2010.pdf
-    """
-    published = CS[color_space].published_matrices
-    if matrix_source is MatrixSource.PUBLISHED and published:
-        return numpy.array(published.to_XYZ)
-
-    # Normalized primary matrix from the primaries and the white W: M = P @ diag(inv(P) @ W). P holds the
-    # primaries as (x, y, z) columns, so there's no division by a primary's y, which can be 0.
-    # PUBLISHED without a published matrix (Bruce RGB and Mac) falls back to the xy white.
-    xr, yr, xg, yg, xb, yb = CS[color_space].primaries
-    P = numpy.array(((xr, xg, xb), (yr, yg, yb), (1 - xr - yr, 1 - xg - yg, 1 - xb - yb)))
-    if matrix_source is MatrixSource.CALCULATED_TABLE_WHITE:
-        # The illuminant table has every illuminant for the 2° observer
-        W = numpy.array(ILLUMINANTS[Observer.DEG_2][CS[color_space].illuminant])
-    else: # MatrixSource.CALCULATED_XY_WHITE
-        xw, yw = CS[color_space].whitepoint
-        W = numpy.array((xw / yw, 1.0, (1 - xw - yw) / yw))
-    return P @ numpy.diag(numpy.linalg.solve(P, W))
-
-
-def _get_inverse_matrix(
-    color_space: ColorSpace, matrix_source: MatrixSource, native: numpy.ndarray, M: numpy.ndarray) -> numpy.ndarray:
-    """Returns the XYZ -> RGB matrix for the RGB -> XYZ matrix `M`, an adaptation of `native`"""
-    published = CS[color_space].published_matrices
-    if matrix_source is not MatrixSource.PUBLISHED or not published:
-        return pinv(M)
-    to_rgb = numpy.array(published.to_RGB)
-    if M is native:
-        return to_rgb
-    # M = adaptation @ native, so its inverse is inv(native) @ inv(adaptation), with the printed to_RGB
-    # in place of inv(native)
-    return to_rgb @ pinv(M @ pinv(native))
-
-
-def _adapt_matrix(M: numpy.ndarray, white: tuple, observer: Observer, adaptation: Adaptation) -> numpy.ndarray:
-    """Adapts an RGB -> XYZ matrix for the 2° observer to `white` (Y = 1) of `observer`
-
-    ### References:
-        - Bruce Lindbloom, the chromatic adaptation equations: http://brucelindbloom.com/index.html?Eqn_ChromAdapt.html
-        - ICC White Paper 55, for the 10° observer: \
-            https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
-    """
-    if observer is Observer.DEG_10:
-        return estimate_10_degrees(M, white, adaptation)
-    # Start from the white the matrix itself gives (RGB 1, 1, 1 = the row sums), so RGB white
-    # lands exactly on the requested white. The color space's xy white point can differ slightly
-    # from the table's white for the same illuminant.
-    return get_adaptation_matrix(M.sum(axis=1), white, adaptation) @ M
-
-
-# Cached: the inverse and the adaptations cost about 80 µs per call, and conversions ask for the
-# same few matrices again and again. They take the arguments already checked by check_colorimetry and
-# check_white, and return a tuple of tuples, so callers can't change a cached matrix.
-@lru_cache(maxsize=256)
-def _get_working_space_matrix(
-    color_space: ColorSpace,
-    illuminant: Illuminant,
-    observer: Observer,
-    adaptation: Adaptation,
-    rgb_illum: Illuminant,
-    to_xyz: bool,
-    matrix_source: MatrixSource) -> tuple[tuple[float, ...], ...]:
-    """Calculates the matrix for `get_working_space_matrix`, with its arguments already checked"""
-    # A matrix printed for this white keeps its document's adaptation
-    published = CS[color_space].published_matrices
-    adapted = published.to_XYZ_adapted.get(illuminant) if published else None
-    if matrix_source is MatrixSource.PUBLISHED and observer is Observer.DEG_2 and adapted:
-        M = numpy.array(adapted)
-        return tuple(tuple(float(i) for i in row) for row in (M if to_xyz else pinv(M)))
-
-    native = M = _get_native_matrix(color_space, matrix_source)
-    if observer is Observer.DEG_10 or illuminant is not rgb_illum:
-        M = _adapt_matrix(native, ILLUMINANTS[observer][illuminant], observer, adaptation)
-
-    M = M if to_xyz else _get_inverse_matrix(color_space, matrix_source, native, M)
-    return tuple(tuple(row) for row in M.tolist())
-
-
-@lru_cache(maxsize=256)
-def _get_working_space_matrix_custom(
-    color_space: ColorSpace,
-    white: tuple,
-    observer: Observer,
-    adaptation: Adaptation,
-    to_xyz: bool,
-    matrix_source: MatrixSource) -> tuple[tuple[float, ...], ...]:
-    """Calculates the matrix for `get_working_space_matrix_custom`, with its arguments already checked"""
-    native = _get_native_matrix(color_space, matrix_source)
-    M = _adapt_matrix(native, white, observer, adaptation)
-    M = M if to_xyz else _get_inverse_matrix(color_space, matrix_source, native, M)
-    return tuple(tuple(row) for row in M.tolist())
-
-
-@lru_cache(maxsize=256)
-def _get_conversion_matrix(
-    source: ColorSpace,
-    target: ColorSpace,
-    adaptation: Adaptation,
-    matrix_source: MatrixSource) -> tuple[tuple[float, ...], ...]:
-    """Calculates the matrix for `get_conversion_matrix`, with its arguments already checked"""
-    if all(getattr(CS[source], field) == getattr(CS[target], field)
-           for field in ("primaries", "whitepoint", "illuminant")):
-        return tuple(tuple(float(i == j) for j in range(3)) for i in range(3))
-
-    if matrix_source is MatrixSource.PUBLISHED:
-        published = CS[source].published_matrices
-        printed = published.to_color_spaces.get(target) if published else None
-        if printed:
-            return tuple(tuple(float(i) for i in row) for row in printed)
-        published = CS[target].published_matrices
-        printed = published.to_color_spaces.get(source) if published else None
-        if printed:
-            return tuple(tuple(float(i) for i in row) for row in pinv(numpy.array(printed)))
-
-    # RGB values are 2° colorimetry, so both matrices are for the 2° observer
-    white = CS[target].illuminant
-    to_xyz = get_working_space_matrix(source, white, Observer.DEG_2, adaptation, to_xyz=True)
-    from_xyz = get_working_space_matrix(target, white, Observer.DEG_2, adaptation, to_xyz=False)
-    return tuple(tuple(float(i) for i in row) for row in numpy.matmul(from_xyz, to_xyz))
+    return colorimetry_kernels.get_conversion_matrix(source, target, adaptation, settings.matrix_source)

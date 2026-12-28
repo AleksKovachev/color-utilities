@@ -5,7 +5,7 @@ import unittest
 import numpy
 
 from color_utilities import Adaptation, Illuminant, Observer
-from color_utilities.colorimetry import apply_chromatic_adaptation, get_adaptation_matrix
+from color_utilities.colorimetry import apply_chromatic_adaptation, check_white, get_adaptation_matrix
 from color_utilities.data.illuminants import ILLUMINANTS
 
 
@@ -82,6 +82,11 @@ class TestChromaticAdaptation(unittest.TestCase):
         for white in ((0.95, 1.0), (0.95, 0.0, 1.09), (0.95, float("nan"), 1.09), (0.95, True, 1.09), "white"):
             with self.subTest(white=white), self.assertRaises((TypeError, ValueError)):
                 get_adaptation_matrix(white, self.d50)
+        # Scaled to Y = 1, these whites have an X of infinity and of 0
+        for white in ((1e308, 1e-308, 1.0), (1e-308, 1e308, 1.0)):
+            self.assertEqual(check_white(white, normalize=False), white)
+            with self.subTest(white=white), self.assertRaises(ValueError):
+                check_white(white, normalize=True)
         for XYZ in ((0.4, 0.3), (0.4, float("inf"), 0.2), ("0.4", 0.3, 0.2)):
             with self.subTest(XYZ=XYZ), self.assertRaises((TypeError, ValueError)):
                 apply_chromatic_adaptation(XYZ, Illuminant.D65, Illuminant.D50)

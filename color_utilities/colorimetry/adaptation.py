@@ -1,11 +1,11 @@
 """Chromatic adaptation: the conversion of XYZ values from one white to another"""
 # pylint: disable=invalid-name
+from math import inf
+
 import numpy
-from numpy.linalg import pinv
 
 from .._internal import inputs
 from .._kernels import colorimetry as colorimetry_kernels
-from ..data.adaptation_matrices import ADAPTATION_MATRICES, MAT_D65_10_TO_D50_2
 from ..data.illuminants import ILLUMINANTS
 from ..options import Adaptation, Illuminant, Observer
 from ..types import Triplet, TupleTriplet
@@ -39,21 +39,10 @@ def get_adaptation_matrix(
     """
     adaptation = colorimetry_kernels.check_colorimetry(adaptation=adaptation)[3]
     # Their scale stays: the matrix takes wp_src to wp_dst as given
-    wp_src = numpy.array(check_white(wp_src, normalize=False))
-    wp_dst = numpy.array(check_white(wp_dst, normalize=False))
+    wp_src = check_white(wp_src, normalize=False)
+    wp_dst = check_white(wp_dst, normalize=False)
 
-    # Get the appropriate transformation matrix, [MsubA].
-    Ma = ADAPTATION_MATRICES[adaptation]
-
-    # Sharpened cone responses ~ rho gamma beta ~ sharpened r g b
-    rgb_src = Ma @ wp_src
-    rgb_dst = Ma @ wp_dst
-
-    # Ratio of whitepoint sharpened responses
-    m_rat = numpy.diag(rgb_dst / rgb_src)
-
-    # Final transformation matrix
-    return pinv(Ma) @ m_rat @ Ma
+    return colorimetry_kernels.get_adaptation_matrix(wp_src, wp_dst, adaptation)
 
 
 def apply_chromatic_adaptation(
@@ -104,7 +93,7 @@ def apply_chromatic_adaptation(
     wp_dst = ILLUMINANTS[observer][illum_dst]
 
     # Calculate the adaptation matrix from the two white points
-    transform_matrix = get_adaptation_matrix(wp_src, wp_dst, adaptation)
+    transform_matrix = colorimetry_kernels.get_adaptation_matrix(wp_src, wp_dst, adaptation)
 
     # Perform the adaptation via matrix multiplication.
     return transform_matrix @ XYZ
@@ -124,7 +113,8 @@ def check_white(white: Triplet | numpy.ndarray, normalize: bool = True) -> Tuple
 
     ### Raises:
         TypeError: If the white isn't 3 numbers, or a value is a bool
-        ValueError: If there aren't 3 values, or a value isn't a finite number greater than 0
+        ValueError: If there aren't 3 values, or a value isn't a finite number greater than 0, before or after \
+            the scaling
 
     ### Returns:
         TupleTriplet: X, Y, Z of the white as floats
@@ -132,7 +122,12 @@ def check_white(white: Triplet | numpy.ndarray, normalize: bool = True) -> Tuple
     X, Y, Z = (float(i) for i in inputs.check_numbers((white,), 3, "The X, Y, Z of the white"))
     if not all(i > 0 for i in (X, Y, Z)):
         raise ValueError(f"The X, Y, Z of the white must be greater than 0, got {(X, Y, Z)}!")
-    return (X / Y, 1.0, Z / Y) if normalize else (X, Y, Z)
+    if not normalize:
+        return X, Y, Z
+    # An extreme Y can scale X or Z to 0 or infinity
+    if not (0 < X / Y < inf and 0 < Z / Y < inf):
+        raise ValueError(f"The X, Y, Z of the white can't be scaled to Y = 1, got {(X, Y, Z)}!")
+    return X / Y, 1.0, Z / Y
 
 
 def estimate_10_degrees(M, white: Triplet, adaptation = Adaptation.BRADFORD) -> numpy.ndarray:
@@ -149,6 +144,11 @@ def estimate_10_degrees(M, white: Triplet, adaptation = Adaptation.BRADFORD) -> 
             like `ILLUMINANTS[Observer.DEG_10][Illuminant.D65]`
         `adaptation` (Adaptation, optional): The adaptation method for both white changes. Defaults to BRADFORD.
 
+    ### Raises:
+        TypeError: If `adaptation` isn't an Adaptation member, or `white` isn't 3 numbers
+        ValueError: If `white` or the white of `M` doesn't have 3 values, or a value isn't a finite number \
+            greater than 0
+
     ### Returns:
         numpy.ndarray: The RGB -> XYZ matrix for the 10° observer. RGB white gives exactly `white`.
 
@@ -156,9 +156,10 @@ def estimate_10_degrees(M, white: Triplet, adaptation = Adaptation.BRADFORD) -> 
         - ICC White Paper 55, Table 1: \
             https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
+    adaptation = colorimetry_kernels.check_colorimetry(adaptation=adaptation)[3]
     M = numpy.asarray(M)
-    # Start from the white the matrix itself gives (RGB 1, 1, 1 = the row sums)
-    M = get_adaptation_matrix(M.sum(axis=1), ILLUMINANTS[Observer.DEG_2][Illuminant.ICC_D50], adaptation) @ M
-    M = numpy.linalg.solve(MAT_D65_10_TO_D50_2, M)
-    # The white is now within about 1e-4 of the 10° D65 white
-    return get_adaptation_matrix(M.sum(axis=1), white, adaptation) @ M
+    # The white the matrix itself gives (RGB 1, 1, 1 = the row sums)
+    check_white(M.sum(axis=1), normalize=False)
+    white = check_white(white, normalize=False)
+
+    return colorimetry_kernels.estimate_10_degrees(M, white, adaptation)

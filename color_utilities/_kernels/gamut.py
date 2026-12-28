@@ -6,10 +6,10 @@ from math import atan2, copysign, cos, dist, inf, isfinite, pi, sin, sqrt
 
 from numpy import array, matmul, roots
 
+from . import colorimetry as colorimetry_kernels
 from . import hue_models as hue_kernels
 from .. import transfer_functions as tf
 from .._internal import numeric
-from ..colorimetry import matrices
 from ..data.color_spaces import COLOR_SPACES as CS
 from ..data.oklab import OKLAB_MATRICES
 from ..options import Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, MatrixSource, Negatives, Observer, RGBOut
@@ -27,22 +27,24 @@ class RGBGamut:
         `color_space` (ColorSpace): The color space
         `adaptation` (Adaptation): The adaptation method from the white of `color_space` to Oklab's white
         `options` (tuple): The options of the color space's transfer function, as (name, value) pairs
+        `matrix_source` (MatrixSource): Where the matrices of the color space come from
 
     ### References:
         - CSS Color 4, 14.1.1, clipping: https://www.w3.org/TR/css-color-4/#GM-clip
         - CSS Color 4, 14.2: https://www.w3.org/TR/css-color-4/#css-gamut-mapping
     """
 
-    def __init__(self, color_space: ColorSpace, adaptation: Adaptation, options: tuple) -> None:
+    def __init__(
+        self, color_space: ColorSpace, adaptation: Adaptation, options: tuple, matrix_source: MatrixSource) -> None:
         self.color_space = color_space
         self.transfer = CS[color_space].transfer_function
         self.options = dict(options)
         # Oklab's white is CSS_D65, so the white of the space becomes L = 1, a = b = 0. RGB values
         # define 2° colorimetry, whatever the observer of the XYZ values they came from.
-        self.to_xyz = matrices.get_working_space_matrix(
-            color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, to_xyz=True)
-        self.from_xyz = matrices.get_working_space_matrix(
-            color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, to_xyz=False)
+        self.to_xyz = colorimetry_kernels.get_working_space_matrix(
+            color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, True, matrix_source)
+        self.from_xyz = colorimetry_kernels.get_working_space_matrix(
+            color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, False, matrix_source)
         self.lowest = CS[color_space].linear_minimum
         # The gamut is a cube in linear light, from encoded 0 to encoded 1. Log curves decode 0 a
         # little below the lowest linear value, so the cube starts at the higher of the two.
@@ -200,11 +202,11 @@ def _get_RGB_gamut(
     color_space: ColorSpace,
     adaptation: Adaptation,
     options: tuple,
-    matrix_source: MatrixSource) -> RGBGamut:  # pylint: disable=unused-argument
-    """Builds the gamut for `get_RGB_gamut`. `matrix_source` is only part of the cache key: \
-        `RGBGamut` reads the same setting through `get_working_space_matrix`. The matrix source is \
-        used so that the cache stores one gamut for each matrix source"""
-    return RGBGamut(color_space, adaptation, options)
+    matrix_source: MatrixSource) -> RGBGamut:
+    """Builds the gamut for `get_RGB_gamut`. `matrix_source` picks the matrices the gamut is built \
+        from. It's an argument, not read from the settings here, so that it's part of the cache \
+        key and the cache stores one gamut for each matrix source."""
+    return RGBGamut(color_space, adaptation, options, matrix_source)
 
 
 def interpolate_by_hue(color1: tuple, color2: tuple, target_hue: float) -> tuple:
@@ -587,13 +589,14 @@ def encode_linear_RGB(
     mapping: GamutMapping,
     adaptation: Adaptation,
     **kwargs) -> TupleTriplet:
-    """### Encodes linear R, G, B with the transfer function of their color space. `Gamut.MAP` maps them into \
-        its gamut first (see `map_gamut`).
+    """### Encodes linear R, G, B with the transfer function of their color space. `Gamut.CLIP` raises them to its \
+        lowest linear value first, and `Gamut.MAP` maps them into its gamut (see `map_gamut`).
 
     ### Args:
         `RGB` (Triplet): Linear R, G, B of `color_space`, possibly outside its gamut
         `color_space` (ColorSpace): The color space of the values
-        `gamut` (Gamut): Only `MAP` changes anything here. `CLIP` and `KEEP` are applied by the caller.
+        `gamut` (Gamut): What a color outside the gamut gets. The caller applies the rest of it to the encoded \
+            values, with `apply_gamut`.
         `mapping` (GamutMapping): The algorithm of `MAP`
         `adaptation` (Adaptation): The adaptation method from the white of `color_space` to Oklab's white, for `MAP`
         `kwargs`: The options of the color space's transfer function
@@ -603,6 +606,12 @@ def encode_linear_RGB(
     """
     if gamut == Gamut.MAP:
         return map_gamut(RGB, color_space, adaptation, mapping, **kwargs)
+    # CLIP: out-of-gamut values below the color space's lowest linear value (0 for most) are raised
+    # to it here, and the encoded values are clipped to 0-1 by apply_gamut, so linear values above 1
+    # (the highlights of scene-referred spaces) are still encoded
+    if gamut == Gamut.CLIP:
+        lowest = CS[color_space].linear_minimum
+        RGB = [max(i, lowest) for i in RGB]
     return tuple(CS[color_space].transfer_function(RGB, output=RGBOut.NORMALIZED, **kwargs))
 
 

@@ -33,7 +33,6 @@ LAYERS = (
 )
 
 # The places that still break a rule. A place that no longer does has to be removed from here.
-UPWARD_IMPORTS = {("_kernels.gamut", "colorimetry.matrices")}
 CHECKS_OUTSIDE_PUBLIC_FUNCTIONS = {("_kernels.ycbcr.get_YCbCr_integer_weights", "check_YCbCr_standard")}
 
 
@@ -91,7 +90,7 @@ class TestLayers(unittest.TestCase):
 
     @classmethod
     def get_imports(cls, module: str) -> set[str]:
-        """Returns the modules of the package that a module imports"""
+        """Returns the modules of the package that a module imports, with the packages those imports load"""
         full_name = f"{PACKAGE}.{module}".rstrip(".")
         parent = full_name if cls.paths[module].name == "__init__.py" else full_name.rpartition(".")[0]
         full_names = {f"{PACKAGE}.{name}".rstrip("."): name for name in cls.paths}
@@ -106,6 +105,11 @@ class TestLayers(unittest.TestCase):
                 names = [f"{source}.{alias.name}" for alias in node.names]
                 names = [name if name in full_names else source for name in names]
             imports.update(full_names[name] for name in names if name in full_names)
+        # Importing data.color_spaces loads data first, unless the module itself is inside data
+        for name in tuple(imports):
+            while name := name.rpartition(".")[0]:
+                if not f"{module}.".startswith(f"{name}."):
+                    imports.add(name)
         return imports
 
     def test_import_loops(self):
@@ -121,7 +125,7 @@ class TestLayers(unittest.TestCase):
         """Test that every module imports only from its own layer and the ones below it"""
         upward = {(module, imported) for module, imports in self.imports.items() for imported in imports
                   if get_layer(imported) > get_layer(module)}
-        self.assertEqual(upward, UPWARD_IMPORTS)
+        self.assertEqual(upward, set())
 
     def test_checks(self):
         """Test that only public functions call the checks of the input values and the return helpers
