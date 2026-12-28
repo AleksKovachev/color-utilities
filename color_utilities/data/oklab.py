@@ -1,4 +1,6 @@
 """This module contains the Oklab matrices"""
+from typing import Final
+
 import numpy
 
 __all__ = ["OKLAB_MATRICES"]
@@ -7,7 +9,7 @@ __all__ = ["OKLAB_MATRICES"]
 # XYZ (relative to CSS_D65) -> LMS -> cube root -> Oklab, and back. These are the matrices of CSS Color 4's sample
 # code (section 19), Ottosson's M1 recalculated for its D65 white and all four at 64-bit precision:
 # https://www.w3.org/TR/css-color-4/#color-conversion-code
-OKLAB_MATRICES = {
+OKLAB_MATRICES: Final[dict[str, numpy.ndarray]] = {
     "XYZ to LMS": numpy.array((
         (0.8190224379967030, 0.3619062600528904, -0.1288737815209879),
         (0.0329836539323885, 0.9292868615863434,  0.0361446663506424),

@@ -1,17 +1,18 @@
 """The math of the hue models on normalized floats, with no checks and no formatting"""
 # pylint: disable=invalid-name
 from math import sqrt
+from typing import Final
 
-from numpy import array
+from numpy import array, ndarray
 from numpy.linalg import inv
 
 from .._internal import numeric
 
-MATRIX_RGB_TO_YC1C2 = array((
+MATRIX_RGB_TO_YC1C2: Final[ndarray] = array((
     (0.2126, 0.7152, 0.0722),
     (1, -0.5, -0.5),
     (0, -sqrt(3) / 2, sqrt(3) / 2)))
-MATRIX_YC1C2_TO_RGB = inv(MATRIX_RGB_TO_YC1C2)
+MATRIX_YC1C2_TO_RGB: Final[ndarray] = inv(MATRIX_RGB_TO_YC1C2)
 
 
 def get_hue(R: float, G: float, B: float) -> float:

@@ -410,18 +410,17 @@ It contains the following functions:
 | **`interpolate_color_with_alpha`** & **`composite_colors`** | These two take 2 RGBA colors (an RGB color is fully opaque) and return the new RGBA color. `composite_colors` places the first color over the second (W3C Compositing Level 1), and `interpolate_color_with_alpha` mixes the two by a percentage (CSS Color 4). |
 
 
-### **xyz_helpers**
-Contains the functions for working with XYZ colors.
-It contains the following functions:
+### **colorimetry**
+This package contains the functions for working with XYZ colors. All of them can be imported from `colorimetry` itself.
 
-| Function | Description |
-| --- | --- |
-| **`get_adaptation_matrix`** | Takes the tristimulus values of the source and target whitepoints and the desired adaptation method and returns an adaptation matrix to be used with X, Y, Z values. |
-| **`apply_chromatic_adaptation`** | Takes an X, Y, Z color and uses `get_adaptation_matrix()` to apply chromatic adaptation to it. |
-| **`check_white`** | Checks a white given as X, Y, Z values and returns it scaled to Y = 1. |
-| **`estimate_10_degrees`** | Turns an RGB -> XYZ matrix for the 2° observer into an estimate for the 10° observer (ICC White Paper 55). |
-| **`get_working_space_matrix`** & **`get_working_space_matrix_custom`** | Create a matrix for converting between R, G, B and X, Y, Z colors in various color spaces and illuminants, or, in the custom version, for a white given as X, Y, Z values. |  
-| **`get_conversion_matrix`** | Returns the matrix from one color space's linear R, G, B to another's, which `RGB_to_RGB` uses. |
+| Function | Module | Description |
+| --- | --- | --- |
+| **`get_adaptation_matrix`** | `adaptation` | Takes the tristimulus values of the source and target whitepoints and the desired adaptation method and returns an adaptation matrix to be used with X, Y, Z values. |
+| **`apply_chromatic_adaptation`** | `adaptation` | Takes an X, Y, Z color and uses `get_adaptation_matrix()` to apply chromatic adaptation to it. |
+| **`check_white`** | `adaptation` | Checks a white given as X, Y, Z values and returns it scaled to Y = 1. |
+| **`estimate_10_degrees`** | `adaptation` | Turns an RGB -> XYZ matrix for the 2° observer into an estimate for the 10° observer (ICC White Paper 55). |
+| **`get_working_space_matrix`** & **`get_working_space_matrix_custom`** | `matrices` | Create a matrix for converting between R, G, B and X, Y, Z colors in various color spaces and illuminants, or, in the custom version, for a white given as X, Y, Z values. |  
+| **`get_conversion_matrix`** | `matrices` | Returns the matrix from one color space's linear R, G, B to another's, which `RGB_to_RGB` uses. |
 
 
 ### **settings**

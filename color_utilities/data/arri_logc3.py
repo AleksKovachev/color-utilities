@@ -1,4 +1,6 @@
 """This module contains data for calculating some transfer functions with dependencies"""
+from typing import Final
+
 __all__ = ["DATA_ALEXA_LOG_C_CURVE_CONVERSION"]
 
 # ARRI, "ALEXA Log C Curve - Usage in VFX". Each row is cut, a, b, c, d, e, f and e * cut + f.
@@ -6,7 +8,7 @@ __all__ = ["DATA_ALEXA_LOG_C_CURVE_CONVERSION"]
 #   https://www.arri.com/resource/blob/31918/66f56e6abb6e5b6553929edf9aa7483e/2017-03-alexa-logc-curve-in-vfx-data.pdf
 # SUP 2.x: the 2012 edition, pages 11 and 12 (the 2017 edition no longer has them):
 #   https://drive.google.com/open?id=1t73fAG_QpV7hJxoQPYZDWvOojYkYDgvn
-DATA_ALEXA_LOG_C_CURVE_CONVERSION = {
+DATA_ALEXA_LOG_C_CURVE_CONVERSION: Final[dict[int, dict[str, dict[int, tuple[float, ...]]]]] = {
     3: {    # "SUP 3.x"
         "Normalised Sensor Signal": {
             160: (

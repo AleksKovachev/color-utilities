@@ -3,6 +3,8 @@
 # More: https://en.wikipedia.org/wiki/RGB_color_spaces
 
 from functools import partial
+from typing import Final
+
 from .. import transfer_functions as tf
 from ..options import ColorSpace, Illuminant
 
@@ -32,7 +34,7 @@ __all__ = ["COLOR_SPACES"]
 # ACEScc, S-2014-003: http://j.mp/S-2014-003
 # ACEScct, S-2016-001: http://j.mp/S-2016-001
 # ACESproxy, S-2013-001: http://j.mp/S-2013-001
-ACES_MATRICES = {
+ACES_MATRICES: Final[dict[str, tuple[tuple[float, ...], ...]]] = {
     "AP0 to AP1": (( 1.4514393161, -0.2365107469, -0.2149285693),
                    (-0.0765537734,  1.1762296998, -0.0996759264),
                    ( 0.0083161484, -0.0060324498,  0.9977163014)),
@@ -44,11 +46,12 @@ ACES_MATRICES = {
 # sRGB -> XYZ for the ICC D50 white of ICC profiles: the ICC's sRGB note, B.2, for ICC Matrix/TRC sRGB profiles.
 # It's the note's D65 -> D50 Bradford matrix combined with the inverse of its XYZ -> sRGB matrix of A.7:
 # https://registry.color.org/rgb-registry/files/sRGB.pdf
-SRGB_TO_ICC_D50 = ((0.436030342570117, 0.385101860087134, 0.143067806654203),
-                   (0.222438466210245, 0.716942745571917, 0.060618777416563),
-                   (0.013897440074263, 0.097076381494207, 0.713926257896652))
+SRGB_TO_ICC_D50: Final[tuple[tuple[float, ...], ...]] = (
+    (0.436030342570117, 0.385101860087134, 0.143067806654203),
+    (0.222438466210245, 0.716942745571917, 0.060618777416563),
+    (0.013897440074263, 0.097076381494207, 0.713926257896652))
 
-COLOR_SPACES = {
+COLOR_SPACES: Final[dict[ColorSpace, dict]] = {
     ColorSpace.ACES2065_1: {
         "illuminant": Illuminant.ACES,
         "primaries": {

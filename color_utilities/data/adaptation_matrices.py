@@ -1,4 +1,6 @@
 """This module contains the chromatic adaptation matrices and the ICC D65/10° to D50/2° transform"""
+from typing import Final
+
 import numpy
 
 from ..options import Adaptation
@@ -9,7 +11,7 @@ __all__ = ["ADAPTATION_MATRICES", "MAT_D65_10_TO_D50_2"]
 # http://brucelindbloom.com/Eqn_ChromAdapt.html
 # More about CATs: https://colorjs.io/docs/adaptation.html
 # [Ma] #~ Converts XYZ to a cone response (LMS-like) space. Invert it for the other way around
-ADAPTATION_MATRICES = { # Also known as CATs (Chromatic Adaptation Transforms)
+ADAPTATION_MATRICES: Final[dict[Adaptation, numpy.ndarray]] = { # Also known as CATs (Chromatic Adaptation Transforms)
     Adaptation.XYZ_SCALING: numpy.array((
         (1.0, 0.0, 0.0),
         (0.0, 1.0, 0.0),
@@ -68,7 +70,7 @@ ADAPTATION_MATRICES = { # Also known as CATs (Chromatic Adaptation Transforms)
 # It's a Material Adjustment Transform fitted to print reflectances, since the observer changes too,
 # and its inverse estimates D65/10° from D50/2°. On the paper's test set it has a mean dE*ab of 3.05,
 # against 4.29 for Bradford: https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
-MAT_D65_10_TO_D50_2 = numpy.array((
+MAT_D65_10_TO_D50_2: Final[numpy.ndarray] = numpy.array((
     ( 1.2584, -0.1616, -0.0626),
     ( 0.1537,  0.9438, -0.0834),
     (-0.0906,  0.1071,  0.7486)))

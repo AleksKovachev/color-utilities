@@ -1,4 +1,6 @@
 """This module contains the tristimulus values of the illuminants"""
+from typing import Final
+
 from ..options import Illuminant, Observer
 
 __all__ = ["ILLUMINANTS"]
@@ -33,7 +35,7 @@ __all__ = ["ILLUMINANTS"]
 #   https://github.com/ampas/aces-dev/blob/master/transforms/ctl/lib/ACESlib.Utilities_Color.ctl
 #   Blackmagic Wide Gamut (0.312717, 0.3290312): Blackmagic Design, "Blackmagic Generation 5 Color Science",
 #   Technical Reference, May 2021: https://drive.google.com/file/d/1FF5WO2nvI9GEWb4_EntrBoV9ZIuFToZd/view
-ILLUMINANTS = {
+ILLUMINANTS: Final[dict[Observer, dict[Illuminant, tuple[float, float, float]]]] = {
     # 2° Observer angle
     Observer.DEG_2: {
         Illuminant.A       : (1.09850, 1.00000, 0.35585),

@@ -16,9 +16,9 @@ The library stays functional: the class only calls its functions, so the results
 from collections.abc import Callable
 from functools import wraps
 
+from . import colorimetry
 from . import color_utils as cu
 from . import converters as co
-from . import xyz_helpers as xh
 from ._internal import inputs, numeric, outputs
 from ._kernels import colorimetry as colorimetry_kernels
 from .data.color_spaces import COLOR_SPACES as CS
@@ -447,7 +447,7 @@ class Color:
             values = co.Yxy_to_XYZ(values, big_float=False, output=ScaleOut.NORMALIZED)
         if white is self._illuminant:
             return tuple(values)
-        adapted = xh.apply_chromatic_adaptation(values, self._illuminant, white, observer, adaptation)
+        adapted = colorimetry.apply_chromatic_adaptation(values, self._illuminant, white, observer, adaptation)
         return tuple(float(i) for i in adapted)
 
     @staticmethod

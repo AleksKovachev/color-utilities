@@ -3,8 +3,8 @@ color representation, bit depth, color spaces, etc."""
 # pylint: disable=invalid-name, unpacking-non-sequence, too-many-lines
 from math import acos, atan, atan2, copysign, cos, degrees, exp, floor, inf, isfinite, pi, radians, sin, sqrt, tan
 
+from . import colorimetry
 from . import transfer_functions as tf
-from . import xyz_helpers as xh
 from ._internal import inputs, numeric, outputs
 from ._kernels import cie as cie_kernels
 from ._kernels import colorimetry as colorimetry_kernels
@@ -1007,7 +1007,7 @@ def RGB_to_XYZ(
 
     The illuminants and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see \
-        `xyz_helpers.estimate_10_degrees`).
+        `colorimetry.estimate_10_degrees`).
 
     The adaptation methods are described in the Adaptation enum.
 
@@ -1038,7 +1038,7 @@ def RGB_to_XYZ(
     R, G, B = CS[color_space]["transfer function"](RGB, decode=True, output=RGBOut.NORMALIZED, **kwargs)
 
     # Published matrix of the color space, adapted to the illuminant when needed
-    matrix = xh.get_working_space_matrix(color_space, illuminant, observer, adaptation)
+    matrix = colorimetry.get_working_space_matrix(color_space, illuminant, observer, adaptation)
 
     X, Y, Z = ((R * matrix[i][0]) + (G * matrix[i][1]) + (B * matrix[i][2]) for i in range(3))
     return outputs.return_scale((X, Y, Z), output)
@@ -1056,7 +1056,7 @@ def RGB_to_XYZ_custom(
     """### Takes an RGB color in any color space and returns its XYZ values for a white given as X, Y, Z
 
     #### For a white that isn't an Illuminant member, such as a measured one. RGB white always gives exactly \
-        `white`, so even the color space's own white is adapted to (see `xyz_helpers.get_working_space_matrix_custom`).
+        `white`, so even the color space's own white is adapted to (see `colorimetry.get_working_space_matrix_custom`).
 
     ### Args:
         `color` (AnyColor): String "decade", "#facade", consecutive values either \
@@ -1088,7 +1088,7 @@ def RGB_to_XYZ_custom(
               `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
     RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see \
-        `xyz_helpers.estimate_10_degrees`). The adaptation methods are described in the Adaptation enum.
+        `colorimetry.estimate_10_degrees`). The adaptation methods are described in the Adaptation enum.
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
@@ -1116,7 +1116,7 @@ def RGB_to_XYZ_custom(
     R, G, B = CS[color_space]["transfer function"](RGB, decode=True, output=RGBOut.NORMALIZED, **kwargs)
 
     # Published matrix of the color space, adapted to the white
-    matrix = xh.get_working_space_matrix_custom(color_space, white, observer, adaptation)
+    matrix = colorimetry.get_working_space_matrix_custom(color_space, white, observer, adaptation)
 
     X, Y, Z = ((R * matrix[i][0]) + (G * matrix[i][1]) + (B * matrix[i][2]) for i in range(3))
     return outputs.return_scale((X, Y, Z), output)
@@ -1173,7 +1173,7 @@ def XYZ_to_RGB(
 
     The illuminants and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see \
-        `xyz_helpers.estimate_10_degrees`).
+        `colorimetry.estimate_10_degrees`).
 
     The adaptation methods are described in the Adaptation enum.
 
@@ -1211,7 +1211,7 @@ def XYZ_to_RGB(
     X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
     # Published matrix of the color space, adapted to the illuminant when needed
-    matrix = xh.get_working_space_matrix(color_space, illuminant, observer, adaptation, to_xyz=False)
+    matrix = colorimetry.get_working_space_matrix(color_space, illuminant, observer, adaptation, to_xyz=False)
 
     # Get the conversion matrix
     RGB = [(X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3)]
@@ -1244,7 +1244,8 @@ def XYZ_to_RGB_custom(
     """### Takes XYZ color for a white given as X, Y, Z values and returns its RGB values in any color space
 
     #### For a white that isn't an Illuminant member, such as a measured one. `white` always gives exactly \
-        RGB white, so even the color space's own white is adapted from (see `xyz_helpers.get_working_space_matrix_custom`).
+        RGB white, so even the color space's own white is adapted from \
+        (see `colorimetry.get_working_space_matrix_custom`).
 
     ### Args:
         `XYZ` (NumericColor): XYZ value in 3 consecutive int(0, 100), float(0, 100) or float(0, 1)  \
@@ -1281,7 +1282,7 @@ def XYZ_to_RGB_custom(
               `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
     RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see \
-        `xyz_helpers.estimate_10_degrees`). The adaptation methods are described in the Adaptation enum.
+        `colorimetry.estimate_10_degrees`). The adaptation methods are described in the Adaptation enum.
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
@@ -1317,7 +1318,7 @@ def XYZ_to_RGB_custom(
     X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
     # Published matrix of the color space, adapted to the white
-    matrix = xh.get_working_space_matrix_custom(color_space, white, observer, adaptation, to_xyz=False)
+    matrix = colorimetry.get_working_space_matrix_custom(color_space, white, observer, adaptation, to_xyz=False)
 
     RGB = [(X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3)]
     # CLIP: out-of-gamut values below the color space's lowest linear value (0 for most) are raised
@@ -1350,7 +1351,7 @@ def RGB_to_RGB(
         Rec. 709 to Rec. 2020
 
     #### The values are decoded with the source's transfer function, converted with one matrix from \
-        the source's linear RGB to the target's (see `xyz_helpers.get_conversion_matrix`), and \
+        the source's linear RGB to the target's (see `colorimetry.get_conversion_matrix`), and \
         encoded with the target's. With `settings.matrix_source` set to `PUBLISHED`, the matrix a \
         document prints for the pair is used when there is one, for example ITU-R BT.2087's from \
         Rec. 709 to Rec. 2020. It keeps its document's chromatic adaptation, whatever `adaptation` says.
@@ -1385,7 +1386,7 @@ def RGB_to_RGB(
         HexOrTuple: Red, Green, Blue
 
     ### References:
-        - The references of `xyz_helpers.get_conversion_matrix`
+        - The references of `colorimetry.get_conversion_matrix`
         - The references of the two color spaces' transfer functions, in the `transfer_functions` package
         - The references of `GamutMapping`, for `Gamut.MAP`
     """
@@ -1409,7 +1410,7 @@ def RGB_to_RGB(
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
     linear = CS[source]["transfer function"](RGB, decode=True, output=RGBOut.NORMALIZED, **source_options)
 
-    matrix = xh.get_conversion_matrix(source, target, adaptation)
+    matrix = colorimetry.get_conversion_matrix(source, target, adaptation)
     RGB = [(linear[0] * matrix[i][0]) + (linear[1] * matrix[i][1]) + (linear[2] * matrix[i][2]) for i in range(3)]
     # CLIP raises values below the target's lowest linear value, as in XYZ_to_RGB
     if gamut == Gamut.CLIP:
@@ -1469,7 +1470,8 @@ def XYZ_to_Lab(
 
     # Do chromatic adaptation if the output illuminant or observer aren't the same as the ones of the matrix
     if xyz_illuminant != lab_illuminant:
-        X, Y, Z = xh.apply_chromatic_adaptation((X, Y, Z), xyz_illuminant, lab_illuminant, observer, adaptation)
+        X, Y, Z = colorimetry.apply_chromatic_adaptation(
+            (X, Y, Z), xyz_illuminant, lab_illuminant, observer, adaptation)
 
     # Calculate reference white
     X, Y, Z = (val / ILLUMINANTS[observer][lab_illuminant][i] for i, val in enumerate((X, Y, Z)))
@@ -1541,7 +1543,8 @@ def Lab_to_XYZ(
 
     # Do chromatic adaptation if the output illuminant or observer aren't the same as the ones of the matrix
     if xyz_illuminant != lab_illuminant:
-        X, Y, Z = xh.apply_chromatic_adaptation((X, Y, Z), lab_illuminant, xyz_illuminant, observer, adaptation)
+        X, Y, Z = colorimetry.apply_chromatic_adaptation(
+            (X, Y, Z), lab_illuminant, xyz_illuminant, observer, adaptation)
     return outputs.return_scale((X, Y, Z), output)
 
 
@@ -1660,7 +1663,8 @@ def XYZ_to_Luv(
     X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
     if xyz_illuminant != luv_illuminant:
-        X, Y, Z = xh.apply_chromatic_adaptation((X, Y, Z), xyz_illuminant, luv_illuminant, observer, adaptation)
+        X, Y, Z = colorimetry.apply_chromatic_adaptation(
+            (X, Y, Z), xyz_illuminant, luv_illuminant, observer, adaptation)
 
     u_prime, v_prime = cie_kernels.get_UCS_chromaticity(X, Y, Z)
     u_white, v_white = cie_kernels.get_UCS_chromaticity(*ILLUMINANTS[observer][luv_illuminant])
@@ -1729,7 +1733,8 @@ def Luv_to_XYZ(
         Z = Y * (12 - 3 * u_prime - 20 * v_prime) / (4 * v_prime)
 
     if xyz_illuminant != luv_illuminant:
-        X, Y, Z = xh.apply_chromatic_adaptation((X, Y, Z), luv_illuminant, xyz_illuminant, observer, adaptation)
+        X, Y, Z = colorimetry.apply_chromatic_adaptation(
+            (X, Y, Z), luv_illuminant, xyz_illuminant, observer, adaptation)
     return outputs.return_scale((X, Y, Z), output)
 
 
@@ -1841,7 +1846,7 @@ def XYZ_to_Oklab(
     X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
     if xyz_illuminant != Illuminant.CSS_D65:
-        X, Y, Z = xh.apply_chromatic_adaptation(
+        X, Y, Z = colorimetry.apply_chromatic_adaptation(
             (X, Y, Z), xyz_illuminant, Illuminant.CSS_D65, Observer.DEG_2, adaptation)
 
     # The cone responses (LMS) and their cube roots. The roots keep the sign, as CSS's Math.cbrt does:
@@ -1893,7 +1898,7 @@ def Oklab_to_XYZ(
     X, Y, Z = (row[0] * LMS[0] + row[1] * LMS[1] + row[2] * LMS[2] for row in OKLAB_MATRICES["LMS to XYZ"])
 
     if xyz_illuminant != Illuminant.CSS_D65:
-        X, Y, Z = xh.apply_chromatic_adaptation(
+        X, Y, Z = colorimetry.apply_chromatic_adaptation(
             (X, Y, Z), Illuminant.CSS_D65, xyz_illuminant, Observer.DEG_2, adaptation)
     return outputs.return_scale((X, Y, Z), output)
 

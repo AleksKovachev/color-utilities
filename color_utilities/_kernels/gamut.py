@@ -8,7 +8,7 @@ from numpy import array, roots
 
 from . import hue_models as hue_kernels
 from .. import transfer_functions as tf
-from .. import xyz_helpers as xh
+from ..colorimetry import matrices
 from ..data.color_spaces import COLOR_SPACES as CS
 from ..data.oklab import OKLAB_MATRICES
 from ..options import Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, MatrixSource, Negatives, Observer, RGBOut
@@ -38,8 +38,9 @@ class RGBGamut:
         self.options = dict(options)
         # Oklab's white is CSS_D65, so the white of the space becomes L = 1, a = b = 0. RGB values
         # define 2° colorimetry, whatever the observer of the XYZ values they came from.
-        self.to_xyz = xh.get_working_space_matrix(color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, to_xyz=True)
-        self.from_xyz = xh.get_working_space_matrix(
+        self.to_xyz = matrices.get_working_space_matrix(
+            color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, to_xyz=True)
+        self.from_xyz = matrices.get_working_space_matrix(
             color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, to_xyz=False)
         self.lowest = CS[color_space].get("linear minimum", 0.0)
         # The gamut is a cube in linear light, from encoded 0 to encoded 1. Log curves decode 0 a

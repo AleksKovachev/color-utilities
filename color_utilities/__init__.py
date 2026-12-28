@@ -2,7 +2,7 @@
 # pylint: disable=invalid-name
 # The internal_helpers functions are internal, reachable as color_utilities.internal_helpers.
 from color_utilities import (converters, transfer_functions, color_utils,
-                             xyz_helpers, types, color_class)
+                             colorimetry, types, color_class)
 # Other names, so pylint doesn't take variables named data and options for these after an import *
 from color_utilities import data as data_package, options as options_module
 # The settings object takes the name of its module, so the module is reached under another name
@@ -15,14 +15,14 @@ from color_utilities.data.adaptation_matrices import *
 from color_utilities.data.oklab import *
 from color_utilities.data.constants import *
 from color_utilities.color_utils import *
-from color_utilities.xyz_helpers import *
+from color_utilities.colorimetry import *
 from color_utilities.options import *
 from color_utilities.types import *
 from color_utilities.settings import *
 from color_utilities.color_class import *
 
 __all__ = [
-    *transfer_functions.__all__, *color_utils.__all__, *converters.__all__, *xyz_helpers.__all__,
+    *transfer_functions.__all__, *color_utils.__all__, *converters.__all__, *colorimetry.__all__,
     *data_package.color_spaces.__all__, *data_package.illuminants.__all__,
     *data_package.adaptation_matrices.__all__, *data_package.oklab.__all__, *data_package.constants.__all__,
     *options_module.__all__, *types.__all__, *settings_module.__all__, *color_class.__all__,
@@ -239,7 +239,7 @@ def RGB_to_Lab(
 
     The illuminants and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see \
-        `xyz_helpers.estimate_10_degrees`).
+        `colorimetry.estimate_10_degrees`).
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
@@ -303,7 +303,7 @@ def Lab_to_RGB(
 
     The illuminants and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see \
-        `xyz_helpers.estimate_10_degrees`).
+        `colorimetry.estimate_10_degrees`).
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
@@ -698,7 +698,7 @@ def RGB_to_Yxy(
 
     The illuminants and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see \
-        `xyz_helpers.estimate_10_degrees`).
+        `colorimetry.estimate_10_degrees`).
 
     The adaptation methods are described in the Adaptation enum.
 
@@ -765,7 +765,7 @@ def Yxy_to_RGB(
 
     The illuminants and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see \
-        `xyz_helpers.estimate_10_degrees`).
+        `colorimetry.estimate_10_degrees`).
 
     The adaptation methods are described in the Adaptation enum.
 

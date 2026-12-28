@@ -2,10 +2,10 @@
 # pylint: disable=invalid-name, unpacking-non-sequence, unsubscriptable-object
 import random
 from math import atan2, cos, degrees, dist, exp, inf, radians, sin, sqrt
+from . import colorimetry
 from . import internal_helpers as ih
 from . import converters as co
 from . import transfer_functions as tf
-from . import xyz_helpers as xh
 from ._internal import inputs, numeric, outputs
 from ._kernels import colorimetry as colorimetry_kernels
 from ._kernels import gamut as gamut_kernels
@@ -557,7 +557,7 @@ def is_in_gamut(
     X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
     # The linear values, as XYZ_to_RGB computes them
-    matrix = xh.get_working_space_matrix(color_space, illuminant, observer, adaptation, to_xyz=False)
+    matrix = colorimetry.get_working_space_matrix(color_space, illuminant, observer, adaptation, to_xyz=False)
     linear = [(X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3)]
     return gamut_kernels.get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items()))).is_in_gamut(linear)
 
