@@ -20,7 +20,7 @@ from . import color_utils as cu
 from . import converters as co
 from . import internal_helpers as ih
 from . import xyz_helpers as xh
-from ._internal import numeric
+from ._internal import inputs, numeric
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (Adaptation, BrightnessChange, BrightnessMethod, CMYKFormula, ColorModel, ColorSpace, Gamut,
                         GamutMapping, HueOut, Illuminant, IndependentSpace, MixSpace, Observer, RGBOut, ScaleOut,
@@ -61,8 +61,8 @@ _OKLAB_SPACES = (IndependentSpace.OKLAB, IndependentSpace.OKLCH)
 
 def _check_alpha(alpha: int | float) -> float:
     """Checks an alpha given on the 0-1 scale and returns it as a float"""
-    alpha, = ih.check_numbers((alpha,), 1, "alpha")
-    ih.check_limits((alpha,), ((0, 1),), ("alpha",))
+    alpha, = inputs.check_numbers((alpha,), 1, "alpha")
+    inputs.check_limits((alpha,), ((0, 1),), ("alpha",))
     return float(alpha)
 
 
@@ -84,10 +84,10 @@ def _split_alpha(color: tuple, depth: int) -> tuple:
     if not hasattr(values, "__len__") or len(values) != 4:
         return values, None
 
-    R, G, B, A = ih.check_numbers(values, 4, "R, G, B, A")
+    R, G, B, A = inputs.check_numbers(values, 4, "R, G, B, A")
     if isinstance(A, int) != isinstance(R, int):
         raise TypeError(f"R, G, B and A must all be ints (code values) or all floats (range 0-1), got {values}!")
-    ih.check_limits((A,), ((0, max_value if isinstance(A, int) else 1),), ("A",))
+    inputs.check_limits((A,), ((0, max_value if isinstance(A, int) else 1),), ("A",))
     return (R, G, B), A / max_value if isinstance(A, int) else float(A)
 
 
@@ -181,12 +181,12 @@ class Color:
             raise TypeError("An RGB color has the illuminant of its color space: leave illuminant out!")
         if observer is not Observer.DEG_2:
             raise ValueError("RGB colors define 2° colorimetry, so an RGB color's observer is DEG_2!")
-        depth = None if depth is None else ih.check_depth(depth)
+        depth = None if depth is None else inputs.check_depth(depth)
         values, given_alpha = _split_alpha(color, 8 if depth is None else depth)
         if given_alpha is not None and alpha is not None:
             raise TypeError("The alpha is given twice: as a 4th value or in the hex string, and as alpha!")
         alpha = given_alpha if given_alpha is not None else 1.0 if alpha is None else _check_alpha(alpha)
-        RGB = ih.check_color(values, depth=8 if depth is None else depth, normalized=True, limits=None)
+        RGB = inputs.check_color(values, depth=8 if depth is None else depth, normalized=True, limits=None)
         options = dict(options or {})
         # Decoding once checks the transfer function's options
         transfer_options = options if depth is None else {**options, "depth": depth}
@@ -208,11 +208,11 @@ class Color:
         illuminant = _DEFAULT_ILLUMINANTS[space] if illuminant is None else illuminant
         illuminant, observer, *_ = ih.check_colorimetry(illuminant=illuminant, observer=observer)
         if space is IndependentSpace.XYZ:
-            values = ih.check_XYZ(color, normalized=True, big_float=False)
+            values = inputs.check_XYZ(color, normalized=True, big_float=False)
         elif space is IndependentSpace.YXY:
-            values = ih.check_Yxy(color, big_float=False)
+            values = inputs.check_Yxy(color, big_float=False)
         else:
-            values = ih.check_numbers(color, 3, space.value)
+            values = inputs.check_numbers(color, 3, space.value)
         for name, value in (("_space", space), ("_values", tuple(float(i) for i in values)),
                             ("_illuminant", illuminant), ("_observer", observer), ("_depth", None), ("_options", {}),
                             ("_alpha", alpha)):
@@ -602,7 +602,7 @@ class Color:
             HexOrTuple: Red, Green, Blue, and the alpha with `alpha`
         """
         self._check_RGB("get_RGB")
-        depth = self._code_depth() if depth is None else ih.check_depth(depth)
+        depth = self._code_depth() if depth is None else inputs.check_depth(depth)
         RGB = ih.apply_gamut(self._values, Gamut.KEEP, output, depth=depth)
         color = ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
         return self._add_alpha(color, depth, output) if alpha else color
@@ -629,7 +629,7 @@ class Color:
             - CSS Color 4, 5.2, the alpha in hex: https://www.w3.org/TR/css-color-4/#hex-notation
         """
         self._check_RGB("get_hex")
-        depth = self._code_depth() if depth is None else ih.check_depth(depth)
+        depth = self._code_depth() if depth is None else inputs.check_depth(depth)
         color = co.RGB_to_Hex(self._values, depth=depth, pound=pound)
         return self._add_alpha(color, depth, RGBOut.HEX) if alpha else color
 

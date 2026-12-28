@@ -14,6 +14,7 @@ import numpy
 from numpy.linalg import pinv
 
 from . import internal_helpers as ih
+from ._internal import inputs
 from .color_spaces import COLOR_SPACES as CS
 from .constants import Adaptation, ColorSpace, Illuminant, MatrixSource, Observer
 from .settings import settings
@@ -105,7 +106,7 @@ def apply_chromatic_adaptation(
     """
     # Any scale works (0-1 or 0-100), as the adaptation is linear. Negative values are colors
     # outside the spectral locus (see check_XYZ).
-    XYZ = ih.check_numbers((XYZ,), 3, "X, Y, Z")
+    XYZ = inputs.check_numbers((XYZ,), 3, "X, Y, Z")
     illum_src, observer, _, adaptation, _ = ih.check_colorimetry(
         illuminant=illum_src, observer=observer, adaptation=adaptation)
     illum_dst = ih.check_colorimetry(illuminant=illum_dst, observer=observer)[0]
@@ -140,7 +141,7 @@ def check_white(white: Triplet | numpy.ndarray, normalize: bool = True) -> Tuple
     ### Returns:
         TupleTriplet: X, Y, Z of the white as floats
     """
-    X, Y, Z = (float(i) for i in ih.check_numbers((white,), 3, "The X, Y, Z of the white"))
+    X, Y, Z = (float(i) for i in inputs.check_numbers((white,), 3, "The X, Y, Z of the white"))
     if not all(i > 0 for i in (X, Y, Z)):
         raise ValueError(f"The X, Y, Z of the white must be greater than 0, got {(X, Y, Z)}!")
     return (X / Y, 1.0, Z / Y) if normalize else (X, Y, Z)

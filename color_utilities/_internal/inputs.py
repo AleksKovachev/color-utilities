@@ -1,0 +1,523 @@
+"""The helpers that check and read the inputs of the public functions"""
+# pylint: disable=invalid-name
+from collections.abc import Sequence
+from math import inf, isfinite, radians
+from numbers import Integral, Real
+from numpy import bool_, ndarray
+
+from . import numeric
+from ..constants import HueOut
+from ..settings import settings
+from ..types import ColorSeq, HueTriplet, TupleTriplet
+
+
+def check_depth(depth: int, allowed: tuple | None = None) -> int:
+    """### Checks a bit depth and returns it as an int (10.0 gives 10)
+
+    ### Args:
+        `depth` (int | float): The bit depth: a whole number, 1 or more. There is no highest depth.
+        `allowed` (tuple | None, optional): The only depths a function supports, or None for any. Defaults to None.
+
+    ### Raises:
+        TypeError: If the depth isn't a number, or is a bool
+        ValueError: If the depth isn't whole, is below 1, or isn't in `allowed`
+    """
+    if isinstance(depth, (bool, bool_)) or not isinstance(depth, Real):
+        raise TypeError(f"The bit depth must be a whole number, got {depth!r}!")
+    if not isfinite(depth) or depth % 1 != 0 or depth < 1:
+        raise ValueError(f"The bit depth must be a whole number of 1 or more, got {depth}!")
+    depth = int(depth)
+    if allowed is not None and depth not in allowed:
+        raise ValueError(f"The bit depth must be one of {', '.join(str(i) for i in allowed)}, got {depth}!")
+    return depth
+
+
+def check_numbers(values, count: int, name: str) -> tuple:
+    """### Checks the values of a color and returns them as a tuple of Python ints and floats
+
+    The values come as `count` separate values or as one sequence (a tuple, a list or a 1-D numpy array) of \
+        `count` values. Integral numbers (Python and numpy ints) become ints, the other real numbers (Python \
+        and numpy floats) become floats.
+
+    ### Args:
+        `values` (tuple | list): The values as a function received them
+        `count` (int): How many values the color has
+        `name` (str): The names of the values for the error messages, "R, G, B"
+
+    ### Raises:
+        TypeError: If the input isn't a sequence of numbers, or a value is a bool
+        ValueError: If there aren't `count` values, or a value is NaN or infinite
+    """
+    if isinstance(values, (tuple, list)) and len(values) == 1 and isinstance(values[0], (Sequence, ndarray)):
+        values = values[0]
+    if isinstance(values, ndarray):
+        if values.ndim != 1:
+            raise ValueError(f"{name} must be a 1-D array, got the shape {values.shape}!")
+        values = values.tolist()
+    if isinstance(values, str) or not isinstance(values, Sequence):
+        raise TypeError(f"{name} must be {count} numbers or a tuple/list of them, got {type(values).__name__}!")
+    if len(values) != count:
+        raise ValueError(f"{name} must be {count} values, got {len(values)}!")
+
+    for value in values:
+        if isinstance(value, (bool, bool_)) or not isinstance(value, Real):
+            raise TypeError(f"{name} must be ints or floats, got {value!r}!")
+        if not isinstance(value, Integral) and not isfinite(value):
+            raise ValueError(f"{name} can't be NaN or infinite, got {float(value)}!")
+    return tuple(int(value) if isinstance(value, Integral) else float(value) for value in values)
+
+
+def check_limits(values: tuple, limits: tuple, names: tuple) -> None:
+    """### Raises a ValueError for the first value outside its limits
+
+    ### Args:
+        `values` (tuple): The values
+        `limits` (tuple): One (lowest, highest) pair for each value. -inf or inf leaves an end open.
+        `names` (tuple): The name of each value, for the error message
+
+    ### Raises:
+        ValueError: "S = 120 is outside 0-100!"
+    """
+    for value, (lowest, highest), name in zip(values, limits, names):
+        if not lowest <= value <= highest:
+            if highest == inf:
+                raise ValueError(f"{name} = {value} must be {lowest} or more!")
+            if lowest == -inf:
+                raise ValueError(f"{name} = {value} must be {highest} or less!")
+            raise ValueError(f"{name} = {value} is outside {lowest}-{highest}!")
+
+
+def parse_Hex(color: str, depth: int = 8) -> list[int]:
+    """### Reads a hex color and returns its R, G, B code values
+    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
+        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
+
+    ### Args:
+        `color` (str): A hex color in the form "dec0de" or "#0ff1ce"
+        `depth` (int): The bit depth of the code values, already checked. Defaults to 8-bit (range 0-255)
+
+    ### Raises:
+        ValueError: If the string isn't 3 hex numbers of the depth's length
+
+    ### Returns:
+        list[int]: Red, Green, Blue as ints in range 0-255
+    """
+    max_value = (2 ** depth) - 1   # The largest code value per channel for the given bit depth
+    # The hex digits per channel: as many as the largest code value has
+    digits = len(f"{max_value:x}")
+
+    color = color.strip().strip("#").strip()
+    if len(color) != digits * 3:    # 3 channels (R, G, B)
+        raise ValueError(f"Input color should be of length {digits * 3} for {depth}-bit color")
+
+    try:
+        return [int(color[i:i+digits], 16) for i in range(0, digits * 3, digits)]
+    except ValueError as error:
+        raise ValueError(f"{color!r} isn't a valid hex color!") from error
+
+
+def check_color(
+    color: ColorSeq,
+    depth: int = 8,
+    normalized: bool | None = False,
+    limits: tuple | None = (0, 1)) -> TupleTriplet:
+    """### Checks the type of the color input and returns R, G, B values
+    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
+        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
+
+    Ints (Python or numpy) are code values in range 0-255, and floats (Python or numpy) are in range 0-1. \
+        All three must be of one kind. Nothing is rounded.
+
+    ### Args:
+        `color` (ColorSeq): String "c0ffee", "#decaff", or a tuple/list/1-D numpy array (R, G, B) \
+            where the values should be either int in range 0-255 or float in range 0-1.
+        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255).
+        `normalized` (bool | None, optional): True returns R, G, B as floats in range 0-1. False returns them \
+            in range 0-255: ints for int and hex input, unrounded floats for float input. None returns them \
+            as given (ints for int and hex input, floats in range 0-1 for float input). Defaults to False.
+        `limits` (tuple | None, optional): The lowest and the highest allowed value on the 0-1 scale \
+            ((0, 1) allows 0-255 for ints), or None for no range check. Defaults to (0, 1).
+
+    ### Raises:
+        TypeError: If the color isn't a hex string or 3 numbers, a value is a bool, or ints and floats are mixed
+        ValueError: If a hex string isn't 3 hex numbers of the depth's length, there aren't 3 values, \
+            or a value is NaN, infinite or outside `limits`
+
+    ### Returns:
+        tuple(R, G, B): R, G, B in the form `normalized` asks for
+    """
+    depth = check_depth(depth)
+    max_value = (2 ** depth) - 1
+
+    if isinstance(color, (tuple, list)) and len(color) == 1 and isinstance(color[0], str):
+        color = color[0]
+    if isinstance(color, str):
+        R, G, B = parse_Hex(color, depth=depth)
+    else:
+        R, G, B = check_numbers(color, 3, "R, G, B")
+
+    # Integral first: 1 and 1.0 are both real numbers, but only the int is a code value
+    if all(isinstance(i, int) for i in (R, G, B)):
+        if limits is not None:
+            code_limits = (limits[0] * max_value, limits[1] * max_value)
+            check_limits((R, G, B), (code_limits,) * 3, ("R", "G", "B"))
+        if normalized:
+            return R / max_value, G / max_value, B / max_value
+        return R, G, B
+
+    if all(isinstance(i, float) for i in (R, G, B)):
+        if limits is not None:
+            check_limits((R, G, B), (limits,) * 3, ("R", "G", "B"))
+        if normalized or normalized is None:
+            return R, G, B
+        return R * max_value, G * max_value, B * max_value
+
+    raise TypeError(f"R, G and B must all be ints (code values) or all floats (range 0-1), got {(R, G, B)}!")
+
+
+def check_RGBA(color: ColorSeq, depth: int = 8) -> tuple[float, float, float, float]:
+    """### Checks a color with an alpha and returns R, G, B and the alpha as floats in range 0-1
+    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
+        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
+
+    The alpha is the 4th value, in the same form as R, G and B: as many more hex digits as each of R, G and B \
+        has ("ff800080" at 8 bits), an int in range 0-255 or a float in range 0-1. A color without one is \
+        fully opaque, as in CSS Color 4, 5.2.
+
+    ### Args:
+        `color` (ColorSeq): String "c0ffee", "#decaff80", or a tuple/list/1-D numpy array (R, G, B) or \
+            (R, G, B, A), as `check_color` takes it
+        `depth` (int | float): The bit depth of the input values. Defaults to 8-bit (range 0-255).
+
+    ### Raises:
+        TypeError: As `check_color`, or if the alpha and R, G, B aren't all ints or all floats
+        ValueError: As `check_color`, or if the alpha is outside 0-255 or 0-1
+
+    ### Returns:
+        tuple(R, G, B, A): The 4 values as floats in range 0-1
+
+    ### References:
+        - CSS Color 4, 5.2: https://www.w3.org/TR/css-color-4/#hex-notation
+    """
+    depth = check_depth(depth)
+    max_value = (2 ** depth) - 1
+
+    if isinstance(color, str):
+        # As many digits as one of R, G and B has at this depth
+        digits = len(f"{max_value:x}")
+        hex_digits = color.strip().strip("#").strip()
+        if len(hex_digits) == 4 * digits:
+            try:
+                color = tuple(int(hex_digits[i:i + digits], 16) for i in range(0, 4 * digits, digits))
+            except ValueError as error:
+                raise ValueError(f"{color!r} isn't a valid hex color!") from error
+
+    if not isinstance(color, (Sequence, ndarray)) or isinstance(color, str) or len(color) != 4:
+        return (*check_color(color, depth=depth, normalized=True), 1.0)
+
+    R, G, B, A = check_numbers(color, 4, "R, G, B, A")
+    RGB = check_color((R, G, B), depth=depth, normalized=True)
+    # The alpha has the same form as R, G and B
+    if isinstance(A, int) != isinstance(R, int):
+        raise TypeError(f"R, G, B and A must all be ints (code values) or all floats (range 0-1), got {(R, G, B, A)}!")
+    check_limits((A,), ((0, max_value if isinstance(A, int) else 1),), ("A",))
+    return (*RGB, A / max_value if isinstance(A, int) else A)
+
+
+def check_HSW(vals: tuple | list, output = HueOut.ROUND) -> HueTriplet:
+    """### Checks if 3-element values HSW (W-wildcard, could be Lightness, Value, etc.) have correct type of elements
+
+    The hue can be any angle: it wraps to 0-360 degrees (0-1 for a float hue), so 360 is 0 and 400 is 40.
+
+    ### Args:
+        `vals` (tuple | list): Tuple/list of 3 values or tuple/list containing 1 tuple/list with 3 values: \
+            all ints (H in degrees, S and W in range 0-100), all floats in range 0-1, or an int H in degrees \
+            with S and W as floats in range 0-1
+        `output` (HueOut, optional): The ranges of the returned values, see `HueOut`. Nothing is rounded, \
+            so `ROUND` returns the same as `DIRECT`.
+
+    ### Raises:
+        TypeError: If a value isn't a number, or the kinds of the values are none of the three above
+        ValueError: If there aren't 3 values, or S or W is out of range
+
+    ### Returns:
+        tuple[H, S, W]
+    """
+    H, S, W = check_numbers(vals, 3, "H, S, W")  # Hue, Saturation, Wildcard (Value, Lightness, Intensity, etc)
+    if not isinstance(output, HueOut):
+        raise TypeError("Wrong output type!")
+
+    if all(isinstance(i, int) for i in (H, S, W)):
+        check_limits((S, W), ((0, 100),) * 2, ("S", "W"))
+        H = numeric.wrap_hue(H)
+        match output:
+            case HueOut.NORMALIZED:
+                return H / 360, S / 100, W / 100
+            case HueOut.HALF_NORMALIZED:
+                return H, S / 100, W / 100
+            case _:
+                return H, S, W
+
+    if isinstance(S, float) and isinstance(W, float):
+        check_limits((S, W), ((0, 1),) * 2, ("S", "W"))
+        # An int H is in degrees, a float H in revolutions (0-1)
+        if isinstance(H, int):
+            degrees_ = numeric.wrap_hue(H)
+            H = degrees_ / 360
+        else:
+            H = numeric.wrap_hue(H, 1)
+            degrees_ = H * 360
+        match output:
+            case HueOut.NORMALIZED:
+                return H, S, W
+            case HueOut.HALF_NORMALIZED:
+                return degrees_, S, W
+            case _:
+                return degrees_, S * 100, W * 100
+
+    raise TypeError(f"H, S and W must be all ints, all floats, or an int H with float S and W, got {(H, S, W)}!")
+
+
+def check_HCL(HCL: tuple | list, big_float: bool, depth: int) -> TupleTriplet:
+    """### Checks an HCL color and returns H in radians, in range (-pi, pi], and C and L on the scale of \
+        RGB in range 0-1
+
+    ### Args:
+        `HCL` (tuple | list): Hue, Chroma, Luminance. Int C and L are on the scale of RGB in range \
+            0-(2^depth - 1), and so are float C and L with `big_float`. An int H is in degrees.
+        `big_float` (bool): Whether float C and L are on the scale of RGB in range 0-(2^depth - 1) (and a \
+            float H in degrees) rather than in range 0-1 (H too, when it's a float)
+        `depth` (int): The bit depth that sets the scale of int (and big float) C and L
+
+    ### Raises:
+        TypeError: If H, C and L aren't all ints, all floats, or an int H with float C and L
+
+    ### Returns:
+        TupleTriplet: H, C, L
+    """
+    H, C, L = check_numbers(HCL, 3, "H, C, L")
+    max_value = (2 ** depth) - 1
+    if isinstance(H, int) and isinstance(C, int) and isinstance(L, int):
+        C /= max_value
+        L /= max_value
+    elif isinstance(H, int) and isinstance(C, float) and isinstance(L, float):
+        if big_float:
+            C /= max_value
+            L /= max_value
+    elif isinstance(H, float) and isinstance(C, float) and isinstance(L, float):
+        if big_float:
+            C /= max_value
+            L /= max_value
+        else:
+            H *= 360
+    else:
+        raise TypeError(f"H, C and L must be all ints, all floats, or an int H with float C and L, got {HCL}!")
+    # C and L have no upper limit: they grow with gamma / Y0 (with the defaults and 8 bits,
+    # C is up to 170 and L up to about 135)
+    # The hue can be any angle (see numeric.wrap_hue). In degrees (0-360, red at 0) to radians in (-pi, pi],
+    # the range of the HCL equations.
+    H = numeric.wrap_hue(H)
+    H = radians(H - 360 if H > 180 else H)
+    return H, C, L
+
+
+def add_to_triplets(triplets: list, element: int | float) -> None:
+    """### Adds one of the consecutive R, G, B values passed to a function to a list of (R, G, B) triplets
+    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
+        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
+
+    ### Args:
+        `triplets` (list): A list of lists of up to 3 integers or floats. The last one may have fewer than 3.
+        `element` (int | float): An RGB element. Integer in range 0-255 or float in range 0-1
+    """
+    # Put the element as the first one in the first RGB triplet
+    if not triplets:
+        triplets.append([element])
+    else:
+        # Add to the triplet with less than 3 values or create a new one
+        for count, lst in enumerate(triplets):
+            if len(lst) != 3:
+                lst.append(element)
+                break
+            if count == len(triplets) - 1:
+            #* if not len(triplets[-1]) % 3: # Alternative
+                triplets.append([element])
+                break
+
+
+def check_percent_range(value_range, name: str) -> tuple[int, int]:
+    """### Checks a (lowest, highest) range of percentages and returns it
+
+    ### Args:
+        `value_range` (tuple | list): Two ints in range 0-100, the lowest first. Both ends are included.
+        `name` (str): The argument's name, for the error messages
+
+    ### Raises:
+        TypeError: If the range isn't two ints
+        ValueError: If a value is outside 0-100 or the lowest is above the highest
+    """
+    low, high = check_numbers((value_range,), 2, name)
+    if not (isinstance(low, int) and isinstance(high, int)):
+        raise TypeError(f"{name} must be two ints in range 0-100, got {value_range}!")
+    check_limits((low, high), ((0, 100),) * 2, (f"The lowest of {name}", f"The highest of {name}"))
+    if low > high:
+        raise ValueError(f"{name} must be (lowest, highest), got {value_range}!")
+    return low, high
+
+
+def check_percent(value: int | float) -> float:
+    """### Checks a percentage (an alpha, a mix weight, etc.) and returns it as a float in range 0-1
+
+    ### Args:
+        `value` (int | float): An int in range 0-100 or a float in range 0-1
+
+    ### Raises:
+        TypeError: If the value isn't an int or a float
+        ValueError: If the value is NaN, infinite or out of range
+
+    ### Returns:
+        float: The value in range 0-1
+    """
+    value, = check_numbers((value,), 1, "A percentage")
+    if isinstance(value, int):
+        check_limits((value,), ((0, 100),), ("The percentage",))
+        return value / 100
+    check_limits((value,), ((0, 1),), ("The percentage (use an int for range 0-100)",))
+    return value
+
+
+def check_XYZ(XYZ, normalized: bool = False, big_float: bool = True) -> TupleTriplet:
+    """### Checks XYZ values for errors and returns the requested type
+
+    #### Y is 100 (or 1) at the white. It can go above it, for colors brighter than white \
+        (e.g. HDR). X and Z depend on the illuminant and the color space, (e.g. the white of \
+        illuminant A has X = 109.85 and D75 has Z = 122.61 (CIE 015:2018, Table 9.1)). \
+        None of the three has a limit. Negative values are colors outside the spectral locus, which RGB \
+        spaces with imaginary primaries (ACES2065-1, ProPhoto RGB, ...), Oklab and L*a*b* values can give. \
+        They raise while `settings.allow_imaginary_colors` is False.
+
+    ### Args:
+        `XYZ` (tuple | list): X, Y, Z as 3 values or a tuple/list containing 1 tuple/list with the same, \
+            all ints (on the 0-100 scale) or all floats
+        `normalized` (bool, optional): Whether to return the result on the 0-1 scale rather than the default 0-100
+        `big_float` (bool, optional): Whether the input XYZ values are floats on the 0-100 scale
+
+    ### Raises:
+        TypeError: If a value isn't a number, or ints and floats are mixed
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or a value is below 0 while \
+            `settings.allow_imaginary_colors` is False
+
+    ### Returns:
+        tuple: X, Y, Z as floats
+
+    ### References:
+        - CIE 015:2018, Table 9.1: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+    """
+    X, Y, Z = check_numbers(XYZ, 3, "X, Y, Z")
+    if not settings.allow_imaginary_colors:
+        check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
+    if all(isinstance(i, int) for i in (X, Y, Z)) or (all(isinstance(i, float) for i in (X, Y, Z)) and big_float):
+        scale = 100
+    elif all(isinstance(i, float) for i in (X, Y, Z)):
+        scale = 1
+    else:
+        raise TypeError(f"X, Y and Z must be all ints or all floats, got {(X, Y, Z)}!")
+
+    if normalized:
+        return X / scale, Y / scale, Z / scale
+    factor = 100 / scale
+    return X * factor, Y * factor, Z * factor
+
+
+def check_Lab(LAB) -> TupleTriplet:
+    """### Checks CIE L*a*b* values for errors and returns them as floats
+
+    L* is 100 at the white and can go above it for colors brighter than the white (Y above 1), and below 0 \
+        only for imaginary colors (Y below 0). a* and b* have no fixed range in CIELAB (CIE 015:2018, 8.2.1). \
+        Lab has no normalized form, so ints and floats are on the same scale and can be mixed.
+
+    ### Args:
+        `LAB` (tuple | list): L*, a*, b* as 3 values or a tuple/list containing 1 tuple/list with the same
+
+    ### Raises:
+        TypeError: If a value isn't a number
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is below 0 while \
+            `settings.allow_imaginary_colors` is False
+
+    ### Returns:
+        TupleTriplet: L*, a*, b* as floats
+
+    ### References:
+        - CIE 015:2018, 8.2.1: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+    """
+    L, A, B = check_numbers(LAB, 3, "L*, a*, b*")
+    if not settings.allow_imaginary_colors:
+        check_limits((L,), ((0, inf),), ("L*",))
+    return float(L), float(A), float(B)
+
+
+def check_Yxy(Yxy, big_float: bool = True) -> TupleTriplet:
+    """### Checks Yxy values for errors and returns them with Y on the 0-1 scale
+
+    ### Args:
+        `Yxy` (tuple | list): Y as an int or a float on the 0-100 scale or a float on the 0-1 scale (100 or 1 \
+            at the white, and higher for colors brighter than it), and x, y as chromaticity coordinates in \
+            range 0-1, or a tuple/list containing 1 tuple/list with the same. Imaginary colors can have Y below \
+            0, x and y outside 0-1, and x + y above 1.
+        `big_float` (bool, optional): Whether a float Y is on the 0-100 scale (an int Y always is). Defaults to True.
+
+    ### Raises:
+        TypeError: If a value isn't an int or a float
+        ValueError: If there aren't 3 values, y = 0 for a color that isn't black (it would divide by 0), or, \
+            while `settings.allow_imaginary_colors` is False, Y is negative, x or y is outside 0-1, or x + y > 1
+
+    ### Returns:
+        TupleTriplet: Y, x, y as floats, Y on the 0-1 scale
+    """
+    Y, x, y = check_numbers(Yxy, 3, "Y, x, y")
+    if isinstance(Y, int) or big_float:
+        Y /= 100
+    if not settings.allow_imaginary_colors and not (0 <= Y and 0 <= x <= 1 and 0 <= y <= 1 and x + y <= 1):
+        raise ValueError("Y must be 0 or more, x and y in range 0-1 with x + y <= 1 (imaginary colors are "
+                         "off in settings.allow_imaginary_colors)")
+    if y == 0 and Y != 0:
+        raise ValueError("y can only be 0 for black (Y = 0)")
+
+    return Y, x, y
+
+
+def check_YCbCr(YCbCr, depth: int = 8, legal: bool = True) -> TupleTriplet:
+    """### Checks Y'CbCr values for errors and returns them as the normalized signals E'Y, E'CB, E'CR
+
+    ### Args:
+        `YCbCr` (tuple | list): Y', Cb, Cr either as int code values of `depth` bits (legal range: Y' in range \
+            16-235 and Cb, Cr in range 16-240 at 8 bits; full range: 0-255), or as floats E'Y in range 0-1 and \
+            E'CB, E'CR in range -0.5 to 0.5, or a tuple/list containing 1 tuple/list with the same
+        `depth` (int, optional): The bit depth of int code values. Defaults to 8.
+        `legal` (bool, optional): Whether int code values are legal (narrow) range or full range. Defaults to True.
+
+    ### Raises:
+        TypeError: If the values aren't all ints or all floats
+        ValueError: If there aren't 3 values or a value is out of range
+
+    ### Returns:
+        TupleTriplet: E'Y in range 0-1, E'CB and E'CR in range -0.5 to 0.5 (code values in the foot- and headroom \
+            give values slightly outside these ranges)
+    """
+    depth = check_depth(depth)
+    Y, Cb, Cr = check_numbers(YCbCr, 3, "Y', Cb, Cr")
+    if all(isinstance(i, int) for i in (Y, Cb, Cr)):
+        max_value = (2 ** depth) - 1
+        if not all(0 <= i <= max_value for i in (Y, Cb, Cr)):
+            raise ValueError(f"Int Y'CbCr values are {depth}-bit code values in range 0-{max_value}")
+        # Undo the quantization of ITU-T H.273 8.3 (legal range: eq. 30 to 32, full range: eq. 36 to 38)
+        if legal:
+            scale = 2 ** (depth - 8)
+            return (Y / scale - 16) / 219, (Cb / scale - 128) / 224, (Cr / scale - 128) / 224
+        mid = 2 ** (depth - 1)
+        return Y / max_value, (Cb - mid) / max_value, (Cr - mid) / max_value
+    if all(isinstance(i, float) for i in (Y, Cb, Cr)):
+        if not (0 <= Y <= 1 and -0.5 <= Cb <= 0.5 and -0.5 <= Cr <= 0.5):
+            raise ValueError("Float Y'CbCr values must be E'Y in range 0-1 and E'CB, E'CR in range -0.5 to 0.5")
+        return Y, Cb, Cr
+    raise TypeError("All Y'CbCr values must be the same type: int (code values) or float (normalized)")

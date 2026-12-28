@@ -6,7 +6,7 @@ from math import acos, atan, atan2, copysign, cos, degrees, exp, floor, inf, isf
 from . import internal_helpers as ih
 from . import transfer_functions as tf
 from . import xyz_helpers as xh
-from ._internal import numeric
+from ._internal import inputs, numeric
 from ._kernels import hue_models as hue_kernels
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, LStarOut, Adaptation, CMYKFormula, ColorSpace, Gamut, GamutMapping,
@@ -40,7 +40,7 @@ def RGB_to_WebSafe(*color: AnyColor, output = RGBOut.ROUND) -> HexOrTuple:
         - Wikipedia, Web colors, the web-safe colors: https://en.wikipedia.org/wiki/Web_colors#Web-safe_colors
     """
     # Check color integrity
-    R, G, B = ih.check_color(color, normalized=True)
+    R, G, B = inputs.check_color(color, normalized=True)
     # Convert to web safe
     R, G, B = (numeric.round_half_up(i * 5) * 51 for i in (R, G, B))
 
@@ -69,8 +69,8 @@ def Hex_to_RGB(color: str, *, depth: int | float = 8, output = RGBOut.ROUND) -> 
     """
     if not isinstance(color, str):
         raise TypeError(f"A hex color must be a string, got {type(color).__name__}!")
-    depth = ih.check_depth(depth)
-    RGB = ih.parse_Hex(color, depth=depth)
+    depth = inputs.check_depth(depth)
+    RGB = inputs.parse_Hex(color, depth=depth)
     return ih.return_RGB(RGB, depth=depth, output=output)
 
 
@@ -98,9 +98,9 @@ def RGB_to_Hex(*color: AnyColor, depth: int | float = 8, pound: bool = True) -> 
     ### References:
         - CSS Color 4, 5.2: https://www.w3.org/TR/css-color-4/#hex-notation
     """
-    depth = ih.check_depth(depth)
+    depth = inputs.check_depth(depth)
     # Check color integrity: ints (and hex) as code values, floats in range 0-1
-    RGB = ih.check_color(color, depth=depth, normalized=None)
+    RGB = inputs.check_color(color, depth=depth, normalized=None)
 
     # The largest code value per channel for the given bit depth
     max_value = (2 ** depth) - 1
@@ -132,7 +132,7 @@ def RGB_to_HSL(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
         - CSS Color 4, 7.2 (rgbToHsl): https://www.w3.org/TR/css-color-4/#rgb-to-hsl
     """
     # Check color integrity
-    R, G, B = ih.check_color(color, normalized=True, depth=depth)
+    R, G, B = inputs.check_color(color, normalized=True, depth=depth)
 
     # Get the minimum and maximum of the channels and their sum and delta
     Cmax = max(R, G, B)
@@ -175,7 +175,7 @@ def RGB_to_HLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
     ### References:
         - Python's colorsys module, rgb_to_hls: https://github.com/python/cpython/blob/3.13/Lib/colorsys.py
     """
-    RGB = ih.check_color(color, normalized=True, depth=depth)
+    RGB = inputs.check_color(color, normalized=True, depth=depth)
 
     # Get the minimum and maximum of the channels and their sum and delta
     Cmax = max(RGB)
@@ -220,10 +220,10 @@ def HLS_to_RGB(*HLS: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
         - Python's colorsys module, hls_to_rgb: https://github.com/python/cpython/blob/3.13/Lib/colorsys.py
         - https://en.wikipedia.org/wiki/HSL_and_HSV#HSL_to_RGB
     """
-    depth = ih.check_depth(depth)
+    depth = inputs.check_depth(depth)
 
     # Check values integrity
-    H, L, S = ih.check_HSW(HLS, output=HueOut.NORMALIZED)
+    H, L, S = inputs.check_HSW(HLS, output=HueOut.NORMALIZED)
 
     def hue_to_RGB(m1: float, m2: float, H1: float) -> float:
         """Returns one of R, G and B, for the hue `H1` (range 0-1) moved by a third for R and B"""
@@ -267,10 +267,10 @@ def HSL_to_RGB(*HSL: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
     ### References:
         - Wikipedia, HSL and HSV: https://en.wikipedia.org/wiki/HSL_and_HSV
     """
-    depth = ih.check_depth(depth)
+    depth = inputs.check_depth(depth)
 
     # Check values integrity
-    H, S, L = ih.check_HSW(HSL, output=HueOut.NORMALIZED)
+    H, S, L = inputs.check_HSW(HSL, output=HueOut.NORMALIZED)
     RGB = hue_kernels.HSL_to_RGB(H, S, L)
 
     return ih.return_RGB(RGB, normalized_input=True, depth=depth, output=output)
@@ -297,7 +297,7 @@ def RGB_to_HSV(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
         - Wikipedia, HSL and HSV, from RGB: https://en.wikipedia.org/wiki/HSL_and_HSV#From_RGB
     """
     # Check color integrity
-    R, G, B = ih.check_color(color, normalized=True, depth=depth)
+    R, G, B = inputs.check_color(color, normalized=True, depth=depth)
 
     # Get the minimum and maximum of the channels and their delta
     Cmax = max(R, G, B)
@@ -338,10 +338,10 @@ def HSV_to_RGB(*HSV: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
         - Smith, "Color Gamut Transform Pairs", SIGGRAPH 1978: http://alvyray.com/Papers/CG/color78.pdf
         - Smith & Lyons, "HWB", JGT 1996: http://alvyray.com/Papers/CG/HWB_JGTv208.pdf
     """
-    depth = ih.check_depth(depth)
+    depth = inputs.check_depth(depth)
 
     # Check values integrity
-    H, S, V = ih.check_HSW(HSV, output=HueOut.NORMALIZED)
+    H, S, V = inputs.check_HSW(HSV, output=HueOut.NORMALIZED)
 
     # If all elements have the same values, then the color is in the grayscale
     if S == 0:
@@ -390,7 +390,7 @@ def HSV_to_HSL(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
         - CSS Color 4, 7.2 (rgbToHsl): https://www.w3.org/TR/css-color-4/#rgb-to-hsl
     """
     # Check values integrity
-    H, S, V = ih.check_HSW(HSV, output=HueOut.NORMALIZED)
+    H, S, V = inputs.check_HSW(HSV, output=HueOut.NORMALIZED)
 
     # Find Lightness
     L = ((1/2) * V) * (2 - S)
@@ -418,7 +418,7 @@ def HSL_to_HSV(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
         - Wikipedia, HSL and HSV, HSL to HSV: https://en.wikipedia.org/wiki/HSL_and_HSV#HSL_to_HSV
     """
     # Check values integrity
-    H, S, L = ih.check_HSW(HSL, output=HueOut.NORMALIZED)
+    H, S, L = inputs.check_HSW(HSL, output=HueOut.NORMALIZED)
 
     # Find Value
     V = ((2 * L) + S * (1 - abs(2 * L - 1))) / 2
@@ -450,7 +450,7 @@ def RGB_to_HSI(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
         - Wikipedia, HSL and HSV, the HSI saturation: https://en.wikipedia.org/wiki/HSL_and_HSV#Saturation
     """
     # Check color integrity
-    R, G, B = ih.check_color(color, normalized=True, depth=depth)
+    R, G, B = inputs.check_color(color, normalized=True, depth=depth)
 
     # Find Hue, Saturation, Intensity
     I = (R + G + B) / 3
@@ -493,12 +493,12 @@ def HSI_to_RGB(
     ### References:
         - Wikipedia, HSL and HSV, HSI to RGB: https://en.wikipedia.org/wiki/HSL_and_HSV#HSI_to_RGB
     """
-    depth = ih.check_depth(depth)
+    depth = inputs.check_depth(depth)
     if not isinstance(mapping, GamutMapping):
         raise TypeError("mapping must be a GamutMapping member!")
 
     # Check values integrity
-    H, S, I = ih.check_HSW(HSI, output=HueOut.NORMALIZED)
+    H, S, I = inputs.check_HSW(HSI, output=HueOut.NORMALIZED)
 
     H *= 6  # Get primary color, in range 0-6 (6 excluded)
     Z = 1 - abs(H % 2 - 1)
@@ -552,7 +552,7 @@ def RGB_to_HSP(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
         - http://alienryderflex.com/hsp.html
     """
     # Check color integrity
-    R, G, B = ih.check_color(color, depth=depth, normalized=True)
+    R, G, B = inputs.check_color(color, depth=depth, normalized=True)
 
     # Calculate Weighted Euclidean Norm of the R, G, B Vector (Perceived brightness)
     P = (0.299 * R * R + 0.587 * G * G + 0.114 * B * B) ** 0.5
@@ -592,10 +592,10 @@ def HSP_to_RGB(*HSP: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
         - ITU-R BT.601-7, 2.5.1, the weights: \
             https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
     """
-    depth = ih.check_depth(depth)
+    depth = inputs.check_depth(depth)
 
     # Check values integrity
-    H, S, P = ih.check_HSW(HSP, output=HueOut.NORMALIZED)
+    H, S, P = inputs.check_HSW(HSP, output=HueOut.NORMALIZED)
 
     def wrap(HSP: tuple | list, c1: float, c2: float, c3: float, S1: bool) -> tuple[float, float, float]:
         """### This is an internal helper function for the HSP_to_RGB function to lift off some of the calculations.
@@ -692,16 +692,16 @@ def RGB_to_HCL(
         - https://web.archive.org/web/20190220074017/http://pdfs.semanticscholar.org/206c/a4c4bb4a5b6c7b614b8a8f4461c0c6b87710.pdf
         - The author's code: https://www.mathworks.com/matlabcentral/fileexchange/133897-rgb2hcl
     """
-    gamma, Y0 = ih.check_numbers((gamma, Y0), 2, "gamma and Y0")
-    ih.check_limits((gamma,), ((0, inf),), ("gamma",))
+    gamma, Y0 = inputs.check_numbers((gamma, Y0), 2, "gamma and Y0")
+    inputs.check_limits((gamma,), ((0, inf),), ("gamma",))
     if Y0 <= 0:
         raise ValueError(f"Y0 must be above 0, got {Y0}!")
 
     # Check color integrity
     if output in {HueOut.NORMALIZED, HueOut.HALF_NORMALIZED}:
-        R, G, B = ih.check_color(color, depth=depth, normalized=True)
+        R, G, B = inputs.check_color(color, depth=depth, normalized=True)
     else:
-        R, G, B = ih.check_color(color, depth=depth)
+        R, G, B = inputs.check_color(color, depth=depth)
 
     # Equation numbers are from Sarifuddin & Missaoui (2005), linked in the docstring
     min_ = min(R, G, B)
@@ -806,12 +806,12 @@ def HCL_to_RGB(
         - https://web.archive.org/web/20190220074017/http://pdfs.semanticscholar.org/206c/a4c4bb4a5b6c7b614b8a8f4461c0c6b87710.pdf
         - The author's code: https://www.mathworks.com/matlabcentral/fileexchange/133902-hcl2rgb
     """
-    gamma, Y0 = ih.check_numbers((gamma, Y0), 2, "gamma and Y0")
-    ih.check_limits((gamma,), ((0, inf),), ("gamma",))
+    gamma, Y0 = inputs.check_numbers((gamma, Y0), 2, "gamma and Y0")
+    inputs.check_limits((gamma,), ((0, inf),), ("gamma",))
     if Y0 <= 0:
         raise ValueError(f"Y0 must be above 0, got {Y0}!")
 
-    H, C, L = ih.check_HCL(HCL, big_float=big_float, depth=depth)
+    H, C, L = inputs.check_HCL(HCL, big_float=big_float, depth=depth)
 
     # Black: 3C / 4L would be 0 / 0
     if L == 0:
@@ -891,7 +891,7 @@ def RGB_to_IHLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueT
         - https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
     """
     # Check color integrity
-    R, G, B = ih.check_color(color, normalized=True, depth=depth)
+    R, G, B = inputs.check_color(color, normalized=True, depth=depth)
 
     Y, C1, C2 = ih.MATRIX_RGB_TO_YC1C2 @ (R, G, B)
     C = sqrt(C1**2 + C2**2)
@@ -938,11 +938,11 @@ def IHLS_to_RGB(
         - https://sites.google.com/site/mcvibot2011sep/Modules/IHLSNHS
         - https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
     """
-    depth = ih.check_depth(depth)
+    depth = inputs.check_depth(depth)
     if not isinstance(mapping, GamutMapping):
         raise TypeError("mapping must be a GamutMapping member!")
     # Check values integrity
-    H, Y, S = ih.check_HSW(HYS, output=HueOut.HALF_NORMALIZED)
+    H, Y, S = inputs.check_HSW(HYS, output=HueOut.HALF_NORMALIZED)
     H = radians(H)
 
     k = H // (pi/3)
@@ -1023,11 +1023,11 @@ def RGB_to_XYZ(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
-        depth = ih.check_depth(depth)
+        depth = inputs.check_depth(depth)
         kwargs["depth"] = depth
 
     # Check color integrity. Values outside 0-1 are colors outside the gamut (see Gamut.KEEP).
-    RGB = ih.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
+    RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     # Convert to Linear RGB
     R, G, B = CS[color_space]["transfer function"](RGB, decode=True, output=RGBOut.NORMALIZED, **kwargs)
@@ -1101,11 +1101,11 @@ def RGB_to_XYZ_custom(
         observer=observer, color_space=color_space, adaptation=adaptation)
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
-        depth = ih.check_depth(depth)
+        depth = inputs.check_depth(depth)
         kwargs["depth"] = depth
 
     # Check color integrity. Values outside 0-1 are colors outside the gamut (see Gamut.KEEP).
-    RGB = ih.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
+    RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     # Convert to Linear RGB
     R, G, B = CS[color_space]["transfer function"](RGB, decode=True, output=RGBOut.NORMALIZED, **kwargs)
@@ -1199,11 +1199,11 @@ def XYZ_to_RGB(
         raise TypeError("mapping must be a GamutMapping member!")
     # None gives 8-bit output and leaves the transfer function its own default depth
     if depth is not None:
-        depth = ih.check_depth(depth)
+        depth = inputs.check_depth(depth)
         kwargs["depth"] = depth
 
     # Check values integrity
-    X, Y, Z = ih.check_XYZ(XYZ, normalized=True, big_float=big_float)
+    X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
     # Published matrix of the color space, adapted to the illuminant when needed
     matrix = xh.get_working_space_matrix(color_space, illuminant, observer, adaptation, to_xyz=False)
@@ -1305,11 +1305,11 @@ def XYZ_to_RGB_custom(
         raise TypeError("mapping must be a GamutMapping member!")
     # None gives 8-bit output and leaves the transfer function its own default depth
     if depth is not None:
-        depth = ih.check_depth(depth)
+        depth = inputs.check_depth(depth)
         kwargs["depth"] = depth
 
     # Check values integrity
-    X, Y, Z = ih.check_XYZ(XYZ, normalized=True, big_float=big_float)
+    X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
     # Published matrix of the color space, adapted to the white
     matrix = xh.get_working_space_matrix_custom(color_space, white, observer, adaptation, to_xyz=False)
@@ -1394,14 +1394,14 @@ def RGB_to_RGB(
     source_options, target_options = dict(source_options or {}), dict(target_options or {})
     # None reads ints as 8-bit (and gives 8-bit output) and leaves the transfer functions their own default depths
     if depth is not None:
-        depth = ih.check_depth(depth)
+        depth = inputs.check_depth(depth)
         source_options["depth"] = depth
-    target_depth = depth if target_depth is None else ih.check_depth(target_depth)
+    target_depth = depth if target_depth is None else inputs.check_depth(target_depth)
     if target_depth is not None:
         target_options["depth"] = target_depth
 
     # Check color integrity. Values outside 0-1 are colors outside the gamut (see Gamut.KEEP).
-    RGB = ih.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
+    RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
     linear = CS[source]["transfer function"](RGB, decode=True, output=RGBOut.NORMALIZED, **source_options)
 
     matrix = xh.get_conversion_matrix(source, target, adaptation)
@@ -1460,7 +1460,7 @@ def XYZ_to_Lab(
     lab_illuminant = ih.check_colorimetry(illuminant=lab_illuminant, observer=observer)[0]
 
     # Check values integrity
-    X, Y, Z = ih.check_XYZ(XYZ, normalized=True, big_float=big_float)
+    X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
     # Do chromatic adaptation if the output illuminant or observer aren't the same as the ones of the matrix
     if xyz_illuminant != lab_illuminant:
@@ -1518,7 +1518,7 @@ def Lab_to_XYZ(
             https://en.wikipedia.org/wiki/CIELAB_color_space#From_CIELAB_to_CIEXYZ
     """
     # Check values integrity. a* and b* have no fixed range in CIELAB (CIE 015:2018, 8.2.1).
-    L, A, B = ih.check_Lab(LAB)
+    L, A, B = inputs.check_Lab(LAB)
 
     # Refine arguments to be the correct type and form
     xyz_illuminant, observer, *_ = ih.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
@@ -1570,7 +1570,7 @@ def Lab_to_LChab(*LAB: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     """
     if not isinstance(output, LStarOut):
         raise TypeError("Wrong output type!")
-    L, A, B = ih.check_Lab(LAB)
+    L, A, B = inputs.check_Lab(LAB)
 
     # C*ab = (a*^2 + b*^2)^(1/2) and hab = arctan(b*/a*), in degrees from 0 to 360
     C = sqrt(A ** 2 + B ** 2)
@@ -1603,10 +1603,10 @@ def LChab_to_Lab(*LCH: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     """
     if not isinstance(output, LStarOut):
         raise TypeError("Wrong output type!")
-    L, C, H = ih.check_numbers(LCH, 3, "L*, C*, h")
-    ih.check_limits((C,), ((0, inf),), ("C*",))
+    L, C, H = inputs.check_numbers(LCH, 3, "L*, C*, h")
+    inputs.check_limits((C,), ((0, inf),), ("C*",))
     if not settings.allow_imaginary_colors:
-        ih.check_limits((L,), ((0, inf),), ("L*",))
+        inputs.check_limits((L,), ((0, inf),), ("L*",))
 
     # a* = C*ab * cos(hab) and b* = C*ab * sin(hab)
     H = radians(H)
@@ -1652,7 +1652,7 @@ def XYZ_to_Luv(
         raise TypeError("Wrong output type!")
     xyz_illuminant, observer, *_ = ih.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
     luv_illuminant = ih.check_colorimetry(illuminant=luv_illuminant, observer=observer)[0]
-    X, Y, Z = ih.check_XYZ(XYZ, normalized=True, big_float=big_float)
+    X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
     if xyz_illuminant != luv_illuminant:
         X, Y, Z = xh.apply_chromatic_adaptation((X, Y, Z), xyz_illuminant, luv_illuminant, observer, adaptation)
@@ -1700,9 +1700,9 @@ def Luv_to_XYZ(
     ### References:
         - CIE 015:2018, 8.1 and 8.2.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
-    L, U, V = ih.check_numbers(LUV, 3, "L*, u*, v*")
+    L, U, V = inputs.check_numbers(LUV, 3, "L*, u*, v*")
     if not settings.allow_imaginary_colors:
-        ih.check_limits((L,), ((0, inf),), ("L*",))
+        inputs.check_limits((L,), ((0, inf),), ("L*",))
     xyz_illuminant, observer, *_ = ih.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
     luv_illuminant = ih.check_colorimetry(illuminant=luv_illuminant, observer=observer)[0]
 
@@ -1754,9 +1754,9 @@ def Luv_to_LChuv(*LUV: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     """
     if not isinstance(output, LStarOut):
         raise TypeError("Wrong output type!")
-    L, U, V = ih.check_numbers(LUV, 3, "L*, u*, v*")
+    L, U, V = inputs.check_numbers(LUV, 3, "L*, u*, v*")
     if not settings.allow_imaginary_colors:
-        ih.check_limits((L,), ((0, inf),), ("L*",))
+        inputs.check_limits((L,), ((0, inf),), ("L*",))
 
     # C*uv = (u*^2 + v*^2)^(1/2) and huv = arctan(v*/u*), in degrees from 0 to 360
     C = sqrt(U ** 2 + V ** 2)
@@ -1790,10 +1790,10 @@ def LChuv_to_Luv(*LCH: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     """
     if not isinstance(output, LStarOut):
         raise TypeError("Wrong output type!")
-    L, C, H = ih.check_numbers(LCH, 3, "L*, C*, h")
-    ih.check_limits((C,), ((0, inf),), ("C*",))
+    L, C, H = inputs.check_numbers(LCH, 3, "L*, C*, h")
+    inputs.check_limits((C,), ((0, inf),), ("C*",))
     if not settings.allow_imaginary_colors:
-        ih.check_limits((L,), ((0, inf),), ("L*",))
+        inputs.check_limits((L,), ((0, inf),), ("L*",))
 
     # u* = C*uv * cos(huv) and v* = C*uv * sin(huv)
     H = radians(H)
@@ -1833,7 +1833,7 @@ def XYZ_to_Oklab(
     """
     xyz_illuminant, _, _, adaptation, _ = ih.check_colorimetry(
         illuminant=xyz_illuminant, observer=Observer.DEG_2, adaptation=adaptation)
-    X, Y, Z = ih.check_XYZ(XYZ, normalized=True, big_float=big_float)
+    X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
     if xyz_illuminant != Illuminant.CSS_D65:
         X, Y, Z = xh.apply_chromatic_adaptation(
@@ -1876,9 +1876,9 @@ def Oklab_to_XYZ(
         - Ottosson, "A perceptual color space for image processing", 2020: https://bottosson.github.io/posts/oklab/
         - CSS Color 4, 9.2 and the sample code of section 19: https://www.w3.org/TR/css-color-4/#ok-lab
     """
-    L, A, B = ih.check_numbers(OKLAB, 3, "L, a, b")
+    L, A, B = inputs.check_numbers(OKLAB, 3, "L, a, b")
     if not settings.allow_imaginary_colors:
-        ih.check_limits((L,), ((0, inf),), ("L",))
+        inputs.check_limits((L,), ((0, inf),), ("L",))
     xyz_illuminant, _, _, adaptation, _ = ih.check_colorimetry(
         illuminant=xyz_illuminant, observer=Observer.DEG_2, adaptation=adaptation)
 
@@ -1917,9 +1917,9 @@ def Oklab_to_OkLCh(*OKLAB: NumericColor) -> TupleTriplet:
         - CSS Color 4, the chroma limit in the sample code, section 19: \
             https://www.w3.org/TR/css-color-4/#color-conversion-code
     """
-    L, A, B = ih.check_numbers(OKLAB, 3, "L, a, b")
+    L, A, B = inputs.check_numbers(OKLAB, 3, "L, a, b")
     if not settings.allow_imaginary_colors:
-        ih.check_limits((L,), ((0, inf),), ("L",))
+        inputs.check_limits((L,), ((0, inf),), ("L",))
 
     # C = (a^2 + b^2)^(1/2) and h = arctan(b/a), in degrees from 0 to 360, as for CIE LCh(ab)
     C = sqrt(A ** 2 + B ** 2)
@@ -1947,10 +1947,10 @@ def OkLCh_to_Oklab(*OKLCH: NumericColor) -> TupleTriplet:
     ### References:
         - CSS Color 4, 9.6: https://www.w3.org/TR/css-color-4/#lch-to-lab
     """
-    L, C, H = ih.check_numbers(OKLCH, 3, "L, C, h")
-    ih.check_limits((C,), ((0, inf),), ("C",))
+    L, C, H = inputs.check_numbers(OKLCH, 3, "L, C, h")
+    inputs.check_limits((C,), ((0, inf),), ("C",))
     if not settings.allow_imaginary_colors:
-        ih.check_limits((L,), ((0, inf),), ("L",))
+        inputs.check_limits((L,), ((0, inf),), ("L",))
 
     # a = C * cos(h) and b = C * sin(h), as for CIE LCh(ab)
     H = radians(H)
@@ -1990,7 +1990,7 @@ def XYZ_to_Yxy(
         - Bruce Lindbloom, XYZ to xyY, with the white's chromaticity for black: \
             http://www.brucelindbloom.com/index.html?Eqn_XYZ_to_xyY.html
     """
-    X, Y, Z = ih.check_XYZ(XYZ, big_float=big_float, normalized=True)
+    X, Y, Z = inputs.check_XYZ(XYZ, big_float=big_float, normalized=True)
     illuminant, observer, *_ = ih.check_colorimetry(illuminant=illuminant, observer=observer)
 
     # x = X / (X + Y + Z) is undefined for black, so it gets the chromaticity of the reference white.
@@ -2028,7 +2028,7 @@ def Yxy_to_XYZ(*Yxy: NumericColor, big_float: bool = True, output = ScaleOut.DIR
         - CIE 015:2018, 7.3: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
         - Bruce Lindbloom, xyY to XYZ: http://www.brucelindbloom.com/index.html?Eqn_xyY_to_XYZ.html
     """
-    Y, x, y = ih.check_Yxy(Yxy, big_float=big_float)
+    Y, x, y = inputs.check_Yxy(Yxy, big_float=big_float)
 
     # y can only be 0 for black, where X = Y = Z = 0
     X, Z = (x * Y / y, (1 - x - y) * Y / y) if y else (0.0, 0.0)
@@ -2074,17 +2074,17 @@ def XYZ_to_DCDM(
     """
     if not isinstance(absolute, bool):
         raise TypeError(f"absolute must be a bool, got {absolute!r}!")
-    depth = ih.check_depth(depth)
+    depth = inputs.check_depth(depth)
 
     # Check values integrity, and get them in cd/m^2
     if absolute:
-        X, Y, Z = (float(i) for i in ih.check_numbers(XYZ, 3, "X, Y, Z"))
+        X, Y, Z = (float(i) for i in inputs.check_numbers(XYZ, 3, "X, Y, Z"))
     else:
         # Relative values have 1 at the 48 cd/m^2 white
-        X, Y, Z = (48 * i for i in ih.check_XYZ(XYZ, normalized=True, big_float=big_float))
+        X, Y, Z = (48 * i for i in inputs.check_XYZ(XYZ, normalized=True, big_float=big_float))
     # The codes leave room above the white: 48 cd/m^2 encodes to 3960 (at 12 bits), and the largest
     # code, 4095, is 52.37 cd/m^2
-    ih.check_limits((X, Y, Z), ((0, 52.37),) * 3, ("X in cd/m^2", "Y in cd/m^2", "Z in cd/m^2"))
+    inputs.check_limits((X, Y, Z), ((0, 52.37),) * 3, ("X in cd/m^2", "Y in cd/m^2", "Z in cd/m^2"))
 
     encoded = tf.DCDM((X, Y, Z), depth=depth, output=RGBOut.NORMALIZED)
     return ih.return_RGB(encoded, depth=depth, normalized_input=True, clamp=False, output=output)
@@ -2121,10 +2121,10 @@ def DCDM_to_XYZ(*encoded: AnyColor, absolute: bool = False, depth: int = 12, out
     """
     if not isinstance(absolute, bool):
         raise TypeError(f"absolute must be a bool, got {absolute!r}!")
-    depth = ih.check_depth(depth)
+    depth = inputs.check_depth(depth)
 
     # Check values integrity
-    encoded = ih.check_color(encoded, depth=depth, normalized=True)
+    encoded = inputs.check_color(encoded, depth=depth, normalized=True)
     # Decode to cd/m^2
     X, Y, Z = tf.DCDM(encoded, decode=True, depth=depth)
 
@@ -2159,7 +2159,7 @@ def RGB_to_CMYK(*color: AnyColor, depth: int = 8, formula = CMYKFormula.MULTIPLI
             https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf
     """
     # Check color integrity
-    R, G, B = ih.check_color(color, normalized=True, depth=depth)
+    R, G, B = inputs.check_color(color, normalized=True, depth=depth)
 
     # Calculate the black key
     K = 1 - max(R, G, B)
@@ -2209,7 +2209,7 @@ def CMYK_to_RGB(*CMYK: NumericColor, formula = CMYKFormula.MULTIPLICATIVE, outpu
             https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf
     """
     # Check values integrity
-    CMYK = ih.check_numbers(CMYK, 4, "C, M, Y, K")
+    CMYK = inputs.check_numbers(CMYK, 4, "C, M, Y, K")
 
     # Normalized values: ints are percentages (0-100), floats are already normalized (0-1)
     if all(isinstance(i, int) for i in CMYK):
@@ -2276,9 +2276,9 @@ def RGB_to_YCbCr(
         - ITU-R BT.2020-2, Table 4: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
     """
     # Ints for int and hex input, floats for float input
-    depth = ih.check_depth(depth)
-    target_depth = depth if target_depth is None else ih.check_depth(target_depth)
-    R, G, B = ih.check_color(color, normalized=None, depth=depth)
+    depth = inputs.check_depth(depth)
+    target_depth = depth if target_depth is None else inputs.check_depth(target_depth)
+    R, G, B = inputs.check_color(color, normalized=None, depth=depth)
     max_value = (2 ** depth) - 1
     target_max_value = (2 ** target_depth) - 1
 
@@ -2390,9 +2390,9 @@ def YCbCr_to_RGB(
             https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.709-6-201506-I!!PDF-E.pdf
         - ITU-R BT.2020-2, Table 4: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
     """
-    depth = ih.check_depth(depth)
-    target_depth = depth if target_depth is None else ih.check_depth(target_depth)
-    Y, Cb, Cr = ih.check_YCbCr(YCbCr, depth=depth, legal=legal)
+    depth = inputs.check_depth(depth)
+    target_depth = depth if target_depth is None else inputs.check_depth(target_depth)
+    Y, Cb, Cr = inputs.check_YCbCr(YCbCr, depth=depth, legal=legal)
     Kr, Kb = ih.check_YCbCr_standard(standard)
     Kg = 1 - Kr - Kb
 

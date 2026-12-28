@@ -4,6 +4,7 @@ from math import log, log2, log10, log1p, copysign, exp, e, sqrt
 
 from . import internal_helpers as ih
 from . import alexa_transfer_function_data as atfd
+from ._internal import inputs
 from .constants import (RGBOut, Negatives, SRGB_SLOPE, SRGB_LINEAR_THRESHOLD, SRGB_ENCODED_THRESHOLD, CIE_E, CIE_K,
                         ROMM_LINEAR_THRESHOLD, REDLOG_BLACK_OFFSET, REDLOGFILM_BLACK_OFFSET)
 from .types import Triplet, HexOrTuple
@@ -51,7 +52,7 @@ def sRGB(
         - IEC 61966-2-1, as quoted by the ICC: https://registry.color.org/rgb-registry/files/sRGB.pdf
         - The 1996 sRGB proposal, Stokes et al.: https://www.w3.org/Graphics/Color/sRGB.html
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     if decode: # EOTF
         # Linear values have no standard digital range, so they stay on the 0-1 scale
         if pure_gamma:
@@ -126,7 +127,7 @@ def Rec709(
         - ITU-R BT.2020-2, Table 4, note 4, its reference monitor: \
             https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     bt1886 = kwargs.pop("bt1886", False)
     if kwargs and not bt1886:
         raise TypeError(f"Unexpected options {list(kwargs)}: Rec709 takes bt1886, and LW and LB with bt1886=True!")
@@ -199,8 +200,8 @@ def Rec2020(
         - BT.1886: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.1886-0-201103-I!!PDF-E.pdf
         - BT.2087: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2087-0-201510-I!!PDF-E.pdf
     """
-    depth = ih.check_depth(depth, allowed=(10, 12))
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    depth = inputs.check_depth(depth, allowed=(10, 12))
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     bt1886 = kwargs.pop("bt1886", False)
     if kwargs and not bt1886:
         raise TypeError(f"Unexpected options {list(kwargs)}: Rec2020 takes bt1886, and LW and LB with bt1886=True!")
@@ -264,7 +265,7 @@ def PQ(
         - Miller, Nezamabadi, Daly, SMPTE 2012: \
             https://pdfs.semanticscholar.org/e946/68cd54571e419a4440b85bc6e3f23ab99cb3.pdf
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
 
     # PQ constants: started with Barten's CSF which predicts the smallest luminance change a human eye
     # can detect (JND) from below 0.001 up to 10_000 cd/m^2 (BT.2390 section 5.2). Then use a modified
@@ -325,7 +326,7 @@ def HLG(
         - Table 5: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2100-3-202502-I!!PDF-E.pdf
         - https://www.itu.int/dms_pub/itu-r/opb/rep/R-REP-BT.2390-10-2021-PDF-E.pdf
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
 
     # HLG constants: A single curve that behaves like traditional SDR gamma in the shadows/mid-tones
     # and like a logarithmic curve in the highlights with no visible seam where the two pieces meet.
@@ -372,8 +373,8 @@ def ROMM(
         - https://registry.color.org/rgb-registry/files/ROMMRGB.pdf
         - http://www.photo-lovers.org/pdf/color/romm.pdf
     """
-    depth = ih.check_depth(depth, allowed=(8, 12, 16))
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    depth = inputs.check_depth(depth, allowed=(8, 12, 16))
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     if decode:  # Linearize / Decoding CCTF
         return ih.apply_curve(RGB, lambda i: i / 16 if i < 16 * ROMM_LINEAR_THRESHOLD else i ** 1.8, negatives)
     # Encoding CCTF
@@ -411,8 +412,8 @@ def ECI(
     ### References:
         - http://www.eci.org/_media/downloads/icc_profiles_from_eci/ecirgbv20.zip
     """
-    depth = ih.check_depth(depth, allowed=(8, 16))
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    depth = inputs.check_depth(depth, allowed=(8, 16))
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
 
     if decode:  # Linearize / Decoding CCTF
         def decode_value(i: float) -> float:
@@ -450,9 +451,9 @@ def RIMM(RGB: Triplet, decode: bool = False, exposure: int = 2, depth: int = 8, 
         - http://www.photo-lovers.org/pdf/color/romm.pdf
         - https://registry.color.org/rgb-registry/rimmrgb
     """
-    depth = ih.check_depth(depth, allowed=(8, 12, 16))
+    depth = inputs.check_depth(depth, allowed=(8, 12, 16))
     # Encoded values must be in range 0-1, linear values can go up to `exposure`
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=(0, 1) if decode else None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=(0, 1) if decode else None)
     clip = 1.099 * exposure ** 0.45 - 0.099
     if decode:  # Linearize / Decoding CCTF
         # 0.08124794403514046 / clip = RIMM((0.018, 0.018, 0.018))[0], the encoded breakpoint
@@ -509,8 +510,8 @@ def ERIMM(
         - http://www.photo-lovers.org/pdf/color/romm.pdf
         - https://registry.color.org/rgb-registry/erimmrgb
     """
-    depth = ih.check_depth(depth, allowed=(8, 12, 16))
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    depth = inputs.check_depth(depth, allowed=(8, 12, 16))
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     clip = exp_max
     euler_min = e * exp_min
     lg = log(euler_min)
@@ -555,7 +556,7 @@ def BlackmagicFilmGen5(RGB: Triplet, decode: bool = False, depth: int = 12, outp
         - Blackmagic Design, "Blackmagic Generation 5 Color Science", Technical Reference, May 2021: \
             https://drive.google.com/file/d/1FF5WO2nvI9GEWb4_EntrBoV9ZIuFToZd/view
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     A = 0.08692876065491224
     B = 0.005494072432257808
     C = 0.5300133392291939
@@ -595,7 +596,7 @@ def DaVinciIntermediate(RGB: Triplet, decode: bool = False, depth: int = 10, out
     ### References:
         - https://documents.blackmagicdesign.com/InformationNotes/DaVinci_Resolve_17_Wide_Gamut_Intermediate.pdf?_v=1607414410000
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     DI_A, DI_B, DI_C, DI_M, DI_LIN_CUT = 0.0075, 7.0, 0.07329248, 10.44426855, 0.00262409
 
     if decode:  # Decoding: inverse OETF
@@ -633,7 +634,7 @@ def DCDM(XYZ: Triplet, decode: bool = False, depth: int = 12, output = RGBOut.NO
         - The formula, FilmLight's "Standard Colour Spaces" technical note, 9.6: \
             https://www.filmlight.ltd.uk/pdf/whitepapers/FL-TL-TN-0417-StdColourSpaces.pdf
     """
-    XYZ = ih.check_color(XYZ, depth=depth, normalized=True, limits=None)
+    XYZ = inputs.check_color(XYZ, depth=depth, normalized=True, limits=None)
 
     if decode:  # Decoding: EOTF
         return tuple(52.37 * i ** 2.6 for i in XYZ)
@@ -677,7 +678,7 @@ def SLog(
         - Sony, "S-Log Whitepaper" revision 1.110, 2008, in Japanese: \
             https://www.sony.jp/hdcam-sr/whats/pdf/SonyLogWhitepaperJpn1110.pdf
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     mult = 2 ** (depth - 8)
     scope = 16 * mult, 235 * mult
     max_value = (2 ** depth) - 1
@@ -733,7 +734,7 @@ def SLog2(
         - Sony, "S-Log Whitepaper" revision 1.110, 2008, in Japanese: \
             https://www.sony.jp/hdcam-sr/whats/pdf/SonyLogWhitepaperJpn1110.pdf
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
 
     if decode:  # Decoding: inverse OETF
         RGB = SLog(RGB, reflection=reflection, decode=True, depth=depth, norm_range=norm_range)
@@ -774,7 +775,7 @@ def SLog3(
     ### References:
         - http://www.starcentral.ca/forums/TechnicalSummary_for_S-Gamut3Cine_S-Gamut3_S-Log3_V1_00.pdf
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     mult = 2 ** (depth - 8)
     scope = 16 * mult, 235 * mult
     max_value = (2 ** depth) - 1
@@ -827,7 +828,7 @@ def VLog(
     ### References:
         - https://pro-av.panasonic.net/en/cinema_camera_varicam_eva/support/pdf/VARICAM_V-Log_V-Gamut.pdf
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     mult = 2 ** (depth - 8)
     scope = 16 * mult, 235 * mult
     max_value = (2 ** depth) - 1
@@ -880,7 +881,7 @@ def FLog(
     ### References:
         - Fujifilm, "F-Log Data Sheet" Ver.1.2: https://dl.fujifilm-x.com/technical-data/F-Log_DataSheet_E_Ver.1.2.pdf
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     mult = 2 ** (depth - 8)
     scope = 16 * mult, 235 * mult
     max_value = (2 ** depth) - 1
@@ -932,7 +933,7 @@ def NLog(
     ### References:
         - http://download.nikonimglib.com/archive3/hDCmK00m9JDI03RPruD74xpoU905/N-Log_Specification_(En)01.pdf
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     mult = 2 ** (depth - 8)
     scope = 16 * mult, 235 * mult
     max_value = (2 ** depth) - 1
@@ -975,7 +976,7 @@ def DJI_DLog(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOu
     ### References:
         - https://dl.djicdn.com/downloads/zenmuse+x7/20171010/D-Log_D-Gamut_Whitepaper.pdf
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     slope, offset, cut = 0.256663, 0.584555, 0.0078
     if decode:  # Linearize / Decoding
         # The white paper rounds the inverse to 10 ** (3.89616 y - 2.27752), with the breakpoint 0.14.
@@ -1031,7 +1032,7 @@ def FilmLight_TLog(
         - colour-science 0.4.7, FilmLight T-Log: \
             https://github.com/colour-science/colour/blob/v0.4.7/colour/models/rgb/transfer_functions/filmlight_t_log.py
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     b = 1 / (0.7107 + 1.2359 * log(w * g))
     gs = g / (1 - o)
     C = b / gs                              # A, B, C are constants calculated from
@@ -1086,7 +1087,7 @@ def ARRI_LogC3(
         - The 2012 edition, the last one with SUP 2.x: \
             https://drive.google.com/open?id=1t73fAG_QpV7hJxoQPYZDWvOojYkYDgvn
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     method = {True: "Linear Scene Exposure Factor", False: "Normalised Sensor Signal"}
     tables = atfd.DATA_ALEXA_LOG_C_CURVE_CONVERSION
     if firmware not in tables:
@@ -1128,7 +1129,7 @@ def ARRI_LogC4(RGB: Triplet, decode: bool = False, depth: int = 12, output = RGB
     ### References:
         - https://www.arri.com/resource/blob/278790/bea879ac0d041a925bed27a096ab3ec2/2022-05-arri-logc4-specification-data.pdf
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
 
     a = (2**18 - 16) / 117.45
     b = (1023 - 95) / 1023
@@ -1185,7 +1186,7 @@ def REDlog(
         - colour-science 0.4.7, the RED curves: \
             https://github.com/colour-science/colour/blob/v0.4.7/colour/models/rgb/transfer_functions/red.py
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     # The code of linear 0 and the curve's slope there, for the straight line below 0. The published
     # formula only reaches linear -black_offset / (1 - black_offset), where log10 gets 0.
     black = (1023 + 511 * log10(black_offset)) / 1023
@@ -1248,7 +1249,7 @@ def REDlogFilm(
         - colour-science 0.4.7, the RED curves: \
             https://github.com/colour-science/colour/blob/v0.4.7/colour/models/rgb/transfer_functions/red.py
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     # The code of linear 0 and the curve's slope there, for the straight line below 0. The published formula
     # only reaches linear -black_offset / (1 - black_offset), where log10 gets 0.
     black = (685 + 300 * log10(black_offset)) / 1023
@@ -1305,7 +1306,7 @@ def Log3G10(RGB: Triplet, method: int = 3, decode: bool = False, depth: int = 10
     ### References:
         - https://www.red.com/download/white-paper-on-redwidegamutrgb-and-log3g10
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     if decode:  # Decoding: inverse OETF
         if method == 1:  # Used in REDCINE-X PRO Beta 42 and Resolve 12.5.2.
             return tuple(copysign(1, i) * (10.0 ** (abs(i) / 0.222497) - 1) / 169.379333 for i in RGB)
@@ -1355,7 +1356,7 @@ def Log3G12(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut
         - colour-science 0.4.7, the RED curves: \
             https://github.com/colour-science/colour/blob/v0.4.7/colour/models/rgb/transfer_functions/red.py
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     if decode:  # Decoding: inverse OETF
         return tuple(copysign(1, i) * (10.0 ** (abs(i) / 0.184904) - 1) / 347.189667 for i in RGB)
 
@@ -1387,7 +1388,7 @@ def ACEScc(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.
     ### References:
         - http://j.mp/S-2014-003
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     if decode:  # Decoding: log to linear
         res = [(2 ** (i * 17.52 - 9.72) - 2** - 16) * 2 if i < (9.72 - 15) / 17.52 else 2 ** (i * 17.52 - 9.72) for i in RGB]
         return tuple(res[i] if k < (log2(65504) + 9.72) / 17.52 else 65504.0 for i, k in enumerate(RGB))
@@ -1421,7 +1422,7 @@ def ACEScct(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut
     ### References:
         - http://j.mp/S-2016-001
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     A = 10.5402377416545
     B = 0.0729055341958355
 
@@ -1456,8 +1457,8 @@ def ACESproxy(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBO
     ### References:
         - http://j.mp/S-2013-001
     """
-    depth = ih.check_depth(depth, allowed=(10, 12))
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    depth = inputs.check_depth(depth, allowed=(10, 12))
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     max_value = (2 ** depth) - 1
     multiplier = 1 if depth == 10 else 4
     CV_min = 64 * multiplier
@@ -1510,7 +1511,7 @@ def Protune(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut
         - colour-science 0.4.7, Protune: \
             https://github.com/colour-science/colour/blob/v0.4.7/colour/models/rgb/transfer_functions/gopro.py
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     # Linear 0 encodes to 0, and the curve's slope there, 112 / ln(113), gives the straight line below 0
     gradient = 112 / log(113)
 
@@ -1551,7 +1552,7 @@ def SMPTE_240M(
     ### References:
         - http://car.france3.mars.free.fr/HD/INA-%2026%20jan%2006/SMPTE%20normes%20et%20confs/s240m.pdf
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
 
     if decode:  # Decoding: inverse OETF; 0.0913 = SMPTE_240M((0.0228, 0.0228, 0.0228))[0]
         return ih.apply_curve(
@@ -1581,7 +1582,7 @@ def linear(RGB: Triplet, decode: bool = False, depth: int = 8, output = RGBOut.N
         HexOrTuple: When decoding, the values as floats. They can exceed 1 in scene-referred \
             spaces like ACES2065-1. When encoding, the same values in the form set by `output`
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     if decode:
         return tuple(RGB)
     return ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
@@ -1615,9 +1616,9 @@ def scRGB(RGB: Triplet, decode: bool = False, depth: int = 16, output = RGBOut.N
         - IEC 61966-2-2:2003, 4.2 and 4.3, read in the free preview: \
             https://cdn.standards.iteh.ai/samples/35876/24e0310d04e54233abf5d067e49a8eb7/IEC-61966-2-2-2003.pdf
     """
-    depth = ih.check_depth(depth, allowed=(16,))
+    depth = inputs.check_depth(depth, allowed=(16,))
     max_value = (2 ** depth) - 1
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
 
     # The standard's codes are 8192 x + 4096; the values here are those codes divided by 65535
     if decode:
@@ -1660,7 +1661,7 @@ def gamma_function(
         - Adobe RGB (1998) Color Image Encoding, 4.3.1, a pure power curve: \
             https://www.adobe.com/digitalimag/pdfs/AdobeRGB1998.pdf
     """
-    RGB = ih.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     if decode:  # Linearize, encoded V to linear L: L = V ** gamma
         return ih.apply_curve(RGB, lambda i: i ** gamma, negatives, False)
     # Apply gamma, linear L to encoded V: V = L ** (1 / gamma)

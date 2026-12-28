@@ -6,7 +6,7 @@ from . import internal_helpers as ih
 from . import converters as co
 from . import transfer_functions as tf
 from . import xyz_helpers as xh
-from ._internal import numeric
+from ._internal import inputs, numeric
 from ._kernels import hue_models as hue_kernels
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, Adaptation, BrightnessChange, BrightnessMethod, ColorModel,
@@ -78,7 +78,7 @@ def get_color_brightness(
     if not isinstance(method, BrightnessMethod):
         raise TypeError("method must be a BrightnessMethod member!")
 
-    R, G, B = ih.check_color(color, normalized=True, depth=depth)
+    R, G, B = inputs.check_color(color, normalized=True, depth=depth)
 
     # Brightness calculation methods comparison:
     #+ https://medium.com/random-noise/methods-for-measuring-color-lightness-in-python-84df593d0786
@@ -165,9 +165,9 @@ def get_mean_color(*colors: AnyColor, depth: int = 8, space = MixSpace.SRGB, out
     # Collect the colors, as unrounded values of the bit depth
     for color in colors:
         if isinstance(color, (str, tuple, list)):
-            rgb_colors.append(ih.check_color(color, depth=depth))
+            rgb_colors.append(inputs.check_color(color, depth=depth))
         elif isinstance(color, (int, float)):
-            ih.add_to_triplets(triplets, color)
+            inputs.add_to_triplets(triplets, color)
         else:
             raise ValueError("Incorrect colors input!")
 
@@ -176,7 +176,7 @@ def get_mean_color(*colors: AnyColor, depth: int = 8, space = MixSpace.SRGB, out
         for lst in triplets:
             if len(lst) != 3:
                 raise ValueError(f"Loose R, G, B values must come in groups of 3, but {lst} is left over!")
-            rgb_colors.append(ih.check_color(lst, depth=depth))
+            rgb_colors.append(inputs.check_color(lst, depth=depth))
     if not rgb_colors:
         raise ValueError("get_mean_color needs at least one color!")
 
@@ -222,11 +222,11 @@ def interpolate_color(
     """
     if not 0 <= factor <= 100:  # Check factor validity
         raise ValueError("factor must be int | float in range 0-100")
-    depth = ih.check_depth(depth)
+    depth = inputs.check_depth(depth)
 
     # Check color integrity, and convert to the space the colors are mixed in
-    converted1 = ih.sRGB_to_space(ih.check_color(color1, depth=depth), space, depth=depth)
-    converted2 = ih.sRGB_to_space(ih.check_color(color2, depth=depth), space, depth=depth)
+    converted1 = ih.sRGB_to_space(inputs.check_color(color1, depth=depth), space, depth=depth)
+    converted2 = ih.sRGB_to_space(inputs.check_color(color2, depth=depth), space, depth=depth)
 
     percent = factor / 100  # Get the factor as e percentage value
     mix = tuple((1 - percent) * converted1[i] + percent * converted2[i] for i in range(3))
@@ -270,21 +270,21 @@ def get_gradient(
     ### References:
         - CSS Color 4, 13 and 13.3: https://www.w3.org/TR/css-color-4/#interpolation
     """
-    steps, = ih.check_numbers((steps,), 1, "steps")
+    steps, = inputs.check_numbers((steps,), 1, "steps")
     if not isinstance(steps, int):
         raise TypeError(f"steps must be an int, got {steps}!")
-    ih.check_limits((steps,), ((1, inf),), ("steps",))
+    inputs.check_limits((steps,), ((1, inf),), ("steps",))
     if len(colors) < 2:
         raise ValueError(f"get_gradient needs at least 2 colors, got {len(colors)}!")
 
     # Check color integrity, and convert to the space the colors are spaced in
-    inputs = [ih.check_color(color, depth=depth) for color in colors]
-    converted = [ih.sRGB_to_space(RGB, space, depth=depth) for RGB in inputs]
+    rgb_colors = [inputs.check_color(color, depth=depth) for color in colors]
+    converted = [ih.sRGB_to_space(RGB, space, depth=depth) for RGB in rgb_colors]
     parts = steps + 1  # The new colors split the way between each pair into steps + 1 parts
 
-    # The inputs as they are, without a round trip through `space`, with the new colors between them
-    gradient = [ih.return_RGB(inputs[0], depth=depth, output=output)]
-    for start, end, RGB_end in zip(converted, converted[1:], inputs[1:]):
+    # The input colors as they are, without a round trip through `space`, with the new colors between them
+    gradient = [ih.return_RGB(rgb_colors[0], depth=depth, output=output)]
+    for start, end, RGB_end in zip(converted, converted[1:], rgb_colors[1:]):
         # The change of each component from one color to the next
         delta = tuple((end[channel] - start[channel]) / parts for channel in range(3))
         for step in range(1, parts):
@@ -321,7 +321,7 @@ def halve_color(*color: AnyColor, depth: int = 8, operation = BrightnessChange.D
     if not isinstance(operation, BrightnessChange):
         raise TypeError("operation must be a BrightnessChange member!")
 
-    RGB = ih.check_color(color, normalized=True, depth=depth)
+    RGB = inputs.check_color(color, normalized=True, depth=depth)
     darken = operation == BrightnessChange.DARKEN
 
     new_color = [i / 2 if darken else min(i * 1.5, 1.0) for i in RGB]
@@ -350,7 +350,7 @@ def get_hue(*color: AnyColor, depth: int = 8, output = ScaleOut.DIRECT) -> int |
         - CSS Color 4, 7.2 (rgbToHsl): https://www.w3.org/TR/css-color-4/#rgb-to-hsl
     """
     # Check color integrity
-    R, G, B = ih.check_color(color, normalized=True, depth=depth)
+    R, G, B = inputs.check_color(color, normalized=True, depth=depth)
     H = hue_kernels.get_hue(R, G, B)
 
     # Rounding can reach 360 (1.0 normalized), which is the same hue as 0. Wrap in the output's own scale.
@@ -380,9 +380,9 @@ def get_Luv_saturation(*LUV: NumericColor) -> float:
     ### References:
         - CIE 015:2018, 8.2.2.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
-    L, U, V = ih.check_numbers(LUV, 3, "L*, u*, v*")
+    L, U, V = inputs.check_numbers(LUV, 3, "L*, u*, v*")
     if not settings.allow_imaginary_colors:
-        ih.check_limits((L,), ((0, inf),), ("L*",))
+        inputs.check_limits((L,), ((0, inf),), ("L*",))
 
     # s_uv = 13 * ((u' - u'n)^2 + (v' - v'n)^2)^(1/2), and u*, v* = 13 * L* * (u' - u'n, v' - v'n), so
     # s_uv = (u*^2 + v*^2)^(1/2) / |L*|. The absolute value keeps it 0 or more below L* = 0.
@@ -425,9 +425,9 @@ def get_DeltaE2000(
         - CSS Color 4, 14.2.1, a difference of 2 as just big enough to see: \
             https://www.w3.org/TR/css-color-4/#GMA-Binary-local-MINDE
     """
-    L1, A1, B1 = ih.check_Lab(LAB1)
-    L2, A2, B2 = ih.check_Lab(LAB2)
-    weights = ih.check_numbers((kL, kC, kH), 3, "kL, kC, kH")
+    L1, A1, B1 = inputs.check_Lab(LAB1)
+    L2, A2, B2 = inputs.check_Lab(LAB2)
+    weights = inputs.check_numbers((kL, kC, kH), 3, "kL, kC, kH")
     if not all(i > 0 for i in weights):
         raise ValueError(f"kL, kC and kH must be above 0, got {weights}!")
     kL, kC, kH = weights
@@ -506,10 +506,10 @@ def get_DeltaE_OK(OKLAB1: NumericColor, OKLAB2: NumericColor) -> float:
     ### References:
         - CSS Color 4, 20.3: https://www.w3.org/TR/css-color-4/#color-difference-OK
     """
-    OKLAB1 = ih.check_numbers(OKLAB1, 3, "L, a, b")
-    OKLAB2 = ih.check_numbers(OKLAB2, 3, "L, a, b")
+    OKLAB1 = inputs.check_numbers(OKLAB1, 3, "L, a, b")
+    OKLAB2 = inputs.check_numbers(OKLAB2, 3, "L, a, b")
     if not settings.allow_imaginary_colors:
-        ih.check_limits((OKLAB1[0], OKLAB2[0]), ((0, inf), (0, inf)), ("L", "L"))
+        inputs.check_limits((OKLAB1[0], OKLAB2[0]), ((0, inf), (0, inf)), ("L", "L"))
 
     # deltaEOK = (dL^2 + da^2 + db^2)^(1/2), the Euclidean distance in Oklab
     return dist(OKLAB1, OKLAB2)
@@ -552,7 +552,7 @@ def is_in_gamut(
     """
     illuminant, observer, color_space, adaptation, _ = ih.check_colorimetry(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
-    X, Y, Z = ih.check_XYZ(XYZ, normalized=True, big_float=big_float)
+    X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
     # The linear values, as XYZ_to_RGB computes them
     matrix = xh.get_working_space_matrix(color_space, illuminant, observer, adaptation, to_xyz=False)
@@ -604,9 +604,9 @@ def map_into_gamut(
         raise TypeError("mapping must be a GamutMapping member!")
     # None gives 8-bit output and leaves the transfer function its own default depth
     if depth is not None:
-        depth = ih.check_depth(depth)
+        depth = inputs.check_depth(depth)
         kwargs["depth"] = depth
-    RGB = ih.check_numbers(RGB, 3, "R, G, B")
+    RGB = inputs.check_numbers(RGB, 3, "R, G, B")
     if not all(isinstance(i, float) for i in RGB):
         raise TypeError(f"R, G and B must be floats on the 0-1 scale, got {RGB}!")
 
@@ -650,7 +650,7 @@ def get_max_chroma(
             https://bottosson.github.io/posts/gamutclipping/
     """
     _, _, color_space, adaptation, _ = ih.check_colorimetry(color_space=color_space, adaptation=adaptation)
-    L, h = ih.check_numbers((L, h), 2, "L, h")
+    L, h = inputs.check_numbers((L, h), 2, "L, h")
     space = ih.get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items())))
     if not 0 < L < space.white_lightness:
         return 0.0
@@ -704,13 +704,13 @@ def change_color_brightness(
         raise TypeError("operation must be a BrightnessChange member!")
     if not isinstance(mode, ColorModel):
         raise TypeError("mode must be a ColorModel member!")
-    value, = ih.check_numbers((value,), 1, "value")
-    ih.check_limits((value,), ((0, inf),), ("value",))
+    value, = inputs.check_numbers((value,), 1, "value")
+    inputs.check_limits((value,), ((0, inf),), ("value",))
 
     darken = operation == BrightnessChange.DARKEN
 
     if mode == ColorModel.RGB:
-        RGB = ih.check_color(color, normalized=True, depth=depth)
+        RGB = inputs.check_color(color, normalized=True, depth=depth)
         # The value is in code values of the bit depth. Stop at 0 and at the maximum.
         step = value / ((2 ** depth) - 1)
         new_color = [max(i - step, 0.0) if darken else min(i + step, 1.0) for i in RGB]
@@ -763,12 +763,12 @@ def saturate(
     """
     if not isinstance(mode, ColorModel):
         raise TypeError("mode must be a ColorModel member!")
-    value, = ih.check_numbers((value,), 1, "value")
+    value, = inputs.check_numbers((value,), 1, "value")
     # The filter's amount (100 + value percent) can't be negative
-    ih.check_limits((value,), ((-100, inf),), ("value",))
+    inputs.check_limits((value,), ((-100, inf),), ("value",))
     change = value / 100
 
-    RGB = ih.check_color(color, normalized=True, depth=depth)
+    RGB = inputs.check_color(color, normalized=True, depth=depth)
 
     if mode == ColorModel.RGB:
         # Filter functions work on the sRGB values as they are.
@@ -825,7 +825,7 @@ def desaturate(
         - Sass, the desaturate() function (the HSL mode): \
             https://sass-lang.com/documentation/modules/color/#desaturate
     """
-    value, = ih.check_numbers((value,), 1, "value")
+    value, = inputs.check_numbers((value,), 1, "value")
     return saturate(*color, depth=depth, value=-value, mode=mode, output=output)
 
 
@@ -898,12 +898,12 @@ def make_monochrome_scheme(
 
     # The saturation and lightness of the new colors are picked without repeats from 5-99
     value_range = (5, 99)
-    new_colors, = ih.check_numbers((new_colors,), 1, "new_colors")
+    new_colors, = inputs.check_numbers((new_colors,), 1, "new_colors")
     if not isinstance(new_colors, int):
         raise TypeError(f"new_colors must be an int, got {new_colors}!")
-    ih.check_limits((new_colors,), ((0, value_range[1] - value_range[0] + 1),), ("new_colors",))
+    inputs.check_limits((new_colors,), ((0, value_range[1] - value_range[0] + 1),), ("new_colors",))
 
-    RGB = ih.check_color(color, normalized=True, depth=depth)
+    RGB = inputs.check_color(color, normalized=True, depth=depth)
     H = get_hue(*color, depth=depth, output=ScaleOut.NORMALIZED)
 
     # A generator of its own, so the seed doesn't change the caller's random numbers.
@@ -978,10 +978,10 @@ def make_monochrome_scheme_alt(
         - Wikipedia, HSL and HSV, chroma (`keep_chroma`): https://en.wikipedia.org/wiki/HSL_and_HSV#Hue_and_chroma
     """
     low, high = lightness_range
-    new_colors, = ih.check_numbers((new_colors,), 1, "new_colors")
+    new_colors, = inputs.check_numbers((new_colors,), 1, "new_colors")
     if not isinstance(new_colors, int):
         raise TypeError(f"new_colors must be an int, got {new_colors}!")
-    ih.check_limits((new_colors,), ((1, inf),), ("new_colors",))
+    inputs.check_limits((new_colors,), ((1, inf),), ("new_colors",))
     if step is not None and step < 0:
         raise ValueError(f"step must be 0 or more, got {step}!")
     if growth <= 0:
@@ -1068,16 +1068,16 @@ def make_analogous_scheme(
         raise TypeError("mode must be a ColorModel member!")
 
     # The lightness and saturation for the new colors is picked without repeats from these ranges
-    lightness_range  = ih.check_percent_range(lightness_range, "lightness_range")
-    saturation_range = ih.check_percent_range(saturation_range, "saturation_range")
+    lightness_range  = inputs.check_percent_range(lightness_range, "lightness_range")
+    saturation_range = inputs.check_percent_range(saturation_range, "saturation_range")
     # One more than the values in the smaller range: the input is one of the colors
     max_colors = min(high - low + 1 for low, high in (lightness_range, saturation_range)) + 1
-    output_colors, = ih.check_numbers((output_colors,), 1, "output_colors")
+    output_colors, = inputs.check_numbers((output_colors,), 1, "output_colors")
     if not isinstance(output_colors, int):
         raise TypeError(f"output_colors must be an int, got {output_colors}!")
-    ih.check_limits((output_colors,), ((1, max_colors),), ("output_colors",))
+    inputs.check_limits((output_colors,), ((1, max_colors),), ("output_colors",))
 
-    RGB = ih.check_color(color, normalized=True, depth=depth)
+    RGB = inputs.check_color(color, normalized=True, depth=depth)
     H = get_hue(*color, depth=depth, output=ScaleOut.NORMALIZED)
 
     # A generator of its own, so the seed doesn't change the caller's random numbers.
@@ -1143,8 +1143,8 @@ def make_triadic_scheme(
         - Wikipedia, Color scheme, the split-complementary scheme: \
             https://en.wikipedia.org/wiki/Color_scheme#Complementary
     """
-    angle, = ih.check_numbers((angle,), 1, "angle")
-    ih.check_limits((angle,), ((0, 120),), ("angle",))
+    angle, = inputs.check_numbers((angle,), 1, "angle")
+    inputs.check_limits((angle,), ((0, 120),), ("angle",))
 
     # Convert color to HSL
     H, S, L = co.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
@@ -1184,8 +1184,8 @@ def make_tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, outp
     ### References:
         - Wikipedia, Color scheme, the tetradic scheme: https://en.wikipedia.org/wiki/Color_scheme#Evenly_spaced_hues
     """
-    angle, = ih.check_numbers((angle,), 1, "angle")
-    ih.check_limits((angle,), ((-90, 90),), ("angle",))
+    angle, = inputs.check_numbers((angle,), 1, "angle")
+    inputs.check_limits((angle,), ((-90, 90),), ("angle",))
 
     # Convert color to HSL
     H, S, L = co.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
@@ -1212,10 +1212,10 @@ def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: i
         - Microsoft, Direct3D data conversion rules, UNORM to and from FLOAT: \
             https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-data-conversion#integer-conversion
     """
-    base_depth, target_depth = ih.check_depth(base_depth), ih.check_depth(target_depth)
+    base_depth, target_depth = inputs.check_depth(base_depth), inputs.check_depth(target_depth)
     # The largest code value per channel for each bit depth
     base_max_value, target_max_value = (2 ** base_depth) - 1, (2 ** target_depth) - 1
-    R, G, B = ih.check_color(color, depth=base_depth)
+    R, G, B = inputs.check_color(color, depth=base_depth)
 
     # check_color gives all ints (code values) or all floats
     if isinstance(R, int):
@@ -1247,9 +1247,9 @@ def convert_range(value: int | float, old_range: tuple | list, new_range: tuple 
         >>> convert_range(10000, (-16000, 16000), (0, 100))
         81.25
     """
-    (value,) = ih.check_numbers((value,), 1, "value")
-    old_start, old_end = ih.check_numbers((old_range,), 2, "old_range")
-    new_start, new_end = ih.check_numbers((new_range,), 2, "new_range")
+    (value,) = inputs.check_numbers((value,), 1, "value")
+    old_start, old_end = inputs.check_numbers((old_range,), 2, "old_range")
+    new_start, new_end = inputs.check_numbers((new_range,), 2, "new_range")
     if old_start == old_end or new_start == new_end:
         raise ValueError("Neither range can have two equal ends!")
 
@@ -1287,8 +1287,8 @@ def composite_colors(color1: ColorSeq, color2: ColorSeq, depth: int = 8, output 
     """
     # The formulas use normalized values (in range[0, 1]) and W3C's names:
     # alpha_s: source (color1, on top), alpha_b: backdrop (color2, below), alpha_o: output.
-    *RGB_s, alpha_s = ih.check_RGBA(color1, depth=depth)
-    *RGB_b, alpha_b = ih.check_RGBA(color2, depth=depth)
+    *RGB_s, alpha_s = inputs.check_RGBA(color1, depth=depth)
+    *RGB_b, alpha_b = inputs.check_RGBA(color2, depth=depth)
 
     # The alpha of the result: color1 covers alpha_s, and color2 covers
     # its own alpha_b of what color1 leaves uncovered (1 - alpha_s).
@@ -1338,9 +1338,9 @@ def interpolate_color_with_alpha(
     ### References:
         - CSS Color 4, 13.5: https://www.w3.org/TR/css-color-4/#interpolation-alpha
     """
-    *RGB1, alpha1 = ih.check_RGBA(color1, depth=depth)
-    *RGB2, alpha2 = ih.check_RGBA(color2, depth=depth)
-    weight = ih.check_percent(percent)
+    *RGB1, alpha1 = inputs.check_RGBA(color1, depth=depth)
+    *RGB2, alpha2 = inputs.check_RGBA(color2, depth=depth)
+    weight = inputs.check_percent(percent)
 
     # Mix the alphas and the premultiplied colors
     alpha = alpha1 + weight * (alpha2 - alpha1)
