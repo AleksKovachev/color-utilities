@@ -16,9 +16,12 @@ The library stays functional: the class only calls its functions, so the results
 from collections.abc import Callable
 from functools import wraps
 
+from . import cmyk
 from . import colorimetry
 from . import color_utils as cu
 from . import converters as co
+from . import hue_models
+from . import rgb
 from ._internal import inputs, numeric, outputs
 from ._kernels import colorimetry as colorimetry_kernels
 from .data.color_spaces import COLOR_SPACES as CS
@@ -233,58 +236,58 @@ class Color:
     @classmethod
     def from_HSL(cls, *HSL, space = ColorSpace.SRGB, depth: int | None = None, options: dict | None = None,
                  alpha: int | float | None = None, settings: dict | None = None) -> "Color":
-        """### Returns an RGB color from HSL values, as `converters.HSL_to_RGB` reads them"""
-        return cls._from_RGB_converter(co.HSL_to_RGB, HSL, {}, space, depth, options, alpha, settings)
+        """### Returns an RGB color from HSL values, as `hue_models.HSL_to_RGB` reads them"""
+        return cls._from_RGB_converter(hue_models.HSL_to_RGB, HSL, {}, space, depth, options, alpha, settings)
 
     @classmethod
     def from_HLS(cls, *HLS, space = ColorSpace.SRGB, depth: int | None = None, options: dict | None = None,
                  alpha: int | float | None = None, settings: dict | None = None) -> "Color":
-        """### Returns an RGB color from HLS values, as `converters.HLS_to_RGB` reads them"""
-        return cls._from_RGB_converter(co.HLS_to_RGB, HLS, {}, space, depth, options, alpha, settings)
+        """### Returns an RGB color from HLS values, as `hue_models.HLS_to_RGB` reads them"""
+        return cls._from_RGB_converter(hue_models.HLS_to_RGB, HLS, {}, space, depth, options, alpha, settings)
 
     @classmethod
     def from_HSV(cls, *HSV, space = ColorSpace.SRGB, depth: int | None = None, options: dict | None = None,
                  alpha: int | float | None = None, settings: dict | None = None) -> "Color":
-        """### Returns an RGB color from HSV values, as `converters.HSV_to_RGB` reads them"""
-        return cls._from_RGB_converter(co.HSV_to_RGB, HSV, {}, space, depth, options, alpha, settings)
+        """### Returns an RGB color from HSV values, as `hue_models.HSV_to_RGB` reads them"""
+        return cls._from_RGB_converter(hue_models.HSV_to_RGB, HSV, {}, space, depth, options, alpha, settings)
 
     @classmethod
     def from_HSI(cls, *HSI, gamut = Gamut.CLIP, mapping = GamutMapping.BINARY_SEARCH, space = ColorSpace.SRGB,
                  depth: int | None = None, options: dict | None = None, alpha: int | float | None = None,
                  settings: dict | None = None) -> "Color":
-        """### Returns an RGB color from HSI values, as `converters.HSI_to_RGB` reads them, with its arguments"""
-        return cls._from_RGB_converter(co.HSI_to_RGB, HSI, {"gamut": gamut, "mapping": mapping}, space, depth,
+        """### Returns an RGB color from HSI values, as `hue_models.HSI_to_RGB` reads them, with its arguments"""
+        return cls._from_RGB_converter(hue_models.HSI_to_RGB, HSI, {"gamut": gamut, "mapping": mapping}, space, depth,
                                        options, alpha, settings)
 
     @classmethod
     def from_HSP(cls, *HSP, space = ColorSpace.SRGB, depth: int | None = None, options: dict | None = None,
                  alpha: int | float | None = None, settings: dict | None = None) -> "Color":
-        """### Returns an RGB color from HSP values, as `converters.HSP_to_RGB` reads them"""
-        return cls._from_RGB_converter(co.HSP_to_RGB, HSP, {}, space, depth, options, alpha, settings)
+        """### Returns an RGB color from HSP values, as `hue_models.HSP_to_RGB` reads them"""
+        return cls._from_RGB_converter(hue_models.HSP_to_RGB, HSP, {}, space, depth, options, alpha, settings)
 
     @classmethod
     def from_HCL(cls, *HCL, gamma: int | float = 3, Y0: int | float = 100, exact: bool = True,
                  space = ColorSpace.SRGB, depth: int | None = None, options: dict | None = None,
                  alpha: int | float | None = None, settings: dict | None = None) -> "Color":
-        """### Returns an RGB color from HCL values, as `converters.HCL_to_RGB` reads them, with its arguments"""
-        return cls._from_RGB_converter(co.HCL_to_RGB, HCL, {"gamma": gamma, "Y0": Y0, "exact": exact}, space,
+        """### Returns an RGB color from HCL values, as `hue_models.HCL_to_RGB` reads them, with its arguments"""
+        return cls._from_RGB_converter(hue_models.HCL_to_RGB, HCL, {"gamma": gamma, "Y0": Y0, "exact": exact}, space,
                                        depth, options, alpha, settings)
 
     @classmethod
     def from_IHLS(cls, *IHLS, gamut = Gamut.CLIP, mapping = GamutMapping.BINARY_SEARCH, space = ColorSpace.SRGB,
                   depth: int | None = None, options: dict | None = None, alpha: int | float | None = None,
                   settings: dict | None = None) -> "Color":
-        """### Returns an RGB color from IHLS values, as `converters.IHLS_to_RGB` reads them, with its arguments"""
-        return cls._from_RGB_converter(co.IHLS_to_RGB, IHLS, {"gamut": gamut, "mapping": mapping}, space, depth,
+        """### Returns an RGB color from IHLS values, as `hue_models.IHLS_to_RGB` reads them, with its arguments"""
+        return cls._from_RGB_converter(hue_models.IHLS_to_RGB, IHLS, {"gamut": gamut, "mapping": mapping}, space, depth,
                                        options, alpha, settings)
 
     @classmethod
     def from_CMYK(cls, *CMYK, formula = CMYKFormula.MULTIPLICATIVE, space = ColorSpace.SRGB,
                   depth: int | None = None, options: dict | None = None, alpha: int | float | None = None,
                   settings: dict | None = None) -> "Color":
-        """### Returns an RGB color from C, M, Y, K values, as `converters.CMYK_to_RGB` reads them, with its \
+        """### Returns an RGB color from C, M, Y, K values, as `cmyk.CMYK_to_RGB` reads them, with its \
             arguments"""
-        return cls._from_RGB_converter(co.CMYK_to_RGB, CMYK, {"formula": formula}, space, depth, options, alpha,
+        return cls._from_RGB_converter(cmyk.CMYK_to_RGB, CMYK, {"formula": formula}, space, depth, options, alpha,
                                        settings)
 
     @classmethod
@@ -609,7 +612,7 @@ class Color:
 
     @_apply_own_settings
     def get_hex(self, depth: int | None = None, pound: bool = True, alpha: bool = False) -> str:
-        """### Returns an RGB color as a hex string, as `converters.RGB_to_Hex` does
+        """### Returns an RGB color as a hex string, as `rgb.RGB_to_Hex` does
 
         ### Args:
             `depth` (int | None, optional): The bit depth of the output. None uses the color's, or 8. \
@@ -630,56 +633,56 @@ class Color:
         """
         self._check_RGB("get_hex")
         depth = self._code_depth() if depth is None else inputs.check_depth(depth)
-        color = co.RGB_to_Hex(self._values, depth=depth, pound=pound)
+        color = rgb.RGB_to_Hex(self._values, depth=depth, pound=pound)
         return self._add_alpha(color, depth, RGBOut.HEX) if alpha else color
 
     @_apply_own_settings
     def get_HSL(self, output = HueOut.ROUND) -> HueTriplet:
-        """### Returns an RGB color's HSL values, as `converters.RGB_to_HSL` does"""
+        """### Returns an RGB color's HSL values, as `hue_models.RGB_to_HSL` does"""
         self._check_RGB("get_HSL")
-        return co.RGB_to_HSL(self._values, output=output)
+        return hue_models.RGB_to_HSL(self._values, output=output)
 
     @_apply_own_settings
     def get_HLS(self, output = HueOut.ROUND) -> HueTriplet:
-        """### Returns an RGB color's HLS values, as `converters.RGB_to_HLS` does"""
+        """### Returns an RGB color's HLS values, as `hue_models.RGB_to_HLS` does"""
         self._check_RGB("get_HLS")
-        return co.RGB_to_HLS(self._values, output=output)
+        return hue_models.RGB_to_HLS(self._values, output=output)
 
     @_apply_own_settings
     def get_HSV(self, output = HueOut.ROUND) -> HueTriplet:
-        """### Returns an RGB color's HSV values, as `converters.RGB_to_HSV` does"""
+        """### Returns an RGB color's HSV values, as `hue_models.RGB_to_HSV` does"""
         self._check_RGB("get_HSV")
-        return co.RGB_to_HSV(self._values, output=output)
+        return hue_models.RGB_to_HSV(self._values, output=output)
 
     @_apply_own_settings
     def get_HSI(self, output = HueOut.ROUND) -> HueTriplet:
-        """### Returns an RGB color's HSI values, as `converters.RGB_to_HSI` does"""
+        """### Returns an RGB color's HSI values, as `hue_models.RGB_to_HSI` does"""
         self._check_RGB("get_HSI")
-        return co.RGB_to_HSI(self._values, output=output)
+        return hue_models.RGB_to_HSI(self._values, output=output)
 
     @_apply_own_settings
     def get_HSP(self, output = HueOut.ROUND) -> HueTriplet:
-        """### Returns an RGB color's HSP values, as `converters.RGB_to_HSP` does"""
+        """### Returns an RGB color's HSP values, as `hue_models.RGB_to_HSP` does"""
         self._check_RGB("get_HSP")
-        return co.RGB_to_HSP(self._values, output=output)
+        return hue_models.RGB_to_HSP(self._values, output=output)
 
     @_apply_own_settings
     def get_HCL(self, gamma: int | float = 3, Y0: int | float = 100, output = HueOut.DIRECT) -> TupleTriplet:
-        """### Returns an RGB color's HCL values, as `converters.RGB_to_HCL` does, with its arguments"""
+        """### Returns an RGB color's HCL values, as `hue_models.RGB_to_HCL` does, with its arguments"""
         self._check_RGB("get_HCL")
-        return co.RGB_to_HCL(self._values, gamma=gamma, Y0=Y0, output=output)
+        return hue_models.RGB_to_HCL(self._values, gamma=gamma, Y0=Y0, output=output)
 
     @_apply_own_settings
     def get_IHLS(self, output = HueOut.ROUND) -> HueTriplet:
-        """### Returns an RGB color's IHLS values, as `converters.RGB_to_IHLS` does"""
+        """### Returns an RGB color's IHLS values, as `hue_models.RGB_to_IHLS` does"""
         self._check_RGB("get_IHLS")
-        return co.RGB_to_IHLS(self._values, output=output)
+        return hue_models.RGB_to_IHLS(self._values, output=output)
 
     @_apply_own_settings
     def get_CMYK(self, formula = CMYKFormula.MULTIPLICATIVE, output = ScaleOut.ROUND) -> tuple:
-        """### Returns an RGB color's C, M, Y, K values, as `converters.RGB_to_CMYK` does, with its arguments"""
+        """### Returns an RGB color's C, M, Y, K values, as `cmyk.RGB_to_CMYK` does, with its arguments"""
         self._check_RGB("get_CMYK")
-        return co.RGB_to_CMYK(self._values, formula=formula, output=output)
+        return cmyk.RGB_to_CMYK(self._values, formula=formula, output=output)
 
     @_apply_own_settings
     def get_YCbCr(
@@ -699,9 +702,9 @@ class Color:
 
     @_apply_own_settings
     def get_WebSafe_color(self) -> "Color":
-        """### Returns the nearest web-safe color of an RGB color, as `converters.RGB_to_WebSafe` does"""
+        """### Returns the nearest web-safe color of an RGB color, as `rgb.RGB_to_WebSafe` does"""
         self._check_RGB("get_WebSafe_color")
-        return self._copy(values=co.RGB_to_WebSafe(self._values, output=RGBOut.NORMALIZED))
+        return self._copy(values=rgb.RGB_to_WebSafe(self._values, output=RGBOut.NORMALIZED))
 
     #* The functions of color_utils, for RGB colors. They read the values as sRGB, as the functions do, and the
     #* colors they return keep this color's alpha unless the function mixes alphas.

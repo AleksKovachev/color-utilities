@@ -4,7 +4,7 @@ import random
 from math import atan2, cos, degrees, dist, exp, inf, radians, sin, sqrt
 from . import colorimetry
 from . import internal_helpers as ih
-from . import converters as co
+from . import hue_models
 from . import transfer_functions as tf
 from ._internal import inputs, numeric, outputs
 from ._kernels import colorimetry as colorimetry_kernels
@@ -851,10 +851,10 @@ def get_complementary_color(*color: AnyColor, depth: int = 8, output = RGBOut.HE
         - Wikipedia, Color scheme, complementary colors: https://en.wikipedia.org/wiki/Color_scheme#Complementary
     """
     # Get the color at the opposite side of the color wheel
-    H, S, L = co.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
+    H, S, L = hue_models.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
     H = numeric.wrap_hue(H + 0.5, 1)
 
-    return co.HSL_to_RGB(H, S, L, depth=depth, output=output)
+    return hue_models.HSL_to_RGB(H, S, L, depth=depth, output=output)
 
 
 def make_monochrome_scheme(
@@ -993,7 +993,7 @@ def make_monochrome_scheme_alt(
     if not 0 <= low <= high <= 1:
         raise ValueError(f"lightness_range must be (low, high) with 0 <= low <= high <= 1, got {lightness_range}!")
 
-    H, S, L = co.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
+    H, S, L = hue_models.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
     step = (high - low) / (new_colors + 1) if step is None else step
     start = min(max(L, low), high)
 
@@ -1013,7 +1013,8 @@ def make_monochrome_scheme_alt(
         saturations = [rng.uniform(max(sat - saturation_variation, 0.0), min(sat + saturation_variation, 1.0))
                        for sat in saturations]
 
-    return [co.HSL_to_RGB(H, sat, light, depth=depth, output=output) for sat, light in zip(saturations, lightness)]
+    return [hue_models.HSL_to_RGB(H, sat, light, depth=depth, output=output)
+            for sat, light in zip(saturations, lightness)]
 
 
 def make_analogous_scheme(
@@ -1149,7 +1150,7 @@ def make_triadic_scheme(
     inputs.check_limits((angle,), ((0, 120),), ("angle",))
 
     # Convert color to HSL
-    H, S, L = co.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
+    H, S, L = hue_models.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
     angle /= 360    # The angle in turns
 
     if complementary:
@@ -1158,7 +1159,7 @@ def make_triadic_scheme(
 
     # Calculate Hues with equal distance from H in opposite directions
     hues = (numeric.wrap_hue(H - angle, 1), numeric.wrap_hue(H + angle, 1))
-    return [co.HSL_to_RGB(hue, S, L, depth=depth, output=output) for hue in hues]
+    return [hue_models.HSL_to_RGB(hue, S, L, depth=depth, output=output) for hue in hues]
 
 
 def make_tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, output = RGBOut.HEX) -> list[HexOrTuple]:
@@ -1190,11 +1191,11 @@ def make_tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, outp
     inputs.check_limits((angle,), ((-90, 90),), ("angle",))
 
     # Convert color to HSL
-    H, S, L = co.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
+    H, S, L = hue_models.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
 
     # Calculate the 3 new Hues, in turns
     hues = (H + (90 - angle) / 360, H + 0.5, H + (270 - angle) / 360)
-    return [co.HSL_to_RGB(numeric.wrap_hue(hue, 1), S, L, depth=depth, output=output) for hue in hues]
+    return [hue_models.HSL_to_RGB(numeric.wrap_hue(hue, 1), S, L, depth=depth, output=output) for hue in hues]
 
 
 def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: int | float, output = RGBOut.HEX) -> HexOrTuple:

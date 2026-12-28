@@ -308,14 +308,20 @@ These modules also hold the constants of their functions:
   `REDlogFilm`
 
 
-### **converters**
-This module consists of functions for converting a color from one form to another.
-It consists of the following functions:
+### **rgb**
+This module consists of the functions for hexadecimal and web safe colors:
 
 | Function | Description |
 | --- | --- |
 | **`RGB_to_WebSafe`** | Converts an 8-bit sRGB color to a web safe color. |
 | **`Hex_to_RGB`** & **`RGB_to_Hex`** | Converts a hexadecimal color representation to RGB set of values and vice-versa. |
+
+
+### **hue\_models**
+This module consists of functions for converting a color between RGB and the hue models:
+
+| Function | Description |
+| --- | --- |
 | **`RGB_to_HSL`** & **`HSL_to_RGB`** | Converts an RGB color to its HSL (Hue, Saturation, Lightness) representation and vice-versa. |
 | **`RGB_to_HLS`** & **`HLS_to_RGB`** | Converts an RGB color to its HLS (Hue, Lightness, Saturation) representation and vice-versa. It's practically the same as the above but in a different order and ~1.75 times faster due to a different calculation method. |
 | **`RGB_to_HSV`** & **`HSV_to_RGB`** | Converts an RGB color to its HSV (Hue, Saturation, Value) representation and vice-versa. |
@@ -332,6 +338,20 @@ different despite sharing the name)
 | --- | --- |
 | **`RGB_to_HCL`** & **`HCL_to_RGB`** | Converts an RGB color to its HCL (Hue, Chroma, Luminance) representation and vice-versa, with the method of Sarifuddin and Missaoui (2005). This isn't CIE LCh, which some libraries also call HCL. |
 | **`RGB_to_IHLS`** & **`IHLS_to_RGB`** | Converts an RGB color to its IHLS (Improved HLS: Hue, Luminance, Saturation) representation and vice-versa. |
+
+
+### **cmyk**
+This module consists of the following functions:
+
+#### **`RGB_to_CMYK`** & **`CMYK_to_RGB`**
+Converts an RGB color to its CMYK (Cyan, Magenta, Yellow, Key) representation and vice-versa, with the
+multiplicative or the PostScript/PDF formula. These are device CMYK formulas without color management, so
+the results differ from those of applications like Adobe Photoshop, which convert through an ICC profile.
+
+
+### **converters**
+This module consists of functions for converting a color between RGB color spaces, the CIE color spaces, Oklab,
+DCDM and Y'CbCr.
 ___
 #### **`RGB_to_XYZ`** & **`XYZ_to_RGB`**
 Converts an RGB color in any color space to its XYZ representation and vice-versa, for any illuminant,
@@ -370,10 +390,6 @@ RGB_to_RGB(0.2, 0.5, 0.9, source=ColorSpace.REC_709, target=ColorSpace.REC_2020)
 RGB_to_RGB("ff8040", source=ColorSpace.SRGB, target=ColorSpace.PROPHOTO)          # sRGB to ProPhoto RGB
 ```
 ___
-#### **`RGB_to_CMYK`** & **`CMYK_to_RGB`**
-Converts an RGB color to its CMYK (Cyan, Magenta, Yellow, Key) representation and vice-versa, with the
-multiplicative or the PostScript/PDF formula. These are device CMYK formulas without color management, so
-the results differ from those of applications like Adobe Photoshop, which convert through an ICC profile.
 |  |  |
 | --- | --- |
 | **`RGB_to_YCbCr`** & **`YCbCr_to_RGB`** | Converts an R'G'B' color to Y'CbCr (luma and color differences) and vice-versa, for the BT.601, BT.709, BT.2020, BT.470-6 and SMPTE 240M standards, at any bit depth (input and output depths can differ), with legal (video) or full range codes (ITU-T H.273). BT.601 with full range codes at 8 bits is JPEG's Y'CbCr. |

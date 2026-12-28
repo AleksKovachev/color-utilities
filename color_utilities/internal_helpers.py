@@ -4,6 +4,7 @@
 from math import cos, radians, sin
 
 from . import converters as co
+from . import hue_models
 from . import transfer_functions as tf
 from ._internal import numeric
 from .options import (RGBOut, HueOut, ScaleOut, LStarOut, ColorModel, Gamut, MixSpace, Adaptation,
@@ -107,8 +108,8 @@ def get_max_brightness(H: float, S: float, model: ColorModel) -> float:
     match model:
         case ColorModel.HSP:
             # HSP's hue and saturation are those of HSV, so the brightest color is the one with V = 1
-            brightest = co.HSV_to_RGB(H, float(S), 1.0, output=RGBOut.NORMALIZED)
-            return co.RGB_to_HSP(brightest, output=HueOut.NORMALIZED)[2]
+            brightest = hue_models.HSV_to_RGB(H, float(S), 1.0, output=RGBOut.NORMALIZED)
+            return hue_models.RGB_to_HSP(brightest, output=HueOut.NORMALIZED)[2]
         case ColorModel.HSI:
             # From HSI_to_RGB: the largest channel is I x (1 + S x (2 - Z) / (1 + Z)), and it must be at most 1
             Z = 1 - abs((H * 6) % 2 - 1)
@@ -216,17 +217,15 @@ def get_model_converters(model: ColorModel) -> tuple:
     ### Raises:
         ValueError: If `model` is RGB
     """
-    # A function rather than a module-level table: converters imports this module, so its functions may not
-    # exist yet while this module loads.
     match model:
         case ColorModel.HSL:
-            return co.RGB_to_HSL, co.HSL_to_RGB
+            return hue_models.RGB_to_HSL, hue_models.HSL_to_RGB
         case ColorModel.HSV:
-            return co.RGB_to_HSV, co.HSV_to_RGB
+            return hue_models.RGB_to_HSV, hue_models.HSV_to_RGB
         case ColorModel.HSP:
-            return co.RGB_to_HSP, co.HSP_to_RGB
+            return hue_models.RGB_to_HSP, hue_models.HSP_to_RGB
         case ColorModel.HSI:
-            return co.RGB_to_HSI, co.HSI_to_RGB
+            return hue_models.RGB_to_HSI, hue_models.HSI_to_RGB
     raise ValueError(f"{model.name} isn't a hue model!")
 
 
