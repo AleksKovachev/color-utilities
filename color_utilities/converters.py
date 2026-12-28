@@ -7,7 +7,10 @@ from . import internal_helpers as ih
 from . import transfer_functions as tf
 from . import xyz_helpers as xh
 from ._internal import inputs, numeric, outputs
+from ._kernels import cie as cie_kernels
+from ._kernels import colorimetry as colorimetry_kernels
 from ._kernels import hue_models as hue_kernels
+from ._kernels import ycbcr as ycbcr_kernels
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, LStarOut, Adaptation, CMYKFormula, ColorSpace, Gamut, GamutMapping,
                         Illuminant, Observer, YCbCrStandard, CIE_E, CIE_K)
@@ -893,7 +896,7 @@ def RGB_to_IHLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueT
     # Check color integrity
     R, G, B = inputs.check_color(color, normalized=True, depth=depth)
 
-    Y, C1, C2 = ih.MATRIX_RGB_TO_YC1C2 @ (R, G, B)
+    Y, C1, C2 = hue_kernels.MATRIX_RGB_TO_YC1C2 @ (R, G, B)
     C = sqrt(C1**2 + C2**2)
     C1C = 0 if C == 0 else C1 / C
     # Greys (C = 0) have no hue and get 0. C1 = 0 with C > 0 is a real angle: acos(0) = 90 degrees.
@@ -951,7 +954,7 @@ def IHLS_to_RGB(
     C1 = C * cos(H)
     C2 = -C * sin(H)
 
-    RGB = ih.MATRIX_YC1C2_TO_RGB @ (Y, C1, C2)
+    RGB = hue_kernels.MATRIX_YC1C2_TO_RGB @ (Y, C1, C2)
     # MAP takes the values as sRGB
     if gamut == Gamut.MAP:
         RGB = ih.map_encoded_sRGB(RGB, mapping)
@@ -1019,7 +1022,7 @@ def RGB_to_XYZ(
         - The references of the color space's transfer function, in the `transfer_functions` module
     """
 
-    illuminant, observer, color_space, adaptation, _ = ih.check_colorimetry(
+    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
@@ -1097,7 +1100,7 @@ def RGB_to_XYZ_custom(
             https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
         - The references of the color space's transfer function, in the `transfer_functions` module
     """
-    _, observer, color_space, adaptation, _ = ih.check_colorimetry(
+    _, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         observer=observer, color_space=color_space, adaptation=adaptation)
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
@@ -1191,7 +1194,7 @@ def XYZ_to_RGB(
         - The references of `GamutMapping`, for `Gamut.MAP`
     """
     # Refine arguments to be the correct type and form
-    illuminant, observer, color_space, adaptation, _ = ih.check_colorimetry(
+    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
         raise TypeError("gamut must be a Gamut member!")
@@ -1297,7 +1300,7 @@ def XYZ_to_RGB_custom(
         - The references of `GamutMapping`, for `Gamut.MAP`
     """
     # Refine arguments to be the correct type and form
-    _, observer, color_space, adaptation, _ = ih.check_colorimetry(
+    _, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         observer=observer, color_space=color_space, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
         raise TypeError("gamut must be a Gamut member!")
@@ -1384,8 +1387,8 @@ def RGB_to_RGB(
         - The references of the two color spaces' transfer functions, in the `transfer_functions` module
         - The references of `GamutMapping`, for `Gamut.MAP`
     """
-    _, _, source, adaptation, _ = ih.check_colorimetry(color_space=source, adaptation=adaptation)
-    target = ih.check_colorimetry(color_space=target)[2]
+    _, _, source, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=source, adaptation=adaptation)
+    target = colorimetry_kernels.check_colorimetry(color_space=target)[2]
     if not isinstance(gamut, Gamut):
         raise TypeError("gamut must be a Gamut member!")
     if not isinstance(mapping, GamutMapping):
@@ -1456,8 +1459,8 @@ def XYZ_to_Lab(
     if not isinstance(output, LStarOut):
         raise TypeError("Wrong output type!")
     # Refine arguments to be the correct type and form
-    xyz_illuminant, observer, *_ = ih.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
-    lab_illuminant = ih.check_colorimetry(illuminant=lab_illuminant, observer=observer)[0]
+    xyz_illuminant, observer, *_ = colorimetry_kernels.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
+    lab_illuminant = colorimetry_kernels.check_colorimetry(illuminant=lab_illuminant, observer=observer)[0]
 
     # Check values integrity
     X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
@@ -1521,8 +1524,8 @@ def Lab_to_XYZ(
     L, A, B = inputs.check_Lab(LAB)
 
     # Refine arguments to be the correct type and form
-    xyz_illuminant, observer, *_ = ih.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
-    lab_illuminant = ih.check_colorimetry(illuminant=lab_illuminant, observer=observer)[0]
+    xyz_illuminant, observer, *_ = colorimetry_kernels.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
+    lab_illuminant = colorimetry_kernels.check_colorimetry(illuminant=lab_illuminant, observer=observer)[0]
 
     # Calculate function of X, Y, Z. That's f(x), f(y), f(z)
     Y = (L + 16) / 116
@@ -1650,15 +1653,15 @@ def XYZ_to_Luv(
     """
     if not isinstance(output, LStarOut):
         raise TypeError("Wrong output type!")
-    xyz_illuminant, observer, *_ = ih.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
-    luv_illuminant = ih.check_colorimetry(illuminant=luv_illuminant, observer=observer)[0]
+    xyz_illuminant, observer, *_ = colorimetry_kernels.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
+    luv_illuminant = colorimetry_kernels.check_colorimetry(illuminant=luv_illuminant, observer=observer)[0]
     X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
     if xyz_illuminant != luv_illuminant:
         X, Y, Z = xh.apply_chromatic_adaptation((X, Y, Z), xyz_illuminant, luv_illuminant, observer, adaptation)
 
-    u_prime, v_prime = ih.get_UCS_chromaticity(X, Y, Z)
-    u_white, v_white = ih.get_UCS_chromaticity(*ILLUMINANTS[observer][luv_illuminant])
+    u_prime, v_prime = cie_kernels.get_UCS_chromaticity(X, Y, Z)
+    u_white, v_white = cie_kernels.get_UCS_chromaticity(*ILLUMINANTS[observer][luv_illuminant])
 
     # The same L* as CIELAB: 116 * f(Y/Yn) - 16, which is CIE_K * Y/Yn near black
     Y /= ILLUMINANTS[observer][luv_illuminant][1]
@@ -1703,15 +1706,15 @@ def Luv_to_XYZ(
     L, U, V = inputs.check_numbers(LUV, 3, "L*, u*, v*")
     if not settings.allow_imaginary_colors:
         inputs.check_limits((L,), ((0, inf),), ("L*",))
-    xyz_illuminant, observer, *_ = ih.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
-    luv_illuminant = ih.check_colorimetry(illuminant=luv_illuminant, observer=observer)[0]
+    xyz_illuminant, observer, *_ = colorimetry_kernels.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
+    luv_illuminant = colorimetry_kernels.check_colorimetry(illuminant=luv_illuminant, observer=observer)[0]
 
     white = ILLUMINANTS[observer][luv_illuminant]
     if L == 0:
         X = Y = Z = 0.0
     else:
         # u' = u* / (13 * L*) + u'n and v' = v* / (13 * L*) + v'n
-        u_white, v_white = ih.get_UCS_chromaticity(*white)
+        u_white, v_white = cie_kernels.get_UCS_chromaticity(*white)
         u_prime = U / (13 * L) + u_white
         v_prime = V / (13 * L) + v_white
         if v_prime == 0:
@@ -1831,7 +1834,7 @@ def XYZ_to_Oklab(
         - Ottosson, "A perceptual color space for image processing", 2020: https://bottosson.github.io/posts/oklab/
         - CSS Color 4, 9.2 and the sample code of section 19: https://www.w3.org/TR/css-color-4/#ok-lab
     """
-    xyz_illuminant, _, _, adaptation, _ = ih.check_colorimetry(
+    xyz_illuminant, _, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
         illuminant=xyz_illuminant, observer=Observer.DEG_2, adaptation=adaptation)
     X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
@@ -1879,7 +1882,7 @@ def Oklab_to_XYZ(
     L, A, B = inputs.check_numbers(OKLAB, 3, "L, a, b")
     if not settings.allow_imaginary_colors:
         inputs.check_limits((L,), ((0, inf),), ("L",))
-    xyz_illuminant, _, _, adaptation, _ = ih.check_colorimetry(
+    xyz_illuminant, _, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
         illuminant=xyz_illuminant, observer=Observer.DEG_2, adaptation=adaptation)
 
     # The cube roots of the cone responses (LMS), then the responses
@@ -1991,7 +1994,7 @@ def XYZ_to_Yxy(
             http://www.brucelindbloom.com/index.html?Eqn_XYZ_to_xyY.html
     """
     X, Y, Z = inputs.check_XYZ(XYZ, big_float=big_float, normalized=True)
-    illuminant, observer, *_ = ih.check_colorimetry(illuminant=illuminant, observer=observer)
+    illuminant, observer, *_ = colorimetry_kernels.check_colorimetry(illuminant=illuminant, observer=observer)
 
     # x = X / (X + Y + Z) is undefined for black, so it gets the chromaticity of the reference white.
     # Xc, Yc, Zc are only for the chromaticity: Y stays as it is, since it's part of the output.
@@ -2285,7 +2288,7 @@ def RGB_to_YCbCr(
     # Int input to ROUND codes, in integers. With floats, a code that is exactly x.5 can come out as
     # x.4999... or x.5000...1 and round either way.
     if output == ScaleOut.ROUND and isinstance(R, int):
-        kr, kb, denom = ih.get_YCbCr_integer_weights(standard)
+        kr, kb, denom = ycbcr_kernels.get_YCbCr_integer_weights(standard)
 
         # With Kr = kr / denom, Kb = kb / denom and R, G, B divided by max_value, the signals are
         # E'Y = ny / (denom * max_value), E'CB = nb / (max_value * db) and E'CR = nr / (max_value * dr)
@@ -2318,7 +2321,7 @@ def RGB_to_YCbCr(
 
     if isinstance(R, int):
         R, G, B = R / max_value, G / max_value, B / max_value
-    Kr, Kb = ih.check_YCbCr_standard(standard)
+    Kr, Kb = ycbcr_kernels.check_YCbCr_standard(standard)
     Kg = 1 - Kr - Kb
 
     # Luma and the colour-difference signals. E'CB = (E'B - E'Y) / (2 (1 - Kb)) and
@@ -2393,7 +2396,7 @@ def YCbCr_to_RGB(
     depth = inputs.check_depth(depth)
     target_depth = depth if target_depth is None else inputs.check_depth(target_depth)
     Y, Cb, Cr = inputs.check_YCbCr(YCbCr, depth=depth, legal=legal)
-    Kr, Kb = ih.check_YCbCr_standard(standard)
+    Kr, Kb = ycbcr_kernels.check_YCbCr_standard(standard)
     Kg = 1 - Kr - Kb
 
     # Invert the colour-difference signals of RGB_to_YCbCr, then E'Y = Kr E'R + Kg E'G + Kb E'B for E'G

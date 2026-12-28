@@ -7,6 +7,7 @@ from . import converters as co
 from . import transfer_functions as tf
 from . import xyz_helpers as xh
 from ._internal import inputs, numeric, outputs
+from ._kernels import colorimetry as colorimetry_kernels
 from ._kernels import hue_models as hue_kernels
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, Adaptation, BrightnessChange, BrightnessMethod, ColorModel,
@@ -550,7 +551,7 @@ def is_in_gamut(
     ### References:
         - CSS Color 4, 2, out of gamut: https://www.w3.org/TR/css-color-4/#out-of-gamut
     """
-    illuminant, observer, color_space, adaptation, _ = ih.check_colorimetry(
+    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
     X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
@@ -599,7 +600,7 @@ def map_into_gamut(
     ### References:
         - CSS Color 4, 14.2: https://www.w3.org/TR/css-color-4/#css-gamut-mapping
     """
-    _, _, color_space, adaptation, _ = ih.check_colorimetry(color_space=color_space, adaptation=adaptation)
+    _, _, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=color_space, adaptation=adaptation)
     if not isinstance(mapping, GamutMapping):
         raise TypeError("mapping must be a GamutMapping member!")
     # None gives 8-bit output and leaves the transfer function its own default depth
@@ -649,7 +650,7 @@ def get_max_chroma(
         - Ottosson, "sRGB gamut clipping", 2021, the gamut edges as cubic polynomials: \
             https://bottosson.github.io/posts/gamutclipping/
     """
-    _, _, color_space, adaptation, _ = ih.check_colorimetry(color_space=color_space, adaptation=adaptation)
+    _, _, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=color_space, adaptation=adaptation)
     L, h = inputs.check_numbers((L, h), 2, "L, h")
     space = ih.get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items())))
     if not 0 < L < space.white_lightness:

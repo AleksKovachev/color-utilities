@@ -13,8 +13,8 @@ from functools import lru_cache
 import numpy
 from numpy.linalg import pinv
 
-from . import internal_helpers as ih
 from ._internal import inputs
+from ._kernels import colorimetry as colorimetry_kernels
 from .color_spaces import COLOR_SPACES as CS
 from .constants import Adaptation, ColorSpace, Illuminant, MatrixSource, Observer
 from .settings import settings
@@ -49,7 +49,7 @@ def get_adaptation_matrix(
     ### References:
         - Bruce Lindbloom, the chromatic adaptation equations: http://brucelindbloom.com/Eqn_ChromAdapt.html
     """
-    adaptation = ih.check_colorimetry(adaptation=adaptation)[3]
+    adaptation = colorimetry_kernels.check_colorimetry(adaptation=adaptation)[3]
     # Their scale stays: the matrix takes wp_src to wp_dst as given
     wp_src = numpy.array(check_white(wp_src, normalize=False))
     wp_dst = numpy.array(check_white(wp_dst, normalize=False))
@@ -107,9 +107,9 @@ def apply_chromatic_adaptation(
     # Any scale works (0-1 or 0-100), as the adaptation is linear. Negative values are colors
     # outside the spectral locus (see check_XYZ).
     XYZ = inputs.check_numbers((XYZ,), 3, "X, Y, Z")
-    illum_src, observer, _, adaptation, _ = ih.check_colorimetry(
+    illum_src, observer, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
         illuminant=illum_src, observer=observer, adaptation=adaptation)
-    illum_dst = ih.check_colorimetry(illuminant=illum_dst, observer=observer)[0]
+    illum_dst = colorimetry_kernels.check_colorimetry(illuminant=illum_dst, observer=observer)[0]
 
     # Get white-points for illuminant
     wp_src = ILLUMINANTS[observer][illum_src]
@@ -235,9 +235,9 @@ def get_working_space_matrix(
 
     # If target illuminant isn't specified, assume it's the color space's default illuminant
     if illuminant is None:
-        illuminant = ih.check_colorimetry(color_space=color_space)[4]
+        illuminant = colorimetry_kernels.check_colorimetry(color_space=color_space)[4]
 
-    illuminant, observer, color_space, adaptation, rgb_illum = ih.check_colorimetry(
+    illuminant, observer, color_space, adaptation, rgb_illum = colorimetry_kernels.check_colorimetry(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
 
     return _get_working_space_matrix(
@@ -272,7 +272,7 @@ def get_working_space_matrix_custom(
     ### References:
         - The references of `get_working_space_matrix`
     """
-    _, observer, color_space, adaptation, _ = ih.check_colorimetry(
+    _, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         observer=observer, color_space=color_space, adaptation=adaptation)
 
     # check_white returns a tuple, which the cache needs
@@ -318,8 +318,8 @@ def get_conversion_matrix(
         - ACES S-2014-004, 4.6 (ACES2065-1 to and from AP1): http://j.mp/S-2014-004
         - The camera makers' documents linked in `color_spaces.py` (ARRI, DJI, Panasonic and RED)
     """
-    _, _, source, adaptation, _ = ih.check_colorimetry(color_space=source, adaptation=adaptation)
-    target = ih.check_colorimetry(color_space=target)[2]
+    _, _, source, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=source, adaptation=adaptation)
+    target = colorimetry_kernels.check_colorimetry(color_space=target)[2]
     return _get_conversion_matrix(source, target, adaptation, settings.matrix_source)
 
 
@@ -379,7 +379,7 @@ def _adapt_matrix(M: numpy.ndarray, white: tuple, observer: Observer, adaptation
 
 
 # Cached: the inverse and the adaptations cost about 80 µs per call, and conversions ask for the
-# same few matrices again and again. They take the arguments already checked by ih.check_colorimetry and
+# same few matrices again and again. They take the arguments already checked by check_colorimetry and
 # check_white, and return a tuple of tuples, so callers can't change a cached matrix.
 @lru_cache(maxsize=256)
 def _get_working_space_matrix(

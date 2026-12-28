@@ -1,11 +1,9 @@
 """A collection of useful reusable internal functions"""
 # pylint: disable=invalid-name
 from bisect import bisect_left
-from fractions import Fraction
 from functools import cache, cached_property
-from math import atan2, copysign, cos, dist, inf, isfinite, lcm, pi, radians, sin, sqrt
+from math import atan2, copysign, cos, dist, inf, isfinite, pi, radians, sin, sqrt
 from numpy import array, roots
-from numpy.linalg import inv
 
 from . import converters as co
 from . import transfer_functions as tf
@@ -14,17 +12,10 @@ from ._internal import numeric
 from ._kernels import hue_models as hue_kernels
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, LStarOut, ColorModel, Gamut, GamutMapping, MixSpace,
-                        Adaptation, ColorSpace, Illuminant, MatrixSource, Negatives, Observer, YCbCrStandard,
-                        YCBCR_WEIGHTS)
+                        Adaptation, ColorSpace, Illuminant, MatrixSource, Negatives, Observer)
 from .settings import settings
 from .types import Triplet, TupleTriplet
-from .xyz_data import ILLUMINANTS, OKLAB_MATRICES
-
-MATRIX_RGB_TO_YC1C2 = array((
-    (0.2126, 0.7152, 0.0722),
-    (1, -0.5, -0.5),
-    (0, -sqrt(3) / 2, sqrt(3) / 2)))
-MATRIX_YC1C2_TO_RGB = inv(MATRIX_RGB_TO_YC1C2)
+from .xyz_data import OKLAB_MATRICES
 
 
 def sRGB_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet:
@@ -387,107 +378,6 @@ def pick_scheme_lightness(
             lightness = get_fitting_lightness(scale=0.0, floor_scale=floor_scale)
     nearest = sorted(lightness, key=lambda value: (abs(value - start), value))[:count]
     return sorted(nearest, key=lambda value: (value < start, value))
-
-
-def get_UCS_chromaticity(X: float, Y: float, Z: float) -> tuple[float, float]:
-    """### Returns the CIE 1976 UCS chromaticity u', v' of X, Y, Z (CIE 015:2018, 8.1)
-
-    Black has no chromaticity and gives (0, 0): CIELUV multiplies it by L*, which is 0 there.
-
-    ### References:
-        - CIE 015:2018, 8.1: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
-    """
-    # u' = 4X / (X + 15Y + 3Z) and v' = 9Y / (X + 15Y + 3Z)
-    denominator = X + 15 * Y + 3 * Z
-    if denominator == 0:
-        return 0.0, 0.0
-    return 4 * X / denominator, 9 * Y / denominator
-
-
-def check_YCbCr_standard(standard: YCbCrStandard) -> tuple[float, float]:
-    """### Returns the luma weights (Kr, Kb) of a Y'CbCr standard from constants.YCBCR_WEIGHTS
-
-    ### Args:
-        `standard` (YCbCrStandard): The standard
-
-    ### Raises:
-        TypeError: If the standard isn't a YCbCrStandard member
-    """
-    if not isinstance(standard, YCbCrStandard):
-        raise TypeError(f"Standard must be a YCbCrStandard member, one of: {[i.name for i in YCbCrStandard]}")
-    return YCBCR_WEIGHTS[standard]
-
-
-@cache
-def get_YCbCr_integer_weights(standard: YCbCrStandard) -> tuple[int, int, int]:
-    """### Returns the luma weights of a Y'CbCr standard as integers kr, kb over a common denominator
-
-    The weights are read as the decimals the standards print (0.2126 = 1063/5000), not as binary floats.
-
-    ### Args:
-        `standard` (YCbCrStandard): The standard
-
-    ### Raises:
-        TypeError: If the standard isn't a YCbCrStandard member
-
-    ### Returns:
-        tuple[int, int, int]: kr, kb and the denominator, with Kr = kr / denominator and Kb = kb / denominator
-    """
-    Kr, Kb = (Fraction(repr(k)) for k in check_YCbCr_standard(standard))
-    denom = lcm(Kr.denominator, Kb.denominator)
-    return Kr.numerator * (denom // Kr.denominator), Kb.numerator * (denom // Kb.denominator), denom
-
-
-def check_colorimetry(
-    *,
-    illuminant: Illuminant | None = None,
-    observer: Observer | None = None,
-    color_space: ColorSpace | None = None,
-    adaptation: Adaptation | None = None) -> tuple:
-    """### Checks that the arguments are members of their enums, and that the illuminant has values \
-        for the observer
-
-    ### Args:
-        `illuminant` (Illuminant): The illuminant
-        `observer` (Observer): The observer
-        `color_space` (ColorSpace): The color space
-        `adaptation` (Adaptation): The adaptation method
-
-    ### All arguments default to None so the function can be used for any combination of them
-
-    ### Raises:
-        TypeError: If an argument isn't a member of its enum
-        ValueError: If the illuminant has no values for the observer
-
-    ### Returns:
-        tuple: Always 5 values: (illuminant, observer, color_space, adaptation, rgb_illum), where rgb_illum is \
-            the illuminant of the chosen color_space. With the 10° observer, ICC_D50 and CSS_D50 become D50, \
-            and CSS_D65 becomes D65. Arguments that weren't given (and rgb_illum without a color_space) are None.
-    """
-    if illuminant is not None and not isinstance(illuminant, Illuminant):
-        raise TypeError(f"Illuminant must be an Illuminant member, one of: {[i.name for i in Illuminant]}")
-    if observer is not None and not isinstance(observer, Observer):
-        raise TypeError(f"Observer must be an Observer member, one of: {[i.name for i in Observer]}")
-    if adaptation is not None and not isinstance(adaptation, Adaptation):
-        raise TypeError(f"Adaptation must be an Adaptation member, one of: {[i.name for i in Adaptation]}")
-    if color_space is not None and not isinstance(color_space, ColorSpace):
-        raise TypeError("Color space must be a ColorSpace member!")
-
-    if illuminant is not None:
-        # ICC_D50, CSS_D50 and CSS_D65 are D50 and D65 rounded for the 2° observer. For 10°,
-        # use the 10° values of D50 and D65.
-        if observer is Observer.DEG_10 and illuminant in (Illuminant.ICC_D50, Illuminant.CSS_D50):
-            illuminant = Illuminant.D50
-        if observer is Observer.DEG_10 and illuminant is Illuminant.CSS_D65:
-            illuminant = Illuminant.D65
-        # Not every illuminant has values for the 10° observer. Without an observer, any illuminant
-        # passes (the 2° table has them all).
-        if illuminant not in ILLUMINANTS[observer or Observer.DEG_2]:
-            raise ValueError(f"Illuminant {illuminant.name} has no {observer.value}° values! "
-                             f"Please choose from:\n{[i.name for i in ILLUMINANTS[observer]]}")
-
-    rgb_illum = None if color_space is None else CS[color_space]["illuminant"]
-    return illuminant, observer, color_space, adaptation, rgb_illum
 
 
 class RGBGamut:

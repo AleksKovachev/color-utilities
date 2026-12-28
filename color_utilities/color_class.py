@@ -18,9 +18,9 @@ from functools import wraps
 
 from . import color_utils as cu
 from . import converters as co
-from . import internal_helpers as ih
 from . import xyz_helpers as xh
 from ._internal import inputs, numeric, outputs
+from ._kernels import colorimetry as colorimetry_kernels
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (Adaptation, BrightnessChange, BrightnessMethod, CMYKFormula, ColorModel, ColorSpace, Gamut,
                         GamutMapping, HueOut, Illuminant, IndependentSpace, MixSpace, Observer, RGBOut, ScaleOut,
@@ -206,7 +206,7 @@ class Color:
         if space in _OKLAB_SPACES and observer is not Observer.DEG_2:
             raise ValueError(f"{space.value} is defined for the 2° observer only!")
         illuminant = _DEFAULT_ILLUMINANTS[space] if illuminant is None else illuminant
-        illuminant, observer, *_ = ih.check_colorimetry(illuminant=illuminant, observer=observer)
+        illuminant, observer, *_ = colorimetry_kernels.check_colorimetry(illuminant=illuminant, observer=observer)
         if space is IndependentSpace.XYZ:
             values = inputs.check_XYZ(color, normalized=True, big_float=False)
         elif space is IndependentSpace.YXY:
@@ -514,7 +514,7 @@ class Color:
         ### References:
             - The references of `converters.RGB_to_RGB` and of the converters to and from XYZ of both spaces
         """
-        _, _, _, adaptation, _ = ih.check_colorimetry(adaptation=adaptation)
+        _, _, _, adaptation, _ = colorimetry_kernels.check_colorimetry(adaptation=adaptation)
         if not isinstance(gamut, Gamut):
             raise TypeError("gamut must be a Gamut member!")
         if not isinstance(mapping, GamutMapping):
@@ -550,7 +550,7 @@ class Color:
             illuminant = Illuminant.CSS_D65
         else:
             illuminant = self._illuminant if illuminant is None else illuminant
-        illuminant, observer, *_ = ih.check_colorimetry(illuminant=illuminant, observer=observer)
+        illuminant, observer, *_ = colorimetry_kernels.check_colorimetry(illuminant=illuminant, observer=observer)
 
         if (space is self._space and illuminant is self._illuminant and observer is self._observer):
             return self
@@ -923,7 +923,7 @@ class Color:
         options: dict | None = None) -> bool:
         """### Checks whether the color is inside the gamut of an RGB color space, as `color_utils.is_in_gamut` \
             does, with its arguments. `options` are those of the color space's transfer function."""
-        color_space = ih.check_colorimetry(color_space=color_space)[2]
+        color_space = colorimetry_kernels.check_colorimetry(color_space=color_space)[2]
         white = CS[color_space]["illuminant"]
         XYZ = self._get_XYZ(white, self._observer, adaptation)
         return cu.is_in_gamut(XYZ, big_float=False, illuminant=white, observer=self._observer, adaptation=adaptation,
