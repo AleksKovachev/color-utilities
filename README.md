@@ -173,7 +173,7 @@ with cu.settings(allow_imaginary_colors=False):         # Only inside the block,
 ### **RGB <-> XYZ matrices are calculated**
 By default, every RGB color space's matrix is calculated from its primaries and white point at full
 precision, the way CSS Color 4's sRGB matrix is. `settings.matrix_source` can calculate it with the
-illuminant table's white instead, or use the matrices printed in the standards (`"published matrix"` in
+illuminant table's white instead, or use the matrices printed in the standards (`published_matrices` in
 `COLOR_SPACES`). Those are rounded, often to 4 decimals, so results with the calculated matrices can
 differ slightly from tools that use the printed ones:
 * Up to about 2e-4 in XYZ (0-1 scale), a dE*ab under 0.06 for the common spaces
@@ -186,7 +186,7 @@ differ slightly from tools that use the printed ones:
 In return, two color spaces with the same primaries (sRGB and Rec. 709) always give the same XYZ.
 
 With `PUBLISHED`, `RGB_to_RGB` also uses the matrices some documents print from one RGB color space
-to another (the `"to"` matrices in `COLOR_SPACES`): ITU-R BT.2087 and BT.2407 between Rec. 709 and
+to another (the `to_color_spaces` matrices in `COLOR_SPACES`): ITU-R BT.2087 and BT.2407 between Rec. 709 and
 Rec. 2020, the ACES specifications between ACES2065-1 and AP1, and ARRI's, DJI's, Panasonic's and
 RED's for their cameras. sRGB in the ICC D50 white (`Illuminant.ICC_D50`, the default of `RGB_to_Lab`)
 uses the ICC's printed sRGB -> XYZ matrix for ICC profiles. A printed matrix keeps the chromatic
@@ -255,7 +255,7 @@ This package contains the data tables, with the sources in comments. Each one is
 
 | Constant | Module | Description |
 | --- | --- | --- |
-| **`COLOR_SPACES`** | `color_spaces` | A dictionary with the data of various RGB color spaces. |
+| **`COLOR_SPACES`** | `color_spaces` | A dictionary with the data of various RGB color spaces, each one an `RGBColorSpace` record. |
 | **`ILLUMINANTS`** | `illuminants` | A dictionary containing tristimulus values for various illuminants in both observer angles. |
 | **`ADAPTATION_MATRICES`** | `adaptation_matrices` | A dictionary with various CATs (Chromatic Adaptation Transforms). |
 | **`MAT_D65_10_TO_D50_2`** | `adaptation_matrices` | The ICC White Paper 55 transform from D65/10° to D50/2°, used to estimate 10° values for RGB colors. |
@@ -265,8 +265,10 @@ This package contains the data tables, with the sources in comments. Each one is
 | **`DATA_ALEXA_LOG_C_CURVE_CONVERSION`** | `arri_logc3` | The parameters of the ARRI LogC3 curve, per firmware version and exposure index. |
 
 #### *Color spaces*
-The `COLOR_SPACES` dictionary is keyed by the members of the `ColorSpace` enum. It contains the following color
-spaces (other names in parentheses):
+The `COLOR_SPACES` dictionary is keyed by the members of the `ColorSpace` enum. Each value is an `RGBColorSpace`
+record, whose fields have names: `illuminant`, `primaries`, `whitepoint`, `transfer_function`, `published_matrices`
+and `linear_minimum`. For example, `COLOR_SPACES[ColorSpace.SRGB].primaries.xr` is 0.64. The dictionary contains the
+following color spaces (other names in parentheses):
 ACES2065-1 (ACES), ACEScc, ACEScct, ACEScg, ACESproxy, ARRI Wide Gamut 3 (ALEXA Wide Gamut), ARRI Wide Gamut 4,
 Adobe RGB, Adobe Wide Gamut, Apple RGB, Best RGB, Beta RGB, Blackmagic Wide Gamut, Bruce RGB, CIE RGB,
 Cinema Gamut, Colormatch RGB, DaVinci Wide Gamut, DCI-P3, DCI-P3-P, DJI D-Gamut, Display P3,

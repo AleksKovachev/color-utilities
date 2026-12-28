@@ -197,9 +197,9 @@ class Color:
         options = dict(options or {})
         # Decoding once checks the transfer function's options
         transfer_options = options if depth is None else {**options, "depth": depth}
-        CS[space]["transfer function"](RGB, decode=True, output=RGBOut.NORMALIZED, **transfer_options)
+        CS[space].transfer_function(RGB, decode=True, output=RGBOut.NORMALIZED, **transfer_options)
         for name, value in (("_space", space), ("_values", tuple(float(i) for i in RGB)),
-                            ("_illuminant", CS[space]["illuminant"]), ("_observer", Observer.DEG_2),
+                            ("_illuminant", CS[space].illuminant), ("_observer", Observer.DEG_2),
                             ("_depth", depth), ("_options", options), ("_alpha", alpha)):
             object.__setattr__(self, name, value)
 
@@ -538,7 +538,7 @@ class Color:
                     target_options=options, output=RGBOut.NORMALIZED)
                 depth = self._depth if depth is None else depth
             else:
-                white = CS[space]["illuminant"]
+                white = CS[space].illuminant
                 XYZ = self._get_XYZ(white, self._observer, adaptation)
                 values = colorimetry.XYZ_to_RGB(XYZ, big_float=False, depth=depth, illuminant=white,
                     observer=self._observer, adaptation=adaptation, color_space=space, gamut=gamut,
@@ -934,7 +934,7 @@ class Color:
         """### Checks whether the color is inside the gamut of an RGB color space, as `colorimetry.is_in_gamut` \
             does, with its arguments. `options` are those of the color space's transfer function."""
         color_space = colorimetry_kernels.check_colorimetry(color_space=color_space)[2]
-        white = CS[color_space]["illuminant"]
+        white = CS[color_space].illuminant
         XYZ = self._get_XYZ(white, self._observer, adaptation)
         return colorimetry.is_in_gamut(XYZ, big_float=False, illuminant=white, observer=self._observer,
                                        adaptation=adaptation, color_space=color_space, **(options or {}))

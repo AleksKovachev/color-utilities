@@ -82,7 +82,7 @@ def RGB_to_XYZ(
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     # Convert to Linear RGB
-    R, G, B = CS[color_space]["transfer function"](RGB, decode=True, output=RGBOut.NORMALIZED, **kwargs)
+    R, G, B = CS[color_space].transfer_function(RGB, decode=True, output=RGBOut.NORMALIZED, **kwargs)
 
     # Published matrix of the color space, adapted to the illuminant when needed
     matrix = get_working_space_matrix(color_space, illuminant, observer, adaptation)
@@ -160,7 +160,7 @@ def RGB_to_XYZ_custom(
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     # Convert to Linear RGB
-    R, G, B = CS[color_space]["transfer function"](RGB, decode=True, output=RGBOut.NORMALIZED, **kwargs)
+    R, G, B = CS[color_space].transfer_function(RGB, decode=True, output=RGBOut.NORMALIZED, **kwargs)
 
     # Published matrix of the color space, adapted to the white
     matrix = get_working_space_matrix_custom(color_space, white, observer, adaptation)
@@ -266,7 +266,7 @@ def XYZ_to_RGB(
     # to it here, and the encoded values are clipped to 0-1 by apply_gamut, so linear values above 1
     # (the highlights of scene-referred spaces) are still encoded
     if gamut == Gamut.CLIP:
-        lowest = CS[color_space].get("linear minimum", 0.0)
+        lowest = CS[color_space].linear_minimum
         RGB = [max(c, lowest) for c in RGB]
 
     # Apply gamma. MAP maps the linear values first.
@@ -372,7 +372,7 @@ def XYZ_to_RGB_custom(
     # to it here, and the encoded values are clipped to 0-1 by apply_gamut, so linear values above 1
     # (the highlights of scene-referred spaces) are still encoded
     if gamut == Gamut.CLIP:
-        lowest = CS[color_space].get("linear minimum", 0.0)
+        lowest = CS[color_space].linear_minimum
         RGB = [max(c, lowest) for c in RGB]
 
     # Apply gamma. MAP maps the linear values first.
@@ -455,13 +455,13 @@ def RGB_to_RGB(
 
     # Check color integrity. Values outside 0-1 are colors outside the gamut (see Gamut.KEEP).
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
-    linear = CS[source]["transfer function"](RGB, decode=True, output=RGBOut.NORMALIZED, **source_options)
+    linear = CS[source].transfer_function(RGB, decode=True, output=RGBOut.NORMALIZED, **source_options)
 
     matrix = get_conversion_matrix(source, target, adaptation)
     RGB = [(linear[0] * matrix[i][0]) + (linear[1] * matrix[i][1]) + (linear[2] * matrix[i][2]) for i in range(3)]
     # CLIP raises values below the target's lowest linear value, as in XYZ_to_RGB
     if gamut == Gamut.CLIP:
-        lowest = CS[target].get("linear minimum", 0.0)
+        lowest = CS[target].linear_minimum
         RGB = [max(c, lowest) for c in RGB]
 
     # Apply gamma. MAP maps the linear values first.

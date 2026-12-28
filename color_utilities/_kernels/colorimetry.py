@@ -53,5 +53,5 @@ def check_colorimetry(
             raise ValueError(f"Illuminant {illuminant.name} has no {observer.value}° values! "
                              f"Please choose from:\n{[i.name for i in ILLUMINANTS[observer]]}")
 
-    rgb_illum = None if color_space is None else CS[color_space]["illuminant"]
+    rgb_illum = None if color_space is None else CS[color_space].illuminant
     return illuminant, observer, color_space, adaptation, rgb_illum

@@ -109,7 +109,7 @@ def map_into_gamut(
         raise TypeError(f"R, G and B must be floats on the 0-1 scale, got {RGB}!")
 
     # The values are mapped in linear light
-    linear = CS[color_space]["transfer function"](RGB, decode=True, **kwargs)
+    linear = CS[color_space].transfer_function(RGB, decode=True, **kwargs)
     RGB = gamut_kernels.map_gamut(linear, color_space, adaptation, mapping, **kwargs)
     RGB = outputs.apply_gamut(RGB, Gamut.MAP, output, depth=8 if depth is None else depth)
 

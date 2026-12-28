@@ -30,12 +30,12 @@ def get_working_space_matrix(
 
     #### How the matrix is found
     * `settings.matrix_source` picks it (see `MatrixSource`): calculated from the color space's \
-        "primaries" at full precision, with the white of its illuminant in the illuminant table \
-        (the default) or its own xy "whitepoint", or the "published matrix" of its standard
+        `primaries` at full precision, with the white of its illuminant in the illuminant table \
+        (the default) or its own xy `whitepoint`, or one of the `published_matrices` of its standard
     * If `illuminant` isn't the color space's own illuminant, the matrix is chromatically adapted \
         to it with `adaptation`
     * The XYZ -> RGB matrix is the exact inverse of that matrix. With `PUBLISHED`, it's the printed \
-        "to RGB" matrix instead, with the same adaptation undone
+        `to_RGB` matrix instead, with the same adaptation undone
     * With `PUBLISHED` and the 2° observer, a matrix a document prints for the requested illuminant is used \
         instead of an adaptation, and its inverse for XYZ -> RGB: the ICC's sRGB -> XYZ matrix for the \
         `ICC_D50` white of ICC profiles. It keeps the ICC's Bradford adaptation, whatever `adaptation` says.
@@ -135,7 +135,7 @@ def get_conversion_matrix(
         transfer functions differ, as for ACEScg and ACEScct.
     * With `settings.matrix_source` set to `PUBLISHED`, a document's printed matrix for the pair is \
         used when there is one, or the inverse of the one printed for the other direction. They're \
-        the `"to"` matrices of `COLOR_SPACES`. A printed matrix keeps the chromatic adaptation its \
+        the `to_color_spaces` matrices of `COLOR_SPACES`. A printed matrix keeps the chromatic adaptation its \
         document chose, so `adaptation` doesn't change it.
     * Otherwise, the source's RGB -> XYZ matrix adapted to the target's white with `adaptation`, \
         followed by the target's XYZ -> RGB matrix, both as `get_working_space_matrix` finds them.
@@ -174,20 +174,20 @@ def _get_native_matrix(color_space: ColorSpace, matrix_source: MatrixSource) -> 
         - Bruce Lindbloom, the RGB to XYZ matrix: http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
         - SMPTE RP 177, the matrix derivation: https://pub.smpte.org/pub/rp177/rp0177-1993_stable2010.pdf
     """
-    published = CS[color_space].get("published matrix")
+    published = CS[color_space].published_matrices
     if matrix_source is MatrixSource.PUBLISHED and published:
-        return numpy.array(published["to XYZ"])
+        return numpy.array(published.to_XYZ)
 
     # Normalized primary matrix from the primaries and the white W: M = P @ diag(inv(P) @ W). P holds the
     # primaries as (x, y, z) columns, so there's no division by a primary's y, which can be 0.
     # PUBLISHED without a published matrix (Bruce RGB and Mac) falls back to the xy white.
-    xr, yr, xg, yg, xb, yb = tuple(CS[color_space]["primaries"].values())
+    xr, yr, xg, yg, xb, yb = CS[color_space].primaries
     P = numpy.array(((xr, xg, xb), (yr, yg, yb), (1 - xr - yr, 1 - xg - yg, 1 - xb - yb)))
     if matrix_source is MatrixSource.CALCULATED_TABLE_WHITE:
         # The illuminant table has every illuminant for the 2° observer
-        W = numpy.array(ILLUMINANTS[Observer.DEG_2][CS[color_space]["illuminant"]])
+        W = numpy.array(ILLUMINANTS[Observer.DEG_2][CS[color_space].illuminant])
     else: # MatrixSource.CALCULATED_XY_WHITE
-        xw, yw = CS[color_space]["whitepoint"]
+        xw, yw = CS[color_space].whitepoint
         W = numpy.array((xw / yw, 1.0, (1 - xw - yw) / yw))
     return P @ numpy.diag(numpy.linalg.solve(P, W))
 
@@ -195,13 +195,13 @@ def _get_native_matrix(color_space: ColorSpace, matrix_source: MatrixSource) -> 
 def _get_inverse_matrix(
     color_space: ColorSpace, matrix_source: MatrixSource, native: numpy.ndarray, M: numpy.ndarray) -> numpy.ndarray:
     """Returns the XYZ -> RGB matrix for the RGB -> XYZ matrix `M`, an adaptation of `native`"""
-    published = CS[color_space].get("published matrix")
+    published = CS[color_space].published_matrices
     if matrix_source is not MatrixSource.PUBLISHED or not published:
         return pinv(M)
-    to_rgb = numpy.array(published["to RGB"])
+    to_rgb = numpy.array(published.to_RGB)
     if M is native:
         return to_rgb
-    # M = adaptation @ native, so its inverse is inv(native) @ inv(adaptation), with the printed "to RGB"
+    # M = adaptation @ native, so its inverse is inv(native) @ inv(adaptation), with the printed to_RGB
     # in place of inv(native)
     return to_rgb @ pinv(M @ pinv(native))
 
@@ -236,7 +236,8 @@ def _get_working_space_matrix(
     matrix_source: MatrixSource) -> tuple[tuple[float, ...], ...]:
     """Calculates the matrix for `get_working_space_matrix`, with its arguments already checked"""
     # A matrix printed for this white keeps its document's adaptation
-    adapted = CS[color_space].get("published matrix", {}).get("to XYZ adapted", {}).get(illuminant)
+    published = CS[color_space].published_matrices
+    adapted = published.to_XYZ_adapted.get(illuminant) if published else None
     if matrix_source is MatrixSource.PUBLISHED and observer is Observer.DEG_2 and adapted:
         M = numpy.array(adapted)
         return tuple(tuple(float(i) for i in row) for row in (M if to_xyz else pinv(M)))
@@ -269,19 +270,22 @@ def _get_conversion_matrix(
     adaptation: Adaptation,
     matrix_source: MatrixSource) -> tuple[tuple[float, ...], ...]:
     """Calculates the matrix for `get_conversion_matrix`, with its arguments already checked"""
-    if all(CS[source].get(key) == CS[target].get(key) for key in ("primaries", "whitepoint", "illuminant")):
+    if all(getattr(CS[source], field) == getattr(CS[target], field)
+           for field in ("primaries", "whitepoint", "illuminant")):
         return tuple(tuple(float(i == j) for j in range(3)) for i in range(3))
 
     if matrix_source is MatrixSource.PUBLISHED:
-        printed = CS[source].get("published matrix", {}).get("to", {}).get(target)
+        published = CS[source].published_matrices
+        printed = published.to_color_spaces.get(target) if published else None
         if printed:
             return tuple(tuple(float(i) for i in row) for row in printed)
-        printed = CS[target].get("published matrix", {}).get("to", {}).get(source)
+        published = CS[target].published_matrices
+        printed = published.to_color_spaces.get(source) if published else None
         if printed:
             return tuple(tuple(float(i) for i in row) for row in pinv(numpy.array(printed)))
 
     # RGB values are 2° colorimetry, so both matrices are for the 2° observer
-    white = CS[target]["illuminant"]
+    white = CS[target].illuminant
     to_xyz = get_working_space_matrix(source, white, Observer.DEG_2, adaptation, to_xyz=True)
     from_xyz = get_working_space_matrix(target, white, Observer.DEG_2, adaptation, to_xyz=False)
     return tuple(tuple(float(i) for i in row) for row in numpy.array(from_xyz) @ numpy.array(to_xyz))

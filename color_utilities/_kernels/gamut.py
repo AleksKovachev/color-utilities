@@ -34,7 +34,7 @@ class RGBGamut:
 
     def __init__(self, color_space: ColorSpace, adaptation: Adaptation, options: tuple) -> None:
         self.color_space = color_space
-        self.transfer = CS[color_space]["transfer function"]
+        self.transfer = CS[color_space].transfer_function
         self.options = dict(options)
         # Oklab's white is CSS_D65, so the white of the space becomes L = 1, a = b = 0. RGB values
         # define 2° colorimetry, whatever the observer of the XYZ values they came from.
@@ -42,7 +42,7 @@ class RGBGamut:
             color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, to_xyz=True)
         self.from_xyz = matrices.get_working_space_matrix(
             color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, to_xyz=False)
-        self.lowest = CS[color_space].get("linear minimum", 0.0)
+        self.lowest = CS[color_space].linear_minimum
         # The gamut is a cube in linear light, from encoded 0 to encoded 1. Log curves decode 0 a
         # little below the lowest linear value, so the cube starts at the higher of the two.
         self.cube = (max(self.lowest, self.decode((0.0, 0.0, 0.0))[0]), self.decode((1.0, 1.0, 1.0))[0])
@@ -603,7 +603,7 @@ def encode_linear_RGB(
     """
     if gamut == Gamut.MAP:
         return map_gamut(RGB, color_space, adaptation, mapping, **kwargs)
-    return tuple(CS[color_space]["transfer function"](RGB, output=RGBOut.NORMALIZED, **kwargs))
+    return tuple(CS[color_space].transfer_function(RGB, output=RGBOut.NORMALIZED, **kwargs))
 
 
 def map_encoded_sRGB(RGB: Triplet, mapping: GamutMapping) -> TupleTriplet:

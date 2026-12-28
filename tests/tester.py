@@ -19,7 +19,7 @@ from color_utilities._internal.outputs import return_RGB, return_RGBA, return_sc
 from color_utilities._kernels.gamut import map_gamut, get_RGB_gamut
 from color_utilities.colorimetry import *
 from color_utilities.data.adaptation_matrices import ADAPTATION_MATRICES, MAT_D65_10_TO_D50_2
-from color_utilities.data.color_spaces import COLOR_SPACES
+from color_utilities.data.color_spaces import COLOR_SPACES, ICC_D50_TO_REGEBE, RGBColorSpace
 from color_utilities.data.constants import YCBCR_WEIGHTS
 from color_utilities.data.illuminants import ILLUMINANTS
 from color_utilities.research_models import *
@@ -297,11 +297,11 @@ class TestXYZConverters(unittest.TestCase):
         """Test that Rec. 2100 has the primaries, white and RGB <-> XYZ matrices of Rec. 2020, with PQ. The
         matrices to other RGB spaces are printed for Rec. 2020 only."""
         rec_2020, rec_2100 = COLOR_SPACES[ColorSpace.REC_2020], COLOR_SPACES[ColorSpace.REC_2100]
-        for key in ("illuminant", "primaries", "whitepoint"):
-            self.assertEqual(rec_2100[key], rec_2020[key])
-        for key in ("to XYZ", "to RGB"):
-            self.assertEqual(rec_2100["published matrix"][key], rec_2020["published matrix"][key])
-        self.assertIs(rec_2100["transfer function"], PQ)
+        for field in ("illuminant", "primaries", "whitepoint"):
+            self.assertEqual(getattr(rec_2100, field), getattr(rec_2020, field))
+        for field in ("to_XYZ", "to_RGB"):
+            self.assertEqual(getattr(rec_2100.published_matrices, field), getattr(rec_2020.published_matrices, field))
+        self.assertIs(rec_2100.transfer_function, PQ)
 
     def test_dcdm(self):
         """Test the DCDM codes: 0.18 cd/m^2 is 0.1128186 or 462 (colour-science's examples), and the relative
@@ -365,7 +365,7 @@ class TestRGBToRGB(unittest.TestCase):
 
     def through_XYZ(self, color, source, target):
         """The conversion as RGB_to_XYZ and XYZ_to_RGB do it, in the target's white, as normalized floats"""
-        white = COLOR_SPACES[target]["illuminant"]
+        white = COLOR_SPACES[target].illuminant
         XYZ = RGB_to_XYZ(color, color_space=source, illuminant=white, output=ScaleOut.NORMALIZED)
         return XYZ_to_RGB(XYZ, big_float=False, color_space=target, illuminant=white, gamut=Gamut.KEEP,
                           output=RGBOut.NORMALIZED)
@@ -424,17 +424,17 @@ class TestRGBToRGB(unittest.TestCase):
         """Test that PUBLISHED uses the printed matrix, the inverse of the one printed for the other direction,
         and the published RGB <-> XYZ matrices when no document prints one for the pair"""
         S = ColorSpace
-        printed = COLOR_SPACES[S.REC_709]["published matrix"]["to"][S.REC_2020]
+        printed = COLOR_SPACES[S.REC_709].published_matrices.to_color_spaces[S.REC_2020]
         self.assertNotEqual(get_conversion_matrix(S.REC_709, S.REC_2020), printed)
         with settings(matrix_source=MatrixSource.PUBLISHED):
             self.assertEqual(get_conversion_matrix(S.REC_709, S.REC_2020), printed)
             # ARRI prints only Wide Gamut 3 -> Rec. 709
-            inverse = numpy.linalg.inv(COLOR_SPACES[S.ARRI_WIDE_GAMUT_3]["published matrix"]["to"][S.REC_709])
+            inverse = numpy.linalg.inv(COLOR_SPACES[S.ARRI_WIDE_GAMUT_3].published_matrices.to_color_spaces[S.REC_709])
             matrix = get_conversion_matrix(S.REC_709, S.ARRI_WIDE_GAMUT_3)
             self.assertLess(numpy.abs(numpy.array(matrix) - inverse).max(), 1e-12)
             # A printed matrix keeps ARRI's CAT02, whatever adaptation is asked for
             self.assertEqual(get_conversion_matrix(S.ARRI_WIDE_GAMUT_3, S.ACES2065_1, Adaptation.BRADFORD),
-                             COLOR_SPACES[S.ARRI_WIDE_GAMUT_3]["published matrix"]["to"][S.ACES2065_1])
+                             COLOR_SPACES[S.ARRI_WIDE_GAMUT_3].published_matrices.to_color_spaces[S.ACES2065_1])
             # sRGB -> Display P3 has no printed matrix: the published matrices of both through XYZ
             from_xyz = numpy.array(get_working_space_matrix(S.DISPLAY_P3, to_xyz=False))
             to_xyz = numpy.array(get_working_space_matrix(S.SRGB, illuminant=Illuminant.D65))
@@ -912,11 +912,11 @@ class TestDataTables(unittest.TestCase):
     }
 
     @staticmethod
-    def primaries_matrix(data: dict) -> numpy.ndarray:
+    def primaries_matrix(data: RGBColorSpace) -> numpy.ndarray:
         """The RGB -> XYZ matrix of a color space's primaries and white point"""
-        xr, yr, xg, yg, xb, yb = data["primaries"].values()
+        xr, yr, xg, yg, xb, yb = data.primaries
         P = numpy.array(((xr, xg, xb), (yr, yg, yb), (1 - xr - yr, 1 - xg - yg, 1 - xb - yb)))
-        xw, yw = data["whitepoint"]
+        xw, yw = data.whitepoint
         W = numpy.array((xw / yw, 1.0, (1 - xw - yw) / yw))
         return P @ numpy.diag(numpy.linalg.solve(P, W))
 
@@ -995,28 +995,28 @@ class TestDataTables(unittest.TestCase):
         decimals) and that it has a transfer function"""
         for space, data in COLOR_SPACES.items():
             with self.subTest(space=space):
-                X, Y, Z = ILLUMINANTS[Observer.DEG_2][data["illuminant"]]
-                self.assertTrue(all_close(data["whitepoint"], (X / (X + Y + Z), Y / (X + Y + Z)), 5e-4))
-                self.assertTrue(callable(data["transfer function"]))
+                X, Y, Z = ILLUMINANTS[Observer.DEG_2][data.illuminant]
+                self.assertTrue(all_close(data.whitepoint, (X / (X + Y + Z), Y / (X + Y + Z)), 5e-4))
+                self.assertTrue(callable(data.transfer_function))
 
     def test_published_matrices(self):
-        """Test that every published "to XYZ" is the matrix of the primaries and the white point within
-        3e-4 (the farthest, ROMM RGB's with 4 decimals, is off by 2.1e-4), and "to RGB" its inverse
+        """Test that every published `to_XYZ` is the matrix of the primaries and the white point within
+        3e-4 (the farthest, ROMM RGB's with 4 decimals, is off by 2.1e-4), and `to_RGB` its inverse
         within 2e-4"""
         for space, data in COLOR_SPACES.items():
-            published = data.get("published matrix")
+            published = data.published_matrices
             if not published:
                 continue
             with self.subTest(space=space):
-                to_xyz = numpy.array(published["to XYZ"])
+                to_xyz = numpy.array(published.to_XYZ)
                 self.assertLess(numpy.abs(to_xyz - self.primaries_matrix(data)).max(), 3e-4)
-                self.assertLess(numpy.abs(numpy.linalg.inv(to_xyz) - published["to RGB"]).max(), 2e-4)
+                self.assertLess(numpy.abs(numpy.linalg.inv(to_xyz) - published.to_RGB).max(), 2e-4)
 
     def test_adapted_published_matrices(self):
         """Test the ICC's sRGB -> XYZ matrix for ICC D50: its rows sum to the ICC D50 white, it's within 5e-5
         of the calculated Bradford adaptation, and PUBLISHED uses it (and its inverse) for sRGB and linear sRGB
         with any adaptation, but not for the 10° observer"""
-        printed = COLOR_SPACES[ColorSpace.SRGB]["published matrix"]["to XYZ adapted"][Illuminant.ICC_D50]
+        printed = COLOR_SPACES[ColorSpace.SRGB].published_matrices.to_XYZ_adapted[Illuminant.ICC_D50]
         icc_d50 = ILLUMINANTS[Observer.DEG_2][Illuminant.ICC_D50]
         self.assertTrue(all_close(numpy.array(printed).sum(axis=1), icc_d50, 1e-7))
         calculated = numpy.array(get_working_space_matrix(ColorSpace.SRGB, Illuminant.ICC_D50))
@@ -1042,7 +1042,7 @@ class TestDataTables(unittest.TestCase):
         self.assertEqual(get_working_space_matrix(ColorSpace.SRGB), get_working_space_matrix(ColorSpace.REC_709))
 
     def test_conversion_matrices(self):
-        """Test every published matrix between two color spaces (the "to" matrices) against the conversion
+        """Test every published matrix between two color spaces (`to_color_spaces`) against the conversion
         through XYZ, with the adaptation each publisher used. Every printed matrix needs a case here. The
         4-decimal ITU-R and DJI ones and the RED ones are off by up to 2.4e-4, and Panasonic's ACES one, whose
         adaptation isn't named, by 2.4e-4 with Bradford."""
@@ -1068,24 +1068,23 @@ class TestDataTables(unittest.TestCase):
             (S.V_GAMUT, S.ACES2065_1): (A.BRADFORD, 3e-4),
         }
         printed = {(source, target): matrix for source, data in COLOR_SPACES.items()
-                   for target, matrix in data.get("published matrix", {}).get("to", {}).items()}
+                   if data.published_matrices for target, matrix in data.published_matrices.to_color_spaces.items()}
         self.assertEqual(set(printed), set(cases))
         for (source, target), (adaptation, tolerance) in cases.items():
             with self.subTest(source=source, target=target):
-                illuminant = COLOR_SPACES[target]["illuminant"]
+                illuminant = COLOR_SPACES[target].illuminant
                 from_xyz = numpy.array(get_working_space_matrix(target, illuminant=illuminant, to_xyz=False))
                 to_xyz = numpy.array(get_working_space_matrix(source, illuminant=illuminant, adaptation=adaptation))
                 self.assertLess(numpy.abs(from_xyz @ to_xyz - printed[source, target]).max(), tolerance)
 
     def test_eci_regebe(self):
-        """Test ECI RGB's "D50 to ReGeBe": the ECI primaries with the D65 white xy (0.3127, 0.3290), after
+        """Test `ICC_D50_TO_REGEBE`: the ECI primaries with the D65 white xy (0.3127, 0.3290), after
         Bradford from ICC D50 to that white, to within 2e-4"""
-        eci_d65 = dict(COLOR_SPACES[ColorSpace.ECI_RGB], whitepoint=(0.3127, 0.3290))
+        eci_d65 = COLOR_SPACES[ColorSpace.ECI_RGB]._replace(whitepoint=(0.3127, 0.3290))
         d65 = (0.3127 / 0.3290, 1.0, (1 - 0.3127 - 0.3290) / 0.3290)
         icc_d50 = ILLUMINANTS[Observer.DEG_2][Illuminant.ICC_D50]
         expected = numpy.linalg.inv(self.primaries_matrix(eci_d65)) @ get_adaptation_matrix(icc_d50, d65)
-        published = COLOR_SPACES[ColorSpace.ECI_RGB]["published matrix"]["D50 to ReGeBe"]
-        self.assertLess(numpy.abs(expected - published).max(), 2e-4)
+        self.assertLess(numpy.abs(expected - ICC_D50_TO_REGEBE).max(), 2e-4)
 
 
 class TestTransferFunctions(unittest.TestCase):
@@ -1171,7 +1170,7 @@ class TestTransferFunctions(unittest.TestCase):
     def test_round_trip(self):
         """Test encoding and decoding with every transfer function in the color space table, \
             including values on the linear segments near black"""
-        functions = {id(i["transfer function"]): i["transfer function"] for i in COLOR_SPACES.values()}
+        functions = {id(i.transfer_function): i.transfer_function for i in COLOR_SPACES.values()}
         functions[id(HLG)] = HLG
         functions[id(DCDM)] = DCDM
         for func in functions.values():
@@ -2541,20 +2540,20 @@ class TestSettings(unittest.TestCase):
         self.assertTrue(math.isclose(XYZ_to_Lab(RGB_to_XYZ(1.0, 1.0, 1.0))[2], -0.014135, abs_tol=1e-6))
 
     def test_published(self):
-        """Test that PUBLISHED uses both printed matrices, undoes the adaptation with the printed "to RGB", and
+        """Test that PUBLISHED uses both printed matrices, undoes the adaptation with the printed `to_RGB`, and
         falls back to the xy white for the color spaces without one"""
-        printed = COLOR_SPACES[ColorSpace.SRGB]["published matrix"]
+        printed = COLOR_SPACES[ColorSpace.SRGB].published_matrices
         with settings(matrix_source=MatrixSource.PUBLISHED):
-            self.assertEqual(get_working_space_matrix(ColorSpace.SRGB), printed["to XYZ"])
-            self.assertEqual(get_working_space_matrix(ColorSpace.SRGB, to_xyz=False), printed["to RGB"])
+            self.assertEqual(get_working_space_matrix(ColorSpace.SRGB), printed.to_XYZ)
+            self.assertEqual(get_working_space_matrix(ColorSpace.SRGB, to_xyz=False), printed.to_RGB)
             to_xyz = numpy.array(get_working_space_matrix(ColorSpace.SRGB, illuminant=Illuminant.D50))
             to_rgb = numpy.array(get_working_space_matrix(ColorSpace.SRGB, illuminant=Illuminant.D50, to_xyz=False))
-            expected = numpy.array(printed["to RGB"]) @ numpy.array(printed["to XYZ"])
+            expected = numpy.array(printed.to_RGB) @ numpy.array(printed.to_XYZ)
             self.assertLess(numpy.abs(to_rgb @ to_xyz - expected).max(), 1e-12)
             bruce = get_working_space_matrix(ColorSpace.BRUCE_RGB)
         self.assertEqual(bruce, get_working_space_matrix(ColorSpace.BRUCE_RGB))
         # The printed matrices are rounded, so they differ from the calculated ones
-        self.assertNotEqual(get_working_space_matrix(ColorSpace.SRGB), printed["to XYZ"])
+        self.assertNotEqual(get_working_space_matrix(ColorSpace.SRGB), printed.to_XYZ)
 
     def test_gamut_follows_the_matrix(self):
         """Test that the gamut mapping builds its gamut from the matrices of the setting in effect"""
