@@ -1,6 +1,6 @@
 """Conversions between RGB and the hue models: HSL, HLS, HSV, HSI and HSP, and between two hue models"""
 # pylint: disable=invalid-name, unpacking-non-sequence
-from ._internal import inputs, outputs
+from ._internal import inputs, numeric, outputs
 from ._kernels import gamut as gamut_kernels
 from ._kernels import hue_models as hue_kernels
 from .options import RGBOut, HueOut, Gamut, GamutMapping
@@ -380,7 +380,12 @@ def HSV_to_HSI(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Intensity
     """
-    return RGB_to_HSI(HSV_to_RGB(*HSV, output=RGBOut.NORMALIZED), depth=8, output=output)
+    # Check values integrity
+    H, S, V = inputs.check_HSW(HSV, output=HueOut.NORMALIZED)
+    R, G, B = hue_kernels.HSV_to_RGB(H, S, V)
+    HSI = hue_kernels.RGB_to_HSI(R, G, B)
+
+    return outputs.return_HSW(HSI, normalized_input=True, output=output)
 
 
 def HSV_to_HSP(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
@@ -396,7 +401,12 @@ def HSV_to_HSP(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Perceived brightness
     """
-    return RGB_to_HSP(HSV_to_RGB(*HSV, output=RGBOut.NORMALIZED), depth=8, output=output)
+    # Check values integrity
+    H, S, V = inputs.check_HSW(HSV, output=HueOut.NORMALIZED)
+    R, G, B = hue_kernels.HSV_to_RGB(H, S, V)
+    HSP = hue_kernels.RGB_to_HSP(R, G, B)
+
+    return outputs.return_HSW(HSP, normalized_input=True, output=output)
 
 
 def HSL_to_HSI(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
@@ -412,7 +422,12 @@ def HSL_to_HSI(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Intensity
     """
-    return RGB_to_HSI(HSL_to_RGB(*HSL, output=RGBOut.NORMALIZED), depth=8, output=output)
+    # Check values integrity
+    H, S, L = inputs.check_HSW(HSL, output=HueOut.NORMALIZED)
+    R, G, B = hue_kernels.HSL_to_RGB(H, S, L)
+    HSI = hue_kernels.RGB_to_HSI(R, G, B)
+
+    return outputs.return_HSW(HSI, normalized_input=True, output=output)
 
 
 def HSL_to_HSP(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
@@ -428,7 +443,12 @@ def HSL_to_HSP(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Perceived brightness
     """
-    return RGB_to_HSP(HSL_to_RGB(*HSL, output=RGBOut.NORMALIZED), depth=8, output=output)
+    # Check values integrity
+    H, S, L = inputs.check_HSW(HSL, output=HueOut.NORMALIZED)
+    R, G, B = hue_kernels.HSL_to_RGB(H, S, L)
+    HSP = hue_kernels.RGB_to_HSP(R, G, B)
+
+    return outputs.return_HSW(HSP, normalized_input=True, output=output)
 
 
 def HSI_to_HSV(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
@@ -444,7 +464,13 @@ def HSI_to_HSV(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Value
     """
-    return RGB_to_HSV(HSI_to_RGB(*HSI, output=RGBOut.NORMALIZED), depth=8, output=output)
+    # Check values integrity
+    H, S, I = inputs.check_HSW(HSI, output=HueOut.NORMALIZED)
+    # Not every intensity fits every hue and saturation, so the color can be outside the RGB range
+    R, G, B = numeric.clip_RGB(hue_kernels.HSI_to_RGB(H, S, I))
+    HSV = hue_kernels.RGB_to_HSV(R, G, B)
+
+    return outputs.return_HSW(HSV, normalized_input=True, output=output)
 
 
 def HSI_to_HSL(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
@@ -460,7 +486,13 @@ def HSI_to_HSL(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Lightness
     """
-    return RGB_to_HSL(HSI_to_RGB(*HSI, output=RGBOut.NORMALIZED), depth=8, output=output)
+    # Check values integrity
+    H, S, I = inputs.check_HSW(HSI, output=HueOut.NORMALIZED)
+    # Not every intensity fits every hue and saturation, so the color can be outside the RGB range
+    R, G, B = numeric.clip_RGB(hue_kernels.HSI_to_RGB(H, S, I))
+    HSL = hue_kernels.RGB_to_HSL(R, G, B)
+
+    return outputs.return_HSW(HSL, normalized_input=True, output=output)
 
 
 def HSI_to_HSP(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
@@ -476,7 +508,13 @@ def HSI_to_HSP(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Perceived brightness
     """
-    return RGB_to_HSP(HSI_to_RGB(*HSI, output=RGBOut.NORMALIZED), depth=8, output=output)
+    # Check values integrity
+    H, S, I = inputs.check_HSW(HSI, output=HueOut.NORMALIZED)
+    # Not every intensity fits every hue and saturation, so the color can be outside the RGB range
+    R, G, B = numeric.clip_RGB(hue_kernels.HSI_to_RGB(H, S, I))
+    HSP = hue_kernels.RGB_to_HSP(R, G, B)
+
+    return outputs.return_HSW(HSP, normalized_input=True, output=output)
 
 
 def HSP_to_HSV(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
@@ -492,7 +530,13 @@ def HSP_to_HSV(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Value
     """
-    return RGB_to_HSV(HSP_to_RGB(*HSP, output=RGBOut.NORMALIZED), depth=8, output=output)
+    # Check values integrity
+    H, S, P = inputs.check_HSW(HSP, output=HueOut.NORMALIZED)
+    # Not every perceived brightness fits every hue and saturation, so the color can be outside the RGB range
+    R, G, B = numeric.clip_RGB(hue_kernels.HSP_to_RGB(H, S, P))
+    HSV = hue_kernels.RGB_to_HSV(R, G, B)
+
+    return outputs.return_HSW(HSV, normalized_input=True, output=output)
 
 
 def HSP_to_HSL(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
@@ -508,7 +552,13 @@ def HSP_to_HSL(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Lightness
     """
-    return RGB_to_HSL(HSP_to_RGB(*HSP, output=RGBOut.NORMALIZED), depth=8, output=output)
+    # Check values integrity
+    H, S, P = inputs.check_HSW(HSP, output=HueOut.NORMALIZED)
+    # Not every perceived brightness fits every hue and saturation, so the color can be outside the RGB range
+    R, G, B = numeric.clip_RGB(hue_kernels.HSP_to_RGB(H, S, P))
+    HSL = hue_kernels.RGB_to_HSL(R, G, B)
+
+    return outputs.return_HSW(HSL, normalized_input=True, output=output)
 
 
 def HSP_to_HSI(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
@@ -524,4 +574,10 @@ def HSP_to_HSI(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     ### Returns:
         HueTriplet: Hue, Saturation, Intensity
     """
-    return RGB_to_HSI(HSP_to_RGB(*HSP, output=RGBOut.NORMALIZED), depth=8, output=output)
+    # Check values integrity
+    H, S, P = inputs.check_HSW(HSP, output=HueOut.NORMALIZED)
+    # Not every perceived brightness fits every hue and saturation, so the color can be outside the RGB range
+    R, G, B = numeric.clip_RGB(hue_kernels.HSP_to_RGB(H, S, P))
+    HSI = hue_kernels.RGB_to_HSI(R, G, B)
+
+    return outputs.return_HSW(HSI, normalized_input=True, output=output)

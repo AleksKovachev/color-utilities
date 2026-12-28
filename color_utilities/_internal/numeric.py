@@ -1,4 +1,4 @@
-"""The matrix product and the polar form, hue angle, rounding and search helpers"""
+"""The matrix product and the clipping, polar form, hue angle, rounding and search helpers"""
 # pylint: disable=invalid-name
 from collections.abc import Sequence
 from math import atan2, cos, degrees, floor, radians, sin, sqrt
@@ -21,6 +21,19 @@ def apply_matrix(matrix: Sequence, values: Triplet) -> TupleTriplet:
     # floats more precisely, which would make the last digits depend on the Python version.
     first, second, third = values
     return tuple([row[0] * first + row[1] * second + row[2] * third for row in matrix])
+
+
+def clip_RGB(RGB: Triplet) -> TupleTriplet:
+    """### Clips each of R, G and B to range 0-1, as `Gamut.CLIP` does
+
+    ### Args:
+        `RGB` (Triplet): R, G, B on the 0-1 scale, possibly outside it
+
+    ### Returns:
+        TupleTriplet: R, G, B in range 0-1
+    """
+    R, G, B = RGB
+    return min(max(R, 0.0), 1.0), min(max(G, 0.0), 1.0), min(max(B, 0.0), 1.0)
 
 
 def rectangular_to_polar(A: float, B: float, powerless_chroma: float) -> tuple[float, float]:
