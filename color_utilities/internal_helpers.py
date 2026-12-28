@@ -4,7 +4,7 @@ from bisect import bisect_left
 from collections.abc import Sequence
 from fractions import Fraction
 from functools import cache, cached_property
-from math import atan2, copysign, cos, dist, floor, inf, isfinite, lcm, pi, radians, sin, sqrt
+from math import atan2, copysign, cos, dist, inf, isfinite, lcm, pi, radians, sin, sqrt
 from numbers import Integral, Real
 from numpy import array, bool_, ndarray, roots
 from numpy.linalg import inv
@@ -12,9 +12,10 @@ from numpy.linalg import inv
 from . import converters as co
 from . import transfer_functions as tf
 from . import xyz_helpers as xh
+from ._internal import numeric
 from ._kernels import hue_models as hue_kernels
 from .color_spaces import COLOR_SPACES as CS
-from .constants import (RGBOut, HueOut, ScaleOut, LStarOut, ColorModel, Gamut, GamutMapping, HueInterpolation, MixSpace,
+from .constants import (RGBOut, HueOut, ScaleOut, LStarOut, ColorModel, Gamut, GamutMapping, MixSpace,
                         Adaptation, ColorSpace, Illuminant, MatrixSource, Negatives, Observer, YCbCrStandard,
                         YCBCR_WEIGHTS)
 from .settings import settings
@@ -341,66 +342,6 @@ def space_to_sRGB(values: Triplet, space: MixSpace, depth: int = 8) -> TupleTrip
     return tuple(float(i) * max_value for i in RGB)
 
 
-def wrap_hue(H: int | float, full_turn: int | float = 360) -> int | float:
-    """### Wraps a hue of any angle to [0, `full_turn`): 360 and 720 give 0, 400 gives 40, -30 gives 330
-
-    Hues are angles, so any angle is a hue. Joblove & Greenberg (SIGGRAPH 1978, eq. 2) give the hue "in \
-        revolutions modulo 1". CSS Color 4, 4.3 normalizes any hue to [0, 360).
-
-    ### Args:
-        `H` (int | float): The hue
-        `full_turn` (int | float, optional): One full turn: 360 for degrees, 1 for normalized hues. Defaults to 360.
-
-    ### References:
-        - Joblove & Greenberg, SIGGRAPH 1978, eq. 2: https://doi.org/10.1145/965139.807362
-        - CSS Color 4, 4.3: https://www.w3.org/TR/css-color-4/#hue-syntax
-    """
-    H %= full_turn
-    # A tiny negative float wraps to full_turn itself (-1e-17 % 360 is 360.0), which is 0
-    return H if H < full_turn else H - full_turn
-
-
-def interpolate_hue(H1: float, H2: float, factor: float, method: HueInterpolation) -> float:
-    """### Interpolates between two hues (in turns, 0-1) the way `method` says, CSS Color 4, 13.6
-
-    ### Args:
-        `H1, H2` (float): The hues in range 0-1
-        `factor` (float): How far from H1 to H2, in range 0-1
-        `method` (HueInterpolation): Which arc between the hues to take, see `HueInterpolation`
-
-    ### Raises:
-        TypeError: If `method` isn't a HueInterpolation member
-
-    ### Returns:
-        float: The hue in range 0-1
-
-    ### References:
-        - CSS Color 4, 13.6: https://www.w3.org/TR/css-color-4/#hue-interpolation
-    """
-    if not isinstance(method, HueInterpolation):
-        raise TypeError("hue_method must be a HueInterpolation member!")
-    # The rules of 13.6.1 to 13.6.4, with half a turn for 180 degrees
-    difference = H2 - H1
-    match method:
-        case HueInterpolation.SHORTER: # if h2 - h1 > 180, h1 += 360; if h2 - h1 < -180, h2 += 360.
-            if difference > 0.5:
-                H1 += 1
-            elif difference < -0.5:
-                H2 += 1
-        case HueInterpolation.LONGER: # if 0 < h2 - h1 < 180, h1 += 360; if -180 < h2 - h1 <= 0, h2 += 360.
-            if 0 < difference < 0.5:
-                H1 += 1
-            elif -0.5 < difference <= 0:
-                H2 += 1
-        case HueInterpolation.INCREASING: # if h2 < h1, h2 += 360
-            if H2 < H1:
-                H2 += 1
-        case HueInterpolation.DECREASING: # if h1 < h2, h1 += 360
-            if H1 < H2:
-                H1 += 1
-    return wrap_hue(H1 + factor * (H2 - H1), 1)
-
-
 def check_HSW(vals: tuple | list, output = HueOut.ROUND) -> HueTriplet:
     """### Checks if 3-element values HSW (W-wildcard, could be Lightness, Value, etc.) have correct type of elements
 
@@ -426,7 +367,7 @@ def check_HSW(vals: tuple | list, output = HueOut.ROUND) -> HueTriplet:
 
     if all(isinstance(i, int) for i in (H, S, W)):
         check_limits((S, W), ((0, 100),) * 2, ("S", "W"))
-        H = wrap_hue(H)
+        H = numeric.wrap_hue(H)
         match output:
             case HueOut.NORMALIZED:
                 return H / 360, S / 100, W / 100
@@ -439,10 +380,10 @@ def check_HSW(vals: tuple | list, output = HueOut.ROUND) -> HueTriplet:
         check_limits((S, W), ((0, 1),) * 2, ("S", "W"))
         # An int H is in degrees, a float H in revolutions (0-1)
         if isinstance(H, int):
-            degrees_ = wrap_hue(H)
+            degrees_ = numeric.wrap_hue(H)
             H = degrees_ / 360
         else:
-            H = wrap_hue(H, 1)
+            H = numeric.wrap_hue(H, 1)
             degrees_ = H * 360
         match output:
             case HueOut.NORMALIZED:
@@ -491,9 +432,9 @@ def check_HCL(HCL: tuple | list, big_float: bool, depth: int) -> TupleTriplet:
         raise TypeError(f"H, C and L must be all ints, all floats, or an int H with float C and L, got {HCL}!")
     # C and L have no upper limit: they grow with gamma / Y0 (with the defaults and 8 bits,
     # C is up to 170 and L up to about 135)
-    # The hue can be any angle (see wrap_hue). In degrees (0-360, red at 0) to radians in (-pi, pi],
+    # The hue can be any angle (see numeric.wrap_hue). In degrees (0-360, red at 0) to radians in (-pi, pi],
     # the range of the HCL equations.
-    H = wrap_hue(H)
+    H = numeric.wrap_hue(H)
     H = radians(H - 360 if H > 180 else H)
     return H, C, L
 
@@ -520,51 +461,6 @@ def add_to_triplets(triplets: list, element: int | float) -> None:
             #* if not len(triplets[-1]) % 3: # Alternative
                 triplets.append([element])
                 break
-
-
-def round_half_up(value: int | float) -> int:
-    """### Rounds to the nearest integer, with halves towards +infinity: 2.5 gives 3 and -2.5 gives -2
-
-    CSS Color 4 rounds a color component that can't keep its precision "towards +∞" (5.1), and so does \
-        every serialization of color values (16). Python's round() gives halves to the even integer (2.5 gives 2). \
-        A value a hair below a half, an exact half moved by float noise, also rounds up.
-
-    ### Args:
-        `value` (int | float): The number to round
-
-    ### References:
-        - CSS Color 4, 5.1: https://www.w3.org/TR/css-color-4/#rgb-functions
-        - CSS Color 4, 16: https://www.w3.org/TR/css-color-4/#serializing-color-values
-    """
-    whole = floor(value)
-    fraction = value - whole
-    if fraction >= 0.5:
-        return whole + 1
-    # 0.4999 is below 0.5 minus the largest margin, so most values skip the margin
-    if fraction < 0.4999:
-        return whole
-
-    # How far below a half still rounds up: float noise moves exact halves, like the hue 123.5 of
-    # (0, 120, 7), a hair below .5. The noise grows with the value (about 5e-13 for hues and 3e-6 for
-    # 32-bit code values), so the margin is the value times margin_scale, at least min_margin and at
-    # most max_margin, its size at 32-bit code values. A hue or saturation from int code values that
-    # isn't a half is farther from one than the margin up to about 35 bits.
-    min_margin, margin_scale, max_margin = 1e-11, 2 ** -46, 2 ** -14
-    margin = min(max(abs(value) * margin_scale, min_margin), max_margin)
-    return whole + 1 if fraction >= 0.5 - margin else whole
-
-
-def bisect_largest(fits) -> float:
-    """### Returns the largest value in range 0-1 for which `fits(value)` is True, assuming `fits(0)` is True
-
-    ### Args:
-        `fits` (Callable[[float], bool]): True for the values up to the one searched for, False above it
-    """
-    smaller, larger = 0.0, 1.0
-    for _ in range(60):
-        middle = (smaller + larger) / 2
-        smaller, larger = (middle, larger) if fits(middle) else (smaller, middle)
-    return smaller
 
 
 def get_max_brightness(H: float, S: float, model: ColorModel) -> float:
@@ -610,7 +506,7 @@ def get_max_saturation(H: float, W: float, model: ColorModel) -> float:
             # The brightest P falls as S rises, so search for the S where it reaches W
             if get_max_brightness(H, 1.0, model) >= W:
                 return 1.0
-            return bisect_largest(lambda saturation: get_max_brightness(H, saturation, model) >= W)
+            return numeric.bisect_largest(lambda saturation: get_max_brightness(H, saturation, model) >= W)
         case ColorModel.HSI:
             # The inverse of get_max_brightness: I x (1 + S x (2 - Z) / (1 + Z)) = 1, solved for S
             if W == 0:
@@ -862,10 +758,10 @@ def pick_scheme_lightness(
     lightness = get_fitting_lightness()
     if len(lightness) < count:
         if len(get_fitting_lightness(scale=0.0)) >= count:
-            scale = bisect_largest(lambda value: len(get_fitting_lightness(scale=value)) >= count)
+            scale = numeric.bisect_largest(lambda value: len(get_fitting_lightness(scale=value)) >= count)
             lightness = get_fitting_lightness(scale=scale)
         else:
-            floor_scale = bisect_largest(lambda value: len(get_fitting_lightness(scale=0.0, floor_scale=value)) >= count)
+            floor_scale = numeric.bisect_largest(lambda value: len(get_fitting_lightness(scale=0.0, floor_scale=value)) >= count)
             lightness = get_fitting_lightness(scale=0.0, floor_scale=floor_scale)
     nearest = sorted(lightness, key=lambda value: (abs(value - start), value))[:count]
     return sorted(nearest, key=lambda value: (value < start, value))
@@ -1168,7 +1064,7 @@ def return_RGB(
         case RGBOut.HEX | RGBOut.HEXP:
             # Hex digits hold whole numbers, so normalized and DIRECT (float 0-255) values are rounded
             scale = max_value if normalized_input else 1
-            R, G, B = (round_half_up(i * scale) for i in (R, G, B))
+            R, G, B = (numeric.round_half_up(i * scale) for i in (R, G, B))
             # Hex digits can't hold values outside the depth's range
             if not all(0 <= i <= max_value for i in (R, G, B)):
                 raise ValueError(f"{R, G, B} is outside the {depth}-bit range 0-{max_value} and can't be written as hex!")
@@ -1178,7 +1074,7 @@ def return_RGB(
             return format_Hex((R, G, B), depth=depth, pound=pound_sign)
         case RGBOut.ROUND:
             scale = max_value if normalized_input else 1
-            return tuple(round_half_up(i * scale) for i in (R, G, B))
+            return tuple(numeric.round_half_up(i * scale) for i in (R, G, B))
         case RGBOut.NORMALIZED:
             return (R, G, B) if normalized_input else (R / max_value, G / max_value, B / max_value)
         case RGBOut.DIRECT:
@@ -1931,9 +1827,9 @@ def return_RGBA(RGBA: tuple | list, output: RGBOut, depth: int = 8) -> HexOrTupl
         case RGBOut.HEX | RGBOut.HEXP:
             # As many digits as one of R, G and B has at this depth
             digits = len(f"{max_value:x}")
-            return f"{color}{round_half_up(alpha * max_value):0{digits}x}"
+            return f"{color}{numeric.round_half_up(alpha * max_value):0{digits}x}"
         case RGBOut.ROUND:
-            return (*color, round_half_up(alpha * max_value))
+            return (*color, numeric.round_half_up(alpha * max_value))
         case RGBOut.NORMALIZED:
             return (*color, alpha)
         case RGBOut.DIRECT:
@@ -1960,16 +1856,16 @@ def return_HSW(HSW: tuple | list, output: HueOut, normalized_input: bool = False
     if not normalized_input:
         H, S, W = H / 360, S / 100, W / 100
     # The hue wraps to [0, 360) in every output: 359.6 rounds to 360, which is 0 (red), not 359. CSS Color 4, 4.3.
-    H = wrap_hue(H, 1)
+    H = numeric.wrap_hue(H, 1)
     # Float noise can put S or W a hair above 1
     S, W = min(S, 1.0), min(W, 1.0)
     match output:
         case HueOut.ROUND:
-            return round_half_up(H * 360) % 360, round_half_up(S * 100), round_half_up(W * 100)
+            return numeric.round_half_up(H * 360) % 360, numeric.round_half_up(S * 100), numeric.round_half_up(W * 100)
         case HueOut.NORMALIZED:
             return H, S, W
         case HueOut.HALF_NORMALIZED:
-            return round_half_up(H * 360) % 360, S, W
+            return numeric.round_half_up(H * 360) % 360, S, W
         case HueOut.DIRECT:
             return H * 360, S * 100, W * 100
         case _:
@@ -2008,5 +1904,5 @@ def return_scale(
     if output == ScaleOut.NORMALIZED:
         return tuple(float(value) for value in values)
     scaled = (float(value) * scale for value, scale in zip(values, scales))
-    return tuple(round_half_up(value) if output == ScaleOut.ROUND and rounds else value
+    return tuple(numeric.round_half_up(value) if output == ScaleOut.ROUND and rounds else value
                  for value, rounds in zip(scaled, rounded))

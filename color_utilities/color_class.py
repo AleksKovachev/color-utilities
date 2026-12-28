@@ -20,6 +20,7 @@ from . import color_utils as cu
 from . import converters as co
 from . import internal_helpers as ih
 from . import xyz_helpers as xh
+from ._internal import numeric
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (Adaptation, BrightnessChange, BrightnessMethod, CMYKFormula, ColorModel, ColorSpace, Gamut,
                         GamutMapping, HueOut, Illuminant, IndependentSpace, MixSpace, Observer, RGBOut, ScaleOut,
@@ -573,9 +574,9 @@ class Color:
         match output:
             case RGBOut.HEX | RGBOut.HEXP:
                 digits = len(f"{max_value:x}")  # As many digits as one of R, G and B has at this depth
-                return f"{color}{ih.round_half_up(self._alpha * max_value):0{digits}x}"
+                return f"{color}{numeric.round_half_up(self._alpha * max_value):0{digits}x}"
             case RGBOut.ROUND:
-                return (*color, ih.round_half_up(self._alpha * max_value))
+                return (*color, numeric.round_half_up(self._alpha * max_value))
             case RGBOut.NORMALIZED:
                 return (*color, self._alpha)
             case _:

@@ -1,6 +1,6 @@
 """The math of the hue models on normalized floats, with no checks and no formatting"""
 # pylint: disable=invalid-name
-from .. import internal_helpers as ih
+from .._internal import numeric
 
 
 def get_hue(R: float, G: float, B: float) -> float:
@@ -34,7 +34,7 @@ def get_hue(R: float, G: float, B: float) -> float:
         H = 60 * (((R - G) / delta) + 4)
 
     # Float noise like -1e-17 % 6 = 6.0 can reach 360 degrees (1.0 in turns), which is the same hue as 0
-    return ih.wrap_hue(ih.wrap_hue(H) / 360, 1)
+    return numeric.wrap_hue(numeric.wrap_hue(H) / 360, 1)
 
 
 def HSL_to_RGB(H: float, S: float, L: float) -> tuple[float, float, float]:

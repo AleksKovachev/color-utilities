@@ -6,6 +6,7 @@ from math import acos, atan, atan2, copysign, cos, degrees, exp, floor, inf, isf
 from . import internal_helpers as ih
 from . import transfer_functions as tf
 from . import xyz_helpers as xh
+from ._internal import numeric
 from ._kernels import hue_models as hue_kernels
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, LStarOut, Adaptation, CMYKFormula, ColorSpace, Gamut, GamutMapping,
@@ -41,7 +42,7 @@ def RGB_to_WebSafe(*color: AnyColor, output = RGBOut.ROUND) -> HexOrTuple:
     # Check color integrity
     R, G, B = ih.check_color(color, normalized=True)
     # Convert to web safe
-    R, G, B = (ih.round_half_up(i * 5) * 51 for i in (R, G, B))
+    R, G, B = (numeric.round_half_up(i * 5) * 51 for i in (R, G, B))
 
     return ih.return_RGB((R, G, B), output=output)
 
@@ -105,7 +106,7 @@ def RGB_to_Hex(*color: AnyColor, depth: int | float = 8, pound: bool = True) -> 
     max_value = (2 ** depth) - 1
 
     # Hex digits hold whole numbers, so floats are rounded to code values
-    codes = tuple(i if isinstance(i, int) else ih.round_half_up(i * max_value) for i in RGB)
+    codes = tuple(i if isinstance(i, int) else numeric.round_half_up(i * max_value) for i in RGB)
     return ih.format_Hex(codes, depth=depth, pound=pound)
 
 
@@ -728,7 +729,7 @@ def RGB_to_HCL(
         H = 4/3 * H if G < B else 2/3 * H
     # 0-360 degrees like the other hue outputs: red 0, yellow 60, green 120, cyan 180, blue 240,
     # magenta 300 (the paper's figure 3-d). A tiny negative angle gives 360.0, which is 0.
-    H = float(ih.wrap_hue(degrees(H)))
+    H = float(numeric.wrap_hue(degrees(H)))
 
     C = float(Q/3 * (abs(R - G) + abs(G - B) + abs(B - R)))
     # Eq. 1 prints (1 - Q), but the paper's own range for Max = 255 (L from 128 to 135) needs (Q - 1),
@@ -750,7 +751,7 @@ def RGB_to_HCL(
 
     match output:
         case HueOut.ROUND:
-            return ih.round_half_up(H) % 360, ih.round_half_up(C), ih.round_half_up(L)
+            return numeric.round_half_up(H) % 360, numeric.round_half_up(C), numeric.round_half_up(L)
         case HueOut.NORMALIZED:
             return H/360, C, L
         case HueOut.HALF_NORMALIZED:
@@ -1574,9 +1575,9 @@ def Lab_to_LChab(*LAB: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     # C*ab = (a*^2 + b*^2)^(1/2) and hab = arctan(b*/a*), in degrees from 0 to 360
     C = sqrt(A ** 2 + B ** 2)
     # atan2 picks the quadrant from the signs of a* and b*
-    H = ih.wrap_hue(degrees(atan2(B, A))) if C > 0.0015 else 0.0
+    H = numeric.wrap_hue(degrees(atan2(B, A))) if C > 0.0015 else 0.0
     if output == LStarOut.ROUND:
-        H = ih.wrap_hue(ih.round_half_up(H)) # 359.6 rounds to 360, which is 0
+        H = numeric.wrap_hue(numeric.round_half_up(H)) # 359.6 rounds to 360, which is 0
     return ih.return_scale((L, C, H), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
 
 
@@ -1760,9 +1761,9 @@ def Luv_to_LChuv(*LUV: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     # C*uv = (u*^2 + v*^2)^(1/2) and huv = arctan(v*/u*), in degrees from 0 to 360
     C = sqrt(U ** 2 + V ** 2)
     # atan2 picks the quadrant from the signs of u* and v*
-    H = ih.wrap_hue(degrees(atan2(V, U))) if C > 0.0015 else 0.0
+    H = numeric.wrap_hue(degrees(atan2(V, U))) if C > 0.0015 else 0.0
     if output == LStarOut.ROUND:
-        H = ih.wrap_hue(ih.round_half_up(H)) # 359.6 rounds to 360, which is 0
+        H = numeric.wrap_hue(numeric.round_half_up(H)) # 359.6 rounds to 360, which is 0
     return ih.return_scale(
         (float(L), C, H), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
 
@@ -1923,7 +1924,7 @@ def Oklab_to_OkLCh(*OKLAB: NumericColor) -> TupleTriplet:
     # C = (a^2 + b^2)^(1/2) and h = arctan(b/a), in degrees from 0 to 360, as for CIE LCh(ab)
     C = sqrt(A ** 2 + B ** 2)
     # atan2 picks the quadrant from the signs of a and b
-    H = ih.wrap_hue(degrees(atan2(B, A))) if C > 0.000004 else 0.0
+    H = numeric.wrap_hue(degrees(atan2(B, A))) if C > 0.000004 else 0.0
     return float(L), C, H
 
 

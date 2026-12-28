@@ -6,6 +6,7 @@ from . import internal_helpers as ih
 from . import converters as co
 from . import transfer_functions as tf
 from . import xyz_helpers as xh
+from ._internal import numeric
 from ._kernels import hue_models as hue_kernels
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, Adaptation, BrightnessChange, BrightnessMethod, ColorModel,
@@ -354,7 +355,7 @@ def get_hue(*color: AnyColor, depth: int = 8, output = ScaleOut.DIRECT) -> int |
 
     # Rounding can reach 360 (1.0 normalized), which is the same hue as 0. Wrap in the output's own scale.
     H = ih.return_scale((H,), output, scales=360)[0]
-    return ih.wrap_hue(H, 1) if output == ScaleOut.NORMALIZED else ih.wrap_hue(H)
+    return numeric.wrap_hue(H, 1) if output == ScaleOut.NORMALIZED else numeric.wrap_hue(H)
 
 
 def get_Luv_saturation(*LUV: NumericColor) -> float:
@@ -438,8 +439,8 @@ def get_DeltaE2000(
     A1, A2 = (1 + G) * A1, (1 + G) * A2
     C1, C2 = sqrt(A1 ** 2 + B1 ** 2), sqrt(A2 ** 2 + B2 ** 2)
     # h' in degrees from 0 to 360, and 0 for a chroma of 0
-    H1 = ih.wrap_hue(degrees(atan2(B1, A1))) if C1 > 0 else 0.0
-    H2 = ih.wrap_hue(degrees(atan2(B2, A2))) if C2 > 0 else 0.0
+    H1 = numeric.wrap_hue(degrees(atan2(B1, A1))) if C1 > 0 else 0.0
+    H2 = numeric.wrap_hue(degrees(atan2(B2, A2))) if C2 > 0 else 0.0
 
     # The hue change dh' is h2' - h1' on the shorter arc (-180 to 180), and 0 when a chroma is 0.
     # The hue difference dH' = 2 * (C1' * C2')^(1/2) * sin(dh' / 2)
@@ -849,7 +850,7 @@ def get_complementary_color(*color: AnyColor, depth: int = 8, output = RGBOut.HE
     """
     # Get the color at the opposite side of the color wheel
     H, S, L = co.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
-    H = ih.wrap_hue(H + 0.5, 1)
+    H = numeric.wrap_hue(H + 0.5, 1)
 
     return co.HSL_to_RGB(H, S, L, depth=depth, output=output)
 
@@ -1154,7 +1155,7 @@ def make_triadic_scheme(
         H += 0.5    # Go to the opposite side of the color wheel
 
     # Calculate Hues with equal distance from H in opposite directions
-    hues = (ih.wrap_hue(H - angle, 1), ih.wrap_hue(H + angle, 1))
+    hues = (numeric.wrap_hue(H - angle, 1), numeric.wrap_hue(H + angle, 1))
     return [co.HSL_to_RGB(hue, S, L, depth=depth, output=output) for hue in hues]
 
 
@@ -1191,7 +1192,7 @@ def make_tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, outp
 
     # Calculate the 3 new Hues, in turns
     hues = (H + (90 - angle) / 360, H + 0.5, H + (270 - angle) / 360)
-    return [co.HSL_to_RGB(ih.wrap_hue(hue, 1), S, L, depth=depth, output=output) for hue in hues]
+    return [co.HSL_to_RGB(numeric.wrap_hue(hue, 1), S, L, depth=depth, output=output) for hue in hues]
 
 
 def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: int | float, output = RGBOut.HEX) -> HexOrTuple:
@@ -1221,7 +1222,7 @@ def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: i
         # i * target_max_value / base_max_value rounded half up, in ints, so it stays exact above 53 bits
         rgb_color = [(2 * i * target_max_value + base_max_value) // (2 * base_max_value) for i in (R, G, B)]
     else:
-        rgb_color = [ih.round_half_up(target_max_value / base_max_value * i) for i in (R, G, B)]
+        rgb_color = [numeric.round_half_up(target_max_value / base_max_value * i) for i in (R, G, B)]
     return ih.return_RGB(rgb_color, depth=target_depth, output=output)
 
 
