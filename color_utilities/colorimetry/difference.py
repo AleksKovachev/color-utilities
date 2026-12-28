@@ -1,6 +1,6 @@
 """Color differences: CIEDE2000 and deltaEOK"""
 # pylint: disable=invalid-name, unpacking-non-sequence
-from math import atan2, cos, degrees, dist, exp, inf, radians, sin, sqrt
+from math import cos, dist, exp, inf, radians, sin, sqrt
 
 from .._internal import inputs, numeric
 from ..settings import settings
@@ -57,10 +57,9 @@ def get_DeltaE2000(
     mean_chroma = (sqrt(A1 ** 2 + B1 ** 2) + sqrt(A2 ** 2 + B2 ** 2)) / 2
     G = 0.5 * (1 - sqrt(mean_chroma ** 7 / (mean_chroma ** 7 + 25 ** 7)))
     A1, A2 = (1 + G) * A1, (1 + G) * A2
-    C1, C2 = sqrt(A1 ** 2 + B1 ** 2), sqrt(A2 ** 2 + B2 ** 2)
-    # h' in degrees from 0 to 360, and 0 for a chroma of 0
-    H1 = numeric.wrap_hue(degrees(atan2(B1, A1))) if C1 > 0 else 0.0
-    H2 = numeric.wrap_hue(degrees(atan2(B2, A2))) if C2 > 0 else 0.0
+    # C' and h' in degrees from 0 to 360, with h' = 0 for a chroma of 0
+    C1, H1 = numeric.rectangular_to_polar(A1, B1, powerless_chroma=0)
+    C2, H2 = numeric.rectangular_to_polar(A2, B2, powerless_chroma=0)
 
     # The hue change dh' is h2' - h1' on the shorter arc (-180 to 180), and 0 when a chroma is 0.
     # The hue difference dH' = 2 * (C1' * C2')^(1/2) * sin(dh' / 2)

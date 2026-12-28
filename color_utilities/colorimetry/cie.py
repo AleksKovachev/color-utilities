@@ -1,6 +1,6 @@
 """Conversions between RGB, XYZ and the CIE color spaces: L*a*b*, LCh(ab), L*u*v*, LCh(uv) and Yxy"""
 # pylint: disable=invalid-name, unpacking-non-sequence
-from math import atan2, cos, degrees, inf, radians, sin, sqrt
+from math import inf, sqrt
 
 from .adaptation import apply_chromatic_adaptation
 from .rgb_xyz import RGB_to_XYZ, XYZ_to_RGB
@@ -177,10 +177,8 @@ def Lab_to_LChab(*LAB: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
         raise TypeError("Wrong output type!")
     L, A, B = inputs.check_Lab(LAB)
 
-    # C*ab = (a*^2 + b*^2)^(1/2) and hab = arctan(b*/a*), in degrees from 0 to 360
-    C = sqrt(A ** 2 + B ** 2)
-    # atan2 picks the quadrant from the signs of a* and b*
-    H = numeric.wrap_hue(degrees(atan2(B, A))) if C > 0.0015 else 0.0
+    # C*ab = (a*^2 + b*^2)^(1/2) and hab = arctan(b*/a*)
+    C, H = numeric.rectangular_to_polar(A, B, powerless_chroma=0.0015)
     if output == LStarOut.ROUND:
         H = numeric.wrap_hue(numeric.round_half_up(H)) # 359.6 rounds to 360, which is 0
     return outputs.return_scale((L, C, H), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
@@ -214,9 +212,9 @@ def LChab_to_Lab(*LCH: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
         inputs.check_limits((L,), ((0, inf),), ("L*",))
 
     # a* = C*ab * cos(hab) and b* = C*ab * sin(hab)
-    H = radians(H)
+    A, B = numeric.polar_to_rectangular(C, H)
     return outputs.return_scale(
-        (L, C * cos(H), C * sin(H)), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
+        (L, A, B), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
 
 
 def XYZ_to_Luv(
@@ -365,10 +363,8 @@ def Luv_to_LChuv(*LUV: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     if not settings.allow_imaginary_colors:
         inputs.check_limits((L,), ((0, inf),), ("L*",))
 
-    # C*uv = (u*^2 + v*^2)^(1/2) and huv = arctan(v*/u*), in degrees from 0 to 360
-    C = sqrt(U ** 2 + V ** 2)
-    # atan2 picks the quadrant from the signs of u* and v*
-    H = numeric.wrap_hue(degrees(atan2(V, U))) if C > 0.0015 else 0.0
+    # C*uv = (u*^2 + v*^2)^(1/2) and huv = arctan(v*/u*)
+    C, H = numeric.rectangular_to_polar(U, V, powerless_chroma=0.0015)
     if output == LStarOut.ROUND:
         H = numeric.wrap_hue(numeric.round_half_up(H)) # 359.6 rounds to 360, which is 0
     return outputs.return_scale(
@@ -403,9 +399,9 @@ def LChuv_to_Luv(*LCH: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
         inputs.check_limits((L,), ((0, inf),), ("L*",))
 
     # u* = C*uv * cos(huv) and v* = C*uv * sin(huv)
-    H = radians(H)
+    U, V = numeric.polar_to_rectangular(C, H)
     return outputs.return_scale(
-        (L, C * cos(H), C * sin(H)), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
+        (L, U, V), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
 
 
 def get_Luv_saturation(*LUV: NumericColor) -> float:

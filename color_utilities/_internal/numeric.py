@@ -1,8 +1,57 @@
-"""The hue angle, rounding and search helpers"""
+"""The matrix product and the polar form, hue angle, rounding and search helpers"""
 # pylint: disable=invalid-name
-from math import floor
+from collections.abc import Sequence
+from math import atan2, cos, degrees, floor, radians, sin, sqrt
 
 from ..options import HueInterpolation
+from ..types import Triplet, TupleTriplet
+
+
+def apply_matrix(matrix: Sequence, values: Triplet) -> TupleTriplet:
+    """### Multiplies a 3x3 matrix by 3 values, taken as a column
+
+    ### Args:
+        `matrix` (Sequence): 3 rows of 3 coefficients: tuples, lists or a numpy array
+        `values` (Triplet): The 3 values
+
+    ### Returns:
+        TupleTriplet: The 3 new values
+    """
+    # Written out, since numpy's product and sum() are slower for 3 values. From Python 3.12 on, sum() also adds
+    # floats more precisely, which would make the last digits depend on the Python version.
+    first, second, third = values
+    return tuple([row[0] * first + row[1] * second + row[2] * third for row in matrix])
+
+
+def rectangular_to_polar(A: float, B: float, powerless_chroma: float) -> tuple[float, float]:
+    """### Returns the chroma and the hue angle of the two color axes of a color space, such as a* and b*
+
+    ### Args:
+        `A` (float): The value on the axis of the hue 0
+        `B` (float): The value on the axis of the hue 90
+        `powerless_chroma` (float): The largest chroma that has no hue. The hue is 0 there.
+
+    ### Returns:
+        tuple[float, float]: The chroma, 0 or more, and the hue in degrees (0-360, 360 excluded)
+    """
+    # C = (a^2 + b^2)^(1/2) and h = arctan(b/a), where atan2 picks the quadrant from the signs of a and b
+    C = sqrt(A ** 2 + B ** 2)
+    return C, wrap_hue(degrees(atan2(B, A))) if C > powerless_chroma else 0.0
+
+
+def polar_to_rectangular(C: float, H: float) -> tuple[float, float]:
+    """### Returns the values on the two color axes of a color space, the inverse of `rectangular_to_polar`
+
+    ### Args:
+        `C` (float): The chroma
+        `H` (float): The hue in degrees, any angle
+
+    ### Returns:
+        tuple[float, float]: The values on the axes of the hues 0 and 90
+    """
+    # a = C * cos(h) and b = C * sin(h)
+    H = radians(H)
+    return C * cos(H), C * sin(H)
 
 
 def wrap_hue(H: int | float, full_turn: int | float = 360) -> int | float:

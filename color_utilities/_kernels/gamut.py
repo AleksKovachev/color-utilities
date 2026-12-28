@@ -4,10 +4,11 @@ from bisect import bisect_left
 from functools import cache, cached_property
 from math import atan2, copysign, cos, dist, inf, isfinite, pi, sin, sqrt
 
-from numpy import array, roots
+from numpy import array, matmul, roots
 
 from . import hue_models as hue_kernels
 from .. import transfer_functions as tf
+from .._internal import numeric
 from ..colorimetry import matrices
 from ..data.color_spaces import COLOR_SPACES as CS
 from ..data.oklab import OKLAB_MATRICES
@@ -60,12 +61,11 @@ class RGBGamut:
 
     def to_Oklab(self, linear: Triplet) -> TupleTriplet:
         """Converts linear values to Oklab L, a, b"""
-        XYZ = [row[0] * linear[0] + row[1] * linear[1] + row[2] * linear[2] for row in self.to_xyz]
+        XYZ = numeric.apply_matrix(self.to_xyz, linear)
         # The cube roots keep the sign, as in XYZ_to_Oklab
-        LMS = [row[0] * XYZ[0] + row[1] * XYZ[1] + row[2] * XYZ[2] for row in OKLAB_MATRICES["XYZ to LMS"]]
+        LMS = numeric.apply_matrix(OKLAB_MATRICES["XYZ to LMS"], XYZ)
         LMS = [copysign(abs(i) ** (1 / 3), i) for i in LMS]
-        return tuple(float(row[0] * LMS[0] + row[1] * LMS[1] + row[2] * LMS[2])
-                     for row in OKLAB_MATRICES["LMS to Lab"])
+        return tuple(float(i) for i in numeric.apply_matrix(OKLAB_MATRICES["LMS to Lab"], LMS))
 
     def to_OkLCh(self, linear: Triplet) -> TupleTriplet:
         """Converts linear values to OkLCh L, C, h, with the hue in radians"""
@@ -76,10 +76,10 @@ class RGBGamut:
         """Converts OkLCh L, C, h, with the hue in radians, to linear values"""
         # a = C * cos(h) and b = C * sin(h), then the inverse of to_Oklab
         L, C, H = oklch
-        LMS = [row[0] * L + row[1] * C * cos(H) + row[2] * C * sin(H) for row in OKLAB_MATRICES["Lab to LMS"]]
+        LMS = numeric.apply_matrix(OKLAB_MATRICES["Lab to LMS"], (L, C * cos(H), C * sin(H)))
         LMS = [i ** 3 for i in LMS]
-        XYZ = [row[0] * LMS[0] + row[1] * LMS[1] + row[2] * LMS[2] for row in OKLAB_MATRICES["LMS to XYZ"]]
-        return tuple(float(row[0] * XYZ[0] + row[1] * XYZ[1] + row[2] * XYZ[2]) for row in self.from_xyz)
+        XYZ = numeric.apply_matrix(OKLAB_MATRICES["LMS to XYZ"], LMS)
+        return tuple(float(i) for i in numeric.apply_matrix(self.from_xyz, XYZ))
 
     def is_in_gamut(self, linear: Triplet) -> bool:
         """Whether linear values are inside the gamut"""
@@ -118,7 +118,7 @@ class RGBGamut:
         # (start + step * C) ** 3, as the coefficients of C^3, C^2, C and 1
         cubes = array([(step ** 3, 3 * start * step ** 2, 3 * start ** 2 * step, start ** 3)
                        for start, step in zip(starts, steps)])
-        lms_to_linear = array(self.from_xyz) @ array(OKLAB_MATRICES["LMS to XYZ"])
+        lms_to_linear = matmul(self.from_xyz, OKLAB_MATRICES["LMS to XYZ"])
         crossings = {0.0}
         for row in lms_to_linear:
             polynomial = row @ cubes

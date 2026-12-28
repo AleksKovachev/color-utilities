@@ -3,7 +3,7 @@
 from math import radians
 
 from .matrices import get_working_space_matrix
-from .._internal import inputs, outputs
+from .._internal import inputs, numeric, outputs
 from .._kernels import colorimetry as colorimetry_kernels
 from .._kernels import gamut as gamut_kernels
 from ..data.color_spaces import COLOR_SPACES as CS
@@ -50,11 +50,11 @@ def is_in_gamut(
     """
     illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
-    X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
+    XYZ = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
     # The linear values, as XYZ_to_RGB computes them
     matrix = get_working_space_matrix(color_space, illuminant, observer, adaptation, to_xyz=False)
-    linear = [(X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3)]
+    linear = numeric.apply_matrix(matrix, XYZ)
     return gamut_kernels.get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items()))).is_in_gamut(linear)
 
 

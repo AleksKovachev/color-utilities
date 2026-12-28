@@ -1,7 +1,7 @@
 """Conversions between RGB and XYZ, and from one RGB color space to another"""
 # pylint: disable=invalid-name, unpacking-non-sequence
 from .matrices import get_conversion_matrix, get_working_space_matrix, get_working_space_matrix_custom
-from .._internal import inputs, outputs
+from .._internal import inputs, numeric, outputs
 from .._kernels import colorimetry as colorimetry_kernels
 from .._kernels import gamut as gamut_kernels
 from ..data.color_spaces import COLOR_SPACES as CS
@@ -87,7 +87,7 @@ def RGB_to_XYZ(
     # Published matrix of the color space, adapted to the illuminant when needed
     matrix = get_working_space_matrix(color_space, illuminant, observer, adaptation)
 
-    X, Y, Z = ((R * matrix[i][0]) + (G * matrix[i][1]) + (B * matrix[i][2]) for i in range(3))
+    X, Y, Z = numeric.apply_matrix(matrix, (R, G, B))
     return outputs.return_scale((X, Y, Z), output)
 
 
@@ -165,7 +165,7 @@ def RGB_to_XYZ_custom(
     # Published matrix of the color space, adapted to the white
     matrix = get_working_space_matrix_custom(color_space, white, observer, adaptation)
 
-    X, Y, Z = ((R * matrix[i][0]) + (G * matrix[i][1]) + (B * matrix[i][2]) for i in range(3))
+    X, Y, Z = numeric.apply_matrix(matrix, (R, G, B))
     return outputs.return_scale((X, Y, Z), output)
 
 
@@ -261,7 +261,7 @@ def XYZ_to_RGB(
     matrix = get_working_space_matrix(color_space, illuminant, observer, adaptation, to_xyz=False)
 
     # Get the conversion matrix
-    RGB = [(X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3)]
+    RGB = numeric.apply_matrix(matrix, (X, Y, Z))
     # CLIP: out-of-gamut values below the color space's lowest linear value (0 for most) are raised
     # to it here, and the encoded values are clipped to 0-1 by apply_gamut, so linear values above 1
     # (the highlights of scene-referred spaces) are still encoded
@@ -367,7 +367,7 @@ def XYZ_to_RGB_custom(
     # Published matrix of the color space, adapted to the white
     matrix = get_working_space_matrix_custom(color_space, white, observer, adaptation, to_xyz=False)
 
-    RGB = [(X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3)]
+    RGB = numeric.apply_matrix(matrix, (X, Y, Z))
     # CLIP: out-of-gamut values below the color space's lowest linear value (0 for most) are raised
     # to it here, and the encoded values are clipped to 0-1 by apply_gamut, so linear values above 1
     # (the highlights of scene-referred spaces) are still encoded
@@ -458,7 +458,7 @@ def RGB_to_RGB(
     linear = CS[source].transfer_function(RGB, decode=True, output=RGBOut.NORMALIZED, **source_options)
 
     matrix = get_conversion_matrix(source, target, adaptation)
-    RGB = [(linear[0] * matrix[i][0]) + (linear[1] * matrix[i][1]) + (linear[2] * matrix[i][2]) for i in range(3)]
+    RGB = numeric.apply_matrix(matrix, linear)
     # CLIP raises values below the target's lowest linear value, as in XYZ_to_RGB
     if gamut == Gamut.CLIP:
         lowest = CS[target].linear_minimum

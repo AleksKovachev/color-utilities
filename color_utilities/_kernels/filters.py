@@ -2,6 +2,7 @@
 # pylint: disable=invalid-name
 from math import cos, radians, sin
 
+from .._internal import numeric
 from ..types import Triplet, TupleTriplet
 
 
@@ -21,8 +22,7 @@ def apply_color_matrix(RGB: Triplet, matrix: tuple) -> TupleTriplet:
         - Filter Effects 1, the filter primitives overview: \
             https://www.w3.org/TR/filter-effects-1/#FilterPrimitivesOverviewIntro
     """
-    return tuple(min(max(sum(coefficient * channel for coefficient, channel in zip(row, RGB)), 0.0), 1.0)
-                 for row in matrix)
+    return tuple(min(max(channel, 0.0), 1.0) for channel in numeric.apply_matrix(matrix, RGB))
 
 
 def get_saturate_matrix(amount: float) -> tuple:

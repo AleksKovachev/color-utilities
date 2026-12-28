@@ -246,7 +246,8 @@ def _get_working_space_matrix(
     if observer is Observer.DEG_10 or illuminant is not rgb_illum:
         M = _adapt_matrix(native, ILLUMINANTS[observer][illuminant], observer, adaptation)
 
-    return tuple(tuple(i) for i in (M if to_xyz else _get_inverse_matrix(color_space, matrix_source, native, M)))
+    M = M if to_xyz else _get_inverse_matrix(color_space, matrix_source, native, M)
+    return tuple(tuple(row) for row in M.tolist())
 
 
 @lru_cache(maxsize=256)
@@ -260,7 +261,8 @@ def _get_working_space_matrix_custom(
     """Calculates the matrix for `get_working_space_matrix_custom`, with its arguments already checked"""
     native = _get_native_matrix(color_space, matrix_source)
     M = _adapt_matrix(native, white, observer, adaptation)
-    return tuple(tuple(i) for i in (M if to_xyz else _get_inverse_matrix(color_space, matrix_source, native, M)))
+    M = M if to_xyz else _get_inverse_matrix(color_space, matrix_source, native, M)
+    return tuple(tuple(row) for row in M.tolist())
 
 
 @lru_cache(maxsize=256)
@@ -288,4 +290,4 @@ def _get_conversion_matrix(
     white = CS[target].illuminant
     to_xyz = get_working_space_matrix(source, white, Observer.DEG_2, adaptation, to_xyz=True)
     from_xyz = get_working_space_matrix(target, white, Observer.DEG_2, adaptation, to_xyz=False)
-    return tuple(tuple(float(i) for i in row) for row in numpy.array(from_xyz) @ numpy.array(to_xyz))
+    return tuple(tuple(float(i) for i in row) for row in numpy.matmul(from_xyz, to_xyz))

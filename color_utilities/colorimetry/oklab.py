@@ -1,6 +1,6 @@
 """Conversions between RGB, XYZ, Oklab and OkLCh"""
 # pylint: disable=invalid-name, unpacking-non-sequence
-from math import atan2, copysign, cos, degrees, inf, radians, sin, sqrt
+from math import copysign, inf
 
 from .adaptation import apply_chromatic_adaptation
 from .rgb_xyz import RGB_to_XYZ, XYZ_to_RGB
@@ -56,9 +56,9 @@ def XYZ_to_Oklab(
 
     # The cone responses (LMS) and their cube roots. The roots keep the sign, as CSS's Math.cbrt does:
     # XYZ values outside the spectral locus can give a negative response.
-    LMS = [row[0] * X + row[1] * Y + row[2] * Z for row in OKLAB_MATRICES["XYZ to LMS"]]
+    LMS = numeric.apply_matrix(OKLAB_MATRICES["XYZ to LMS"], (X, Y, Z))
     LMS = [copysign(abs(i) ** (1 / 3), i) for i in LMS]
-    L, A, B = (row[0] * LMS[0] + row[1] * LMS[1] + row[2] * LMS[2] for row in OKLAB_MATRICES["LMS to Lab"])
+    L, A, B = numeric.apply_matrix(OKLAB_MATRICES["LMS to Lab"], LMS)
     return float(L), float(A), float(B)
 
 
@@ -98,9 +98,9 @@ def Oklab_to_XYZ(
         illuminant=xyz_illuminant, observer=Observer.DEG_2, adaptation=adaptation)
 
     # The cube roots of the cone responses (LMS), then the responses
-    LMS = [row[0] * L + row[1] * A + row[2] * B for row in OKLAB_MATRICES["Lab to LMS"]]
+    LMS = numeric.apply_matrix(OKLAB_MATRICES["Lab to LMS"], (L, A, B))
     LMS = [i ** 3 for i in LMS]
-    X, Y, Z = (row[0] * LMS[0] + row[1] * LMS[1] + row[2] * LMS[2] for row in OKLAB_MATRICES["LMS to XYZ"])
+    X, Y, Z = numeric.apply_matrix(OKLAB_MATRICES["LMS to XYZ"], LMS)
 
     if xyz_illuminant != Illuminant.CSS_D65:
         X, Y, Z = apply_chromatic_adaptation(
@@ -136,10 +136,8 @@ def Oklab_to_OkLCh(*OKLAB: NumericColor) -> TupleTriplet:
     if not settings.allow_imaginary_colors:
         inputs.check_limits((L,), ((0, inf),), ("L",))
 
-    # C = (a^2 + b^2)^(1/2) and h = arctan(b/a), in degrees from 0 to 360, as for CIE LCh(ab)
-    C = sqrt(A ** 2 + B ** 2)
-    # atan2 picks the quadrant from the signs of a and b
-    H = numeric.wrap_hue(degrees(atan2(B, A))) if C > 0.000004 else 0.0
+    # C = (a^2 + b^2)^(1/2) and h = arctan(b/a), as for CIE LCh(ab)
+    C, H = numeric.rectangular_to_polar(A, B, powerless_chroma=0.000004)
     return float(L), C, H
 
 
@@ -168,8 +166,8 @@ def OkLCh_to_Oklab(*OKLCH: NumericColor) -> TupleTriplet:
         inputs.check_limits((L,), ((0, inf),), ("L",))
 
     # a = C * cos(h) and b = C * sin(h), as for CIE LCh(ab)
-    H = radians(H)
-    return float(L), C * cos(H), C * sin(H)
+    A, B = numeric.polar_to_rectangular(C, H)
+    return float(L), A, B
 
 
 def RGB_to_Oklab(
