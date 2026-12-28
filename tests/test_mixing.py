@@ -1,0 +1,231 @@
+"""Tests for the `mixing` module"""
+import unittest
+
+import numpy
+
+import color_utilities as cu
+from color_utilities import HueOut, Illuminant, MixSpace, Observer, RGBOut
+from color_utilities._internal.inputs import check_RGBA
+from color_utilities.data.illuminants import ILLUMINANTS
+from color_utilities.research_models import RGB_to_HCL
+
+from .constants import COLORS
+from .helpers import all_close
+
+
+class TestBlending(unittest.TestCase):
+    """Tests for composite_colors (W3C Compositing 1, 5.1) and interpolate_color_with_alpha (CSS Color 4, 13.5)"""
+
+    R, N = RGBOut.ROUND, RGBOut.NORMALIZED
+    red, blue = (255, 0, 0), (0, 0, 255)
+
+    def test_alpha_blend(self):
+        """Test source-over: the alpha is a_s + a_b (1 - a_s), and each color counts as much as it covers"""
+        self.assertEqual(cu.composite_colors((255, 128, 0, 51), (255, 255, 255, 204), output=self.R), (255, 225, 194, 214))
+        self.assertEqual(cu.composite_colors("ff800033", "#ffffffcc"), "ffe1c2d6")
+        self.assertEqual(cu.composite_colors(self.red, (0, 0, 255, 128), output=self.R), (*self.red, 255))
+        self.assertEqual(cu.composite_colors((255, 0, 0, 0), (0, 0, 255, 128), output=self.R), (*self.blue, 128))
+        self.assertEqual(cu.composite_colors((255, 0, 0, 0), (0, 0, 255, 0), output=self.R), (0, 0, 0, 0))
+        # 0.5 of red, then 0.5 of blue under the other half: alpha 0.75, red 0.5 / 0.75, blue 0.25 / 0.75
+        result = cu.composite_colors((1.0, 0.0, 0.0, 0.5), (0.0, 0.0, 1.0, 0.5), output=self.N)
+        self.assertTrue(all_close(result, (2 / 3, 0.0, 1 / 3, 0.75), 1e-12), result)
+
+    def test_blend(self):
+        """Test the premultiplied mix: a fully transparent color doesn't pull the mix toward its color"""
+        self.assertEqual(cu.interpolate_color_with_alpha((0.5, 0.0, 0.2), (1.0, 1.0, 0.6), output=self.N), (0.75, 0.5, 0.4, 1.0))
+        self.assertEqual(cu.interpolate_color_with_alpha((0.5, 0.0, 0.2), (1.0, 1.0, 0.6)), "bf8066ff")
+        self.assertEqual(cu.interpolate_color_with_alpha((255, 0, 0, 0), self.blue, output=self.R), (*self.blue, 128))
+        self.assertEqual(cu.interpolate_color_with_alpha((255, 0, 0, 0), (0, 0, 255, 0), output=self.R), (0, 0, 0, 0))
+        self.assertEqual(cu.interpolate_color_with_alpha(self.red, self.blue, percent=0, output=self.R), (*self.red, 255))
+        self.assertEqual(cu.interpolate_color_with_alpha(self.red, self.blue, percent=100, output=RGBOut.HEXP), "#0000ffff")
+        # Alpha 0.5 + 0.25 (1 - 0.5) = 0.625. Red 0.5 - 0.25 * 0.5 = 0.375 and blue 0.25, divided by it.
+        result = cu.interpolate_color_with_alpha((1.0, 0.0, 0.0, 0.5), (0.0, 0.0, 1.0), percent=25, output=self.N)
+        self.assertTrue(all_close(result, (0.6, 0.0, 0.4, 0.625), 1e-12), result)
+        # 10 bits: 3 hex digits and codes 0-1023 for the alpha too
+        self.assertEqual(cu.interpolate_color_with_alpha("3ff0000003ff", "0000003ff3ff", depth=10, output=self.R), (512, 0, 512, 1023))
+        self.assertEqual(cu.interpolate_color_with_alpha("3ff0000003ff", "0000003ff000", depth=10), "3ff000000200")
+
+    def test_rgba_input(self):
+        """Test that the alpha is the 4th component, in the form of R, G and B, and that RGB is opaque"""
+        self.assertEqual(check_RGBA("ff000080"), (1.0, 0.0, 0.0, 128 / 255))
+        self.assertEqual(check_RGBA("#ff0000"), (1.0, 0.0, 0.0, 1.0))
+        self.assertEqual(check_RGBA(numpy.array((0.0, 0.5, 1.0, 0.25))), (0.0, 0.5, 1.0, 0.25))
+        self.assertEqual(check_RGBA((0, 0, 0)), (0.0, 0.0, 0.0, 1.0))
+
+    def test_errors(self):
+        """Test the alphas and percentages outside their ranges, and alphas of another form than R, G, B"""
+        for kwargs in ({"percent": 101}, {"percent": 1.5}):
+            with self.subTest(**kwargs), self.assertRaises(ValueError):
+                cu.interpolate_color_with_alpha(self.red, self.blue, **kwargs)
+        for color in ((255, 0, 0, 256), (1.0, 0.0, 0.0, 1.5), (255, 0, 0, -1), "ff0000g0"):
+            with self.subTest(color=color), self.assertRaises(ValueError):
+                cu.composite_colors(color, self.blue)
+        for color in ((255, 0, 0, 0.5), (1.0, 0.0, 0.0, 1), (255, 0, 0, True)):
+            with self.subTest(color=color), self.assertRaises(TypeError):
+                cu.interpolate_color_with_alpha(color, self.blue)
+        with self.assertRaises(ValueError):
+            cu.interpolate_color_with_alpha((255, 0, 0, 255, 255), self.blue)
+
+
+class TestMeanColor(unittest.TestCase):
+    """Tests for get_mean_color"""
+
+    black_white = ((0, 0, 0), (255, 255, 255))
+
+    def assert_gray(self, result, expected):
+        """Checks a normalized gray result"""
+        self.assertTrue(all_close(result, (expected,) * 3, 1e-9), result)
+
+    def test_srgb(self):
+        """Test the mean of the encoded values, and its rounding"""
+        self.assertEqual(cu.get_mean_color(*self.black_white, output=RGBOut.DIRECT), (127.5, 127.5, 127.5))
+        self.assertEqual(cu.get_mean_color(*self.black_white), "808080")
+        # 126.5 rounds up, as CSS Color 4 rounds halves
+        self.assertEqual(cu.get_mean_color((0, 0, 0), (253, 253, 253), output=RGBOut.ROUND), (127, 127, 127))
+        self.assertEqual(cu.get_mean_color("ff0000", 0, 0, 255, "#00ff00", output=RGBOut.DIRECT), (85, 85, 85))
+
+    def test_srgb_linear(self):
+        """Test the mean in linear light: black and white give linear 0.5, encoded with the sRGB curve"""
+        result = cu.get_mean_color(*self.black_white, space=MixSpace.SRGB_LINEAR, output=RGBOut.NORMALIZED)
+        self.assert_gray(result, 1.055 * 0.5 ** (1 / 2.4) - 0.055)
+        result = cu.get_mean_color((255, 0, 0), (0, 255, 0), space=MixSpace.SRGB_LINEAR, output=RGBOut.ROUND)
+        self.assertEqual(result, (188, 188, 0))
+
+    def test_lab(self):
+        """Test the mean in Lab: black and white give L* 50, which is Y = (66 / 116) ** 3"""
+        result = cu.get_mean_color(*self.black_white, space=MixSpace.LAB, output=RGBOut.NORMALIZED)
+        self.assert_gray(result, 1.055 * ((66 / 116) ** 3) ** (1 / 2.4) - 0.055)
+        self.assertTrue(all(isinstance(i, float) for i in result), result)
+
+    def test_lab_matches_css(self):
+        """Test the Lab mean against CSS Color 4's sample code (section 19), with its matrices and D50
+        white. The sRGB matrix here has the 4-digit IEC values, so the results differ a little."""
+        pairs = {
+            ((0, 0, 255), (255, 255, 0)): (0.7587920645165688, 0.5364920657430983, 0.672719014632844),
+            ((12, 200, 77), (240, 30, 190)): (0.6847530303278647, 0.5743481752615192, 0.5439418166964194),
+        }
+        for pair, expected in pairs.items():
+            with self.subTest(colors=pair):
+                result = cu.get_mean_color(*pair, space=MixSpace.LAB, output=RGBOut.NORMALIZED)
+                self.assertTrue(all_close(result, expected, 1e-4), result)
+
+    def test_css_d50(self):
+        """Test the CSS D50 white: X = x / y and Z = (1 - x - y) / y from x = 0.3457, y = 0.3585, 2° only"""
+        css_d50 = ILLUMINANTS[Observer.DEG_2][Illuminant.CSS_D50]
+        self.assertTrue(all_close(css_d50, (0.9642956764, 1.0, 0.8251046025), 1e-10))
+        self.assertNotIn(Illuminant.CSS_D50, ILLUMINANTS[Observer.DEG_10])
+
+    def test_single_color_and_depth(self):
+        """Test that one color is its own mean in every space, and a 10-bit input"""
+        purple = COLORS['purple']['rgb']
+        for space in MixSpace:
+            with self.subTest(space=space):
+                result = cu.get_mean_color(purple, space=space, output=RGBOut.NORMALIZED)
+                self.assertTrue(all_close(result, COLORS['purple']['normal'], 1e-9), result)
+        # (1023 + 0) / 2 = 511.5 rounds up to 512
+        result = cu.get_mean_color((1023, 0, 0), (0, 0, 1023), depth=10, output=RGBOut.ROUND)
+        self.assertEqual(result, (512, 0, 512))
+
+    def test_errors(self):
+        """Test the invalid inputs"""
+        with self.assertRaises(ValueError):
+            cu.get_mean_color(0, 0, 0, 255, 255)
+        with self.assertRaises(ValueError):
+            cu.get_mean_color()
+        with self.assertRaises(TypeError):
+            cu.get_mean_color(*self.black_white, space="lab")
+
+    def test_float_input(self):
+        """Test that float input isn't rounded to integers before the mean: 0.25 * 255 = 63.75"""
+        result = cu.get_mean_color((0.5, 0.25, 1.0), (0.0, 0.25, 0.0), output=RGBOut.DIRECT)
+        self.assertTrue(all_close(result, (63.75, 63.75, 127.5), 1e-9), result)
+
+
+class TestMixing(unittest.TestCase):
+    """Tests for the MixSpace option of interpolate_color and get_gradient"""
+
+    black, white = (0, 0, 0), (255, 255, 255)
+    pair = ((0, 0, 255), (255, 255, 0))
+
+    def test_halfway_is_the_mean(self):
+        """Test that the color halfway between two colors is their mean, in every space"""
+        for space in MixSpace:
+            with self.subTest(space=space):
+                mean = cu.get_mean_color(*self.pair, space=space, output=RGBOut.NORMALIZED)
+                halfway = cu.interpolate_color(*self.pair, factor=50, space=space, output=RGBOut.NORMALIZED)
+                self.assertTrue(all_close(halfway, mean, 1e-12), halfway)
+                gradient = cu.get_gradient(*self.pair, steps=1, space=space, output=RGBOut.NORMALIZED)
+                self.assertTrue(all_close(gradient[1], mean, 1e-12), gradient)
+
+    def test_spaces(self):
+        """Test the middle of black and white: linear 0.5 encoded, and L* 50 (Y = (66 / 116) ** 3) encoded"""
+        expected = {
+            MixSpace.SRGB: 0.5,
+            MixSpace.SRGB_LINEAR: 1.055 * 0.5 ** (1 / 2.4) - 0.055,
+            MixSpace.LAB: 1.055 * ((66 / 116) ** 3) ** (1 / 2.4) - 0.055,
+        }
+        for space, value in expected.items():
+            with self.subTest(space=space):
+                result = cu.interpolate_color(self.black, self.white, space=space, output=RGBOut.NORMALIZED)
+                self.assertTrue(all_close(result, (value,) * 3, 1e-9), result)
+
+    def test_gradients(self):
+        """Test that the gradient gives the colors of interpolate_color at equal steps in every space, with the
+        inputs as they are"""
+        for space in MixSpace:
+            with self.subTest(space=space):
+                gradient = cu.get_gradient(*self.pair, steps=4, space=space, output=RGBOut.NORMALIZED)
+                expected = [cu.interpolate_color(*self.pair, factor=20 * step, space=space, output=RGBOut.NORMALIZED)
+                            for step in range(6)]
+                self.assertEqual(len(gradient), 6)
+                self.assertEqual(gradient[0], (0.0, 0.0, 1.0))
+                self.assertEqual(gradient[-1], (1.0, 1.0, 0.0))
+                for color, color_expected in zip(gradient, expected):
+                    self.assertTrue(all_close(color, color_expected, 1e-9), (color, color_expected))
+
+    def test_gradients_through_colors(self):
+        """Test that the gradient goes through every input color, with `steps` colors between each pair that
+        are the gradient of that pair alone"""
+        colors = ("0000ff", (255, 255, 0), (0.0, 0.5, 0.25), "#ff0000")
+        for space in MixSpace:
+            with self.subTest(space=space):
+                gradient = cu.get_gradient(*colors, steps=3, space=space, output=RGBOut.NORMALIZED)
+                self.assertEqual(len(gradient), 3 * 4 + 1)
+                for pair in range(3):
+                    expected = cu.get_gradient(*colors[pair:pair + 2], steps=3, space=space, output=RGBOut.NORMALIZED)
+                    self.assertEqual(gradient[pair * 4:pair * 4 + 5], expected)
+
+    def test_exact_halves(self):
+        """Test that the gradient keeps exact halves: 26 + (203 - 26) * 3 / 6 = 114.5 rounds up to 115"""
+        gradient = cu.get_gradient((0, 26, 0), (0, 203, 0), steps=5, output=RGBOut.ROUND)
+        self.assertEqual(gradient[3], (0, 115, 0))
+
+    def test_float_input(self):
+        """Test that float input isn't rounded to integers first"""
+        result = cu.interpolate_color((0.5, 0.25, 1.0), (0.0, 0.25, 0.0), output=RGBOut.DIRECT)
+        self.assertTrue(all_close(result, (63.75, 63.75, 127.5), 1e-9), result)
+        # 102.45 / 1023 is 25.537 at 8 bits; rounded to 10 bits first (102) it would give 25.425
+        result = cu.convert_bit_depth((102.45 / 1023, 0.0, 1.0), base_depth=10, target_depth=8, output=RGBOut.ROUND)
+        self.assertEqual(result, (26, 0, 255))
+        # C and L of HCL scale with R, G and B, so DIRECT is 255 times HALF_NORMALIZED
+        direct = RGB_to_HCL((0.5, 0.25, 1.0), output=HueOut.DIRECT)
+        half = RGB_to_HCL((0.5, 0.25, 1.0), output=HueOut.HALF_NORMALIZED)
+        self.assertTrue(all_close(direct, (half[0], half[1] * 255, half[2] * 255), 1e-9), direct)
+
+    def test_errors(self):
+        """Test that a space that isn't a MixSpace member raises, and that the gradients need 2 or more colors"""
+        with self.assertRaises(TypeError):
+            cu.interpolate_color(self.black, self.white, space="lab")
+        with self.assertRaises(TypeError):
+            cu.get_gradient(self.black, self.white, space="lab")
+        # Fewer than 2 colors, and loose R, G, B values instead of colors
+        for colors, error in (((), ValueError), ((self.black,), ValueError), ((0, 0, 0, 255, 255, 255), TypeError)):
+            with self.subTest(colors=colors), self.assertRaises(error):
+                cu.get_gradient(*colors)
+
+    def test_oklab_mixing(self):
+        """Test MixSpace.OKLAB: a color is its own mean, and grays mix to grays"""
+        self.assertEqual(cu.get_mean_color('7838d5', '7838d5', space=MixSpace.OKLAB), '7838d5')
+        for gray in cu.get_gradient('000000', 'ffffff', steps=5, space=MixSpace.OKLAB, output=RGBOut.ROUND):
+            with self.subTest(gray=gray):
+                self.assertEqual(len(set(gray)), 1)

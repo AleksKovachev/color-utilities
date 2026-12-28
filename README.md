@@ -197,8 +197,9 @@ adaptation its document chose.
 
 
 ### **tests**
-`tests/tester.py` is a `unittest` suite, with its test data in `tests/constants.py`. Run it from the project folder
-with `python -m unittest tests.tester`. Not every function has tests yet, it's a work-in-progress.
+A `unittest` suite with one file per module, such as `tests/test_mixing.py`, and the test data in
+`tests/constants.py`. Run it from the project folder with `python -m unittest`, or only one file with
+`python -m unittest tests.test_mixing`. Not every function has tests yet, it's a work-in-progress.
 
 ### **`color_utilities` directory**
 ___

@@ -1,0 +1,163 @@
+"""Tests for the layers of the package: what each module may import, call and hold
+
+The modules are only read, not imported, so imports inside functions count too.
+"""
+import ast
+import unittest
+from collections.abc import Iterator
+from graphlib import CycleError, TopologicalSorter
+from importlib.util import resolve_name
+from pathlib import Path
+
+import color_utilities as cu
+
+PACKAGE = cu.__name__
+
+# The layers from the lowest to the highest. A module imports only from its own layer and the ones below it.
+# A package stands for all its modules, except the ones listed by their own names.
+LAYERS = (
+    # The foundations: the options, the types, the settings, the checks and the return helpers
+    ("options", "types", "settings", "_internal"),
+    # The data tables. The curves read two of them.
+    ("data",),
+    ("transfer_functions",),
+    # The color space table, which holds the curves
+    ("data.color_spaces",),
+    # The math, without checks and output forms
+    ("_kernels",),
+    # The public functions
+    ("rgb", "hue_models", "cmyk", "perceptual", "measure", "adjust", "mixing", "schemes", "research_models",
+     "colorimetry", "video"),
+    # The Color class and the package itself
+    ("color_class", ""),
+)
+
+# The places that still break a rule. A place that no longer does has to be removed from here.
+UPWARD_IMPORTS = {("_kernels.gamut", "colorimetry.matrices")}
+CHECKS_OUTSIDE_PUBLIC_FUNCTIONS = {("_kernels.ycbcr.get_YCbCr_integer_weights", "check_YCbCr_standard")}
+
+
+def get_layer(module: str) -> int:
+    """Returns the position in LAYERS of a module, by its name inside the package"""
+    positions = {name: position for position, layer in enumerate(LAYERS) for name in layer}
+    name = module
+    while name not in positions:
+        if not name.rpartition(".")[0]:
+            raise ValueError(f"The module {module} has no layer: add it to LAYERS")
+        name = name.rpartition(".")[0]
+    return positions[name]
+
+
+def is_docstring(node: ast.stmt) -> bool:
+    """Checks if a statement is only a string"""
+    return isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
+
+
+def get_assigned_names(node: ast.stmt) -> list[str]:
+    """Returns the names an assignment sets, or an empty list for any other statement"""
+    targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+    return [target.id for target in targets if isinstance(target, ast.Name)]
+
+
+def get_calls(node: ast.AST, function: str = "") -> Iterator[tuple[str, str]]:
+    """Yields every call under a node as the names of the function that makes it and of the function it calls
+
+    The name of a function inside a class or another function has the names around it: `Color.convert_to`."""
+    for child in ast.iter_child_nodes(node):
+        inside = function
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            inside = f"{function}.{child.name}".lstrip(".")
+        if isinstance(child, ast.Call) and isinstance(child.func, (ast.Name, ast.Attribute)):
+            yield inside, child.func.id if isinstance(child.func, ast.Name) else child.func.attr
+        yield from get_calls(child, inside)
+
+
+class TestLayers(unittest.TestCase):
+    """Tests for the rules every module of the package follows"""
+    # By the module's name inside the package, "" for the package itself
+    paths: dict[str, Path]
+    trees: dict[str, ast.Module]
+    imports: dict[str, set[str]]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        package = Path(cu.__file__).parent
+        cls.paths = {}
+        for path in package.rglob("*.py"):
+            parts = path.relative_to(package).with_suffix("").parts
+            cls.paths[".".join(parts[:-1] if parts[-1] == "__init__" else parts)] = path
+        cls.trees = {module: ast.parse(path.read_text(encoding="utf-8")) for module, path in cls.paths.items()}
+        cls.imports = {module: cls.get_imports(module) for module in cls.paths}
+
+    @classmethod
+    def get_imports(cls, module: str) -> set[str]:
+        """Returns the modules of the package that a module imports"""
+        full_name = f"{PACKAGE}.{module}".rstrip(".")
+        parent = full_name if cls.paths[module].name == "__init__.py" else full_name.rpartition(".")[0]
+        full_names = {f"{PACKAGE}.{name}".rstrip("."): name for name in cls.paths}
+        imports = set()
+        for node in ast.walk(cls.trees[module]):
+            names = []
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                source = resolve_name("." * node.level + (node.module or ""), parent)
+                # An imported name is a module of the source, or something the source defines
+                names = [f"{source}.{alias.name}" for alias in node.names]
+                names = [name if name in full_names else source for name in names]
+            imports.update(full_names[name] for name in names if name in full_names)
+        return imports
+
+    def test_import_loops(self):
+        """Test that the modules of the package don't import each other in a loop"""
+        self.assertIn("options", self.imports["colorimetry.rgb_xyz"])
+        try:
+            TopologicalSorter(self.imports).prepare()
+        except CycleError as error:
+            loop = " -> ".join(module or PACKAGE for module in error.args[1])
+            self.fail(f"The modules import each other in a loop: {loop}")
+
+    def test_import_layers(self):
+        """Test that every module imports only from its own layer and the ones below it"""
+        upward = {(module, imported) for module, imports in self.imports.items() for imported in imports
+                  if get_layer(imported) > get_layer(module)}
+        self.assertEqual(upward, UPWARD_IMPORTS)
+
+    def test_checks(self):
+        """Test that only public functions call the checks of the input values and the return helpers
+
+        The foundations define them, and the private methods of Color share them between its constructors."""
+        found = set()
+        for module, tree in self.trees.items():
+            if get_layer(module) in (get_layer("_internal"), get_layer("color_class")):
+                continue
+            is_private = get_layer(module) == get_layer("_kernels")
+            for function, called in get_calls(tree):
+                if called.startswith(("check_", "return_")) and (is_private or function.startswith("_")
+                                                                 or not function):
+                    found.add((f"{module}.{function}", called))
+        self.assertEqual(found, CHECKS_OUTSIDE_PUBLIC_FUNCTIONS)
+
+    def test_data(self):
+        """Test that the modules of `data` hold only tables and the named tuples they're made of"""
+        for module, tree in self.trees.items():
+            if module.partition(".")[0] != "data":
+                continue
+            for node in tree.body:
+                with self.subTest(module=module, line=node.lineno):
+                    if isinstance(node, ast.ClassDef):
+                        self.assertEqual([ast.unparse(base) for base in node.bases], ["NamedTuple"])
+                        self.assertTrue(all(is_docstring(i) or isinstance(i, ast.AnnAssign) for i in node.body))
+                    else:
+                        self.assertTrue(isinstance(node, (ast.Import, ast.ImportFrom)) or is_docstring(node)
+                                        or get_assigned_names(node), ast.unparse(node)[:80])
+
+    def test_init_files(self):
+        """Test that the `__init__.py` files hold only imports, `__all__` and the removal of helper names"""
+        for module, tree in self.trees.items():
+            if self.paths[module].name != "__init__.py":
+                continue
+            for node in tree.body:
+                with self.subTest(module=module or PACKAGE, line=node.lineno):
+                    self.assertTrue(isinstance(node, (ast.Import, ast.ImportFrom, ast.Delete)) or is_docstring(node)
+                                    or get_assigned_names(node) == ["__all__"], ast.unparse(node)[:80])
