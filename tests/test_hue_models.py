@@ -93,6 +93,23 @@ class TestHueModels(unittest.TestCase):
                 self.assertTrue(all_close(result, to_direct(hsl), 1e-10), result)
                 self.assertEqual(HSL_to_HSV(hsl), values['hsv'])
 
+    def test_hsl_saturation_next_to_black_and_white(self):
+        """The HSL and HLS saturation is exact for colors that differ from black or white in the last digits"""
+        next_to_1 = 1 - 2**-53  # The largest float below 1
+        cases = (((1.0, 1.0, next_to_1), 1.0), ((next_to_1, 1 - 2**-52, 1 - 2**-52), 1/3),
+                 ((1.0, 0.0, 0.0), 1.0), ((5e-324, 0.0, 0.0), 1.0), ((3e-20, 1e-20, 1e-20), 0.5),
+                 ((0.0, 0.0, 0.0), 0.0), ((1.0, 1.0, 1.0), 0.0))
+        for color, saturation in cases:
+            with self.subTest(color=color):
+                self.assertAlmostEqual(RGB_to_HSL(color, output=HueOut.NORMALIZED)[1], saturation, 14)
+                self.assertAlmostEqual(RGB_to_HLS(color, output=HueOut.NORMALIZED)[2], saturation, 14)
+
+        cases = (((0.5, 2**-53, 1.0), 1.0), ((0.5, 1e-20, 1.0), 1.0), ((0.5, 1.0, 1e-20), 1.0),
+                 ((0.5, 2**-52, next_to_1), 0.5), ((0.5, 0.0, 1.0), 0.0), ((0.5, 0.5, 0.0), 0.0))
+        for hsv, saturation in cases:
+            with self.subTest(hsv=hsv):
+                self.assertAlmostEqual(HSV_to_HSL(hsv, output=HueOut.NORMALIZED)[1], saturation, 14)
+
 
 class TestComboConverters(unittest.TestCase):
     """Tests for the conversions between HSV, HSL, HSI and HSP that go through RGB"""

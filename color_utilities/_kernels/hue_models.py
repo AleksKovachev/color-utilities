@@ -71,7 +71,10 @@ def RGB_to_HSL(R: float, G: float, B: float) -> tuple[float, float, float]:
     if Cmin == Cmax:
         return 0.0, 0.0, L
 
-    S = (Cmax - Cmin) / (1 - abs(2 * L - 1))
+    # The chroma divided by the largest chroma the lightness allows. Subtracting each channel from 1
+    # is more precise than subtracting their sum from 2, which can round to 0 next to white.
+    sum_ = Cmax + Cmin
+    S = (Cmax - Cmin) / (sum_ if sum_ <= 1 else (1 - Cmax) + (1 - Cmin))
     return get_hue(R, G, B), S, L
 
 
@@ -128,16 +131,9 @@ def RGB_to_HLS(R: float, G: float, B: float) -> tuple[float, float, float]:
     ### References:
         - Python's colorsys module, rgb_to_hls: https://github.com/python/cpython/blob/3.13/Lib/colorsys.py
     """
-    Cmax = max(R, G, B)
-    Cmin = min(R, G, B)
-    sum_ = Cmax + Cmin
-    delta = Cmax - Cmin
-    L = sum_ / 2
-    if Cmin == Cmax:
-        return 0.0, L, 0.0
-
-    S = delta / sum_ if L <= 0.5 else delta / (2 - sum_)
-    return get_hue(R, G, B), L, S
+    # HLS is HSL in another order
+    H, S, L = RGB_to_HSL(R, G, B)
+    return H, L, S
 
 
 def HLS_to_RGB(H: float, L: float, S: float) -> tuple[float, float, float]:
@@ -256,9 +252,15 @@ def HSV_to_HSL(H: float, S: float, V: float) -> tuple[float, float, float]:
     """
     # Not through RGB, which would lose the hue of a gray
     L = ((1/2) * V) * (2 - S)
-    # Black (L = 0) and white (L = 1) are gray. Joblove & Greenberg leave their saturation undefined.
+    # Black and white are gray. Joblove & Greenberg leave their saturation undefined.
     # CSS Color 4, 7.2 (rgbToHsl) sets it to 0.
-    S = 0.0 if L in (0, 1) else (V * S) / (1 - abs(2 * L - 1))
+    if V == 0 or S == 0:
+        return H, 0.0, L
+
+    # The chroma V * S divided by the largest chroma the lightness allows, 2L or 2 - 2L, both written
+    # with V and S. That's more precise than using L, whose rounding can make the divisor 0 next to white.
+    chroma = V * S
+    S = S / (2 - S) if L <= 0.5 else chroma / (2 * (1 - V) + chroma)
     return H, S, L
 
 
