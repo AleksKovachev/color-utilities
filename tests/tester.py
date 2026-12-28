@@ -1,10 +1,14 @@
 """A tester module for all functions"""
+import ast
 import math
 import random
 import threading
 import unittest
 from collections.abc import Sequence
 from fractions import Fraction
+from graphlib import CycleError, TopologicalSorter
+from importlib.util import resolve_name
+from pathlib import Path
 
 import numpy
 
@@ -13,8 +17,8 @@ from color_utilities import *
 from color_utilities import color_utils as cu
 from color_utilities._internal.inputs import check_color, check_depth, check_HSW, check_Lab, check_RGBA, check_XYZ
 from color_utilities._internal.outputs import return_RGB, return_RGBA, return_scale
+from color_utilities._kernels.gamut import map_gamut, get_RGB_gamut
 from color_utilities.color_spaces import COLOR_SPACES
-from color_utilities.internal_helpers import map_gamut, get_RGB_gamut
 from color_utilities.settings import Settings, SettingsBlock
 # Imported so the usual test command runs the comparison with the record
 from .characterization import TestCharacterization  # pylint: disable=unused-import
@@ -2634,6 +2638,35 @@ class TestAPI(unittest.TestCase):
             self.assertIn(name, namespace)
         for name in ("check_color", "return_RGB", "check_colorimetry", "numpy", "random", "floor", "cu", "ih", "tf", "Enum", "inv"):
             self.assertNotIn(name, namespace)
+
+    def test_import_loops(self):
+        """Test that the modules of the package don't import each other in a loop, inside functions included"""
+        package = Path(color_utilities.__file__).parent
+        modules = {}
+        for path in package.rglob("*.py"):
+            name = ".".join(path.relative_to(package.parent).with_suffix("").parts)
+            modules[name.removesuffix(".__init__")] = path
+
+        imports = {}
+        for module, path in modules.items():
+            parent = module if path.name == "__init__.py" else module.rpartition(".")[0]
+            imports[module] = set()
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                names = []
+                if isinstance(node, ast.Import):
+                    names = [alias.name for alias in node.names]
+                elif isinstance(node, ast.ImportFrom):
+                    source = resolve_name("." * node.level + (node.module or ""), parent)
+                    # An imported name is a module of the source, or something the source defines
+                    names = [f"{source}.{alias.name}" for alias in node.names]
+                    names = [name if name in modules else source for name in names]
+                imports[module].update(name for name in names if name in modules)
+
+        self.assertIn("color_utilities.constants", imports["color_utilities.converters"])
+        try:
+            TopologicalSorter(imports).prepare()
+        except CycleError as error:
+            self.fail(f"The modules import each other in a loop: {' -> '.join(error.args[1])}")
 
 
 class TestColor(unittest.TestCase):

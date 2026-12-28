@@ -437,29 +437,29 @@ gradient = color.get_gradient("0000ff", steps=1)          # Colors "#ff8040", "#
 glass = Color.from_HSL(20, 100, 63, alpha=0.5)            # A half-transparent sRGB color from HSL
 published = Color("ff8040", settings={"matrix_source": MatrixSource.PUBLISHED})  # Settings of its own
 ```
-* `convert_to`: to any `ColorSpace` or `IndependentSpace`, with `RGB_to_RGB` between RGB color spaces, directly
-  between a space and its polar form, and through XYZ otherwise
-* `from_HSL`, `from_HLS`, `from_HSV`, `from_HSI`, `from_HSP`, `from_HCL`, `from_IHLS`, `from_CMYK`, `from_YCbCr`
-  and `from_DCDM`: new colors from the values of other color models
-* `get_RGB`, `get_hex`, `get_HSL`, `get_HLS`, `get_HSV`, `get_HSI`, `get_HSP`, `get_HCL`, `get_IHLS`, `get_CMYK`,
-  `get_YCbCr` and `get_WebSafe_color`: an RGB color's values in other forms
+* `convert_to`: to any `ColorSpace` or `IndependentSpace`, with `RGB_to_RGB` between RGB color
+  spaces, directly between a space and its polar form, and through XYZ otherwise
+* `from_HSL`, `from_HLS`, `from_HSV`, `from_HSI`, `from_HSP`, `from_HCL`, `from_IHLS`, `from_CMYK`,
+  `from_YCbCr` and `from_DCDM`: new colors from the values of other color models
+* `get_RGB`, `get_hex`, `get_HSL`, `get_HLS`, `get_HSV`, `get_HSI`, `get_HSP`, `get_HCL`,
+  `get_IHLS`, `get_CMYK`, `get_YCbCr` and `get_WebSafe_color`: an RGB color's values in other forms
 * The `color_utils` functions for RGB colors, under their own names: `get_color_brightness`, `get_hue`,
   `saturate`, `desaturate`, `change_color_brightness`, `halve_color`, `get_complementary_color`, the five
   `make_..._scheme` functions, `interpolate_color`, `get_gradient`, `get_mean_color`, `composite_colors`,
   `interpolate_color_with_alpha` and `map_into_gamut`. They read the values as sRGB, as the functions do.
-* The methods that take other colors take a `Color` (converted to this color's color space), or a hex string or
-  values read in this color's color space and bit depth
-* For any color: `is_in_gamut`, `get_max_chroma`, `get_Luv_saturation`, `get_DCDM`, `get_DeltaE2000` and
-  `get_DeltaE_OK`
-* `alpha`: given as a 4th value, 8 hex digits or the `alpha` argument. Every method keeps it, the mixing methods
-  mix it, and `get_RGB` and `get_hex` add it on request.
-* `settings`: the color's own settings, which hold instead of the library's only inside its methods, and pass to
-  the colors they return. `change_settings` returns the same color with other ones.
+* The methods that take other colors take a `Color` (converted to this color's color space), or a
+  hex string or values read in this color's color space and bit depth
+* For any color: `is_in_gamut`, `get_max_chroma`, `get_Luv_saturation`, `get_DCDM`, `get_DeltaE2000`
+  and `get_DeltaE_OK`
+* `alpha`: given as a 4th value, 8 hex digits or the `alpha` argument. Every method keeps it, the
+  mixing methods mix it, and `get_RGB` and `get_hex` add it on request.
+* `settings`: the color's own settings, which hold instead of the library's only inside its methods,
+  and pass to the colors they return. `change_settings` returns the same color with other ones.
 
 
 ### **internal_helpers**
-A collection of internal functions that help with values integrity checking, returning correct type of values.
-The package doesn't export them.
+The internal helpers of the `color_utils` functions: the mixing spaces, the limits of the hue models, the color
+matrices and the color schemes. The package doesn't export them.
 
 
 ### **alexa_transfer_function_data**

@@ -1,0 +1,625 @@
+"""The gamuts of the RGB color spaces and the gamut mapping, on linear values"""
+# pylint: disable=invalid-name
+from bisect import bisect_left
+from functools import cache, cached_property
+from math import atan2, copysign, cos, dist, inf, isfinite, pi, sin, sqrt
+
+from numpy import array, roots
+
+from . import hue_models as hue_kernels
+from .. import transfer_functions as tf
+from .. import xyz_helpers as xh
+from ..color_spaces import COLOR_SPACES as CS
+from ..constants import (Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, MatrixSource, Negatives, Observer,
+                         RGBOut)
+from ..settings import settings
+from ..types import Triplet, TupleTriplet
+from ..xyz_data import OKLAB_MATRICES
+
+
+class RGBGamut:
+    """### The gamut of an RGB color space, as `Gamut.CLIP` sees it, and the OkLCh conversions the gamut \
+        mapping works in
+
+    Get one with `get_RGB_gamut`, which keeps them, so the matrices and the EdgeSeeker table are built once.
+
+    ### Args:
+        `color_space` (ColorSpace): The color space
+        `adaptation` (Adaptation): The adaptation method from the white of `color_space` to Oklab's white
+        `options` (tuple): The options of the color space's transfer function, as (name, value) pairs
+
+    ### References:
+        - CSS Color 4, 14.1.1, clipping: https://www.w3.org/TR/css-color-4/#GM-clip
+        - CSS Color 4, 14.2: https://www.w3.org/TR/css-color-4/#css-gamut-mapping
+    """
+
+    def __init__(self, color_space: ColorSpace, adaptation: Adaptation, options: tuple) -> None:
+        self.color_space = color_space
+        self.transfer = CS[color_space]["transfer function"]
+        self.options = dict(options)
+        # Oklab's white is CSS_D65, so the white of the space becomes L = 1, a = b = 0. RGB values
+        # define 2° colorimetry, whatever the observer of the XYZ values they came from.
+        self.to_xyz = xh.get_working_space_matrix(color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, to_xyz=True)
+        self.from_xyz = xh.get_working_space_matrix(
+            color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, to_xyz=False)
+        self.lowest = CS[color_space].get("linear minimum", 0.0)
+        # The gamut is a cube in linear light, from encoded 0 to encoded 1. Log curves decode 0 a
+        # little below the lowest linear value, so the cube starts at the higher of the two.
+        self.cube = (max(self.lowest, self.decode((0.0, 0.0, 0.0))[0]), self.decode((1.0, 1.0, 1.0))[0])
+        # The white is the space's brightest gray. It's L = 1 for display spaces, and more for the
+        # scene-referred ones, where CSS's L >= 1 would lose the highlights.
+        self.white_lightness = self.to_Oklab(self.decode((1.0, 1.0, 1.0)))[0]
+
+    def encode(self, linear: Triplet) -> TupleTriplet:
+        """Encodes linear values with the transfer function of the color space"""
+        return tuple(self.transfer(linear, output=RGBOut.NORMALIZED, **self.options))
+
+    def decode(self, encoded: Triplet) -> TupleTriplet:
+        """Decodes encoded values with the transfer function of the color space"""
+        return tuple(float(i) for i in self.transfer(encoded, decode=True, **self.options))
+
+    def to_Oklab(self, linear: Triplet) -> TupleTriplet:
+        """Converts linear values to Oklab L, a, b"""
+        XYZ = [row[0] * linear[0] + row[1] * linear[1] + row[2] * linear[2] for row in self.to_xyz]
+        # The cube roots keep the sign, as in XYZ_to_Oklab
+        LMS = [row[0] * XYZ[0] + row[1] * XYZ[1] + row[2] * XYZ[2] for row in OKLAB_MATRICES["XYZ to LMS"]]
+        LMS = [copysign(abs(i) ** (1 / 3), i) for i in LMS]
+        return tuple(float(row[0] * LMS[0] + row[1] * LMS[1] + row[2] * LMS[2])
+                     for row in OKLAB_MATRICES["LMS to Lab"])
+
+    def to_OkLCh(self, linear: Triplet) -> TupleTriplet:
+        """Converts linear values to OkLCh L, C, h, with the hue in radians"""
+        L, A, B = self.to_Oklab(linear)
+        return L, sqrt(A ** 2 + B ** 2), atan2(B, A)
+
+    def to_linear(self, oklch: Triplet) -> TupleTriplet:
+        """Converts OkLCh L, C, h, with the hue in radians, to linear values"""
+        # a = C * cos(h) and b = C * sin(h), then the inverse of to_Oklab
+        L, C, H = oklch
+        LMS = [row[0] * L + row[1] * C * cos(H) + row[2] * C * sin(H) for row in OKLAB_MATRICES["Lab to LMS"]]
+        LMS = [i ** 3 for i in LMS]
+        XYZ = [row[0] * LMS[0] + row[1] * LMS[1] + row[2] * LMS[2] for row in OKLAB_MATRICES["LMS to XYZ"]]
+        return tuple(float(row[0] * XYZ[0] + row[1] * XYZ[1] + row[2] * XYZ[2]) for row in self.from_xyz)
+
+    def is_in_gamut(self, linear: Triplet) -> bool:
+        """Whether linear values are inside the gamut"""
+        # As Gamut.CLIP sees it: linear values from the lowest one up, encoded inside 0-1. The tolerance lets
+        # the float noise of the matrices through: R = 1.0000000000000004 is in the gamut. Below the lowest
+        # value it's checked in linear light, since a power curve turns 4e-17 below 0 into 5e-7 below 0.
+        if not all(i >= self.lowest - 1e-12 for i in linear):
+            return False
+        return all(-1e-12 <= i <= 1 + 1e-12 for i in self.encode(tuple(max(i, self.lowest) for i in linear)))
+
+    def clip(self, linear: Triplet) -> TupleTriplet:
+        """Clips linear values as `Gamut.CLIP` does and returns them encoded"""
+        # Gamut.CLIP's steps: linear values raised to the lowest one, then encoded values clipped to 0-1
+        encoded = self.encode(tuple(max(i, self.lowest) for i in linear))
+        return tuple(min(max(i, 0.0), 1.0) for i in encoded)
+
+    def get_delta(self, encoded: Triplet, oklch: Triplet) -> float:
+        """Returns the deltaEOK between encoded values and an OkLCh color with the hue in radians"""
+        # deltaEOK: the Euclidean distance in Oklab
+        L, C, H = oklch
+        return dist(self.to_Oklab(self.decode(encoded)), (L, C * cos(H), C * sin(H)))
+
+    def find_edge_chroma(self, L: float, H: float) -> float:
+        """Finds the largest chroma inside the gamut at an OkLCh lightness and hue (in radians), exactly. \
+            Near some hues, a few chromas below it are outside the gamut.
+
+        ### References:
+            - Ottosson, "sRGB gamut clipping", 2021, the gamut edges as cubic polynomials: \
+                https://bottosson.github.io/posts/gamutclipping/
+        """
+        # At a fixed L and h, LMS = L * column 0 + C * (cos(h) * column 1 + sin(h) * column 2) of "Lab to LMS".
+        # The cubes of LMS go through a 3x3 matrix to linear RGB, so each linear value is a cubic in C. The
+        # chroma leaves or enters the gamut where one of them crosses the low or the high end of the cube.
+        starts = [row[0] * L for row in OKLAB_MATRICES["Lab to LMS"]]
+        steps = [row[1] * cos(H) + row[2] * sin(H) for row in OKLAB_MATRICES["Lab to LMS"]]
+        # (start + step * C) ** 3, as the coefficients of C^3, C^2, C and 1
+        cubes = array([(step ** 3, 3 * start * step ** 2, 3 * start ** 2 * step, start ** 3)
+                       for start, step in zip(starts, steps)])
+        lms_to_linear = array(self.from_xyz) @ array(OKLAB_MATRICES["LMS to XYZ"])
+        crossings = {0.0}
+        for row in lms_to_linear:
+            polynomial = row @ cubes
+            for end in self.cube:
+                for root in roots(polynomial - (0.0, 0.0, 0.0, end)):
+                    if abs(root.imag) < 1e-9 and root.real > 0:
+                        crossings.add(float(root.real))
+        crossings = sorted(crossings)
+        # The edge is the end of the last stretch between two crossings that's inside the gamut
+        for low, high in reversed(list(zip(crossings, crossings[1:]))):
+            if self.is_in_gamut(self.to_linear((L, (low + high) / 2, H))):
+                return high
+        return 0.0
+
+    @cached_property
+    def get_edge_seeker_lut(self) -> tuple[tuple, tuple]:
+        """The EdgeSeeker lookup table, built on first use: the cusps (the most colorful color of each hue) as \
+            (lightness, chroma, hue, curvature), sorted by hue from 0° to 360°, and a tuple of their hues alone. \
+            Raises a ValueError for a color space it can't be built for.
+
+        ### References:
+            - CSS Color 4, 14.2.4: https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
+        """
+        # CSS Color 4, 14.2.4: the cusps are HSL (h, 100%, 50%) and the curve points
+        # HSL (h, 100%, 75%), for 400 hues in each 60° region, both ends included. HSL gives encoded
+        # values of the space, which are kept inside the cube, since log curves decode 0 below it.
+        cusps, curve = [], []
+        try:
+            for region in range(6):
+                region_cusps, region_curve = [], []
+                for step in range(400):
+                    hue = region * 60 + step * 60 / 399
+                    for lightness, colors in ((0.5, region_cusps), (0.75, region_curve)):
+                        encoded = hue_kernels.HSL_to_RGB(hue % 360 / 360, 1.0, lightness)
+                        linear = tuple(min(max(i, self.cube[0]), self.cube[1]) for i in self.decode(encoded))
+                        L, C, H = self.to_OkLCh(linear)
+                        # The table's hues are in degrees
+                        colors.append((L, C, (H * 180 / pi) % 360))
+                # The last color of a region is the first of the next one
+                cusps += remove_hue_folds(region_cusps)[:-1]
+                curve += remove_hue_folds(region_curve)[:-1]
+        except ValueError as error:
+            raise ValueError(f"GamutMapping.EDGE_SEEKER can't map into {self.color_space.name}: its primaries are "
+                             "too far outside the real colors. Use BINARY_SEARCH or RAY_TRACE.") from error
+        cusps, curve = complete_hue_circle(cusps), complete_hue_circle(curve)
+
+        curve_hues = [curve_point[2] for curve_point in curve]
+        lut = []
+        for cusp in cusps:
+            # The curve point at the cusp's hue, between the two curve points around it
+            index = bisect_left(curve_hues, cusp[2])
+            curve_point = interpolate_by_hue(curve[max(index - 1, 0)], curve[index], cusp[2])
+            lut.append((*cusp, find_curvature(cusp, curve_point, self.white_lightness)))
+
+        # The edge needs every cusp between black and white, and arcs less curved than a half circle
+        if not all(0 < L < self.white_lightness and abs(curvature) < 1 for L, _, _, curvature in lut):
+            raise ValueError(f"GamutMapping.EDGE_SEEKER can't map into {self.color_space.name}: its primaries are "
+                             "too far outside the real colors. Use BINARY_SEARCH or RAY_TRACE.")
+        return tuple(lut), tuple(cusp[2] for cusp in lut)
+
+
+def get_RGB_gamut(color_space: ColorSpace, adaptation: Adaptation, options: tuple = ()) -> RGBGamut:
+    """### Returns the `RGBGamut` of a color space. Each one is built on first use and kept, once for each \
+        `settings.matrix_source`, since the gamut is built from the matrices.
+
+    ### Args:
+        `color_space` (ColorSpace): The color space
+        `adaptation` (Adaptation): The adaptation method from the white of `color_space` to Oklab's white
+        `options` (tuple): The options of the color space's transfer function, as sorted (name, value) pairs
+
+    ### Returns:
+        RGBGamut: The gamut
+    """
+    return _get_RGB_gamut(color_space, adaptation, options, settings.matrix_source)
+
+
+@cache
+def _get_RGB_gamut(
+    color_space: ColorSpace,
+    adaptation: Adaptation,
+    options: tuple,
+    matrix_source: MatrixSource) -> RGBGamut:  # pylint: disable=unused-argument
+    """Builds the gamut for `get_RGB_gamut`. `matrix_source` is only part of the cache key: \
+        `RGBGamut` reads the same setting through `get_working_space_matrix`. The matrix source is \
+        used so that the cache stores one gamut for each matrix source"""
+    return RGBGamut(color_space, adaptation, options)
+
+
+def interpolate_by_hue(color1: tuple, color2: tuple, target_hue: float) -> tuple:
+    """### Interpolates the lightness and chroma of two OkLCh colors at a hue between theirs
+
+    #### The `target_hue` between the two colors' hues sets the interpolation factor used to \
+        calculate the lightness and chroma that go along with it.
+
+    ### Args:
+        `color1` (tuple): The (lightness, chroma, hue) of one color
+        `color2` (tuple): The (lightness, chroma, hue) of the other color
+        `target_hue` (float): The hue of the result, in degrees. A hue outside the two colors' \
+            hues gives the nearer color's lightness and chroma.
+
+    ### Returns:
+        tuple: (lightness, chroma, `target_hue`)
+
+    ### References:
+        - CSS Color 4, 14.2.4: https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
+    """
+    # The fraction of the way from color1's hue to color2's hue, kept inside 0-1. It's 0 for equal hues.
+    factor = 0.0 if color2[2] == color1[2] else min(max((target_hue - color1[2]) / (color2[2] - color1[2]), 0.0), 1.0)
+    return color1[0] + factor * (color2[0] - color1[0]), color1[1] + factor * (color2[1] - color1[1]), target_hue
+
+
+def remove_hue_folds(colors: list[tuple]) -> list[tuple]:
+    """### Removes the hue folds from OkLCh colors taken in order of growing HSL hue
+
+    Growing HSL hues don't always give growing OkLCh hues: the edge of the gamut can fold back on itself. \
+        The overshoot before a fold is removed, and the colors go on from the end of the backward run.
+
+    ### Args:
+        `colors` (list[tuple]): The colors, one (lightness, chroma, hue) tuple each, with the hues in degrees
+
+    ### Raises:
+        ValueError: If a fold has no color before it, as with primaries far outside the real colors
+
+    ### Returns:
+        list[tuple]: The colors without the folds, in the same form
+
+    ### References:
+        - CSS Color 4, 14.2.4: https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
+    """
+    def is_forward(start: float, end: float) -> bool:
+        # A step forward is half a turn or less, counted up from start
+        return (end - start) % 360 <= 180
+
+    kept = [colors[0]]
+    index = 1
+    while index < len(colors):
+        if is_forward(colors[index - 1][2], colors[index][2]):
+            kept.append(colors[index])
+            index += 1
+            continue
+        # The end of the backward run, where the colors go on
+        end = index
+        while end < len(colors) - 1 and not is_forward(colors[end][2], colors[end + 1][2]):
+            end += 1
+        resume = colors[end]
+        # The first kept color past the hue where the colors go on. A bridge just before that hue joins
+        # the kept colors to it.
+        first = next((i for i, color in enumerate(kept) if not is_forward(color[2], resume[2])), 0)
+        if first < 1:
+            raise ValueError("A hue fold has no color before it!")
+        bridge = interpolate_by_hue(kept[first - 1], kept[first], resume[2] - 0.0001)
+        del kept[first:]
+        # With some color counts a kept color is already within 0.0001° of resume, and the bridge isn't needed
+        if is_forward(kept[-1][2], bridge[2]) and bridge[2] != kept[-1][2]:
+            kept.append(bridge)
+        kept.append(resume)
+        index = end + 1
+    return kept
+
+
+def complete_hue_circle(colors: list[tuple]) -> list[tuple]:
+    """### Sorts OkLCh colors by hue and adds colors at 0° and 360°
+
+    ### Args:
+        `colors` (list[tuple]): The colors, one (lightness, chroma, hue) tuple each, with the hues in degrees
+
+    ### Returns:
+        list[tuple]: The sorted colors, in the same form, from 0° to 360°
+
+    ### References:
+        - CSS Color 4, 14.2.4: https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
+    """
+    colors = sorted(colors, key=lambda color: color[2])
+    # The color at 360° is interpolated between the last color and the first one, a turn later
+    last, first = colors[-1], colors[0]
+    end = interpolate_by_hue(last, (first[0], first[1], first[2] + 360), 360.0)
+    return [(end[0], end[1], 0.0), *colors, end]
+
+
+def find_curvature(cusp: tuple, curve_point: tuple, white_lightness: float) -> float:
+    """### Finds the curvature of the edge of the gamut between white and the cusp of a hue
+
+    ### Args:
+        `cusp` (tuple): The (lightness, chroma) of the most colorful color of the hue
+        `curve_point` (tuple): The (lightness, chroma) of a lighter color on the edge, at the same hue
+        `white_lightness` (float): The Oklab lightness of the space's white
+
+    ### Returns:
+        float: The signed curvature. A section it can't describe gives infinity.
+
+    ### References:
+        - CSS Color 4, 14.2.4: https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
+    """
+    if cusp[1] <= 0 or not curve_point[0] < white_lightness or cusp[0] >= white_lightness:
+        return inf
+    # The section is normalized into a unit square, where (0, 0) is white and (1, 1) the cusp.
+    # The curvature is that of the circle through those two points and the normalized curve point.
+    # x = the curve point's normalized position, y = its normalized chroma
+    x =(white_lightness - curve_point[0]) / (white_lightness - cusp[0])
+    y = curve_point[1] / cusp[1]
+    if x == y:
+        return 0.0
+    if y == 0:
+        return inf
+    # The slopes and the midpoints of the perpendicular bisectors from (0, 0) to (x, y) and to (1, 1).
+    # The center of the circle is where they cross.
+    slope1, slope2 = -1 / (y / x), -1.0
+    mid1, mid2 = (x / 2, y / 2), (0.5, 0.5)
+    center_x = (slope1 * mid1[0] - slope2 * mid2[0] + mid2[1] - mid1[1]) / (slope1 - slope2)
+    center_y = slope1 * (center_x - mid1[0]) + mid1[1]
+    curvature = 1 / sqrt(center_x ** 2 + center_y ** 2)
+    return -curvature if center_x < center_y else curvature
+
+
+def find_arc_chroma(position: float, curvature: float) -> float:
+    """### Finds the normalized chroma on the upper edge of the gamut, between white and the cusp
+
+    ### Args:
+        `position` (float): The normalized position along the lightness: 0 at white, 1 at the cusp
+        `curvature` (float): The curvature of the edge, between -1 and 1
+
+    ### Returns:
+        float: The normalized chroma: 0 at white, 1 at the cusp
+
+    ### References:
+        - CSS Color 4, 14.2.4: https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
+    """
+    # The edge is an arc of the circle through (0, 0) (white) and (1, 1) (the cusp) with this curvature.
+    # The circle's equation, multiplied by the curvature, becomes a quadratic in the chroma:
+    #     curvature * chroma^2 + linear_coefficient * chroma - constant_term = 0
+    # That avoids the far center of a nearly straight arc, where the curvature is near 0.
+    # CSS's names: t=center_term, b=linear_coefficient, d=constant_term, disc=discriminant.
+    # center_term: sqrt(2 - curvature^2), the curvature times twice the center's offset from the
+    # midpoint of the chord, on each axis
+    center_term = sqrt(2 - curvature ** 2)
+    linear_coefficient = center_term - curvature
+    constant_term = position * (center_term + curvature * (1 - position))
+    discriminant = max(0.0, linear_coefficient ** 2 + 4 * curvature * constant_term)
+    # The root of the quadratic in the form that stays exact for a curvature of 0, where the usual
+    # (-b + sqrt(disc)) / (2 * curvature) divides by 0
+    return 2 * constant_term / (linear_coefficient + sqrt(discriminant))
+
+
+def find_max_chroma(lut: tuple[tuple, tuple], L: float, hue: float, white_lightness: float) -> float:
+    """### Finds the largest chroma inside the gamut at an OkLCh lightness and hue, from an EdgeSeeker table
+
+    ### Args:
+        `lut` (tuple[tuple, tuple]): The table and its hues, from `RGBGamut.get_edge_seeker_lut`
+        `L` (float): The OkLCh lightness
+        `hue` (float): The OkLCh hue in degrees
+        `white_lightness` (float): The Oklab lightness of the space's white
+
+    ### Returns:
+        float: The chroma. Black, white and anything outside them give 0.
+
+    ### References:
+        - CSS Color 4, 14.2.4: https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
+    """
+    if not 0 < L < white_lightness:
+        return 0.0
+    cusps, hues = lut
+    hue %= 360
+    # The two cusps around the hue, and the hue's place between them
+    index = bisect_left(hues, hue)
+    upper = cusps[index]
+    lower = cusps[index - 1] if index and hues[index] != hue else upper
+    factor = 0.0 if upper[2] == lower[2] else (hue - lower[2]) / (upper[2] - lower[2])
+    cusp_lightness = lower[0] + factor * (upper[0] - lower[0])
+    cusp_chroma = lower[1] + factor * (upper[1] - lower[1])
+    curvature = lower[3] + factor * (upper[3] - lower[3])
+    # Below the cusp, the edge is a straight line to black. Above it, an arc to white.
+    if L <= cusp_lightness:
+        return L / cusp_lightness * cusp_chroma
+    return cusp_chroma * find_arc_chroma((white_lightness - L) / (white_lightness - cusp_lightness), curvature)
+
+
+def intersect_ray_with_cube(start: Triplet, end: Triplet, low: float, high: float) -> TupleTriplet | None:
+    """### Finds where a ray from `start` toward `end` meets the surface of a cube, with the slab method
+
+    ### Args:
+        `start` (Triplet): The start of the ray, inside the cube
+        `end` (Triplet): A point the ray goes through
+        `low` (float): The lowest value of the cube on each axis
+        `high` (float): The highest value of the cube on each axis
+
+    ### Returns:
+        TupleTriplet | None: The intersection, or None if the ray misses the cube or is too short
+
+    ### References:
+        - CSS Color 4, 14.2.6: https://www.w3.org/TR/css-color-4/#pseudo-raytrace
+    """
+    near, far = -inf, inf
+    direction = tuple(b - a for a, b in zip(start, end))
+    # The longest step and the largest value tell a ray from rounding error
+    length = max(abs(i) for i in direction)
+    magnitude = max(abs(i) for i in (*start, *end))
+    for origin, step in zip(start, direction):
+        if step != 0:
+            # Where the ray crosses the two faces of this axis
+            first, second = (low - origin) / step, (high - origin) / step
+            near, far = max(min(first, second), near), min(max(first, second), far)
+        # Only a step of exactly 0 is parallel to the faces
+        elif not low <= origin <= high:
+            return None
+    # 1e-12 is for 64-bit floats: closer endpoints differ by no more than their rounding
+    if length <= magnitude * 1e-12 or near > far or far < 0:
+        return None
+    # The first intersection in the direction start -> end
+    if near < 0:
+        near = far
+    if not isfinite(near):
+        return None
+    return tuple(origin + step * near for origin, step in zip(start, direction))
+
+
+def map_by_binary_search(space: RGBGamut, L: float, C: float, H: float) -> TupleTriplet:
+    """### Maps an OkLCh color outside the gamut with CSS Color 4's binary search, see \
+        `GamutMapping.BINARY_SEARCH`
+
+    ### Args:
+        `space` (RGBGamut): The gamut to map into
+        `L`, `C`, `H` (float): The OkLCh color, with the hue in radians and L between black's and white's
+
+    ### Returns:
+        TupleTriplet: The encoded R, G, B on the 0-1 scale
+
+    ### References:
+        - CSS Color 4, 14.2.2: https://www.w3.org/TR/css-color-4/#pseudo-binsearch
+    """
+    jnd, epsilon = 0.02, 0.0001
+    current = (L, C, H)
+    clipped = space.clip(space.to_linear(current))
+    if space.get_delta(clipped, current) < jnd:
+        return clipped
+
+    # The binary search on the chroma, CSS Color 4, 14.2.2, steps 15-19
+    low, high, low_in_gamut = 0.0, C, True
+    while high - low > epsilon:
+        chroma = (low + high) / 2
+        current = (L, chroma, H)
+        if low_in_gamut and space.is_in_gamut(space.to_linear(current)):
+            low = chroma
+            continue
+        clipped = space.clip(space.to_linear(current))
+        difference = space.get_delta(clipped, current)
+        if difference < jnd:
+            # Close enough to the JND: the clipped color is the answer
+            if jnd - difference < epsilon:
+                return clipped
+            low_in_gamut = False
+            low = chroma
+        else:
+            high = chroma
+    return clipped
+
+
+def map_by_edge_seeker(space: RGBGamut, lut: tuple[tuple, tuple], L: float, C: float, H: float) -> TupleTriplet:
+    """### Maps an OkLCh color outside the gamut with CSS Color 4's EdgeSeeker, see `GamutMapping.EDGE_SEEKER`
+
+    ### Args:
+        `space` (RGBGamut): The gamut to map into
+        `lut` (tuple[tuple, tuple]): The space's table, from `RGBGamut.get_edge_seeker_lut`
+        `L`, `C`, `H` (float): The OkLCh color, with the hue in radians and L between black's and white's
+
+    ### Returns:
+        TupleTriplet: The encoded R, G, B on the 0-1 scale
+
+    ### References:
+        - CSS Color 4, 14.2.4: https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
+    """
+    # The table's hues are in degrees
+    max_chroma = find_max_chroma(lut, L, H * 180 / pi, space.white_lightness)
+    # The table is an approximation, so the clipping removes what's left outside the gamut
+    return space.clip(space.to_linear((L, min(C, max_chroma), H)))
+
+
+def map_by_ray_trace(space: RGBGamut, L: float, C: float, H: float) -> TupleTriplet:
+    """### Maps an OkLCh color outside the gamut with CSS Color 4's Ray Trace, see `GamutMapping.RAY_TRACE`
+
+    ### Args:
+        `space` (RGBGamut): The gamut to map into
+        `L`, `C`, `H` (float): The OkLCh color, with the hue in radians and L between black's and white's
+
+    ### Returns:
+        TupleTriplet: The encoded R, G, B on the 0-1 scale
+
+    ### References:
+        - CSS Color 4, 14.2.6: https://www.w3.org/TR/css-color-4/#pseudo-raytrace
+    """
+    low, high = space.cube
+    # The anchor is the gray of the same lightness and hue. Rounding can leave it a little outside the cube.
+    anchor = tuple(min(max(i, low), high) for i in space.to_linear((L, 0.0, H)))
+    linear = last = space.to_linear((L, C, H))
+    for attempt in range(4):
+        if attempt:
+            # Puts the color back on the line of the original lightness and hue
+            linear = space.to_linear((L, space.to_OkLCh(linear)[1], H))
+        intersection = intersect_ray_with_cube(anchor, linear, low, high)
+        # No intersection: the ray got too short, so the last one is kept
+        if intersection is None:
+            linear = last
+            break
+        # A corrected color inside the cube is a closer anchor. The 1e-12 (for 64-bit floats) keeps the ray
+        # from getting too short.
+        if attempt and all(low + 1e-12 < i < high - 1e-12 for i in linear):
+            anchor = linear
+        linear = last = intersection
+    # The clipping removes the float noise
+    return space.clip(linear)
+
+
+def map_gamut(
+    RGB: Triplet,
+    color_space: ColorSpace,
+    adaptation: Adaptation,
+    mapping: GamutMapping,
+    **kwargs) -> TupleTriplet:
+    """### Maps linear R, G, B into the gamut of their color space, as `Gamut.MAP` describes, and encodes them
+
+    The chroma is lowered in OkLCh, at the same lightness and hue, with the algorithm `mapping` picks. \
+        A color inside the gamut is only encoded. A color at least as light as the white of the space \
+        (encoded 1, 1, 1) gives that white, and one of Oklab lightness 0 or less gives black (linear 0, 0, 0).
+
+    ### Args:
+        `RGB` (Triplet): Linear R, G, B of `color_space`, possibly outside its gamut
+        `color_space` (ColorSpace): The color space of the values
+        `adaptation` (Adaptation): The adaptation method from the white of `color_space` to Oklab's white
+        `mapping` (GamutMapping): The algorithm, see `GamutMapping`
+        `kwargs`: The options of the color space's transfer function
+
+    ### Raises:
+        ValueError: With `EDGE_SEEKER`, for a color space its table can't be built for
+
+    ### Returns:
+        TupleTriplet: The encoded R, G, B on the 0-1 scale
+
+    ### References:
+        - CSS Color 4, 14.2: https://www.w3.org/TR/css-color-4/#css-gamut-mapping
+    """
+    space = get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items())))
+    # EdgeSeeker's table is found or built first, so a color space it can't map into raises for every color
+    lut = space.get_edge_seeker_lut if mapping == GamutMapping.EDGE_SEEKER else None
+
+    linear = tuple(float(i) for i in RGB)
+    # CSS checks the lightness first, but colors inside the gamut must not change (Color.js checks them first
+    # too). Near white, Oklab L can be a little above the white's.
+    if space.is_in_gamut(linear):
+        return space.encode(tuple(max(i, space.lowest) for i in linear))
+    L, C, H = space.to_OkLCh(linear)
+    if L >= space.white_lightness:
+        return 1.0, 1.0, 1.0
+    if L <= 0:
+        return space.encode((0.0, 0.0, 0.0))
+
+    if mapping == GamutMapping.EDGE_SEEKER:
+        return map_by_edge_seeker(space, lut, L, C, H)
+    if mapping == GamutMapping.RAY_TRACE:
+        return map_by_ray_trace(space, L, C, H)
+    return map_by_binary_search(space, L, C, H)
+
+
+def encode_linear_RGB(
+    RGB: Triplet,
+    color_space: ColorSpace,
+    gamut: Gamut,
+    mapping: GamutMapping,
+    adaptation: Adaptation,
+    **kwargs) -> TupleTriplet:
+    """### Encodes linear R, G, B with the transfer function of their color space. `Gamut.MAP` maps them into \
+        its gamut first (see `map_gamut`).
+
+    ### Args:
+        `RGB` (Triplet): Linear R, G, B of `color_space`, possibly outside its gamut
+        `color_space` (ColorSpace): The color space of the values
+        `gamut` (Gamut): Only `MAP` changes anything here. `CLIP` and `KEEP` are applied by the caller.
+        `mapping` (GamutMapping): The algorithm of `MAP`
+        `adaptation` (Adaptation): The adaptation method from the white of `color_space` to Oklab's white, for `MAP`
+        `kwargs`: The options of the color space's transfer function
+
+    ### Returns:
+        TupleTriplet: The encoded R, G, B on the 0-1 scale
+    """
+    if gamut == Gamut.MAP:
+        return map_gamut(RGB, color_space, adaptation, mapping, **kwargs)
+    return tuple(CS[color_space]["transfer function"](RGB, output=RGBOut.NORMALIZED, **kwargs))
+
+
+def map_encoded_sRGB(RGB: Triplet, mapping: GamutMapping) -> TupleTriplet:
+    """### Maps encoded sRGB values outside 0-1 into the sRGB gamut, as `Gamut.MAP` describes
+
+    The values are decoded and mapped in linear light. Values inside 0-1 come back as they are, so they stay exact.
+
+    ### Args:
+        `RGB` (Triplet): Encoded R, G, B on the 0-1 scale, possibly outside it
+        `mapping` (GamutMapping): The algorithm, see `GamutMapping`
+
+    ### Returns:
+        TupleTriplet: R, G, B on the 0-1 scale
+    """
+    RGB = tuple(float(i) for i in RGB)
+    if all(0 <= i <= 1 for i in RGB):
+        return RGB
+    linear = tf.sRGB(RGB, decode=True, negatives=Negatives.MIRROR)
+    return map_gamut(linear, ColorSpace.SRGB, Adaptation.BRADFORD, mapping, negatives=Negatives.MIRROR)

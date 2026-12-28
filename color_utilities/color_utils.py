@@ -8,6 +8,7 @@ from . import transfer_functions as tf
 from . import xyz_helpers as xh
 from ._internal import inputs, numeric, outputs
 from ._kernels import colorimetry as colorimetry_kernels
+from ._kernels import gamut as gamut_kernels
 from ._kernels import hue_models as hue_kernels
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, Adaptation, BrightnessChange, BrightnessMethod, ColorModel,
@@ -558,7 +559,7 @@ def is_in_gamut(
     # The linear values, as XYZ_to_RGB computes them
     matrix = xh.get_working_space_matrix(color_space, illuminant, observer, adaptation, to_xyz=False)
     linear = [(X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3)]
-    return ih.get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items()))).is_in_gamut(linear)
+    return gamut_kernels.get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items()))).is_in_gamut(linear)
 
 
 def map_into_gamut(
@@ -613,7 +614,7 @@ def map_into_gamut(
 
     # The values are mapped in linear light
     linear = CS[color_space]["transfer function"](RGB, decode=True, **kwargs)
-    RGB = ih.map_gamut(linear, color_space, adaptation, mapping, **kwargs)
+    RGB = gamut_kernels.map_gamut(linear, color_space, adaptation, mapping, **kwargs)
     RGB = outputs.apply_gamut(RGB, Gamut.MAP, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -652,7 +653,7 @@ def get_max_chroma(
     """
     _, _, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=color_space, adaptation=adaptation)
     L, h = inputs.check_numbers((L, h), 2, "L, h")
-    space = ih.get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items())))
+    space = gamut_kernels.get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items())))
     if not 0 < L < space.white_lightness:
         return 0.0
     return space.find_edge_chroma(L, radians(h))

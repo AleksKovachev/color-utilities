@@ -1,8 +1,6 @@
 """This is a collection of useful functions for working with colors"""
 # pylint: disable=invalid-name
-# converters is imported first: the modules import each other in a loop that only resolves when it
-# starts at converters, color_utils or internal_helpers. The internal_helpers functions
-# are internal, reachable as color_utilities.internal_helpers.
+# The internal_helpers functions are internal, reachable as color_utilities.internal_helpers.
 from color_utilities import (converters, transfer_functions, color_spaces, color_utils,
                              xyz_helpers, xyz_data, constants, types, color_class)
 # The settings object takes the name of its module, so the module is reached under another name

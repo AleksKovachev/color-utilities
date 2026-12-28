@@ -3,12 +3,12 @@ color representation, bit depth, color spaces, etc."""
 # pylint: disable=invalid-name, unpacking-non-sequence, too-many-lines
 from math import acos, atan, atan2, copysign, cos, degrees, exp, floor, inf, isfinite, pi, radians, sin, sqrt, tan
 
-from . import internal_helpers as ih
 from . import transfer_functions as tf
 from . import xyz_helpers as xh
 from ._internal import inputs, numeric, outputs
 from ._kernels import cie as cie_kernels
 from ._kernels import colorimetry as colorimetry_kernels
+from ._kernels import gamut as gamut_kernels
 from ._kernels import hue_models as hue_kernels
 from ._kernels import ycbcr as ycbcr_kernels
 from .color_spaces import COLOR_SPACES as CS
@@ -526,7 +526,7 @@ def HSI_to_RGB(
     RGB = (R + m, G + m, B + m)
     # MAP takes the values as sRGB
     if gamut == Gamut.MAP:
-        RGB = ih.map_encoded_sRGB(RGB, mapping)
+        RGB = gamut_kernels.map_encoded_sRGB(RGB, mapping)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=depth)
 
     return outputs.return_RGB(RGB, normalized_input=True, depth=depth, clamp=False, output=output)
@@ -957,7 +957,7 @@ def IHLS_to_RGB(
     RGB = hue_kernels.MATRIX_YC1C2_TO_RGB @ (Y, C1, C2)
     # MAP takes the values as sRGB
     if gamut == Gamut.MAP:
-        RGB = ih.map_encoded_sRGB(RGB, mapping)
+        RGB = gamut_kernels.map_encoded_sRGB(RGB, mapping)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=depth)
     return outputs.return_RGB(RGB, normalized_input=True, depth=depth, clamp=False, output=output)
 
@@ -1221,7 +1221,7 @@ def XYZ_to_RGB(
         RGB = [max(c, lowest) for c in RGB]
 
     # Apply gamma. MAP maps the linear values first.
-    RGB = ih.encode_linear_RGB(RGB, color_space, gamut, mapping, adaptation, **kwargs)
+    RGB = gamut_kernels.encode_linear_RGB(RGB, color_space, gamut, mapping, adaptation, **kwargs)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -1326,7 +1326,7 @@ def XYZ_to_RGB_custom(
         RGB = [max(c, lowest) for c in RGB]
 
     # Apply gamma. MAP maps the linear values first.
-    RGB = ih.encode_linear_RGB(RGB, color_space, gamut, mapping, adaptation, **kwargs)
+    RGB = gamut_kernels.encode_linear_RGB(RGB, color_space, gamut, mapping, adaptation, **kwargs)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -1415,7 +1415,7 @@ def RGB_to_RGB(
         RGB = [max(c, lowest) for c in RGB]
 
     # Apply gamma. MAP maps the linear values first.
-    RGB = ih.encode_linear_RGB(RGB, target, gamut, mapping, adaptation, **target_options)
+    RGB = gamut_kernels.encode_linear_RGB(RGB, target, gamut, mapping, adaptation, **target_options)
     out_depth = 8 if target_depth is None else target_depth
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=out_depth)
     return outputs.return_RGB(RGB, depth=out_depth, normalized_input=True, clamp=False, output=output)
