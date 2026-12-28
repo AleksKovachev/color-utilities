@@ -287,15 +287,17 @@ def RGB_to_HSI(R: float, G: float, B: float) -> tuple[float, float, float]:
 
     ### Returns:
         tuple[float, float, float]: Hue in turns (1 excluded), Saturation and Intensity, in range 0-1. A gray \
-            gets the hue 0.
+            gets the hue and saturation 0.
 
     ### References:
         - Wikipedia, HSL and HSV, the intensity: https://en.wikipedia.org/wiki/HSL_and_HSV#Lightness
         - Wikipedia, HSL and HSV, the HSI saturation: https://en.wikipedia.org/wiki/HSL_and_HSV#Saturation
     """
-    I = (R + G + B) / 3
-    S = 1 - 3 / (R + G + B) * min(R, G, B) if I > 0 else 0.0
-    return get_hue(R, G, B), S, I
+    sum_ = R + G + B
+    Cmin = min(R, G, B)
+    # The same as 1 - Cmin / I, but that can round to a negative saturation for a gray
+    S = ((R - Cmin) + (G - Cmin) + (B - Cmin)) / sum_ if sum_ > 0 else 0.0
+    return get_hue(R, G, B), S, sum_ / 3
 
 
 def HSI_to_RGB(H: float, S: float, I: float) -> tuple[float, float, float]:

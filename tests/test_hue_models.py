@@ -110,6 +110,14 @@ class TestHueModels(unittest.TestCase):
             with self.subTest(hsv=hsv):
                 self.assertAlmostEqual(HSV_to_HSL(hsv, output=HueOut.NORMALIZED)[1], saturation, 14)
 
+    def test_hsi_gray(self):
+        """Every 8-bit gray has the HSI saturation 0 and comes back from HSI"""
+        for value in range(256):
+            with self.subTest(value=value):
+                hsi = RGB_to_HSI(value, value, value, output=HueOut.NORMALIZED)
+                self.assertEqual(hsi[:2], (0.0, 0.0))
+                self.assertEqual(HSI_to_RGB(hsi), (value, value, value))
+
 
 class TestComboConverters(unittest.TestCase):
     """Tests for the conversions between HSV, HSL, HSI and HSP that go through RGB"""
