@@ -12,6 +12,7 @@ from numpy.linalg import inv
 from . import converters as co
 from . import transfer_functions as tf
 from . import xyz_helpers as xh
+from ._kernels import hue_models as hue_kernels
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, LStarOut, ColorModel, Gamut, GamutMapping, HueInterpolation, MixSpace,
                         Adaptation, ColorSpace, Illuminant, MatrixSource, Negatives, Observer, YCbCrStandard,
@@ -1359,7 +1360,7 @@ class RGBGamut:
                 for step in range(400):
                     hue = region * 60 + step * 60 / 399
                     for lightness, colors in ((0.5, region_cusps), (0.75, region_curve)):
-                        encoded = co.HSL_to_RGB(hue % 360 / 360, 1.0, lightness, output=RGBOut.NORMALIZED)
+                        encoded = hue_kernels.HSL_to_RGB(hue % 360 / 360, 1.0, lightness)
                         linear = tuple(min(max(i, self.cube[0]), self.cube[1]) for i in self.decode(encoded))
                         L, C, H = self.to_OkLCh(linear)
                         # The table's hues are in degrees

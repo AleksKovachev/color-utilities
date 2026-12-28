@@ -269,32 +269,10 @@ def HSL_to_RGB(*HSL: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
     depth = ih.check_depth(depth)
 
     # Check values integrity
-    H, S, L = ih.check_HSW(HSL, output=HueOut.HALF_NORMALIZED)
+    H, S, L = ih.check_HSW(HSL, output=HueOut.NORMALIZED)
+    RGB = hue_kernels.HSL_to_RGB(H, S, L)
 
-    # Find Chroma
-    C = (1 - abs(2 * L - 1)) * S
-    # Find a point (R1, G1, B1) along the bottom three faces of the RGB cube, with the same hue and chroma
-    # as our color (using the intermediate value X for the second largest component of this color)
-    X = C * (1 - abs((H / 60) % 2 - 1)) # 60 degrees
-    m = L - C / 2
-
-    if 0 <= H < 60:
-        R, G, B = C, X, 0
-    elif 60 <= H < 120:
-        R, G, B = X, C, 0
-    elif 120 <= H < 180:
-        R, G, B = 0, C, X
-    elif 180 <= H < 240:
-        R, G, B = 0, X, C
-    elif 240 <= H < 300:
-        R, G, B = X, 0, C
-    else:  # 300 <= H < 360, check_HSW allows no other hue
-        R, G, B = C, 0, X
-
-    # Match lightness
-    R, G, B = R + m, G + m, B + m
-
-    return ih.return_RGB((R, G, B), normalized_input=True, depth=depth, output=output)
+    return ih.return_RGB(RGB, normalized_input=True, depth=depth, output=output)
 
 
 def RGB_to_HSV(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTriplet:
