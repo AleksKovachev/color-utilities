@@ -3,7 +3,7 @@
 from math import inf
 
 from . import inputs
-from ..constants import Negatives
+from ..options import Negatives
 from ..types import Triplet, TupleTriplet
 
 

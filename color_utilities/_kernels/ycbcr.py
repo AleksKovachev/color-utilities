@@ -4,11 +4,12 @@ from fractions import Fraction
 from functools import cache
 from math import lcm
 
-from ..constants import YCBCR_WEIGHTS, YCbCrStandard
+from ..data.constants import YCBCR_WEIGHTS
+from ..options import YCbCrStandard
 
 
 def check_YCbCr_standard(standard: YCbCrStandard) -> tuple[float, float]:
-    """### Returns the luma weights (Kr, Kb) of a Y'CbCr standard from constants.YCBCR_WEIGHTS
+    """### Returns the luma weights (Kr, Kb) of a Y'CbCr standard from `YCBCR_WEIGHTS`
 
     ### Args:
         `standard` (YCbCrStandard): The standard

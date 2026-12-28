@@ -15,10 +15,10 @@ from numpy.linalg import pinv
 
 from ._internal import inputs
 from ._kernels import colorimetry as colorimetry_kernels
-from .constants import Adaptation, ColorSpace, Illuminant, MatrixSource, Observer
 from .data.adaptation_matrices import ADAPTATION_MATRICES, MAT_D65_10_TO_D50_2
 from .data.color_spaces import COLOR_SPACES as CS
 from .data.illuminants import ILLUMINANTS
+from .options import Adaptation, ColorSpace, Illuminant, MatrixSource, Observer
 from .settings import settings
 from .types import Triplet, TupleTriplet
 

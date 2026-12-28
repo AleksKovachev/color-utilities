@@ -6,7 +6,7 @@ from numbers import Integral, Real
 from numpy import bool_, ndarray
 
 from . import numeric
-from ..constants import HueOut
+from ..options import HueOut
 from ..settings import settings
 from ..types import ColorSeq, HueTriplet, TupleTriplet
 

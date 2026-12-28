@@ -2662,7 +2662,7 @@ class TestAPI(unittest.TestCase):
                     names = [name if name in modules else source for name in names]
                 imports[module].update(name for name in names if name in modules)
 
-        self.assertIn("color_utilities.constants", imports["color_utilities.converters"])
+        self.assertIn("color_utilities.options", imports["color_utilities.converters"])
         try:
             TopologicalSorter(imports).prepare()
         except CycleError as error:

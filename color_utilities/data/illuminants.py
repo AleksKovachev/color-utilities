@@ -1,5 +1,5 @@
 """This module contains the tristimulus values of the illuminants"""
-from ..constants import Illuminant, Observer
+from ..options import Illuminant, Observer
 
 __all__ = ["ILLUMINANTS"]
 

@@ -2,7 +2,7 @@
 # pylint: disable=invalid-name
 from math import floor
 
-from ..constants import HueInterpolation
+from ..options import HueInterpolation
 
 
 def wrap_hue(H: int | float, full_turn: int | float = 360) -> int | float:

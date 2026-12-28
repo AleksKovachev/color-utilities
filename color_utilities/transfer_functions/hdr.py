@@ -3,7 +3,7 @@
 from math import log, exp, sqrt
 
 from .._internal import curves, inputs, outputs
-from ..constants import RGBOut, Negatives
+from ..options import RGBOut, Negatives
 from ..types import Triplet, HexOrTuple
 
 __all__ = ["PQ", "HLG", "DCDM"]

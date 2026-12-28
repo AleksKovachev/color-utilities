@@ -1,7 +1,7 @@
 """This module contains the chromatic adaptation matrices and the ICC D65/10° to D50/2° transform"""
 import numpy
 
-from ..constants import Adaptation
+from ..options import Adaptation
 
 __all__ = ["ADAPTATION_MATRICES", "MAT_D65_10_TO_D50_2"]
 

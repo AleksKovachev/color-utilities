@@ -1,16 +1,17 @@
 """The logarithmic transfer functions of cameras and grading systems"""
 # pylint: disable=invalid-name
 from math import log, log2, log10, log1p, copysign, exp
+from typing import Final
 
 from .._internal import inputs, outputs
-from ..constants import RGBOut, REDLOG_BLACK_OFFSET, REDLOGFILM_BLACK_OFFSET
 from ..data.arri_logc3 import DATA_ALEXA_LOG_C_CURVE_CONVERSION
+from ..options import RGBOut
 from ..types import Triplet, HexOrTuple
 
 __all__ = [
     "BlackmagicFilmGen5", "DaVinciIntermediate", "SLog", "SLog2", "SLog3", "VLog", "FLog", "NLog",
     "DJI_DLog", "FilmLight_TLog", "ARRI_LogC3", "ARRI_LogC4", "REDlog", "REDlogFilm", "Log3G10",
-    "Log3G12", "Protune"]
+    "Log3G12", "Protune", "REDLOG_BLACK_OFFSET", "REDLOGFILM_BLACK_OFFSET"]
 
 
 def BlackmagicFilmGen5(RGB: Triplet, decode: bool = False, depth: int = 12, output = RGBOut.NORMALIZED) -> HexOrTuple:
@@ -588,6 +589,14 @@ def ARRI_LogC4(RGB: Triplet, decode: bool = False, depth: int = 12, output = RGB
     # Encoding: OETF
     RGB = ((i - t) / s if i < t else (log2(a * i + 64) - 6) / 14 * b + c for i in RGB)
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+
+
+# RED log black offsets: the linear value of black, which makes linear 0 encode to the black code value.
+# REDlog (1023 + 511 * log10): black is code 0 of 1023.
+# REDlogFilm (Cineon, 685 + 300 * log10): black is code 95 of 1023.
+# Reference: https://github.com/imageworks/OpenColorIO-Configs/blob/master/nuke-default/make.py
+REDLOG_BLACK_OFFSET: Final[float] = 10 ** ((0 - 1023) / 511)
+REDLOGFILM_BLACK_OFFSET: Final[float] = 10 ** ((95 - 685) / 300)
 
 
 def REDlog(

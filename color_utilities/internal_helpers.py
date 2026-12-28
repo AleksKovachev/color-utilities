@@ -6,8 +6,8 @@ from math import cos, radians, sin
 from . import converters as co
 from . import transfer_functions as tf
 from ._internal import numeric
-from .constants import (RGBOut, HueOut, ScaleOut, LStarOut, ColorModel, Gamut, MixSpace,
-                        Adaptation, ColorSpace, Illuminant, Negatives, Observer)
+from .options import (RGBOut, HueOut, ScaleOut, LStarOut, ColorModel, Gamut, MixSpace, Adaptation,
+                      ColorSpace, Illuminant, Negatives, Observer)
 from .types import Triplet, TupleTriplet
 
 

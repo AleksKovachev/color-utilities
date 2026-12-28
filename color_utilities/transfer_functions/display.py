@@ -1,10 +1,32 @@
 """The transfer functions of displays, SDR video and computer graphics, the power curve and the linear one"""
 # pylint: disable=invalid-name
+from typing import Final
+
 from .._internal import curves, inputs, outputs
-from ..constants import RGBOut, Negatives, SRGB_SLOPE, SRGB_LINEAR_THRESHOLD, SRGB_ENCODED_THRESHOLD
+from ..options import RGBOut, Negatives
 from ..types import Triplet, HexOrTuple
 
-__all__ = ["sRGB", "Rec709", "Rec2020", "SMPTE_240M", "linear", "scRGB", "gamma_function"]
+__all__ = [
+    "SRGB_SLOPE", "SRGB_ENCODED_THRESHOLD", "SRGB_LINEAR_THRESHOLD",
+    "sRGB", "Rec709", "Rec2020", "SMPTE_240M", "linear", "scRGB", "gamma_function"]
+
+# sRGB transfer function constants from IEC 61966-2-1, as quoted in the ICC sRGB specification:
+# https://registry.color.org/rgb-registry/files/sRGB.pdf
+# Derivation and history: https://en.wikipedia.org/wiki/SRGB#Deriving_the_transfer_function
+
+# Slope of the linear segment near black. The 1996 sRGB draft joins this segment to the power
+# segment ((V + 0.055) / 1.055) ** 2.4 with matching value and slope, which gives the breakpoint
+# 0.055 / (2.4 - 1) = 0.0392857 and the slope 12.9232102. The draft rounds the slope to 12.92.
+SRGB_SLOPE: Final[float] = 12.92
+
+# Decoding: encoded values at or below this use the linear segment (V / 12.92).
+# With the rounded slope, the two segments cross at 0.0381548 and 0.0404482.
+# IEC 61966-2-1 sets the breakpoint to 0.04045, the upper crossing rounded to 5 decimals.
+SRGB_ENCODED_THRESHOLD: Final[float] = 0.04045
+
+# Encoding: linear values at or below this use the linear segment (12.92 * L).
+# It is the IEC 61966-2-1 decoding breakpoint in linear light: 0.04045 / 12.92 = 0.00313080.
+SRGB_LINEAR_THRESHOLD: Final[float] = 0.0031308
 
 
 def sRGB(

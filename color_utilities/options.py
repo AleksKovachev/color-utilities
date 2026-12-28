@@ -1,60 +1,11 @@
-"""Constants used throughout the library"""
+"""The options of the functions: the enums whose members the functions take"""
 
 from enum import Enum
-from typing import Final
 
 __all__ = [
-    "SRGB_SLOPE", "SRGB_ENCODED_THRESHOLD", "SRGB_LINEAR_THRESHOLD", "CIE_E", "CIE_K", "ROMM_LINEAR_THRESHOLD",
-    "REDLOG_BLACK_OFFSET", "REDLOGFILM_BLACK_OFFSET", "Adaptation", "BrightnessChange", "BrightnessMethod",
-    "CMYKFormula", "ColorModel", "ColorSpace", "Gamut", "GamutMapping", "HueInterpolation", "Illuminant",
-    "IndependentSpace", "MatrixSource", "MixSpace", "Negatives", "Observer", "RGBOut", "HueOut", "ScaleOut",
-    "LStarOut", "YCbCrStandard", "YCBCR_WEIGHTS"]
-
-# sRGB transfer function constants from IEC 61966-2-1, as quoted in the ICC sRGB specification:
-# https://registry.color.org/rgb-registry/files/sRGB.pdf
-# Derivation and history: https://en.wikipedia.org/wiki/SRGB#Deriving_the_transfer_function
-
-# Slope of the linear segment near black. The 1996 sRGB draft joins this segment to the power
-# segment ((V + 0.055) / 1.055) ** 2.4 with matching value and slope, which gives the breakpoint
-# 0.055 / (2.4 - 1) = 0.0392857 and the slope 12.9232102. The draft rounds the slope to 12.92.
-SRGB_SLOPE: Final[float] = 12.92
-
-# Decoding: encoded values at or below this use the linear segment (V / 12.92).
-# With the rounded slope, the two segments cross at 0.0381548 and 0.0404482.
-# IEC 61966-2-1 sets the breakpoint to 0.04045, the upper crossing rounded to 5 decimals.
-SRGB_ENCODED_THRESHOLD: Final[float] = 0.04045
-
-# Encoding: linear values at or below this use the linear segment (12.92 * L).
-# It is the IEC 61966-2-1 decoding breakpoint in linear light: 0.04045 / 12.92 = 0.00313080.
-SRGB_LINEAR_THRESHOLD: Final[float] = 0.0031308
-
-#= More info: http://www.brucelindbloom.com/index.html?Eqn_XYZ_to_Lab.html
-#= More info: https://en.wikipedia.org/wiki/CIELAB_color_space
-#= More info: http://www.russellcottrell.com/photo/matrixCalculator.htm
-
-# CIELAB constants, CIE 015:2018, 8.2.1: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
-# f(t) = t ** (1/3) above (24/116) ** 3, and (841/108) * t + 16/116 at or below it, which secures the
-# continuity of the two segments. Older editions printed the rounded 0.008856, 903.3 and 7.787, with
-# which the segments don't quite meet.
-
-# Epsilon: the t (X/Xn, Y/Yn or Z/Zn) where the cube root segment starts.
-# (24/116) ** 3 = (6/29) ** 3 = 216/24389 ~ 0.008856
-CIE_E: Final[float] = 216 / 24389
-
-# Kappa: the slope of L* against Y/Yn near black, L* = 903.3 * Y/Yn.
-# 116 * 841/108 = (29/3) ** 3 = 24389/27 ~ 903.296
-CIE_K: Final[float] = 24389 / 27
-
-# ROMM RGB encoding: linear values below this use the linear segment (16 * L).
-# The ROMM RGB specification (ISO 22028-2:2013) gives 0.001953, which is 1/512.
-ROMM_LINEAR_THRESHOLD: Final[float] = 1 / 512  # KODAK_E
-
-# RED log black offsets: the linear value of black, which makes linear 0 encode to the black code value.
-# REDlog (1023 + 511 * log10): black is code 0 of 1023.
-# REDlogFilm (Cineon, 685 + 300 * log10): black is code 95 of 1023.
-# Reference: https://github.com/imageworks/OpenColorIO-Configs/blob/master/nuke-default/make.py
-REDLOG_BLACK_OFFSET: Final[float] = 10 ** ((0 - 1023) / 511)
-REDLOGFILM_BLACK_OFFSET: Final[float] = 10 ** ((95 - 685) / 300)
+    "Adaptation", "BrightnessChange", "BrightnessMethod", "CMYKFormula", "ColorModel", "ColorSpace",
+    "Gamut", "GamutMapping", "HueInterpolation", "Illuminant", "IndependentSpace", "MatrixSource",
+    "MixSpace", "Negatives", "Observer", "RGBOut", "HueOut", "ScaleOut", "LStarOut", "YCbCrStandard"]
 
 
 class Adaptation(Enum):
@@ -707,20 +658,3 @@ class YCbCrStandard(Enum):
     BT_2020 = "ITU-R BT.2020"
     BT_470_6 = "ITU-R BT.470-6"
     SMPTE_240M = "SMPTE 240M"
-
-
-# Y'CbCr luma weights (Kr, Kb); Kg = 1 - Kr - Kb
-#   ITU-R BT.601-7, 2.5.1: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
-#   ITU-R BT.709-6, item 3.2: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.709-6-201506-I!!PDF-E.pdf
-#   ITU-R BT.2020-2, Table 4: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
-#   ITU-R BT.470-6, Table 2, item 2.4: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.470-6-199811-S!!PDF-E.pdf
-#   SMPTE-240M: SMPTE ST 240 is paywalled. These are its values as listed by ITU-T H.273, Table 4 (value 7),
-#       which also lists BT.470-6 System B, G with the BT.601 weights (value 5). FFmpeg uses the same.
-#       https://www.itu.int/rec/T-REC-H.273
-YCBCR_WEIGHTS: Final[dict[YCbCrStandard, tuple[float, float]]] = {
-    YCbCrStandard.BT_601: (0.299, 0.114),
-    YCbCrStandard.BT_709: (0.2126, 0.0722),
-    YCbCrStandard.BT_2020: (0.2627, 0.0593),
-    YCbCrStandard.BT_470_6: (0.299, 0.114),
-    YCbCrStandard.SMPTE_240M: (0.212, 0.087)
-}

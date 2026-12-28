@@ -2,9 +2,9 @@
 # pylint: disable=invalid-name
 # The internal_helpers functions are internal, reachable as color_utilities.internal_helpers.
 from color_utilities import (converters, transfer_functions, color_utils,
-                             xyz_helpers, constants, types, color_class)
-# Another name, so pylint doesn't take a variable named data for this package after an import *
-from color_utilities import data as data_package
+                             xyz_helpers, types, color_class)
+# Other names, so pylint doesn't take variables named data and options for these after an import *
+from color_utilities import data as data_package, options as options_module
 # The settings object takes the name of its module, so the module is reached under another name
 from color_utilities import settings as settings_module
 from color_utilities.converters import *
@@ -13,9 +13,10 @@ from color_utilities.data.color_spaces import *
 from color_utilities.data.illuminants import *
 from color_utilities.data.adaptation_matrices import *
 from color_utilities.data.oklab import *
+from color_utilities.data.constants import *
 from color_utilities.color_utils import *
 from color_utilities.xyz_helpers import *
-from color_utilities.constants import *
+from color_utilities.options import *
 from color_utilities.types import *
 from color_utilities.settings import *
 from color_utilities.color_class import *
@@ -23,14 +24,14 @@ from color_utilities.color_class import *
 __all__ = [
     *transfer_functions.__all__, *color_utils.__all__, *converters.__all__, *xyz_helpers.__all__,
     *data_package.color_spaces.__all__, *data_package.illuminants.__all__,
-    *data_package.adaptation_matrices.__all__, *data_package.oklab.__all__,
-    *constants.__all__, *types.__all__, *settings_module.__all__, *color_class.__all__,
+    *data_package.adaptation_matrices.__all__, *data_package.oklab.__all__, *data_package.constants.__all__,
+    *options_module.__all__, *types.__all__, *settings_module.__all__, *color_class.__all__,
     "HSV_to_HSI", "HSV_to_HSP", "HSL_to_HSI", "HSL_to_HSP", "HSI_to_HSV", "HSI_to_HSL",
     "HSI_to_HSP", "HSP_to_HSV", "HSP_to_HSL", "HSP_to_HSI", "RGB_to_Lab", "Lab_to_RGB",
     "RGB_to_LChab", "LChab_to_RGB", "RGB_to_Luv", "Luv_to_RGB", "RGB_to_LChuv", "LChuv_to_RGB",
     "RGB_to_Oklab", "Oklab_to_RGB", "RGB_to_OkLCh", "OkLCh_to_RGB",
     "RGB_to_Yxy", "Yxy_to_RGB"]
-del data_package, settings_module
+del data_package, options_module, settings_module
 
 # TODOs:
 # Make the CMYK calculations more accurate by converting through XYZ with ICC profiles of the inks and

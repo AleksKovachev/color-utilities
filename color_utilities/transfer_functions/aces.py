@@ -3,7 +3,7 @@
 from math import log2
 
 from .._internal import inputs, outputs
-from ..constants import RGBOut
+from ..options import RGBOut
 from ..types import Triplet, HexOrTuple
 
 __all__ = ["ACEScc", "ACEScct", "ACESproxy"]

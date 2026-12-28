@@ -133,8 +133,8 @@ for special cases when those aren't enough. The words in *italics* are explained
 * **HDR** (high dynamic range): video with much brighter highlights than standard video. The PQ curve
   gives absolute brightness up to 10000 cd/m^2, and the HLG curve gives brightness relative to the screen.
 
-### **Start with `constants` and `types`**
-Every option of the functions is an enum member. The enums are in the `constants` module, and each
+### **Start with `options` and `types`**
+Every option of the functions is an enum member. The enums are in the `options` module, and each
 enum's docstring describes its members. The custom types of the function signatures (`AnyColor`,
 `HexOrTuple`, ...) are in the `types` module. Get acquainted with both modules first: they tell you
 what every function takes and returns.
@@ -186,18 +186,9 @@ with `python -m unittest tests.tester`. Not every function has tests yet, it's a
 ___
 
 
-### **constants**
-Contains the constants and the enums used throughout the library.
+### **options**
+Contains the enums whose members are the options of the functions.
 
-#### *Constants*
-* `SRGB_SLOPE`, `SRGB_ENCODED_THRESHOLD` and `SRGB_LINEAR_THRESHOLD`: the linear segment of the sRGB
-  transfer function (IEC 61966-2-1)
-* `CIE_E` and `CIE_K`: epsilon and kappa of CIELAB (CIE 015:2018)
-* `ROMM_LINEAR_THRESHOLD`: the end of the linear segment of the ROMM RGB encoding (also known as `KODAK_E`)
-* `REDLOG_BLACK_OFFSET` and `REDLOGFILM_BLACK_OFFSET`: the default black offsets of `REDlog` and `REDlogFilm`
-* `YCBCR_WEIGHTS`: the luma weights (Kr, Kb) of each `YCbCrStandard` member
-
-#### *Enums*
 | Enum | Description |
 | - | - |
 | `Adaptation` | chromatic adaptation transforms (Bradford, CAT02, CAT16, ...) |
@@ -267,6 +258,8 @@ This package contains the data tables, with the sources in comments. `color_util
 | **`ADAPTATION_MATRICES`** | `adaptation_matrices` | A dictionary with various CATs (Chromatic Adaptation Transforms). |
 | **`MAT_D65_10_TO_D50_2`** | `adaptation_matrices` | The ICC White Paper 55 transform from D65/10° to D50/2°, used to estimate 10° values for RGB colors. |
 | **`OKLAB_MATRICES`** | `oklab` | A dictionary with the Oklab matrices of CSS Color 4: XYZ to LMS, LMS to Lab and their inverses. |
+| **`CIE_E`** & **`CIE_K`** | `constants` | Epsilon and kappa of CIELAB (CIE 015:2018). |
+| **`YCBCR_WEIGHTS`** | `constants` | A dictionary with the luma weights (Kr, Kb) of each `YCbCrStandard` member. |
 | **`DATA_ALEXA_LOG_C_CURVE_CONVERSION`** | `arri_logc3` | The parameters of the ARRI LogC3 curve, per firmware version and exposure index. |
 
 #### *Color spaces*
@@ -306,6 +299,13 @@ The power curves (sRGB, Rec709, Rec2020, PQ, HLG, ROMM, ECI, SMPTE_240M, gamma_f
 and a `negatives` option (`Negatives`): mirrored (the default), the linear segment continued, or clamped.
 Display curves: `sRGB` can use a pure 2.2 power (`pure_gamma`), and `Rec709` and `Rec2020` the reference display
 EOTF of ITU-R BT.1886 (`bt1886`), instead of their usual curves.
+
+These modules also hold the constants of their functions:
+* `SRGB_SLOPE`, `SRGB_ENCODED_THRESHOLD` and `SRGB_LINEAR_THRESHOLD` (`display`): the linear segment of the sRGB
+  transfer function (IEC 61966-2-1)
+* `ROMM_LINEAR_THRESHOLD` (`photo`): the end of the linear segment of the ROMM RGB encoding (also known as `KODAK_E`)
+* `REDLOG_BLACK_OFFSET` and `REDLOGFILM_BLACK_OFFSET` (`camera`): the default black offsets of `REDlog` and
+  `REDlogFilm`
 
 
 ### **converters**

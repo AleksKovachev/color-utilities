@@ -13,7 +13,7 @@ Library-wide settings: choices that hold for a whole program rather than for one
 
 from contextvars import ContextVar
 
-from .constants import MatrixSource
+from .options import MatrixSource
 
 __all__ = ["settings"]
 

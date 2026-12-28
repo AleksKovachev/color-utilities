@@ -1,7 +1,7 @@
 """The helpers that format the results of the public functions"""
 # pylint: disable=invalid-name
 from . import inputs, numeric
-from ..constants import Gamut, HueOut, RGBOut, ScaleOut
+from ..options import Gamut, HueOut, RGBOut, ScaleOut
 from ..types import HexOrTuple, HueTriplet, Triplet, TupleTriplet
 
 

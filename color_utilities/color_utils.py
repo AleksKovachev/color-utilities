@@ -10,9 +10,9 @@ from ._internal import inputs, numeric, outputs
 from ._kernels import colorimetry as colorimetry_kernels
 from ._kernels import gamut as gamut_kernels
 from ._kernels import hue_models as hue_kernels
-from .constants import (RGBOut, HueOut, ScaleOut, Adaptation, BrightnessChange, BrightnessMethod, ColorModel,
-                        ColorSpace, Gamut, GamutMapping, Illuminant, MixSpace, Negatives, Observer)
 from .data.color_spaces import COLOR_SPACES as CS
+from .options import (RGBOut, HueOut, ScaleOut, Adaptation, BrightnessChange, BrightnessMethod, ColorModel, ColorSpace,
+                      Gamut, GamutMapping, Illuminant, MixSpace, Negatives, Observer)
 from .settings import settings
 from .types import AnyColor, ColorSeq, HexOrTuple, NumericColor
 
@@ -539,7 +539,7 @@ def is_in_gamut(
         `observer` (Observer, optional): The observer of the input XYZ color. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The RGB color space. List available in the \
-            ColorSpace enum in `constants.py`. Defaults to SRGB.
+            ColorSpace enum in `options.py`. Defaults to SRGB.
         `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace`'s docstring
 
     ### Raises:
@@ -584,7 +584,7 @@ def map_into_gamut(
         `adaptation` (Adaptation): The adaptation method from the color space's white to Oklab's white \
             (`Illuminant.CSS_D65`). Defaults to BRADFORD.
         `color_space` (ColorSpace, optional): The color space of the values. List available in the \
-            ColorSpace enum in `constants/py`. Defaults to SRGB.
+            ColorSpace enum in `options.py`. Defaults to SRGB.
         `mapping` (GamutMapping, optional): The algorithm, see `GamutMapping`. Defaults to BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
         `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring. \

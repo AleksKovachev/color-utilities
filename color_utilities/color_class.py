@@ -21,10 +21,10 @@ from . import converters as co
 from . import xyz_helpers as xh
 from ._internal import inputs, numeric, outputs
 from ._kernels import colorimetry as colorimetry_kernels
-from .constants import (Adaptation, BrightnessChange, BrightnessMethod, CMYKFormula, ColorModel, ColorSpace, Gamut,
-                        GamutMapping, HueOut, Illuminant, IndependentSpace, MixSpace, Observer, RGBOut, ScaleOut,
-                        YCbCrStandard)
 from .data.color_spaces import COLOR_SPACES as CS
+from .options import (Adaptation, BrightnessChange, BrightnessMethod, CMYKFormula, ColorModel, ColorSpace, Gamut,
+                      GamutMapping, HueOut, Illuminant, IndependentSpace, MixSpace, Observer, RGBOut, ScaleOut,
+                      YCbCrStandard)
 from .settings import SettingsBlock, settings as library_settings
 from .types import HexOrTuple, HueTriplet, TupleTriplet
 

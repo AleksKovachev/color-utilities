@@ -4,7 +4,7 @@
 
 from functools import partial
 from .. import transfer_functions as tf
-from ..constants import ColorSpace, Illuminant
+from ..options import ColorSpace, Illuminant
 
 __all__ = ["COLOR_SPACES"]
 

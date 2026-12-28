@@ -1,12 +1,18 @@
 """The transfer functions of photography and printing: ROMM, RIMM, ERIMM and ECI"""
 # pylint: disable=invalid-name
 from math import log, exp, e
+from typing import Final
 
 from .._internal import curves, inputs, outputs
-from ..constants import RGBOut, Negatives, CIE_E, CIE_K, ROMM_LINEAR_THRESHOLD
+from ..data.constants import CIE_E, CIE_K
+from ..options import RGBOut, Negatives
 from ..types import Triplet, HexOrTuple
 
-__all__ = ["ROMM", "ECI", "RIMM", "ERIMM"]
+__all__ = ["ROMM_LINEAR_THRESHOLD", "ROMM", "ECI", "RIMM", "ERIMM"]
+
+# ROMM RGB encoding: linear values below this use the linear segment (16 * L).
+# The ROMM RGB specification (ISO 22028-2:2013) gives 0.001953, which is 1/512.
+ROMM_LINEAR_THRESHOLD: Final[float] = 1 / 512  # KODAK_E
 
 
 def ROMM(
