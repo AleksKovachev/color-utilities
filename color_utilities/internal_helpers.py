@@ -3,7 +3,7 @@
 # pylint: disable=invalid-name
 from math import cos, radians, sin
 
-from . import converters as co
+from . import colorimetry
 from . import hue_models
 from . import transfer_functions as tf
 from ._internal import numeric
@@ -43,10 +43,10 @@ def sRGB_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet
     white = {"observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
     css_d50, css_d65, srgb, direct = Illuminant.CSS_D50, Illuminant.CSS_D65, ColorSpace.SRGB, ScaleOut.DIRECT
     if space == MixSpace.OKLAB:
-        XYZ = co.RGB_to_XYZ(normalized, illuminant=css_d65, color_space=srgb, output=direct, **white)
-        return co.XYZ_to_Oklab(XYZ, xyz_illuminant=css_d65, adaptation=Adaptation.BRADFORD)
-    XYZ = co.RGB_to_XYZ(normalized, illuminant=css_d50, color_space=ColorSpace.SRGB, output=direct, **white)
-    LAB = co.XYZ_to_Lab(XYZ, xyz_illuminant=css_d50, lab_illuminant=css_d50, output=LStarOut.DIRECT, **white)
+        XYZ = colorimetry.RGB_to_XYZ(normalized, illuminant=css_d65, color_space=srgb, output=direct, **white)
+        return colorimetry.XYZ_to_Oklab(XYZ, xyz_illuminant=css_d65, adaptation=Adaptation.BRADFORD)
+    XYZ = colorimetry.RGB_to_XYZ(normalized, illuminant=css_d50, color_space=ColorSpace.SRGB, output=direct, **white)
+    LAB = colorimetry.XYZ_to_Lab(XYZ, xyz_illuminant=css_d50, lab_illuminant=css_d50, output=LStarOut.DIRECT, **white)
     return tuple(float(i) for i in LAB)
 
 
@@ -74,15 +74,15 @@ def space_to_sRGB(values: Triplet, space: MixSpace, depth: int = 8) -> TupleTrip
         case MixSpace.LAB:
             white = {"observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
             css_d50 = Illuminant.CSS_D50
-            XYZ = co.Lab_to_XYZ(tuple(values), lab_illuminant=css_d50, xyz_illuminant=css_d50, **white)
-            RGB = co.XYZ_to_RGB(XYZ, illuminant=css_d50, color_space=ColorSpace.SRGB, gamut=Gamut.CLIP,
-                                output=RGBOut.NORMALIZED, **white)
+            XYZ = colorimetry.Lab_to_XYZ(tuple(values), lab_illuminant=css_d50, xyz_illuminant=css_d50, **white)
+            RGB = colorimetry.XYZ_to_RGB(XYZ, illuminant=css_d50, color_space=ColorSpace.SRGB, gamut=Gamut.CLIP,
+                                         output=RGBOut.NORMALIZED, **white)
         case MixSpace.OKLAB:
             white = {"observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
             css_d65 = Illuminant.CSS_D65
-            XYZ = co.Oklab_to_XYZ(tuple(values), xyz_illuminant=css_d65, adaptation=Adaptation.BRADFORD)
-            RGB = co.XYZ_to_RGB(XYZ, illuminant=css_d65, color_space=ColorSpace.SRGB, gamut=Gamut.CLIP,
-                                output=RGBOut.NORMALIZED, **white)
+            XYZ = colorimetry.Oklab_to_XYZ(tuple(values), xyz_illuminant=css_d65, adaptation=Adaptation.BRADFORD)
+            RGB = colorimetry.XYZ_to_RGB(XYZ, illuminant=css_d65, color_space=ColorSpace.SRGB, gamut=Gamut.CLIP,
+                                         output=RGBOut.NORMALIZED, **white)
         case _:
             raise TypeError("space must be a MixSpace member!")
     max_value = (2 ** depth) - 1

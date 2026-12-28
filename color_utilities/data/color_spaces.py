@@ -23,7 +23,7 @@ __all__ = ["COLOR_SPACES"]
 #! (sRGB and Rec. 709) would give different XYZ with them. Display gamma = EOTF!
 #! "to XYZ" and "to RGB" convert to and from XYZ. "to XYZ adapted" holds printed RGB -> XYZ matrices for
 #! another white, keyed by its Illuminant; the XYZ -> RGB one is their inverse. "to" holds the printed matrices
-#! from this color space's linear RGB to another's, keyed by the other ColorSpace, for converters.RGB_to_RGB.
+#! from this color space's linear RGB to another's, keyed by the other ColorSpace, for colorimetry.RGB_to_RGB.
 #! A printed matrix keeps the chromatic adaptation its document chose, whatever adaptation is asked for.
 #+ Some transfer functions take options (EI, reflection, ...), which the converters pass on from
 #+ their **kwargs. The ColorSpace docstring lists them for each color space.

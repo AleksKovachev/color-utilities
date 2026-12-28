@@ -19,9 +19,9 @@ from functools import wraps
 from . import cmyk
 from . import colorimetry
 from . import color_utils as cu
-from . import converters as co
 from . import hue_models
 from . import rgb
+from . import video
 from ._internal import inputs, numeric, outputs
 from ._kernels import colorimetry as colorimetry_kernels
 from .data.color_spaces import COLOR_SPACES as CS
@@ -40,13 +40,13 @@ _POLAR = {
     IndependentSpace.OKLCH: IndependentSpace.OKLAB}
 # The converters to and from each polar form, keyed by the polar form
 _TO_POLAR = {
-    IndependentSpace.LCHAB: co.Lab_to_LChab,
-    IndependentSpace.LCHUV: co.Luv_to_LChuv,
-    IndependentSpace.OKLCH: co.Oklab_to_OkLCh}
+    IndependentSpace.LCHAB: colorimetry.Lab_to_LChab,
+    IndependentSpace.LCHUV: colorimetry.Luv_to_LChuv,
+    IndependentSpace.OKLCH: colorimetry.Oklab_to_OkLCh}
 _FROM_POLAR = {
-    IndependentSpace.LCHAB: co.LChab_to_Lab,
-    IndependentSpace.LCHUV: co.LChuv_to_Luv,
-    IndependentSpace.OKLCH: co.OkLCh_to_Oklab}
+    IndependentSpace.LCHAB: colorimetry.LChab_to_Lab,
+    IndependentSpace.LCHUV: colorimetry.LChuv_to_Luv,
+    IndependentSpace.OKLCH: colorimetry.OkLCh_to_Oklab}
 
 # The illuminant of a new color in each space when none is given: the defaults of the library's converters
 _DEFAULT_ILLUMINANTS = {
@@ -294,25 +294,25 @@ class Color:
     def from_YCbCr(cls, *YCbCr, standard = YCbCrStandard.BT_601, legal: bool = True, space = ColorSpace.SRGB,
                    depth: int | None = None, options: dict | None = None, alpha: int | float | None = None,
                    settings: dict | None = None) -> "Color":
-        """### Returns an RGB color from Y'CbCr values, as `converters.YCbCr_to_RGB` reads them, with its \
+        """### Returns an RGB color from Y'CbCr values, as `video.YCbCr_to_RGB` reads them, with its \
             arguments
 
         `depth` is the bit depth of the Y'CbCr codes too: None reads them as 8-bit.
         """
         arguments = {"standard": standard, "depth": 8 if depth is None else depth, "legal": legal}
-        return cls._from_RGB_converter(co.YCbCr_to_RGB, YCbCr, arguments, space, depth, options, alpha, settings)
+        return cls._from_RGB_converter(video.YCbCr_to_RGB, YCbCr, arguments, space, depth, options, alpha, settings)
 
     @classmethod
     def from_DCDM(cls, *encoded, depth: int = 12, illuminant: Illuminant | None = None,
                   alpha: int | float | None = None, settings: dict | None = None) -> "Color":
-        """### Returns an XYZ color from the DCDM X'Y'Z' values of digital cinema, as `converters.DCDM_to_XYZ` \
+        """### Returns an XYZ color from the DCDM X'Y'Z' values of digital cinema, as `video.DCDM_to_XYZ` \
             reads them, with its arguments
 
         DCDM stores XYZ with no white of its own: `illuminant` is the white the XYZ color has, as in `Color`. \
             Y is 1 at the 48 cd/m^2 white of cinema.
         """
         with library_settings(**(settings or {})):
-            XYZ = co.DCDM_to_XYZ(*encoded, depth=depth, output=ScaleOut.NORMALIZED)
+            XYZ = video.DCDM_to_XYZ(*encoded, depth=depth, output=ScaleOut.NORMALIZED)
         return cls(XYZ, space=IndependentSpace.XYZ, illuminant=illuminant, alpha=alpha, settings=settings)
 
     def __setattr__(self, name: str, value) -> None:
@@ -431,23 +431,24 @@ class Color:
         """Returns the color's XYZ on the 0-1 scale, relative to `white` and for `observer`"""
         space, values = self._space, self._values
         if isinstance(space, ColorSpace):
-            return co.RGB_to_XYZ(values, depth=self._depth, illuminant=white, observer=observer,
-                                 adaptation=adaptation, color_space=space, output=ScaleOut.NORMALIZED, **self._options)
+            return colorimetry.RGB_to_XYZ(values, depth=self._depth, illuminant=white, observer=observer,
+                adaptation=adaptation, color_space=space, output=ScaleOut.NORMALIZED, **self._options)
         if observer is not self._observer:
             raise ValueError(f"{space.value} values can't change their observer. Only RGB colors can, as an estimate.")
         if space in _FROM_POLAR:
             values, space = _FROM_POLAR[space](values), _POLAR[space]
 
         if space is IndependentSpace.LAB:
-            return co.Lab_to_XYZ(values, lab_illuminant=self._illuminant, xyz_illuminant=white, observer=observer,
-                                 adaptation=adaptation, output=ScaleOut.NORMALIZED)
+            return colorimetry.Lab_to_XYZ(values, lab_illuminant=self._illuminant, xyz_illuminant=white,
+                                          observer=observer, adaptation=adaptation, output=ScaleOut.NORMALIZED)
         if space is IndependentSpace.LUV:
-            return co.Luv_to_XYZ(values, luv_illuminant=self._illuminant, xyz_illuminant=white, observer=observer,
-                                 adaptation=adaptation, output=ScaleOut.NORMALIZED)
+            return colorimetry.Luv_to_XYZ(values, luv_illuminant=self._illuminant, xyz_illuminant=white,
+                                          observer=observer, adaptation=adaptation, output=ScaleOut.NORMALIZED)
         if space is IndependentSpace.OKLAB:
-            return co.Oklab_to_XYZ(values, xyz_illuminant=white, adaptation=adaptation, output=ScaleOut.NORMALIZED)
+            return colorimetry.Oklab_to_XYZ(
+                values, xyz_illuminant=white, adaptation=adaptation, output=ScaleOut.NORMALIZED)
         if space is IndependentSpace.YXY:
-            values = co.Yxy_to_XYZ(values, big_float=False, output=ScaleOut.NORMALIZED)
+            values = colorimetry.Yxy_to_XYZ(values, big_float=False, output=ScaleOut.NORMALIZED)
         if white is self._illuminant:
             return tuple(values)
         adapted = colorimetry.apply_chromatic_adaptation(values, self._illuminant, white, observer, adaptation)
@@ -459,16 +460,16 @@ class Color:
         """Returns the values in `space` of XYZ on the 0-1 scale that are relative to `illuminant` already"""
         rectangular = _POLAR.get(space, space)
         if rectangular is IndependentSpace.LAB:
-            values = co.XYZ_to_Lab(XYZ, big_float=False, xyz_illuminant=illuminant, lab_illuminant=illuminant,
-                                   observer=observer, adaptation=adaptation)
+            values = colorimetry.XYZ_to_Lab(XYZ, big_float=False, xyz_illuminant=illuminant, lab_illuminant=illuminant,
+                                            observer=observer, adaptation=adaptation)
         elif rectangular is IndependentSpace.LUV:
-            values = co.XYZ_to_Luv(XYZ, big_float=False, xyz_illuminant=illuminant, luv_illuminant=illuminant,
-                                   observer=observer, adaptation=adaptation)
+            values = colorimetry.XYZ_to_Luv(XYZ, big_float=False, xyz_illuminant=illuminant, luv_illuminant=illuminant,
+                                            observer=observer, adaptation=adaptation)
         elif rectangular is IndependentSpace.OKLAB:
-            values = co.XYZ_to_Oklab(XYZ, big_float=False, xyz_illuminant=illuminant, adaptation=adaptation)
+            values = colorimetry.XYZ_to_Oklab(XYZ, big_float=False, xyz_illuminant=illuminant, adaptation=adaptation)
         elif rectangular is IndependentSpace.YXY:
-            values = co.XYZ_to_Yxy(XYZ, big_float=False, illuminant=illuminant, observer=observer,
-                                   output=ScaleOut.NORMALIZED)
+            values = colorimetry.XYZ_to_Yxy(
+                XYZ, big_float=False, illuminant=illuminant, observer=observer, output=ScaleOut.NORMALIZED)
         else:
             values = XYZ
         return _TO_POLAR[space](values) if space in _TO_POLAR else values
@@ -487,7 +488,7 @@ class Color:
         options: dict | None = None) -> "Color":
         """### Returns the color in another color space
 
-        #### An RGB color goes to another RGB color space with `converters.RGB_to_RGB`, a space and its polar form \
+        #### An RGB color goes to another RGB color space with `colorimetry.RGB_to_RGB`, a space and its polar form \
             convert into each other directly, and everything else goes through XYZ with the converters of both \
             spaces.
 
@@ -515,7 +516,7 @@ class Color:
             Color: The color in `space`, with this color's alpha and settings
 
         ### References:
-            - The references of `converters.RGB_to_RGB` and of the converters to and from XYZ of both spaces
+            - The references of `colorimetry.RGB_to_RGB` and of the converters to and from XYZ of both spaces
         """
         _, _, _, adaptation, _ = colorimetry_kernels.check_colorimetry(adaptation=adaptation)
         if not isinstance(gamut, Gamut):
@@ -527,7 +528,7 @@ class Color:
             if illuminant is not None or observer is not None:
                 raise TypeError("An RGB color space has its own illuminant and the 2° observer: leave them out!")
             if isinstance(self._space, ColorSpace):
-                values = co.RGB_to_RGB(
+                values = colorimetry.RGB_to_RGB(
                     self._values, source=self._space, target=space, depth=self._depth, target_depth=depth,
                     adaptation=adaptation, gamut=gamut, mapping=mapping, source_options=self._options,
                     target_options=options, output=RGBOut.NORMALIZED)
@@ -535,9 +536,9 @@ class Color:
             else:
                 white = CS[space]["illuminant"]
                 XYZ = self._get_XYZ(white, self._observer, adaptation)
-                values = co.XYZ_to_RGB(XYZ, big_float=False, depth=depth, illuminant=white, observer=self._observer,
-                                       adaptation=adaptation, color_space=space, gamut=gamut, mapping=mapping,
-                                       output=RGBOut.NORMALIZED, **(options or {}))
+                values = colorimetry.XYZ_to_RGB(XYZ, big_float=False, depth=depth, illuminant=white,
+                    observer=self._observer, adaptation=adaptation, color_space=space, gamut=gamut,
+                    mapping=mapping, output=RGBOut.NORMALIZED, **(options or {}))
             return Color(values, space=space, depth=depth, options=options, alpha=self._alpha, settings=self._settings)
 
         if not isinstance(space, IndependentSpace):
@@ -691,14 +692,14 @@ class Color:
         depth: int | None = None,
         legal: bool = True,
         output = ScaleOut.ROUND) -> TupleTriplet:
-        """### Returns an RGB color's Y'CbCr values, as `converters.RGB_to_YCbCr` does, with its arguments
+        """### Returns an RGB color's Y'CbCr values, as `video.RGB_to_YCbCr` does, with its arguments
 
         `depth` is the bit depth of the output codes: None uses the color's, or 8.
         """
         self._check_RGB("get_YCbCr")
         depth = self._code_depth() if depth is None else depth
-        return co.RGB_to_YCbCr(self._values, standard=standard, depth=depth, target_depth=depth, legal=legal,
-                               output=output)
+        return video.RGB_to_YCbCr(
+            self._values, standard=standard, depth=depth, target_depth=depth, legal=legal, output=output)
 
     @_apply_own_settings
     def get_WebSafe_color(self) -> "Color":
@@ -954,19 +955,19 @@ class Color:
 
     @_apply_own_settings
     def get_DCDM(self, depth: int = 12, output = RGBOut.ROUND) -> HexOrTuple:
-        """### Returns the DCDM X'Y'Z' values of digital cinema of the color, as `converters.XYZ_to_DCDM` does, \
+        """### Returns the DCDM X'Y'Z' values of digital cinema of the color, as `video.XYZ_to_DCDM` does, \
             with its arguments
 
         DCDM stores XYZ with no white of its own, so the color's XYZ is relative to its own white (its color \
             space's for an RGB color), with Y = 1 at the 48 cd/m^2 white of cinema.
 
         ### Raises:
-            ValueError: For the 10° observer (DCDM stores CIE 1931 XYZ), or as `converters.XYZ_to_DCDM` does
+            ValueError: For the 10° observer (DCDM stores CIE 1931 XYZ), or as `video.XYZ_to_DCDM` does
         """
         if self._observer is not Observer.DEG_2:
             raise ValueError("DCDM stores CIE 1931 XYZ, of the 2° observer!")
         XYZ = self._get_XYZ(self._illuminant, self._observer, Adaptation.BRADFORD)
-        return co.XYZ_to_DCDM(XYZ, big_float=False, depth=depth, output=output)
+        return video.XYZ_to_DCDM(XYZ, big_float=False, depth=depth, output=output)
 
     #* The color differences take the other color as a Color, or as a hex string or values in this color's color
     #* space, with its white, observer, bit depth and transfer function options

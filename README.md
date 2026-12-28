@@ -349,13 +349,13 @@ multiplicative or the PostScript/PDF formula. These are device CMYK formulas wit
 the results differ from those of applications like Adobe Photoshop, which convert through an ICC profile.
 
 
-### **converters**
-This module consists of functions for converting a color between RGB color spaces, the CIE color spaces, Oklab,
-DCDM and Y'CbCr.
+### **colorimetry**
+This package contains the conversions between RGB, XYZ, the CIE color spaces and Oklab, the chromatic adaptation
+and the matrices of the color spaces. All of the functions can be imported from `colorimetry` itself.
 ___
 #### **`RGB_to_XYZ`** & **`XYZ_to_RGB`**
 Converts an RGB color in any color space to its XYZ representation and vice-versa, for any illuminant,
-observer and chromatic adaptation method.
+observer and chromatic adaptation method. Both functions are in the `rgb_xyz` module.
 Many references contradict one-another and there's no really one single official way to do it, which is why
 converting an RGB color to XYZ using different converters gives various results (They mostly vary after the
 3rd / 4th digit after the decimal point).
@@ -367,18 +367,23 @@ instead, so float outputs stay exact and round trips through wide color spaces l
 `gamut=Gamut.MAP` lowers the chroma in OkLCh at the same lightness and hue until the color fits, as CSS Color 4's
 gamut mapping does. `mapping` picks its algorithm (`GamutMapping`): CSS's binary search by default, EdgeSeeker or
 Ray Trace.
-|  |  |
-| --- | --- |
-| **`RGB_to_XYZ_custom`** & **`XYZ_to_RGB_custom`** | The same as `RGB_to_XYZ` and `XYZ_to_RGB`, with a white given as X, Y, Z values instead of an illuminant, such as a measured white. |
-| **`RGB_to_RGB`** | Converts an RGB color from one color space to another with one matrix, a printed one with `MatrixSource.PUBLISHED` when a document prints it. |
-| **`XYZ_to_Lab`** & **`Lab_to_XYZ`** | Converts an XYZ color to its CIE L*ab representation and vice-versa. |
-| **`Lab_to_LChab`** & **`LChab_to_Lab`** | Converts a CIE L*ab color to CIE LCh(ab) (lightness, chroma, hue angle) and vice-versa (CIE 015:2018). |
-| **`XYZ_to_Luv`** & **`Luv_to_XYZ`** | Converts an XYZ color to CIE L*u*v* (CIELUV) and vice-versa (CIE 015:2018). |
-| **`Luv_to_LChuv`** & **`LChuv_to_Luv`** | Converts a CIE L*u*v* color to CIE LCh(uv) (lightness, chroma, hue angle) and vice-versa. |
-| **`XYZ_to_Oklab`** & **`Oklab_to_XYZ`** | Converts an XYZ color to Oklab (Ottosson 2020, with CSS Color 4's matrices) and vice-versa. |
-| **`Oklab_to_OkLCh`** & **`OkLCh_to_Oklab`** | Converts an Oklab color to OkLCh (lightness, chroma, hue angle) and vice-versa. |
-| **`XYZ_to_Yxy`** & **`Yxy_to_XYZ`** | Converts between XYZ and Yxy colors. |
-| **`XYZ_to_DCDM`** & **`DCDM_to_XYZ`** | Converts between XYZ and the DCDM X'Y'Z' codes of digital cinema, with XYZ relative to the 48 cd/m^2 cinema white or in cd/m^2. |
+| Function | Module | Description |
+| --- | --- | --- |
+| **`RGB_to_XYZ_custom`** & **`XYZ_to_RGB_custom`** | `rgb_xyz` | The same as `RGB_to_XYZ` and `XYZ_to_RGB`, with a white given as X, Y, Z values instead of an illuminant, such as a measured white. |
+| **`RGB_to_RGB`** | `rgb_xyz` | Converts an RGB color from one color space to another with one matrix, a printed one with `MatrixSource.PUBLISHED` when a document prints it. |
+| **`XYZ_to_Lab`** & **`Lab_to_XYZ`** | `cie` | Converts an XYZ color to its CIE L*ab representation and vice-versa. |
+| **`Lab_to_LChab`** & **`LChab_to_Lab`** | `cie` | Converts a CIE L*ab color to CIE LCh(ab) (lightness, chroma, hue angle) and vice-versa (CIE 015:2018). |
+| **`XYZ_to_Luv`** & **`Luv_to_XYZ`** | `cie` | Converts an XYZ color to CIE L*u*v* (CIELUV) and vice-versa (CIE 015:2018). |
+| **`Luv_to_LChuv`** & **`LChuv_to_Luv`** | `cie` | Converts a CIE L*u*v* color to CIE LCh(uv) (lightness, chroma, hue angle) and vice-versa. |
+| **`XYZ_to_Yxy`** & **`Yxy_to_XYZ`** | `cie` | Converts between XYZ and Yxy colors. |
+| **`XYZ_to_Oklab`** & **`Oklab_to_XYZ`** | `oklab` | Converts an XYZ color to Oklab (Ottosson 2020, with CSS Color 4's matrices) and vice-versa. |
+| **`Oklab_to_OkLCh`** & **`OkLCh_to_Oklab`** | `oklab` | Converts an Oklab color to OkLCh (lightness, chroma, hue angle) and vice-versa. |
+| **`get_adaptation_matrix`** | `adaptation` | Takes the tristimulus values of the source and target whitepoints and the desired adaptation method and returns an adaptation matrix to be used with X, Y, Z values. |
+| **`apply_chromatic_adaptation`** | `adaptation` | Takes an X, Y, Z color and uses `get_adaptation_matrix()` to apply chromatic adaptation to it. |
+| **`check_white`** | `adaptation` | Checks a white given as X, Y, Z values and returns it scaled to Y = 1. |
+| **`estimate_10_degrees`** | `adaptation` | Turns an RGB -> XYZ matrix for the 2° observer into an estimate for the 10° observer (ICC White Paper 55). |
+| **`get_working_space_matrix`** & **`get_working_space_matrix_custom`** | `matrices` | Create a matrix for converting between R, G, B and X, Y, Z colors in various color spaces and illuminants, or, in the custom version, for a white given as X, Y, Z values. |  
+| **`get_conversion_matrix`** | `matrices` | Returns the matrix from one color space's linear R, G, B to another's, which `RGB_to_RGB` uses. |
 ___
 #### Common conversions between RGB color spaces
 `RGB_to_RGB` converts between any two color spaces of `ColorSpace`, for example:
@@ -389,10 +394,15 @@ RGB_to_RGB("ff8040", source=ColorSpace.SRGB, target=ColorSpace.DISPLAY_P3)      
 RGB_to_RGB(0.2, 0.5, 0.9, source=ColorSpace.REC_709, target=ColorSpace.REC_2020)  # Rec. 709 to Rec. 2020
 RGB_to_RGB("ff8040", source=ColorSpace.SRGB, target=ColorSpace.PROPHOTO)          # sRGB to ProPhoto RGB
 ```
-___
-|  |  |
-| --- | --- |
-| **`RGB_to_YCbCr`** & **`YCbCr_to_RGB`** | Converts an R'G'B' color to Y'CbCr (luma and color differences) and vice-versa, for the BT.601, BT.709, BT.2020, BT.470-6 and SMPTE 240M standards, at any bit depth (input and output depths can differ), with legal (video) or full range codes (ITU-T H.273). BT.601 with full range codes at 8 bits is JPEG's Y'CbCr. |
+
+
+### **video**
+This package contains the conversions for video and digital cinema. All of them can be imported from `video` itself.
+
+| Function | Module | Description |
+| --- | --- | --- |
+| **`RGB_to_YCbCr`** & **`YCbCr_to_RGB`** | `ycbcr` | Converts an R'G'B' color to Y'CbCr (luma and color differences) and vice-versa, for the BT.601, BT.709, BT.2020, BT.470-6 and SMPTE 240M standards, at any bit depth (input and output depths can differ), with legal (video) or full range codes (ITU-T H.273). BT.601 with full range codes at 8 bits is JPEG's Y'CbCr. |
+| **`XYZ_to_DCDM`** & **`DCDM_to_XYZ`** | `dcdm` | Converts between XYZ and the DCDM X'Y'Z' codes of digital cinema, with XYZ relative to the 48 cd/m^2 cinema white or in cd/m^2. |
 
 
 ### **color_utils**
@@ -424,19 +434,6 @@ It contains the following functions:
 | **`convert_bit_depth`** | Takes an RGB color in given bit depth and returns it in the desired bit depth. |
 | **`convert_range`** | Converts a number in a given range to the same position in a new range. |
 | **`interpolate_color_with_alpha`** & **`composite_colors`** | These two take 2 RGBA colors (an RGB color is fully opaque) and return the new RGBA color. `composite_colors` places the first color over the second (W3C Compositing Level 1), and `interpolate_color_with_alpha` mixes the two by a percentage (CSS Color 4). |
-
-
-### **colorimetry**
-This package contains the functions for working with XYZ colors. All of them can be imported from `colorimetry` itself.
-
-| Function | Module | Description |
-| --- | --- | --- |
-| **`get_adaptation_matrix`** | `adaptation` | Takes the tristimulus values of the source and target whitepoints and the desired adaptation method and returns an adaptation matrix to be used with X, Y, Z values. |
-| **`apply_chromatic_adaptation`** | `adaptation` | Takes an X, Y, Z color and uses `get_adaptation_matrix()` to apply chromatic adaptation to it. |
-| **`check_white`** | `adaptation` | Checks a white given as X, Y, Z values and returns it scaled to Y = 1. |
-| **`estimate_10_degrees`** | `adaptation` | Turns an RGB -> XYZ matrix for the 2° observer into an estimate for the 10° observer (ICC White Paper 55). |
-| **`get_working_space_matrix`** & **`get_working_space_matrix_custom`** | `matrices` | Create a matrix for converting between R, G, B and X, Y, Z colors in various color spaces and illuminants, or, in the custom version, for a white given as X, Y, Z values. |  
-| **`get_conversion_matrix`** | `matrices` | Returns the matrix from one color space's linear R, G, B to another's, which `RGB_to_RGB` uses. |
 
 
 ### **settings**
