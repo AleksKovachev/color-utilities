@@ -2,9 +2,8 @@
 # pylint: disable=invalid-name, unsubscriptable-object, unused-argument
 from math import log, log2, log10, log1p, copysign, exp, e, sqrt
 
-from . import internal_helpers as ih
 from . import alexa_transfer_function_data as atfd
-from ._internal import inputs, outputs
+from ._internal import curves, inputs, outputs
 from .constants import (RGBOut, Negatives, SRGB_SLOPE, SRGB_LINEAR_THRESHOLD, SRGB_ENCODED_THRESHOLD, CIE_E, CIE_K,
                         ROMM_LINEAR_THRESHOLD, REDLOG_BLACK_OFFSET, REDLOGFILM_BLACK_OFFSET)
 from .types import Triplet, HexOrTuple
@@ -57,15 +56,15 @@ def sRGB(
         # Linear values have no standard digital range, so they stay on the 0-1 scale
         if pure_gamma:
             # Encoded V to linear L: L = V ** 2.2
-            return ih.apply_curve(RGB, lambda i: i ** 2.2, negatives, False)
-        return ih.apply_curve(
+            return curves.apply_curve(RGB, lambda i: i ** 2.2, negatives, False)
+        return curves.apply_curve(
             RGB, lambda i: ((i + 0.055) / 1.055) ** 2.4 if i > SRGB_ENCODED_THRESHOLD else i / SRGB_SLOPE, negatives)
     # Inverse EOTF
     if pure_gamma:
         # Linear L to encoded V: V = L ** (1 / 2.2)
-        RGB = ih.apply_curve(RGB, lambda i: i ** (1 / 2.2), negatives, False)
+        RGB = curves.apply_curve(RGB, lambda i: i ** (1 / 2.2), negatives, False)
     else:
-        RGB = ih.apply_curve(
+        RGB = curves.apply_curve(
             RGB, lambda i: 1.055 * (i ** (1 / 2.4)) - 0.055 if i > SRGB_LINEAR_THRESHOLD else i * SRGB_SLOPE, negatives)
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
@@ -133,15 +132,15 @@ def Rec709(
         raise TypeError(f"Unexpected options {list(kwargs)}: Rec709 takes bt1886, and LW and LB with bt1886=True!")
     if decode:
         if bt1886: # EOTF
-            return ih.apply_BT1886(RGB, negatives, decode=True, **kwargs)
+            return curves.apply_BT1886(RGB, negatives, decode=True, **kwargs)
         # Inverse OETF
         # 0.08124794403514046 = Rec709((0.018, 0.018, 0.018))[0], the encoded breakpoint
-        return ih.apply_curve(
+        return curves.apply_curve(
             RGB, lambda i: i / 4.5 if i < 0.08124794403514046 else ((i + 0.099) / 1.099) ** (1 / 0.45), negatives)
     if bt1886: # Inverse EOTF
-        RGB = ih.apply_BT1886(RGB, negatives, decode=False, **kwargs)
+        RGB = curves.apply_BT1886(RGB, negatives, decode=False, **kwargs)
     else: # OETF
-        RGB = ih.apply_curve(RGB, lambda i: i * 4.5 if i < 0.018 else 1.099 * i ** 0.45 - 0.099, negatives)
+        RGB = curves.apply_curve(RGB, lambda i: i * 4.5 if i < 0.018 else 1.099 * i ** 0.45 - 0.099, negatives)
     # Full range: BT.709's narrow-range codes, D = INT[(219 * E' + 16) * 2^(n - 8)], aren't applied
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
@@ -212,15 +211,15 @@ def Rec2020(
 
     if decode:
         if bt1886: # EOTF
-            return ih.apply_BT1886(RGB, negatives, decode=True, **kwargs)
+            return curves.apply_BT1886(RGB, negatives, decode=True, **kwargs)
         # Inverse OETF
         # 0.0812428582986352 = Rec2020((beta, beta, beta))[0], the encoded breakpoint
-        return ih.apply_curve(
+        return curves.apply_curve(
             RGB, lambda E: E / 4.5 if E < 0.0812428582986352 else ((E + (alpha - 1)) / alpha) ** (1 / 0.45), negatives)
     if bt1886: # Inverse EOTF
-        RGB = ih.apply_BT1886(RGB, negatives, decode=False, **kwargs)
+        RGB = curves.apply_BT1886(RGB, negatives, decode=False, **kwargs)
     else: # OETF
-        RGB = ih.apply_curve(RGB, lambda E: E * 4.5 if E < beta else alpha * (E ** 0.45) - (alpha - 1), negatives)
+        RGB = curves.apply_curve(RGB, lambda E: E * 4.5 if E < beta else alpha * (E ** 0.45) - (alpha - 1), negatives)
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -282,10 +281,10 @@ def PQ(
         for E in RGB:
             if abs(E) >= highest:
                 raise ValueError(f"PQ can't decode {E}: encoded values must be below {highest}!")
-        return ih.apply_curve(
+        return curves.apply_curve(
             RGB, lambda E: (max(E ** (1 / m2) - c1, 0) / (c2 - c3 * E ** (1 / m2))) ** (1 / m1), negatives, False)
     # Inverse EOTF
-    RGB = ih.apply_curve(RGB, lambda Y: ((c1 + c2 * Y ** m1) / (1 + c3 * Y ** m1)) ** m2, negatives, False)
+    RGB = curves.apply_curve(RGB, lambda Y: ((c1 + c2 * Y ** m1) / (1 + c3 * Y ** m1)) ** m2, negatives, False)
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -335,10 +334,10 @@ def HLG(
     c = 0.5 - a * log(4 * a) # ~0.55991073
 
     if decode: # Inverse OETF
-        return ih.apply_curve(
+        return curves.apply_curve(
             RGB, lambda E: (E ** 2) / 3 if E <= 0.5 else (exp((E - c) / a) + b) / 12, negatives, False)
     # OETF
-    RGB = ih.apply_curve(RGB, lambda E: sqrt(3 * E) if E <= 1/12 else a * log(12 * E - b) + c, negatives, False)
+    RGB = curves.apply_curve(RGB, lambda E: sqrt(3 * E) if E <= 1/12 else a * log(12 * E - b) + c, negatives, False)
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -376,9 +375,9 @@ def ROMM(
     depth = inputs.check_depth(depth, allowed=(8, 12, 16))
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     if decode:  # Linearize / Decoding CCTF
-        return ih.apply_curve(RGB, lambda i: i / 16 if i < 16 * ROMM_LINEAR_THRESHOLD else i ** 1.8, negatives)
+        return curves.apply_curve(RGB, lambda i: i / 16 if i < 16 * ROMM_LINEAR_THRESHOLD else i ** 1.8, negatives)
     # Encoding CCTF
-    RGB = ih.apply_curve(RGB, lambda i: i * 16 if i < ROMM_LINEAR_THRESHOLD else i ** (1/1.8), negatives)
+    RGB = curves.apply_curve(RGB, lambda i: i * 16 if i < ROMM_LINEAR_THRESHOLD else i ** (1/1.8), negatives)
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -419,10 +418,10 @@ def ECI(
         def decode_value(i: float) -> float:
             YYN = (i*100 + 16) / 116
             return YYN**3 if YYN > 24 / 116 else (YYN - 16 / 116) * (108 / 841)
-        return ih.apply_curve(RGB, decode_value, negatives)
+        return curves.apply_curve(RGB, decode_value, negatives)
 
     # Encoding CCTF
-    RGB = ih.apply_curve(RGB, lambda i: (116 * i** (1/3) - 16) / 100 if i > CIE_E else (i * CIE_K) / 100, negatives)
+    RGB = curves.apply_curve(RGB, lambda i: (116 * i** (1/3) - 16) / 100 if i > CIE_E else (i * CIE_K) / 100, negatives)
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -1092,11 +1091,11 @@ def ARRI_LogC3(
     tables = atfd.DATA_ALEXA_LOG_C_CURVE_CONVERSION
     if firmware not in tables:
         raise ValueError(f"Firmware version can only be one of {tuple(sorted(tables))}!")
-    curves = tables[firmware][method[linear]]
-    if EI not in curves:
-        raise ValueError(f"Exposure index can only be one of {tuple(sorted(curves))}!")
+    curve_table = tables[firmware][method[linear]]
+    if EI not in curve_table:
+        raise ValueError(f"Exposure index can only be one of {tuple(sorted(curve_table))}!")
 
-    cut, a, b, c, d, _e, f, _ = curves[EI]
+    cut, a, b, c, d, _e, f, _ = curve_table[EI]
 
     if decode:  # Decoding: inverse OETF
         return tuple((10 ** ((i - d) / c) - b) / a if i > _e * cut + f else (i - f) / _e for i in RGB)
@@ -1555,11 +1554,11 @@ def SMPTE_240M(
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
 
     if decode:  # Decoding: inverse OETF; 0.0913 = SMPTE_240M((0.0228, 0.0228, 0.0228))[0]
-        return ih.apply_curve(
+        return curves.apply_curve(
             RGB, lambda V: V / 4. if V < 0.0913 else ((V + 0.1115) / 1.1115) ** (1 / 0.45), negatives)
 
     # Encoding: OETF
-    RGB = ih.apply_curve(RGB, lambda L: 4. * L if L < 0.0228 else 1.1115 * (L** 0.45) - 0.1115, negatives)
+    RGB = curves.apply_curve(RGB, lambda L: 4. * L if L < 0.0228 else 1.1115 * (L** 0.45) - 0.1115, negatives)
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -1663,7 +1662,7 @@ def gamma_function(
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     if decode:  # Linearize, encoded V to linear L: L = V ** gamma
-        return ih.apply_curve(RGB, lambda i: i ** gamma, negatives, False)
+        return curves.apply_curve(RGB, lambda i: i ** gamma, negatives, False)
     # Apply gamma, linear L to encoded V: V = L ** (1 / gamma)
-    RGB = ih.apply_curve(RGB, lambda i: i ** (1 / gamma), negatives, False)
+    RGB = curves.apply_curve(RGB, lambda i: i ** (1 / gamma), negatives, False)
     return outputs.return_RGB(RGB, normalized_input=True, depth=depth, clamp=False, output=output)
