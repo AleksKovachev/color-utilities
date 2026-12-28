@@ -42,9 +42,11 @@ for special cases when those aren't enough. The words in *italics* are explained
   in computer vision and image analysis.
 * **HSP**: like HSV, but its brightness weighs the colors the way the eye does (*perceived brightness*):
   green looks brightest and blue darkest. Used to tell how bright a color looks.
-* **HCL**: hue, chroma and luminance by Sarifuddin and Missaoui (2005), made for searching images
-  and videos by their colors.
-* **IHLS**: an improved HLS by Hanbury and Serra (2002), made for image analysis.
+* **HCL** and **IHLS**: two research models, only for image analysis. HCL (hue, chroma and luminance, by Sarifuddin
+  and Missaoui, 2005) was made for searching images and videos by their colors, and IHLS (an improved HLS, by Hanbury
+  and Serra, 2002) for calculating with the hues and saturations of an image's pixels. They aren't meant for choosing
+  or changing colors, so they're in a module of their own, `research_models`. For the hue, chroma and lightness people
+  see, use LCh(ab) or OkLCh below.
 * **CMYK**: the amounts of cyan, magenta, yellow and black (key) ink, for printing. The library has only
   the simple formulas without an ICC profile, so the result is an estimate of what a real printer needs.
 
@@ -132,6 +134,22 @@ for special cases when those aren't enough. The words in *italics* are explained
   and about 0.02 in `get_DeltaE_OK` is just big enough to see.
 * **HDR** (high dynamic range): video with much brighter highlights than standard video. The PQ curve
   gives absolute brightness up to 10000 cd/m^2, and the HLG curve gives brightness relative to the screen.
+
+### **What to import**
+The top level has what most work needs: the functions of `rgb`, `hue_models`, `cmyk`, `perceptual`, `measure`, `adjust`,
+`mixing` and `schemes`, with the options, the types, `settings` and `Color`. The advanced functions and the data are
+one import away:
+```python
+import color_utilities as cu                              # Or: from color_utilities import *
+from color_utilities import colorimetry, transfer_functions as tf, video
+from color_utilities.data.illuminants import ILLUMINANTS
+
+cu.saturate("ff8040", value=20)
+colorimetry.RGB_to_XYZ("ff8040")
+tf.SLog3((0.5, 0.5, 0.5), decode=True)
+video.RGB_to_YCbCr("ff8040")
+```
+`import *` doesn't give the names of the packages themselves, but `cu.colorimetry` works without another import.
 
 ### **Start with `options` and `types`**
 Every option of the functions is an enum member. The enums are in the `options` module, and each
@@ -228,12 +246,12 @@ Contains the type aliases of the function signatures.
 
 
 ### **\_\_init__**
-The __init__ file provides a shortcut to every function in the package (`from color_utilities import *`).
+The __init__ file only imports and exports: it makes the top level described in [What to import](#what-to-import).
 
 
 ### **data**
-This package contains the data tables, with the sources in comments. `color_utilities` exports all of them except
-`DATA_ALEXA_LOG_C_CURVE_CONVERSION`.
+This package contains the data tables, with the sources in comments. Each one is imported from its module, for example
+`from color_utilities.data.illuminants import ILLUMINANTS`.
 
 | Constant | Module | Description |
 | --- | --- | --- |
@@ -322,13 +340,28 @@ different despite sharing the name)
 
 |  |  |
 | --- | --- |
-| **`RGB_to_HCL`** & **`HCL_to_RGB`** | Converts an RGB color to its HCL (Hue, Chroma, Luminance) representation and vice-versa, with the method of Sarifuddin and Missaoui (2005). This isn't CIE LCh, which some libraries also call HCL. |
-| **`RGB_to_IHLS`** & **`IHLS_to_RGB`** | Converts an RGB color to its IHLS (Improved HLS: Hue, Luminance, Saturation) representation and vice-versa. |
 | **`HSV_to_HSI`** & **`HSI_to_HSV`** | Convert HSV color to HSI and vice-versa. |
 | **`HSV_to_HSP`** & **`HSP_to_HSV`** | Convert HSV color to HSP and vice-versa. |
 | **`HSL_to_HSI`** & **`HSI_to_HSL`** | Convert HSL color to HSI and vice-versa. |
 | **`HSL_to_HSP`** & **`HSP_to_HSL`** | Convert HSL color to HSP and vice-versa. |
 | **`HSI_to_HSP`** & **`HSP_to_HSI`** | Convert HSI color to HSP and vice-versa. |
+
+
+### **research\_models**
+This module consists of the conversions between RGB and two hue models of image analysis research. They're only for
+that work: for choosing and changing colors, use the models of `hue_models` or OkLCh. The top level doesn't export
+them (`from color_utilities import research_models`).
+
+| Function | Description |
+| --- | --- |
+| **`RGB_to_HCL`** & **`HCL_to_RGB`** | Converts an RGB color to its HCL (Hue, Chroma, Luminance) representation and vice-versa, with the method of Sarifuddin and Missaoui (2005), made for searching images and videos by their colors. This isn't CIE LCh, which some libraries also call HCL. |
+| **`RGB_to_IHLS`** & **`IHLS_to_RGB`** | Converts an RGB color to its IHLS (Improved HLS: Hue, Luminance, Saturation) representation and vice-versa, with the method of Hanbury and Serra (2002), made for image processing and analysis. |
+
+
+### **perceptual**
+This module gives the top level the functions of `colorimetry` that design work needs most: `RGB_to_Lab`, `Lab_to_RGB`,
+`RGB_to_Oklab`, `Oklab_to_RGB`, `RGB_to_OkLCh`, `OkLCh_to_RGB`, `get_DeltaE2000` and `get_DeltaE_OK`. They're
+described under `colorimetry`.
 
 
 ### **cmyk**
@@ -392,6 +425,9 @@ ___
 #### Common conversions between RGB color spaces
 `RGB_to_RGB` converts between any two color spaces of `ColorSpace`, for example:
 ```python
+from color_utilities import ColorSpace
+from color_utilities.colorimetry import RGB_to_RGB
+
 RGB_to_RGB("ff8040", source=ColorSpace.SRGB, target=ColorSpace.ADOBE_RGB)         # sRGB to Adobe RGB
 RGB_to_RGB(255, 128, 64, source=ColorSpace.ADOBE_RGB, target=ColorSpace.SRGB)     # Adobe RGB to sRGB
 RGB_to_RGB("ff8040", source=ColorSpace.SRGB, target=ColorSpace.DISPLAY_P3)        # sRGB to Display P3

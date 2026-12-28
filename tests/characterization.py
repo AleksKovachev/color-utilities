@@ -35,6 +35,9 @@ import color_utilities as library
 from color_utilities import (Color, ColorSpace, Gamut, GamutMapping, Illuminant, IndependentSpace, MatrixSource,
                              Observer)
 
+# The packages and modules with public functions the top level doesn't export
+ADVANCED_MODULES = ("colorimetry", "video", "transfer_functions", "research_models")
+
 RECORD_PATH = Path(__file__).with_name("characterization.json")
 PROJECT_PATH = Path(__file__).resolve().parent.parent
 # Two floats match within a relative 1e-12, or an absolute 1e-12 for the values that should be 0
@@ -255,6 +258,19 @@ def make_arguments(args: tuple, kwargs: dict) -> tuple[tuple, dict]:
     return args, kwargs
 
 
+def get_library_functions() -> dict[str, Callable]:
+    """Returns every public function of the library, by name. Older commits export all of them at the top level."""
+    functions = {}
+    for module in (library, *(getattr(library, name, None) for name in ADVANCED_MODULES)):
+        for name in getattr(module, "__all__", ()):
+            if inspect.isfunction(getattr(module, name)):
+                functions[name] = getattr(module, name)
+    return functions
+
+
+LIBRARY_FUNCTIONS = get_library_functions()
+
+
 class CallList:
     """The calls of the record, by their text, and the names of the functions and methods they call"""
 
@@ -269,7 +285,7 @@ class CallList:
             text = f"with settings({', '.join(f'{key}={value_text(value)}' for key, value in settings.items())}): {text}"
 
         def call():
-            function = getattr(library, name)
+            function = LIBRARY_FUNCTIONS[name]
             arguments, options = make_arguments(args, kwargs)
             if settings:
                 with library.settings(**settings):
@@ -373,10 +389,7 @@ def get_inputs(function: Callable) -> dict | None:
 
 def add_function_calls(call_list: CallList) -> None:
     """Adds the calls of every public function"""
-    for name in library.__all__:
-        function = getattr(library, name)
-        if not inspect.isfunction(function):
-            continue
+    for name, function in LIBRARY_FUNCTIONS.items():
         special = SPECIAL_FUNCTIONS.get(name, {})
         inputs = special.get("inputs") or get_inputs(function)
         if inputs is None:
@@ -392,11 +405,11 @@ def add_function_calls(call_list: CallList) -> None:
     for settings, names in SETTINGS_BLOCKS:
         for name in names:
             special = SPECIAL_FUNCTIONS.get(name, {})
-            inputs = special.get("inputs") or get_inputs(getattr(library, name))
+            inputs = special.get("inputs") or get_inputs(LIBRARY_FUNCTIONS[name])
             for args in inputs["variations"]:
                 for space in (ColorSpace.SRGB, ColorSpace.REC_2020, ColorSpace.ADOBE_RGB, ColorSpace.PROPHOTO):
                     kwargs = dict(special.get("options", {}))
-                    if "color_space" in get_options(getattr(library, name)):
+                    if "color_space" in get_options(LIBRARY_FUNCTIONS[name]):
                         kwargs["color_space"] = space
                     elif name == "RGB_to_RGB":
                         kwargs["target"] = space
@@ -624,10 +637,9 @@ class TestCharacterization(unittest.TestCase):
 
     def test_coverage(self):
         """Test that every public function and Color method has calls"""
-        functions = {name for name in library.__all__ if inspect.isfunction(getattr(library, name))}
         methods = {f"Color.{name}" for name in vars(Color) if not name.startswith("_")
                    and callable(getattr(Color, name)) and not isinstance(vars(Color)[name], property)}
-        self.assertFalse((functions | methods) - self.call_list.names)
+        self.assertFalse((LIBRARY_FUNCTIONS.keys() | methods) - self.call_list.names)
 
 
 def main() -> None:

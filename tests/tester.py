@@ -17,8 +17,15 @@ from color_utilities import *
 from color_utilities._internal.inputs import check_color, check_depth, check_HSW, check_Lab, check_RGBA, check_XYZ
 from color_utilities._internal.outputs import return_RGB, return_RGBA, return_scale
 from color_utilities._kernels.gamut import map_gamut, get_RGB_gamut
+from color_utilities.colorimetry import *
+from color_utilities.data.adaptation_matrices import ADAPTATION_MATRICES, MAT_D65_10_TO_D50_2
 from color_utilities.data.color_spaces import COLOR_SPACES
+from color_utilities.data.constants import YCBCR_WEIGHTS
+from color_utilities.data.illuminants import ILLUMINANTS
+from color_utilities.research_models import *
 from color_utilities.settings import Settings, SettingsBlock
+from color_utilities.transfer_functions import *
+from color_utilities.video import *
 # Imported so the usual test command runs the comparison with the record
 from .characterization import TestCharacterization  # pylint: disable=unused-import
 from .constants import *
@@ -2630,13 +2637,31 @@ class TestAPI(unittest.TestCase):
             convert_range(25, (5, 5), (0, 1))
 
     def test_namespace(self):
-        """Test that the package exports its functions, but not the internal helpers or its imports"""
+        """Test that the package exports the functions most work needs, but not the advanced ones, the internal \
+            helpers or its imports"""
         namespace = {}
         exec("from color_utilities import *", namespace)  # pylint: disable=exec-used
-        for name in ("RGB_to_HSL", "get_gradient", "sRGB", "Gamut", "RGB_to_Lab", "COLOR_SPACES", "Triplet"):
+        for name in ("RGB_to_HSL", "get_gradient", "Gamut", "RGB_to_Lab", "RGB_to_Oklab", "Color", "Triplet"):
             self.assertIn(name, namespace)
-        for name in ("check_color", "return_RGB", "check_colorimetry", "numpy", "random", "floor", "cu", "ih", "tf", "Enum", "inv"):
+        for name in ("sRGB", "RGB_to_XYZ", "RGB_to_YCbCr", "RGB_to_HCL", "RGB_to_IHLS", "COLOR_SPACES", "colorimetry",
+                     "check_color", "return_RGB", "check_colorimetry", "numpy", "random", "floor", "tf", "Enum"):
             self.assertNotIn(name, namespace)
+
+    def test_advanced_names(self):
+        """Test that the advanced names are in their packages and modules, reached from the package by name"""
+        for module, names in ((cu.colorimetry, ("RGB_to_XYZ", "XYZ_to_Oklab", "is_in_gamut")),
+                              (cu.video, ("RGB_to_YCbCr", "XYZ_to_DCDM")), (cu.transfer_functions, ("sRGB", "SLog3")),
+                              (cu.research_models, ("RGB_to_HCL", "IHLS_to_RGB")),
+                              (cu.data.color_spaces, ("COLOR_SPACES",)), (cu.data.illuminants, ("ILLUMINANTS",))):
+            for name in names:
+                with self.subTest(module=module.__name__, name=name):
+                    self.assertIn(name, module.__all__)
+                    self.assertTrue(hasattr(module, name))
+
+    def test_perceptual(self):
+        """Test that the top level's perceptual functions are the ones of colorimetry"""
+        for name in cu.perceptual.__all__:
+            self.assertIs(getattr(cu, name), getattr(cu.colorimetry, name))
 
     def test_import_loops(self):
         """Test that the modules of the package don't import each other in a loop, inside functions included"""

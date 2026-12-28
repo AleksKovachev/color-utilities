@@ -22,6 +22,7 @@ from . import colorimetry
 from . import hue_models
 from . import measure
 from . import mixing
+from . import research_models
 from . import rgb
 from . import schemes
 from . import video
@@ -272,17 +273,17 @@ class Color:
     def from_HCL(cls, *HCL, gamma: int | float = 3, Y0: int | float = 100, exact: bool = True,
                  space = ColorSpace.SRGB, depth: int | None = None, options: dict | None = None,
                  alpha: int | float | None = None, settings: dict | None = None) -> "Color":
-        """### Returns an RGB color from HCL values, as `hue_models.HCL_to_RGB` reads them, with its arguments"""
-        return cls._from_RGB_converter(hue_models.HCL_to_RGB, HCL, {"gamma": gamma, "Y0": Y0, "exact": exact}, space,
-                                       depth, options, alpha, settings)
+        """### Returns an RGB color from HCL values, as `research_models.HCL_to_RGB` reads them, with its arguments"""
+        return cls._from_RGB_converter(research_models.HCL_to_RGB, HCL, {"gamma": gamma, "Y0": Y0, "exact": exact},
+                                       space, depth, options, alpha, settings)
 
     @classmethod
     def from_IHLS(cls, *IHLS, gamut = Gamut.CLIP, mapping = GamutMapping.BINARY_SEARCH, space = ColorSpace.SRGB,
                   depth: int | None = None, options: dict | None = None, alpha: int | float | None = None,
                   settings: dict | None = None) -> "Color":
-        """### Returns an RGB color from IHLS values, as `hue_models.IHLS_to_RGB` reads them, with its arguments"""
-        return cls._from_RGB_converter(hue_models.IHLS_to_RGB, IHLS, {"gamut": gamut, "mapping": mapping}, space, depth,
-                                       options, alpha, settings)
+        """### Returns an RGB color from IHLS values, as `research_models.IHLS_to_RGB` reads them, with its arguments"""
+        return cls._from_RGB_converter(research_models.IHLS_to_RGB, IHLS, {"gamut": gamut, "mapping": mapping}, space,
+                                       depth, options, alpha, settings)
 
     @classmethod
     def from_CMYK(cls, *CMYK, formula = CMYKFormula.MULTIPLICATIVE, space = ColorSpace.SRGB,
@@ -672,15 +673,15 @@ class Color:
 
     @_apply_own_settings
     def get_HCL(self, gamma: int | float = 3, Y0: int | float = 100, output = HueOut.DIRECT) -> TupleTriplet:
-        """### Returns an RGB color's HCL values, as `hue_models.RGB_to_HCL` does, with its arguments"""
+        """### Returns an RGB color's HCL values, as `research_models.RGB_to_HCL` does, with its arguments"""
         self._check_RGB("get_HCL")
-        return hue_models.RGB_to_HCL(self._values, gamma=gamma, Y0=Y0, output=output)
+        return research_models.RGB_to_HCL(self._values, gamma=gamma, Y0=Y0, output=output)
 
     @_apply_own_settings
     def get_IHLS(self, output = HueOut.ROUND) -> HueTriplet:
-        """### Returns an RGB color's IHLS values, as `hue_models.RGB_to_IHLS` does"""
+        """### Returns an RGB color's IHLS values, as `research_models.RGB_to_IHLS` does"""
         self._check_RGB("get_IHLS")
-        return hue_models.RGB_to_IHLS(self._values, output=output)
+        return research_models.RGB_to_IHLS(self._values, output=output)
 
     @_apply_own_settings
     def get_CMYK(self, formula = CMYKFormula.MULTIPLICATIVE, output = ScaleOut.ROUND) -> tuple:
