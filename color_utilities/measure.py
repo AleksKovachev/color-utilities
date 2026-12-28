@@ -1,0 +1,144 @@
+"""Measurements of RGB colors: the brightness and the hue"""
+# pylint: disable=invalid-name, unpacking-non-sequence
+from . import transfer_functions as tf
+from ._internal import inputs, numeric, outputs
+from ._kernels import hue_models as hue_kernels
+from .options import BrightnessMethod, Negatives, ScaleOut
+from .types import AnyColor
+
+__all__ = ["get_color_brightness", "get_hue"]
+
+
+def get_color_brightness(
+    *color: AnyColor,
+    depth: int = 8,
+    method = BrightnessMethod.CIE_LIGHTNESS,
+    output = ScaleOut.DIRECT) -> int | float:
+    """### Get the brightness value of a color
+    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
+        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
+
+    ### Args:
+        `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range \
+                0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `method` (BrightnessMethod, optional): How to measure the brightness. Defaults to CIE_LIGHTNESS (L*).
+        `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
+
+    ### Available methods (BrightnessMethod members):\n
+        * `HSV_VALUE`: The Maximum of the RGB Values (Value in HSV)
+        * `HSI_INTENSITY`: The Average of the RGB Values (Intensity in HSI)
+        * `HSL_LIGHTNESS`: The Average of the Smallest and Largest RGB Values (Lightness in HSL)
+        * `HSP_BRIGHTNESS`: Perceived brightness (P in HSP). Weighted Euclidean Norm of the [R, G, B] Vector
+        * `HSP_BRIGHTNESS_OLD`: Perceived brightness old (P in HSP in Darel Rex Finley's formula)
+        * `EUCLIDEAN_NORM`: Euclidean Norm of the [R, G, B] Vector
+        * `GEOMETRIC_MEAN`: Geometric Mean of the R, G, B Components
+        * `LUMA_BT709`: Luma, ITU-R BT.709 / Rec.709 / sRGB (HDTV)
+        * `LUMA_SMPTE_240M`: Luma, SMPTE 240M
+        * `LUMA_BT2020`: Luma, ITU-R BT.2020 / Rec.2020 (UHDTV, HDR)
+        * `RELATIVE_LUMINANCE`: Luminance (Y) sRGB
+        * `CIE_LIGHTNESS`: Perceived Lightness (L*) from L*ab
+        * `PDF_GRAY`: Gray in PDF and PostScript (DeviceRGB to DeviceGray): 0.3 R + 0.59 G + 0.11 B
+
+    ### Raises:
+        TypeError: If `method` isn't a BrightnessMethod member
+
+    ### Returns:
+        int | float: How bright the color is on the scale 0-100 | 0-1
+
+    ### References:
+        - Wikipedia, HSL and HSV, lightness (V, I, L and luma): https://en.wikipedia.org/wiki/HSL_and_HSV#Lightness
+        - HSP, the HSP_BRIGHTNESS and HSP_BRIGHTNESS_OLD weights: http://alienryderflex.com/hsp.html
+        - ITU-R BT.709-6, item 3.2 (LUMA_BT709): \
+            https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.709-6-201506-I!!PDF-E.pdf
+        - ITU-T H.273, Table 4, value 7 (LUMA_SMPTE_240M): https://www.itu.int/rec/T-REC-H.273
+        - ITU-R BT.2020-2, Table 4 (LUMA_BT2020): \
+            https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
+        - CSS Color 4, 11.3 (RELATIVE_LUMINANCE): https://www.w3.org/TR/css-color-4/#calculating-luminance
+        - CIE 015:2018, 8.2.1 (CIE_LIGHTNESS): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+        - ISO 32000-1:2008 (PDF 1.7), 10.3.2 (PDF_GRAY): \
+            https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf
+        - Adobe PostScript Language Reference, 3rd edition, 7.2.1 (PDF_GRAY): \
+            https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf
+    """
+    if not isinstance(method, BrightnessMethod):
+        raise TypeError("method must be a BrightnessMethod member!")
+
+    R, G, B = inputs.check_color(color, normalized=True, depth=depth)
+
+    # Brightness calculation methods comparison:
+    #+ https://medium.com/random-noise/methods-for-measuring-color-lightness-in-python-84df593d0786
+    #+ HSP system: http://alienryderflex.com/hsp.html
+    match method:
+        # V (value) from HSV
+        case BrightnessMethod.HSV_VALUE:
+            brightness = max(R, G, B)
+        # I (intensity) from HSI
+        case BrightnessMethod.HSI_INTENSITY:
+            brightness = (R + G + B) / 3
+        # L (lightness) from HSL
+        case BrightnessMethod.HSL_LIGHTNESS:
+            brightness = (min(R, G, B) + max(R, G, B)) / 2
+        # P (perceived brightness) from HSP / RMS. Weighted Euclidean Norm (ITU-R BT.601 / Rec.601)
+        case BrightnessMethod.HSP_BRIGHTNESS:
+            brightness = ((0.299 * R ** 2) + (0.587 * G ** 2) + (0.114 * B ** 2)) ** 0.5
+        # P (perceived brightness) from HSP old
+        case BrightnessMethod.HSP_BRIGHTNESS_OLD:
+            brightness = ((0.241 * R ** 2) + (0.691 * G ** 2) + (0.068 * B ** 2)) ** 0.5
+        # Euclidean Norm of the [R, G, B] Vector, divided by the norm of white (sqrt(3)) so white is 1
+        case BrightnessMethod.EUCLIDEAN_NORM:
+            brightness = ((R ** 2 + G ** 2 + B ** 2) / 3) ** 0.5
+        # Geometric Mean of the R, G, B Components. It is 0 when any of them is 0.
+        case BrightnessMethod.GEOMETRIC_MEAN:
+            brightness = (R * G * B) ** (1 / 3)
+        # Luma, ITU-R BT.709-6, item 3.2 / Rec.709 / sRGB (HDTV)
+        case BrightnessMethod.LUMA_BT709:
+            brightness = (0.2126 * R) + (0.7152 * G) + (0.0722 * B)
+        # Luma, SMPTE_240M / ITU-T H.273
+        case BrightnessMethod.LUMA_SMPTE_240M:
+            brightness = (0.212 * R) + (0.701 * G) + (0.087 * B)
+        # Luma, ITU-R BT.2020-2, Table 4 / Rec.2020 (UHDTV, HDR)
+        case BrightnessMethod.LUMA_BT2020:
+            brightness = (0.2627 * R) + (0.678 * G) + (0.0593 * B)
+        # Relative luminance (Y) of the linear sRGB values, and L* (from L*ab) of that Y
+        case BrightnessMethod.RELATIVE_LUMINANCE | BrightnessMethod.CIE_LIGHTNESS:
+            R, G, B = tf.sRGB((R, G, B), decode=True, depth=depth, negatives=Negatives.MIRROR)
+            Y = (0.2126 * R) + (0.7152 * G) + (0.0722 * B)
+            if method == BrightnessMethod.RELATIVE_LUMINANCE:
+                brightness = Y
+            else:
+                brightness = (Y * (24389 / 27) if Y <= 216 / 24389 else Y ** (1 / 3) * 116 - 16) / 100
+        # Gray in PDF (ISO 32000-1, 10.3.2) and PostScript (PLRM 7.2.1), on the encoded values
+        case BrightnessMethod.PDF_GRAY:
+            brightness = (0.3 * R) + (0.59 * G) + (0.11 * B)
+
+    return outputs.return_scale((brightness,), output)[0]
+
+
+def get_hue(*color: AnyColor, depth: int = 8, output = ScaleOut.DIRECT) -> int | float:
+    """### Takes a color and returns its Hue
+    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
+        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
+
+    ### Args:
+        `color` (AnyColor): String "add1c7", "#effec7", consecutive values either int in range 0-255 or \
+                float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-360 degrees: \
+            `ROUND` gives 0-359 and `DIRECT` 0-360 (360 excluded).
+
+    ### Returns:
+        int | float: Hue in the range given by `output`: an int for `ROUND`, a float for the others. \
+            A gray has no hue and gets 0.
+
+    ### References:
+        - Wikipedia, HSL and HSV, hue and chroma: https://en.wikipedia.org/wiki/HSL_and_HSV#Hue_and_chroma
+        - CSS Color 4, 7.2 (rgbToHsl): https://www.w3.org/TR/css-color-4/#rgb-to-hsl
+    """
+    # Check color integrity
+    R, G, B = inputs.check_color(color, normalized=True, depth=depth)
+    H = hue_kernels.get_hue(R, G, B)
+
+    # Rounding can reach 360 (1.0 normalized), which is the same hue as 0. Wrap in the output's own scale.
+    H = outputs.return_scale((H,), output, scales=360)[0]
+    return numeric.wrap_hue(H, 1) if output == ScaleOut.NORMALIZED else numeric.wrap_hue(H)

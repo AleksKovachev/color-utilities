@@ -43,7 +43,7 @@ class BrightnessChange(Enum):
 
 
 class BrightnessMethod(Enum):
-    """### Methods for measuring how bright a color is, used by `color_utils.get_color_brightness`
+    """### Methods for measuring how bright a color is, used by `measure.get_color_brightness`
 
     * `HSV_VALUE`         : the largest of R, G and B (V in HSV)
     * `HSI_INTENSITY`     : the average of R, G and B (I in HSI)
@@ -60,7 +60,7 @@ class BrightnessMethod(Enum):
     * `PDF_GRAY`          : DeviceRGB to DeviceGray in PDF and PostScript (0.3 R + 0.59 G + 0.11 B)
 
     ### References:
-        - The references of `color_utils.get_color_brightness`
+        - The references of `measure.get_color_brightness`
     """
     HSV_VALUE = 1
     HSI_INTENSITY = 2

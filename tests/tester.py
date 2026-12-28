@@ -12,9 +12,8 @@ from pathlib import Path
 
 import numpy
 
-import color_utilities
+import color_utilities as cu
 from color_utilities import *
-from color_utilities import color_utils as cu
 from color_utilities._internal.inputs import check_color, check_depth, check_HSW, check_Lab, check_RGBA, check_XYZ
 from color_utilities._internal.outputs import return_RGB, return_RGBA, return_scale
 from color_utilities._kernels.gamut import map_gamut, get_RGB_gamut
@@ -1305,10 +1304,10 @@ class TestColorChanges(unittest.TestCase):
             ColorModel.HSI: lambda c: sum(c) / 3,
         }
         before = tuple(i / 255 for i in self.color)
-        for mode, measure in brightness.items():
+        for mode, get_brightness in brightness.items():
             with self.subTest(mode=mode):
                 result = cu.change_color_brightness(*self.color, value=10, mode=mode, output=self.N)
-                self.assertAlmostEqual(measure(result), measure(before) - 0.1, places=12)
+                self.assertAlmostEqual(get_brightness(result), get_brightness(before) - 0.1, places=12)
                 self.assertTrue(all_close(RGB_to_HSV(result, output=HueOut.NORMALIZED)[:2], (H, S), 1e-12))
                 result = cu.change_color_brightness(*self.color, value=50, operation=BrightnessChange.BRIGHTEN, mode=mode,
                                          output=self.N)
@@ -2470,9 +2469,9 @@ class TestSettings(unittest.TestCase):
         """Test the default values and that the object is the one the package exports"""
         self.assertIs(settings.matrix_source, MatrixSource.CALCULATED_XY_WHITE)
         self.assertIs(settings.allow_imaginary_colors, True)
-        self.assertIs(color_utilities.settings, settings)
-        self.assertIn("settings", color_utilities.__all__)
-        self.assertIn("MatrixSource", color_utilities.__all__)
+        self.assertIs(cu.settings, settings)
+        self.assertIn("settings", cu.__all__)
+        self.assertIn("MatrixSource", cu.__all__)
 
     def test_blocks(self):
         """Test that a with block sets values only inside it, nests, and restores them after an error"""
@@ -2641,7 +2640,7 @@ class TestAPI(unittest.TestCase):
 
     def test_import_loops(self):
         """Test that the modules of the package don't import each other in a loop, inside functions included"""
-        package = Path(color_utilities.__file__).parent
+        package = Path(cu.__file__).parent
         modules = {}
         for path in package.rglob("*.py"):
             name = ".".join(path.relative_to(package.parent).with_suffix("").parts)
@@ -2762,8 +2761,8 @@ class TestColor(unittest.TestCase):
         with self.assertRaises(ValueError):
             outside.get_hex()
 
-    def test_color_utils(self):
-        """Test the color_utils methods against the functions"""
+    def test_color_functions(self):
+        """Test the methods of the measure, adjust, mixing and schemes functions against the functions"""
         color, blue = Color("ff8040"), Color("0000ff")
         self.assertEqual(color.get_hue(), get_hue("ff8040"))
         self.assertEqual(color.get_color_brightness(), get_color_brightness("ff8040"))

@@ -1,0 +1,155 @@
+"""The gamuts of the RGB color spaces: checks, mapping and the largest chroma"""
+# pylint: disable=invalid-name, unpacking-non-sequence
+from math import radians
+
+from .matrices import get_working_space_matrix
+from .._internal import inputs, outputs
+from .._kernels import colorimetry as colorimetry_kernels
+from .._kernels import gamut as gamut_kernels
+from ..data.color_spaces import COLOR_SPACES as CS
+from ..options import Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, Observer, RGBOut
+from ..types import HexOrTuple, NumericColor
+
+__all__ = ["is_in_gamut", "map_into_gamut", "get_max_chroma"]
+
+
+def is_in_gamut(
+    *XYZ: NumericColor,
+    big_float: bool = True,
+    illuminant = Illuminant.D65,
+    observer = Observer.DEG_2,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    **kwargs) -> bool:
+    """### Checks whether an XYZ color is inside the gamut of an RGB color space
+
+    #### Inside means what `Gamut.CLIP` leaves unchanged: linear values from the color space's \
+        lowest one up (0 for most, -0.5 for scRGB), encoded inside 0-1. Float noise up to 1e-12 \
+        counts as inside: a white that comes back from XYZ with R = 1.0000000000000004 is inside.
+
+    ### Args:
+        `XYZ` (NumericColor): XYZ value in 3 consecutive int(0, 100), float(0, 100) or float(0, 1) \
+            or list/tuple containing the same
+        `big_float` (bool, optional): Whether the input XYZ values are floats in range 0-100. Defaults to True.
+        `illuminant` (Illuminant, optional): The illuminant of the input XYZ color. Defaults to D65.
+        `observer` (Observer, optional): The observer of the input XYZ color. Defaults to DEG_2.
+        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `color_space` (ColorSpace, optional): The RGB color space. List available in the \
+            ColorSpace enum in `options.py`. Defaults to SRGB.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace`'s docstring
+
+    ### Raises:
+        TypeError: If a value isn't a number, or an argument isn't a member of its enum
+        ValueError: If there aren't 3 values, or a value is NaN or infinite
+
+    ### Returns:
+        bool: Whether the color is inside the gamut
+
+    ### References:
+        - CSS Color 4, 2, out of gamut: https://www.w3.org/TR/css-color-4/#out-of-gamut
+    """
+    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
+
+    # The linear values, as XYZ_to_RGB computes them
+    matrix = get_working_space_matrix(color_space, illuminant, observer, adaptation, to_xyz=False)
+    linear = [(X * matrix[i][0]) + (Y * matrix[i][1]) + (Z * matrix[i][2]) for i in range(3)]
+    return gamut_kernels.get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items()))).is_in_gamut(linear)
+
+
+def map_into_gamut(
+    *RGB: NumericColor,
+    depth: int | None = None,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    mapping = GamutMapping.BINARY_SEARCH,
+    output = RGBOut.ROUND,
+    **kwargs) -> HexOrTuple:
+    """### Maps R, G, B values outside the gamut of their color space into it, as `Gamut.MAP` does.
+
+    #### For values `Gamut.KEEP` kept outside 0-1, for example to average or mix them first: the \
+        color is mapped only at the end. Colors inside the gamut come back unchanged, apart from \
+        float inside of a decoding and an encoding (about 1e-16).
+
+    ### Args:
+        `RGB` (NumericColor): R, G, B as floats on the 0-1 scale, possibly outside it, in 3 consecutive values \
+            or a tuple/list containing the same
+        `depth` (int | None, optional): The bit depth of the output RGB values, also passed to the transfer \
+            function, as in `XYZ_to_RGB`. None gives 8-bit output. Defaults to None.
+        `adaptation` (Adaptation): The adaptation method from the color space's white to Oklab's white \
+            (`Illuminant.CSS_D65`). Defaults to BRADFORD.
+        `color_space` (ColorSpace, optional): The color space of the values. List available in the \
+            ColorSpace enum in `options.py`. Defaults to SRGB.
+        `mapping` (GamutMapping, optional): The algorithm, see `GamutMapping`. Defaults to BINARY_SEARCH.
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring. \
+            Use the ones the values were encoded with, `negatives` included.
+
+    ### Raises:
+        TypeError: If a value isn't a float, or an argument isn't a member of its enum
+        ValueError: If there aren't 3 values, or a value is NaN or infinite. With `GamutMapping.EDGE_SEEKER`, \
+            for a color space it can't map into.
+
+    ### Returns:
+        HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - CSS Color 4, 14.2: https://www.w3.org/TR/css-color-4/#css-gamut-mapping
+    """
+    _, _, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=color_space, adaptation=adaptation)
+    if not isinstance(mapping, GamutMapping):
+        raise TypeError("mapping must be a GamutMapping member!")
+    # None gives 8-bit output and leaves the transfer function its own default depth
+    if depth is not None:
+        depth = inputs.check_depth(depth)
+        kwargs["depth"] = depth
+    RGB = inputs.check_numbers(RGB, 3, "R, G, B")
+    if not all(isinstance(i, float) for i in RGB):
+        raise TypeError(f"R, G and B must be floats on the 0-1 scale, got {RGB}!")
+
+    # The values are mapped in linear light
+    linear = CS[color_space]["transfer function"](RGB, decode=True, **kwargs)
+    RGB = gamut_kernels.map_gamut(linear, color_space, adaptation, mapping, **kwargs)
+    RGB = outputs.apply_gamut(RGB, Gamut.MAP, output, depth=8 if depth is None else depth)
+
+    return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
+
+
+def get_max_chroma(
+    L: int | float,
+    h: int | float,
+    adaptation = Adaptation.BRADFORD,
+    color_space = ColorSpace.SRGB,
+    **kwargs) -> float:
+    """### Returns the largest OkLCh chroma an RGB color space can show at an OkLCh lightness and hue
+
+    #### For OkLCh color pickers and palettes. The result is exact. Near a few hues (just past sRGB's blue, \
+        and more in color spaces with imaginary primaries), some chromas below it are outside the gamut.
+
+    ### Args:
+        `L` (int | float): The OkLCh lightness: 0 at black and 1 at white (the white of a scene-referred \
+            color space, such as ARRI LogC3, is lighter)
+        `h` (int | float): The OkLCh hue in degrees
+        `adaptation` (Adaptation): The adaptation method from the color space's white to Oklab's white \
+            (`Illuminant.CSS_D65`). Defaults to BRADFORD.
+        `color_space` (ColorSpace, optional): The RGB color space. Defaults to SRGB.
+        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+
+    ### Raises:
+        TypeError: If L or h isn't a number, or an argument isn't a member of its enum
+        ValueError: If L or h is NaN or infinite
+
+    ### Returns:
+        float: The chroma. Black, the white and any lightness outside them give 0.
+
+    ### References:
+        - Ottosson, "sRGB gamut clipping", 2021, the gamut edges as cubic polynomials: \
+            https://bottosson.github.io/posts/gamutclipping/
+    """
+    _, _, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=color_space, adaptation=adaptation)
+    L, h = inputs.check_numbers((L, h), 2, "L, h")
+    space = gamut_kernels.get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items())))
+    if not 0 < L < space.white_lightness:
+        return 0.0
+    return space.find_edge_chroma(L, radians(h))

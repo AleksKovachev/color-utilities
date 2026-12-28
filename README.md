@@ -309,12 +309,14 @@ These modules also hold the constants of their functions:
 
 
 ### **rgb**
-This module consists of the functions for hexadecimal and web safe colors:
+This module consists of the functions for hexadecimal and web safe colors, and for bit depths and ranges:
 
 | Function | Description |
 | --- | --- |
 | **`RGB_to_WebSafe`** | Converts an 8-bit sRGB color to a web safe color. |
 | **`Hex_to_RGB`** & **`RGB_to_Hex`** | Converts a hexadecimal color representation to RGB set of values and vice-versa. |
+| **`convert_bit_depth`** | Takes an RGB color in given bit depth and returns it in the desired bit depth. |
+| **`convert_range`** | Converts a number in a given range to the same position in a new range. |
 
 
 ### **hue\_models**
@@ -350,8 +352,8 @@ the results differ from those of applications like Adobe Photoshop, which conver
 
 
 ### **colorimetry**
-This package contains the conversions between RGB, XYZ, the CIE color spaces and Oklab, the chromatic adaptation
-and the matrices of the color spaces. All of the functions can be imported from `colorimetry` itself.
+This package contains the conversions between RGB, XYZ, the CIE color spaces and Oklab, the chromatic adaptation,
+the matrices of the color spaces, the color differences and the gamuts. All of the functions can be imported from `colorimetry` itself.
 ___
 #### **`RGB_to_XYZ`** & **`XYZ_to_RGB`**
 Converts an RGB color in any color space to its XYZ representation and vice-versa, for any illuminant,
@@ -375,6 +377,7 @@ Ray Trace.
 | **`Lab_to_LChab`** & **`LChab_to_Lab`** | `cie` | Converts a CIE L*ab color to CIE LCh(ab) (lightness, chroma, hue angle) and vice-versa (CIE 015:2018). |
 | **`XYZ_to_Luv`** & **`Luv_to_XYZ`** | `cie` | Converts an XYZ color to CIE L*u*v* (CIELUV) and vice-versa (CIE 015:2018). |
 | **`Luv_to_LChuv`** & **`LChuv_to_Luv`** | `cie` | Converts a CIE L*u*v* color to CIE LCh(uv) (lightness, chroma, hue angle) and vice-versa. |
+| **`get_Luv_saturation`** | `cie` | Returns the CIE 1976 u,v saturation (s_uv) of a CIE L*u*v* color. |
 | **`XYZ_to_Yxy`** & **`Yxy_to_XYZ`** | `cie` | Converts between XYZ and Yxy colors. |
 | **`XYZ_to_Oklab`** & **`Oklab_to_XYZ`** | `oklab` | Converts an XYZ color to Oklab (Ottosson 2020, with CSS Color 4's matrices) and vice-versa. |
 | **`Oklab_to_OkLCh`** & **`OkLCh_to_Oklab`** | `oklab` | Converts an Oklab color to OkLCh (lightness, chroma, hue angle) and vice-versa. |
@@ -384,6 +387,11 @@ Ray Trace.
 | **`estimate_10_degrees`** | `adaptation` | Turns an RGB -> XYZ matrix for the 2° observer into an estimate for the 10° observer (ICC White Paper 55). |
 | **`get_working_space_matrix`** & **`get_working_space_matrix_custom`** | `matrices` | Create a matrix for converting between R, G, B and X, Y, Z colors in various color spaces and illuminants, or, in the custom version, for a white given as X, Y, Z values. |  
 | **`get_conversion_matrix`** | `matrices` | Returns the matrix from one color space's linear R, G, B to another's, which `RGB_to_RGB` uses. |
+| **`get_DeltaE2000`** | `difference` | Returns the CIEDE2000 color difference of two CIE L*a*b* colors (CIE 015:2018). |
+| **`get_DeltaE_OK`** | `difference` | Returns the deltaEOK color difference of two Oklab colors (CSS Color 4). |
+| **`is_in_gamut`** | `gamut` | Checks whether an XYZ color is inside the gamut of an RGB color space. |
+| **`map_into_gamut`** | `gamut` | Maps R, G, B values outside the gamut (as `Gamut.KEEP` gives them) into it, as `Gamut.MAP` does. |
+| **`get_max_chroma`** | `gamut` | Returns the largest OkLCh chroma an RGB color space can show at an OkLCh lightness and hue. |
 ___
 #### Common conversions between RGB color spaces
 `RGB_to_RGB` converts between any two color spaces of `ColorSpace`, for example:
@@ -405,35 +413,47 @@ This package contains the conversions for video and digital cinema. All of them 
 | **`XYZ_to_DCDM`** & **`DCDM_to_XYZ`** | `dcdm` | Converts between XYZ and the DCDM X'Y'Z' codes of digital cinema, with XYZ relative to the 48 cd/m^2 cinema white or in cd/m^2. |
 
 
-### **color_utils**
-Contains numerous useful functions for working with colors.
-It contains the following functions:
+### **measure**
+This module consists of the functions that measure an RGB color:
 
 | Function | Description |
 | --- | --- |
 | **`get_color_brightness`** | Takes an RGB color and returns its brightness based on the chosen calculation method. There are 13 methods, CIE L* (perceived lightness) by default. |
+| **`get_hue`** | Takes an RGB color and returns its Hue. This function is used by most of the functions converting to/from representations that include Hue. This makes the other functions a bit slower but the code a lot cleaner. |
+
+
+### **adjust**
+This module consists of the functions that change one RGB color:
+
+| Function | Description |
+| --- | --- |
+| **`change_color_brightness`** | Takes an RGB color and brightens/darkens it based on a value and mode (RGB, HSL, HSV, HSP or HSI). |
+| **`halve_color`** | Takes an RGB color and makes it darker or brighter by half. The notes keep 2 alternative calculation methods, which may become a "method" parameter in the future. |
+| **`saturate`** & **`desaturate`** | Takes an RGB color and saturates/desaturates it based on a value and mode (RGB, HSL, HSV, HSP or HSI). A negative value does the opposite. The RGB mode uses the `saturate()` filter of [Filter Effects](https://www.w3.org/TR/filter-effects-1/#funcdef-filter-saturate). |
+
+
+### **mixing**
+This module consists of the functions that mix RGB colors:
+
+| Function | Description |
+| --- | --- |
 | **`get_mean_color`** | Takes an unlimited number of colors and returns the mean (average) color of all, mixed in encoded sRGB (the default), linear sRGB, CIE Lab or Oklab, as in [CSS Color 4](https://www.w3.org/TR/css-color-4/#interpolation-space). |
 | **`interpolate_color`** | Takes two colors and returns a color between them based on a factor, mixed in the same spaces. |
 | **`get_gradient`** | Takes two or more colors and returns a gradient through them, with the desired amount of equally spaced colors between each pair. |
-| **`halve_color`** | Takes an RGB color and makes it darker or brighter by half. The notes keep 2 alternative calculation methods, which may become a "method" parameter in the future. |
-| **`get_hue`** | Takes an RGB color and returns its Hue. This function is used by most of the functions converting to/from representations that include Hue. This makes the other functions a bit slower but the code a lot cleaner. |
-| **`get_Luv_saturation`** | Returns the CIE 1976 u,v saturation (s_uv) of a CIE L*u*v* color. |
-| **`get_DeltaE2000`** | Returns the CIEDE2000 color difference of two CIE L*a*b* colors (CIE 015:2018). |
-| **`get_DeltaE_OK`** | Returns the deltaEOK color difference of two Oklab colors (CSS Color 4). |
-| **`is_in_gamut`** | Checks whether an XYZ color is inside the gamut of an RGB color space. |
-| **`map_into_gamut`** | Maps R, G, B values outside the gamut (as `Gamut.KEEP` gives them) into it, as `Gamut.MAP` does. |
-| **`get_max_chroma`** | Returns the largest OkLCh chroma an RGB color space can show at an OkLCh lightness and hue. |
-| **`change_color_brightness`** | Takes an RGB color and brightens/darkens it based on a value and mode (RGB, HSL, HSV, HSP or HSI). |
-| **`saturate`** & **`desaturate`** | Takes an RGB color and saturates/desaturates it based on a value and mode (RGB, HSL, HSV, HSP or HSI). A negative value does the opposite. The RGB mode uses the `saturate()` filter of [Filter Effects](https://www.w3.org/TR/filter-effects-1/#funcdef-filter-saturate). |
-| **`get_complementary_color`** | Takes an RGB color and returns its complementary color. |
+| **`interpolate_color_with_alpha`** & **`composite_colors`** | These two take 2 RGBA colors (an RGB color is fully opaque) and return the new RGBA color. `composite_colors` places the first color over the second (W3C Compositing Level 1), and `interpolate_color_with_alpha` mixes the two by a percentage (CSS Color 4). |
+
+
+### **schemes**
+This module consists of the functions that make a color scheme from an RGB color:
+
+| Function | Description |
+| --- | --- |
 | **`make_monochrome_scheme`** | Takes an RGB color and returns a desired amount of new colors with the same Hue but varying Saturation and Brightness based on a seed and mode. |
 | **`make_monochrome_scheme_alt`** | Takes an RGB color and returns new colors (4 by default) with the same Hue and lightness values spaced around the input's. The spacing and its random variation can be set. It offers a lot more parameters and is much more flexible than `make_monochrome_scheme` in creating a variety of different schemes. |
 | **`make_analogous_scheme`** | Takes an RGB color and returns it with new colors whose hue is the same or 30 degrees away, with random saturation and brightness based on a seed and mode. |
+| **`get_complementary_color`** | Takes an RGB color and returns its complementary color. |
 | **`make_triadic_scheme`** | Takes an RGB color and returns two new colors forming a triad or a split complementary with the input color. |
 | **`make_tetradic_scheme`** | Takes an RGB color and returns three new colors forming a tetrad with the input color. |
-| **`convert_bit_depth`** | Takes an RGB color in given bit depth and returns it in the desired bit depth. |
-| **`convert_range`** | Converts a number in a given range to the same position in a new range. |
-| **`interpolate_color_with_alpha`** & **`composite_colors`** | These two take 2 RGBA colors (an RGB color is fully opaque) and return the new RGBA color. `composite_colors` places the first color over the second (W3C Compositing Level 1), and `interpolate_color_with_alpha` mixes the two by a percentage (CSS Color 4). |
 
 
 ### **settings**
@@ -462,7 +482,7 @@ published = Color("ff8040", settings={"matrix_source": MatrixSource.PUBLISHED}) 
   `from_YCbCr` and `from_DCDM`: new colors from the values of other color models
 * `get_RGB`, `get_hex`, `get_HSL`, `get_HLS`, `get_HSV`, `get_HSI`, `get_HSP`, `get_HCL`,
   `get_IHLS`, `get_CMYK`, `get_YCbCr` and `get_WebSafe_color`: an RGB color's values in other forms
-* The `color_utils` functions for RGB colors, under their own names: `get_color_brightness`, `get_hue`,
+* The functions for RGB colors, under their own names: `get_color_brightness`, `get_hue`,
   `saturate`, `desaturate`, `change_color_brightness`, `halve_color`, `get_complementary_color`, the five
   `make_..._scheme` functions, `interpolate_color`, `get_gradient`, `get_mean_color`, `composite_colors`,
   `interpolate_color_with_alpha` and `map_into_gamut`. They read the values as sRGB, as the functions do.
@@ -474,11 +494,6 @@ published = Color("ff8040", settings={"matrix_source": MatrixSource.PUBLISHED}) 
   mixing methods mix it, and `get_RGB` and `get_hex` add it on request.
 * `settings`: the color's own settings, which hold instead of the library's only inside its methods,
   and pass to the colors they return. `change_settings` returns the same color with other ones.
-
-
-### **internal_helpers**
-The internal helpers of the `color_utils` functions: the mixing spaces, the limits of the hue models, the color
-matrices and the color schemes. The package doesn't export them.
 
 
 ## **Notebooks**
@@ -503,7 +518,7 @@ for reference. The package doesn't import or export anything from them. They con
 * `LIGHT_SOURCES`: the chromaticities of various light sources
 * `color_space_props`: unfinished data of the color spaces that `COLOR_SPACES` doesn't have
 * Older and alternative functions:
-    * `get_hue_legacy`: an alternative calculation method for `get_hue()` in `color_utils`
+    * `get_hue_legacy`: an alternative calculation method for `get_hue()` in `measure`
     * `change_color_brightness_legacy`: an old version of `change_color_brightness()`
     * `darken_color_legacy & brighten_color_legacy`: the two functions `change_color_brightness` was split into before it
       existed

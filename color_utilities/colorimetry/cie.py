@@ -14,7 +14,7 @@ from ..types import NumericColor, TupleTriplet, YxyTriplet
 
 __all__ = [
     "XYZ_to_Lab", "Lab_to_XYZ", "Lab_to_LChab", "LChab_to_Lab", "XYZ_to_Luv", "Luv_to_XYZ",
-    "Luv_to_LChuv", "LChuv_to_Luv", "XYZ_to_Yxy", "Yxy_to_XYZ"]
+    "Luv_to_LChuv", "LChuv_to_Luv", "get_Luv_saturation", "XYZ_to_Yxy", "Yxy_to_XYZ"]
 
 
 def XYZ_to_Lab(
@@ -402,6 +402,37 @@ def LChuv_to_Luv(*LCH: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     H = radians(H)
     return outputs.return_scale(
         (L, C * cos(H), C * sin(H)), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
+
+
+def get_Luv_saturation(*LUV: NumericColor) -> float:
+    """### Returns the CIE 1976 u,v saturation (s_uv) of a CIE L*u*v* color
+
+    Saturation is chroma relative to lightness: colors of the same chromaticity have the same s_uv at any \
+        lightness. Black (L* = 0) has no chromaticity and gives 0.
+
+    ### Args:
+        `LUV` (NumericColor): L*u*v* color in 3 consecutive int or float values, L* 0 or more \
+            (white=100; below 0 only for imaginary colors), u* and v* with no fixed range, or \
+            list/tuple containing the same values
+
+    ### Raises:
+        TypeError: If a value isn't a number
+        ValueError: If there aren't 3 values, a value is NaN or infinite, or L* is below 0 while \
+            `settings.allow_imaginary_colors` is False
+
+    ### Returns:
+        float: s_uv, 0 or more (0 for white and grays)
+
+    ### References:
+        - CIE 015:2018, 8.2.2.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+    """
+    L, U, V = inputs.check_numbers(LUV, 3, "L*, u*, v*")
+    if not settings.allow_imaginary_colors:
+        inputs.check_limits((L,), ((0, inf),), ("L*",))
+
+    # s_uv = 13 * ((u' - u'n)^2 + (v' - v'n)^2)^(1/2), and u*, v* = 13 * L* * (u' - u'n, v' - v'n), so
+    # s_uv = (u*^2 + v*^2)^(1/2) / |L*|. The absolute value keeps it 0 or more below L* = 0.
+    return sqrt(U ** 2 + V ** 2) / abs(L) if L != 0 else 0.0
 
 
 def XYZ_to_Yxy(

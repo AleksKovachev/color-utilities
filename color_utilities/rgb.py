@@ -1,10 +1,10 @@
-"""Hexadecimal and web safe RGB colors"""
+"""Hexadecimal and web safe RGB colors, and the conversion of bit depths and ranges"""
 # pylint: disable=invalid-name, unpacking-non-sequence
 from ._internal import inputs, numeric, outputs
 from .options import RGBOut
 from .types import AnyColor, HexOrTuple
 
-__all__ = ["RGB_to_WebSafe", "Hex_to_RGB", "RGB_to_Hex"]
+__all__ = ["RGB_to_WebSafe", "Hex_to_RGB", "RGB_to_Hex", "convert_bit_depth", "convert_range"]
 
 
 def RGB_to_WebSafe(*color: AnyColor, output = RGBOut.ROUND) -> HexOrTuple:
@@ -91,3 +91,64 @@ def RGB_to_Hex(*color: AnyColor, depth: int | float = 8, pound: bool = True) -> 
     # Hex digits hold whole numbers, so floats are rounded to code values
     codes = tuple(i if isinstance(i, int) else numeric.round_half_up(i * max_value) for i in RGB)
     return outputs.format_Hex(codes, depth=depth, pound=pound)
+
+
+def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: int | float, output = RGBOut.HEX) -> HexOrTuple:
+    """### Converts a color to a different bit depth. Ex. 8-bit color in range 0-255 to 10-bit in range 0-1023
+
+    ### Args:
+        `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either int in range \
+                0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `base_depth` (int | float): The bit depth of the input color
+        `target_depth` (int | float): The target bit depth
+        `output` (RGBOut, optional): The output format, see `RGBOut`, for the target bit depth.
+
+    ### Returns:
+        HexOrTuple: The input color in the target bit depth
+
+    ### References:
+        - Microsoft, Direct3D data conversion rules, UNORM to and from FLOAT: \
+            https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-data-conversion#integer-conversion
+    """
+    base_depth, target_depth = inputs.check_depth(base_depth), inputs.check_depth(target_depth)
+    # The largest code value per channel for each bit depth
+    base_max_value, target_max_value = (2 ** base_depth) - 1, (2 ** target_depth) - 1
+    R, G, B = inputs.check_color(color, depth=base_depth)
+
+    # check_color gives all ints (code values) or all floats
+    if isinstance(R, int):
+        # i * target_max_value / base_max_value rounded half up, in ints, so it stays exact above 53 bits
+        rgb_color = [(2 * i * target_max_value + base_max_value) // (2 * base_max_value) for i in (R, G, B)]
+    else:
+        rgb_color = [numeric.round_half_up(target_max_value / base_max_value * i) for i in (R, G, B)]
+    return outputs.return_RGB(rgb_color, depth=target_depth, output=output)
+
+
+def convert_range(value: int | float, old_range: tuple | list, new_range: tuple | list) -> float:
+    """### This function converts a number that's in a given range to one in a new range
+
+    The ends are mapped in the order given: the first of `old_range` to the first of `new_range` \
+        and the  second to the second, so a range can be reversed: 25 in (0, 100) is 75 in (100, 0).
+
+    ### Args:
+        `value` (int | float): The number to be converted from one range to another
+        `old_range` (tuple | list): The two ends of the range you want to convert from
+        `new_range` (tuple | list): The two ends of the range you want to convert to
+
+    ### Raises:
+        ValueError: If a range has two equal ends
+
+    ### Returns:
+        float: The number in the new range
+
+    ### Example:
+        >>> convert_range(10000, (-16000, 16000), (0, 100))
+        81.25
+    """
+    (value,) = inputs.check_numbers((value,), 1, "value")
+    old_start, old_end = inputs.check_numbers((old_range,), 2, "old_range")
+    new_start, new_end = inputs.check_numbers((new_range,), 2, "new_range")
+    if old_start == old_end or new_start == new_end:
+        raise ValueError("Neither range can have two equal ends!")
+
+    return float((value - old_start) * (new_end - new_start) / (old_end - old_start) + new_start)

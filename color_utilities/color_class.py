@@ -16,11 +16,14 @@ The library stays functional: the class only calls its functions, so the results
 from collections.abc import Callable
 from functools import wraps
 
+from . import adjust
 from . import cmyk
 from . import colorimetry
-from . import color_utils as cu
 from . import hue_models
+from . import measure
+from . import mixing
 from . import rgb
+from . import schemes
 from . import video
 from ._internal import inputs, numeric, outputs
 from ._kernels import colorimetry as colorimetry_kernels
@@ -707,8 +710,8 @@ class Color:
         self._check_RGB("get_WebSafe_color")
         return self._copy(values=rgb.RGB_to_WebSafe(self._values, output=RGBOut.NORMALIZED))
 
-    #* The functions of color_utils, for RGB colors. They read the values as sRGB, as the functions do, and the
-    #* colors they return keep this color's alpha unless the function mixes alphas.
+    #* The functions of measure, adjust, schemes and mixing, for RGB colors. They read the values as sRGB, as the
+    #* functions do, and the colors they return keep this color's alpha unless the function mixes alphas.
     def _make_RGB(self, values: TupleTriplet) -> "Color":
         """Returns a color in this color's RGB color space, with its bit depth, options, alpha and settings"""
         return self._copy(values=values)
@@ -731,28 +734,29 @@ class Color:
 
     @_apply_own_settings
     def get_color_brightness(self, method = BrightnessMethod.CIE_LIGHTNESS, output = ScaleOut.DIRECT) -> int | float:
-        """### Returns how bright an RGB color is, as `color_utils.get_color_brightness` does, with its arguments"""
+        """### Returns how bright an RGB color is, as `measure.get_color_brightness` does, with its arguments"""
         self._check_RGB("get_color_brightness")
-        return cu.get_color_brightness(self._values, method=method, output=output)
+        return measure.get_color_brightness(self._values, method=method, output=output)
 
     @_apply_own_settings
     def get_hue(self, output = ScaleOut.DIRECT) -> int | float:
-        """### Returns an RGB color's hue, as `color_utils.get_hue` does"""
+        """### Returns an RGB color's hue, as `measure.get_hue` does"""
         self._check_RGB("get_hue")
-        return cu.get_hue(self._values, output=output)
+        return measure.get_hue(self._values, output=output)
 
     @_apply_own_settings
     def saturate(self, value: int | float = 5, mode = ColorModel.HSV) -> "Color":
-        """### Returns a more saturated RGB color, as `color_utils.saturate` does, with its arguments"""
+        """### Returns a more saturated RGB color, as `adjust.saturate` does, with its arguments"""
         self._check_RGB("saturate")
-        RGB = cu.saturate(self._values, depth=self._code_depth(), value=value, mode=mode, output=RGBOut.NORMALIZED)
+        RGB = adjust.saturate(self._values, depth=self._code_depth(), value=value, mode=mode, output=RGBOut.NORMALIZED)
         return self._make_RGB(RGB)
 
     @_apply_own_settings
     def desaturate(self, value: int | float = 5, mode = ColorModel.HSV) -> "Color":
-        """### Returns a less saturated RGB color, as `color_utils.desaturate` does, with its arguments"""
+        """### Returns a less saturated RGB color, as `adjust.desaturate` does, with its arguments"""
         self._check_RGB("desaturate")
-        RGB = cu.desaturate(self._values, depth=self._code_depth(), value=value, mode=mode, output=RGBOut.NORMALIZED)
+        RGB = adjust.desaturate(self._values, depth=self._code_depth(), value=value, mode=mode,
+                                output=RGBOut.NORMALIZED)
         return self._make_RGB(RGB)
 
     @_apply_own_settings
@@ -761,32 +765,32 @@ class Color:
         value: int | float = 5,
         operation = BrightnessChange.DARKEN,
         mode = ColorModel.RGB) -> "Color":
-        """### Returns a darker or brighter RGB color, as `color_utils.change_color_brightness` does, with its \
+        """### Returns a darker or brighter RGB color, as `adjust.change_color_brightness` does, with its \
             arguments. In RGB mode, `value` is in code values of the color's bit depth (or 8)."""
         self._check_RGB("change_color_brightness")
-        RGB = cu.change_color_brightness(self._values, depth=self._code_depth(), value=value, operation=operation,
-                                         mode=mode, output=RGBOut.NORMALIZED)
+        RGB = adjust.change_color_brightness(self._values, depth=self._code_depth(), value=value, operation=operation,
+                                             mode=mode, output=RGBOut.NORMALIZED)
         return self._make_RGB(RGB)
 
     @_apply_own_settings
     def halve_color(self, operation = BrightnessChange.DARKEN) -> "Color":
-        """### Returns an RGB color made darker or brighter by half, as `color_utils.halve_color` does"""
+        """### Returns an RGB color made darker or brighter by half, as `adjust.halve_color` does"""
         self._check_RGB("halve_color")
-        return self._make_RGB(cu.halve_color(self._values, operation=operation, output=RGBOut.NORMALIZED))
+        return self._make_RGB(adjust.halve_color(self._values, operation=operation, output=RGBOut.NORMALIZED))
 
     @_apply_own_settings
     def get_complementary_color(self) -> "Color":
-        """### Returns an RGB color's complementary color, as `color_utils.get_complementary_color` does"""
+        """### Returns an RGB color's complementary color, as `schemes.get_complementary_color` does"""
         self._check_RGB("get_complementary_color")
-        return self._make_RGB(cu.get_complementary_color(self._values, output=RGBOut.NORMALIZED))
+        return self._make_RGB(schemes.get_complementary_color(self._values, output=RGBOut.NORMALIZED))
 
     @_apply_own_settings
     def make_monochrome_scheme(self, new_colors: int = 4, seed: int | None = None, mode = ColorModel.HSL) -> list:
-        """### Returns colors with an RGB color's hue, as `color_utils.make_monochrome_scheme` does, with its \
+        """### Returns colors with an RGB color's hue, as `schemes.make_monochrome_scheme` does, with its \
             arguments"""
         self._check_RGB("make_monochrome_scheme")
-        colors = cu.make_monochrome_scheme(self._values, new_colors=new_colors, seed=seed, mode=mode,
-                                           output=RGBOut.NORMALIZED)
+        colors = schemes.make_monochrome_scheme(self._values, new_colors=new_colors, seed=seed, mode=mode,
+                                                output=RGBOut.NORMALIZED)
         return [self._make_RGB(RGB) for RGB in colors]
 
     @_apply_own_settings
@@ -801,9 +805,9 @@ class Color:
         lightness_range: tuple = (0.1, 0.9),
         keep_chroma: bool = False) -> list:
         """### Returns colors with an RGB color's hue and HSL lightness values spaced around its own, as \
-            `color_utils.make_monochrome_scheme_alt` does, with its arguments"""
+            `schemes.make_monochrome_scheme_alt` does, with its arguments"""
         self._check_RGB("make_monochrome_scheme_alt")
-        colors = cu.make_monochrome_scheme_alt(
+        colors = schemes.make_monochrome_scheme_alt(
             self._values, new_colors=new_colors, step=step, growth=growth, step_variation=step_variation,
             saturation_variation=saturation_variation, seed=seed, lightness_range=lightness_range,
             keep_chroma=keep_chroma, output=RGBOut.NORMALIZED)
@@ -817,29 +821,29 @@ class Color:
         lightness_range: tuple = (5, 100),
         saturation_range: tuple = (5, 100),
         mode = ColorModel.HSL) -> list:
-        """### Returns an analogous scheme of an RGB color, as `color_utils.make_analogous_scheme` does, with its \
+        """### Returns an analogous scheme of an RGB color, as `schemes.make_analogous_scheme` does, with its \
             arguments. The color itself is in the middle."""
         self._check_RGB("make_analogous_scheme")
-        colors = cu.make_analogous_scheme(self._values, output_colors=output_colors, seed=seed,
-                                          lightness_range=lightness_range, saturation_range=saturation_range,
-                                          mode=mode, output=RGBOut.NORMALIZED)
+        colors = schemes.make_analogous_scheme(self._values, output_colors=output_colors, seed=seed,
+                                               lightness_range=lightness_range, saturation_range=saturation_range,
+                                               mode=mode, output=RGBOut.NORMALIZED)
         return [self._make_RGB(RGB) for RGB in colors]
 
     @_apply_own_settings
     def make_triadic_scheme(self, angle: int | float = 120, complementary: bool = True) -> list:
-        """### Returns the two other colors of a triad of an RGB color, as `color_utils.make_triadic_scheme` \
+        """### Returns the two other colors of a triad of an RGB color, as `schemes.make_triadic_scheme` \
             does, with its arguments"""
         self._check_RGB("make_triadic_scheme")
-        colors = cu.make_triadic_scheme(self._values, angle=angle, complementary=complementary,
-                                        output=RGBOut.NORMALIZED)
+        colors = schemes.make_triadic_scheme(self._values, angle=angle, complementary=complementary,
+                                             output=RGBOut.NORMALIZED)
         return [self._make_RGB(RGB) for RGB in colors]
 
     @_apply_own_settings
     def make_tetradic_scheme(self, angle: int | float = 30) -> list:
-        """### Returns the three other colors of a tetrad of an RGB color, as `color_utils.make_tetradic_scheme` \
+        """### Returns the three other colors of a tetrad of an RGB color, as `schemes.make_tetradic_scheme` \
             does, with its arguments"""
         self._check_RGB("make_tetradic_scheme")
-        colors = cu.make_tetradic_scheme(self._values, angle=angle, output=RGBOut.NORMALIZED)
+        colors = schemes.make_tetradic_scheme(self._values, angle=angle, output=RGBOut.NORMALIZED)
         return [self._make_RGB(RGB) for RGB in colors]
 
     #* The methods that take other colors take each one as a Color, converted to this color's RGB color space
@@ -848,27 +852,27 @@ class Color:
     #* when the alphas are equal.
     @_apply_own_settings
     def interpolate_color(self, other, factor: int | float = 50, space = MixSpace.SRGB) -> "Color":
-        """### Mixes an RGB color with another color, as `color_utils.interpolate_color` does, with its arguments
+        """### Mixes an RGB color with another color, as `mixing.interpolate_color` does, with its arguments
 
         ### References:
             - CSS Color 4, 13.5, mixing alphas: https://www.w3.org/TR/css-color-4/#interpolation-alpha
         """
         self._check_RGB("interpolate_color")
         other = self._read_color(other)
-        RGB = cu.interpolate_color(self._values, other.values, factor=factor, space=space, output=RGBOut.NORMALIZED)
+        RGB = mixing.interpolate_color(self._values, other.values, factor=factor, space=space, output=RGBOut.NORMALIZED)
         return self._copy(values=RGB, alpha=self._alpha + factor / 100 * (other.alpha - self._alpha))
 
     @_apply_own_settings
     def get_gradient(self, *colors, steps: int = 4, space = MixSpace.SRGB) -> list:
-        """### Returns a gradient from an RGB color through the other colors, as `color_utils.get_gradient` does, \
+        """### Returns a gradient from an RGB color through the other colors, as `mixing.get_gradient` does, \
             with its arguments
 
         The list starts with this color and has the other colors in this color's RGB color space.
         """
         self._check_RGB("get_gradient")
         stops = [self, *(self._read_color(color) for color in colors)]
-        gradient = cu.get_gradient(*(stop.values for stop in stops), steps=steps, space=space,
-                                   output=RGBOut.NORMALIZED)
+        gradient = mixing.get_gradient(*(stop.values for stop in stops), steps=steps, space=space,
+                                       output=RGBOut.NORMALIZED)
         parts = steps + 1  # The new colors split the way between each pair into steps + 1 parts
         result = []
         for index, RGB in enumerate(gradient):
@@ -882,40 +886,41 @@ class Color:
 
     @_apply_own_settings
     def get_mean_color(self, *colors, space = MixSpace.SRGB) -> "Color":
-        """### Returns the mean color of an RGB color and the other colors, as `color_utils.get_mean_color` does, \
+        """### Returns the mean color of an RGB color and the other colors, as `mixing.get_mean_color` does, \
             with its arguments"""
         self._check_RGB("get_mean_color")
         all_colors = [self, *(self._read_color(color) for color in colors)]
-        RGB = cu.get_mean_color(*(color.values for color in all_colors), space=space, output=RGBOut.NORMALIZED)
+        RGB = mixing.get_mean_color(*(color.values for color in all_colors), space=space, output=RGBOut.NORMALIZED)
         return self._copy(values=RGB, alpha=sum(color.alpha for color in all_colors) / len(all_colors))
 
     @_apply_own_settings
     def composite_colors(self, backdrop) -> "Color":
-        """### Places an RGB color over the backdrop color (alpha compositing), as `color_utils.composite_colors` \
+        """### Places an RGB color over the backdrop color (alpha compositing), as `mixing.composite_colors` \
             does"""
         self._check_RGB("composite_colors")
         backdrop = self._read_color(backdrop)
-        *RGB, alpha = cu.composite_colors((*self._values, self._alpha), (*backdrop.values, backdrop.alpha),
-                                          output=RGBOut.NORMALIZED)
+        *RGB, alpha = mixing.composite_colors((*self._values, self._alpha), (*backdrop.values, backdrop.alpha),
+                                              output=RGBOut.NORMALIZED)
         return self._copy(values=tuple(RGB), alpha=alpha)
 
     @_apply_own_settings
     def interpolate_color_with_alpha(self, other, percent: int | float = 50) -> "Color":
         """### Mixes an RGB color with another color, each with its alpha, as \
-            `color_utils.interpolate_color_with_alpha` does, with its arguments"""
+            `mixing.interpolate_color_with_alpha` does, with its arguments"""
         self._check_RGB("interpolate_color_with_alpha")
         other = self._read_color(other)
-        *RGB, alpha = cu.interpolate_color_with_alpha((*self._values, self._alpha), (*other.values, other.alpha),
-                                                      percent=percent, output=RGBOut.NORMALIZED)
+        *RGB, alpha = mixing.interpolate_color_with_alpha((*self._values, self._alpha), (*other.values, other.alpha),
+                                                          percent=percent, output=RGBOut.NORMALIZED)
         return self._copy(values=tuple(RGB), alpha=alpha)
 
     @_apply_own_settings
     def map_into_gamut(self, adaptation = Adaptation.BRADFORD, mapping = GamutMapping.BINARY_SEARCH) -> "Color":
         """### Maps an RGB color with values outside 0-1 into its color space's gamut, as \
-            `color_utils.map_into_gamut` does, with its arguments"""
+            `colorimetry.map_into_gamut` does, with its arguments"""
         self._check_RGB("map_into_gamut")
-        RGB = cu.map_into_gamut(self._values, depth=self._depth, adaptation=adaptation, color_space=self._space,
-                                mapping=mapping, output=RGBOut.NORMALIZED, **self._options)
+        RGB = colorimetry.map_into_gamut(self._values, depth=self._depth, adaptation=adaptation,
+                                         color_space=self._space, mapping=mapping, output=RGBOut.NORMALIZED,
+                                         **self._options)
         return self._make_RGB(RGB)
 
     #* For any color
@@ -925,13 +930,13 @@ class Color:
         color_space = ColorSpace.SRGB,
         adaptation = Adaptation.BRADFORD,
         options: dict | None = None) -> bool:
-        """### Checks whether the color is inside the gamut of an RGB color space, as `color_utils.is_in_gamut` \
+        """### Checks whether the color is inside the gamut of an RGB color space, as `colorimetry.is_in_gamut` \
             does, with its arguments. `options` are those of the color space's transfer function."""
         color_space = colorimetry_kernels.check_colorimetry(color_space=color_space)[2]
         white = CS[color_space]["illuminant"]
         XYZ = self._get_XYZ(white, self._observer, adaptation)
-        return cu.is_in_gamut(XYZ, big_float=False, illuminant=white, observer=self._observer, adaptation=adaptation,
-                              color_space=color_space, **(options or {}))
+        return colorimetry.is_in_gamut(XYZ, big_float=False, illuminant=white, observer=self._observer,
+                                       adaptation=adaptation, color_space=color_space, **(options or {}))
 
     @_apply_own_settings
     def get_max_chroma(
@@ -940,18 +945,19 @@ class Color:
         adaptation = Adaptation.BRADFORD,
         options: dict | None = None) -> float:
         """### Returns the largest OkLCh chroma an RGB color space can show at the color's OkLCh lightness and hue, \
-            as `color_utils.get_max_chroma` does, with its arguments. `options` are those of the color space's \
+            as `colorimetry.get_max_chroma` does, with its arguments. `options` are those of the color space's \
             transfer function."""
         lightness, _, hue = self.convert_to(IndependentSpace.OKLCH, adaptation=adaptation).values
-        return cu.get_max_chroma(lightness, hue, adaptation=adaptation, color_space=color_space, **(options or {}))
+        return colorimetry.get_max_chroma(lightness, hue, adaptation=adaptation, color_space=color_space,
+                                          **(options or {}))
 
     @_apply_own_settings
     def get_Luv_saturation(self) -> float:
-        """### Returns the CIE 1976 u,v saturation of the color, as `color_utils.get_Luv_saturation` does
+        """### Returns the CIE 1976 u,v saturation of the color, as `colorimetry.get_Luv_saturation` does
 
         The color is taken to L*u*v* with its own white (its color space's for an RGB color) and observer.
         """
-        return cu.get_Luv_saturation(self.convert_to(IndependentSpace.LUV).values)
+        return colorimetry.get_Luv_saturation(self.convert_to(IndependentSpace.LUV).values)
 
     @_apply_own_settings
     def get_DCDM(self, depth: int = 12, output = RGBOut.ROUND) -> HexOrTuple:
@@ -973,7 +979,7 @@ class Color:
     #* space, with its white, observer, bit depth and transfer function options
     @_apply_own_settings
     def get_DeltaE2000(self, other, kL: int | float = 1, kC: int | float = 1, kH: int | float = 1) -> float:
-        """### Returns the CIEDE2000 difference of two colors, as `color_utils.get_DeltaE2000` does, with its \
+        """### Returns the CIEDE2000 difference of two colors, as `colorimetry.get_DeltaE2000` does, with its \
             arguments
 
         Both colors are taken to L*a*b* with this color's white and observer (each with its own settings).
@@ -981,15 +987,15 @@ class Color:
         other = self._get_other_color(other)
         lab1 = self.convert_to(IndependentSpace.LAB)
         lab2 = other.convert_to(IndependentSpace.LAB, illuminant=lab1.illuminant, observer=lab1.observer)
-        return cu.get_DeltaE2000(lab1.values, lab2.values, kL=kL, kC=kC, kH=kH)
+        return colorimetry.get_DeltaE2000(lab1.values, lab2.values, kL=kL, kC=kC, kH=kH)
 
     @_apply_own_settings
     def get_DeltaE_OK(self, other) -> float:
-        """### Returns the deltaEOK difference of two colors, as `color_utils.get_DeltaE_OK` does
+        """### Returns the deltaEOK difference of two colors, as `colorimetry.get_DeltaE_OK` does
 
         Both colors are taken to Oklab (each with its own settings).
         """
         other = self._get_other_color(other)
         oklab1 = self.convert_to(IndependentSpace.OKLAB)
         oklab2 = other.convert_to(IndependentSpace.OKLAB)
-        return cu.get_DeltaE_OK(oklab1.values, oklab2.values)
+        return colorimetry.get_DeltaE_OK(oklab1.values, oklab2.values)
