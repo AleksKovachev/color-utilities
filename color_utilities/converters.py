@@ -11,11 +11,12 @@ from ._kernels import colorimetry as colorimetry_kernels
 from ._kernels import gamut as gamut_kernels
 from ._kernels import hue_models as hue_kernels
 from ._kernels import ycbcr as ycbcr_kernels
-from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, LStarOut, Adaptation, CMYKFormula, ColorSpace, Gamut, GamutMapping,
                         Illuminant, Observer, YCbCrStandard, CIE_E, CIE_K)
+from .data.color_spaces import COLOR_SPACES as CS
+from .data.illuminants import ILLUMINANTS
+from .data.oklab import OKLAB_MATRICES
 from .settings import settings
-from .xyz_data import ILLUMINANTS, OKLAB_MATRICES
 from .types import AnyColor, HexOrTuple, HueTriplet, NumericColor, Triplet, TupleTriplet, YxyTriplet, CMYKColor
 
 __all__ = [

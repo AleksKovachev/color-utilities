@@ -1,6 +1,6 @@
 """
 This module contains helper functions for converting to and from XYZ: chromatic adaptation and the
-RGB <-> XYZ matrices of the color spaces. Their data is in the xyz_data module.
+RGB <-> XYZ matrices of the color spaces. Their data is in the data package.
 """
 # pylint: disable=invalid-name, unsubscriptable-object
 
@@ -15,11 +15,12 @@ from numpy.linalg import pinv
 
 from ._internal import inputs
 from ._kernels import colorimetry as colorimetry_kernels
-from .color_spaces import COLOR_SPACES as CS
 from .constants import Adaptation, ColorSpace, Illuminant, MatrixSource, Observer
+from .data.adaptation_matrices import ADAPTATION_MATRICES, MAT_D65_10_TO_D50_2
+from .data.color_spaces import COLOR_SPACES as CS
+from .data.illuminants import ILLUMINANTS
 from .settings import settings
 from .types import Triplet, TupleTriplet
-from .xyz_data import ILLUMINANTS, ADAPTATION_MATRICES, MAT_D65_10_TO_D50_2
 
 __all__ = ["get_adaptation_matrix", "apply_chromatic_adaptation", "check_white",
     "estimate_10_degrees", "get_working_space_matrix", "get_working_space_matrix_custom", "get_conversion_matrix"]
@@ -131,7 +132,7 @@ def check_white(white: Triplet | numpy.ndarray, normalize: bool = True) -> Tuple
     ### Args:
         `white` (Triplet | numpy.ndarray): The X, Y, Z values of the white, in any scale: a tuple, \
             a list or a 1-D numpy array
-        `normalize` (bool, optional): True scales the white to Y = 1, the form of `xyz_data.ILLUMINANTS`. \
+        `normalize` (bool, optional): True scales the white to Y = 1, the form of `ILLUMINANTS`. \
             False keeps its scale. Defaults to True.
 
     ### Raises:
@@ -252,18 +253,18 @@ def get_working_space_matrix_custom(
     to_xyz: bool = True) -> tuple[tuple[float, ...], ...]:
     """### Returns the RGB <-> XYZ matrix of a color space, adapted to a white given as X, Y, Z values
 
-    #### The same as `get_working_space_matrix` (`settings.matrix_source` picks the matrix), except that the \
-        matrix is always adapted, so RGB white gives exactly `white`, even when `white` is the color space's \
-        own white.
+    #### The same as `get_working_space_matrix` (`settings.matrix_source` picks the matrix), except \
+        that the matrix is always adapted, so RGB white gives exactly `white`, even when `white` is \
+        the color space's own white.
 
     ### Args:
         `color_space` (ColorSpace): The color space that the values will be calculated for
         `white` (Triplet): The X, Y, Z values of the white, in any scale (see `check_white`)
         `observer` (Observer, optional): The observer of `white`. Defaults to DEG_2.
-        `adaptation` (Adaptation, optional): The adaptation method (matrix) to be used for the conversion. \
-            Defaults to BRADFORD.
-        `to_xyz` (bool, optional): If the generated matrix will be used for converting to XYZ values or \
-                                    from XYZ values to something else. Defaults to True (Converting to XYZ).
+        `adaptation` (Adaptation, optional): The adaptation method (matrix) to be used for the \
+            conversion. Defaults to BRADFORD.
+        `to_xyz` (bool, optional): If the generated matrix will be used for converting to XYZ \
+            values or from XYZ values to something else. Defaults to True (Converting to XYZ).
 
     ### Returns:
         tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]:
@@ -287,20 +288,20 @@ def get_conversion_matrix(
     """### Returns the matrix from the linear RGB values of one color space to the linear RGB values of another
 
     #### How the matrix is found
-    * Two color spaces with the same primaries and white get the identity matrix: only their transfer \
-        functions differ, as for ACEScg and ACEScct.
-    * With `settings.matrix_source` set to `PUBLISHED`, a document's printed matrix for the pair is used when \
-        there is one, or the inverse of the one printed for the other direction. They're the `"to"` matrices \
-        of `color_spaces.COLOR_SPACES`. A printed matrix keeps the chromatic adaptation its document chose, so \
-        `adaptation` doesn't change it.
-    * Otherwise, the source's RGB -> XYZ matrix adapted to the target's white with `adaptation`, followed by \
-        the target's XYZ -> RGB matrix, both as `get_working_space_matrix` finds them.
+    * Two color spaces with the same primaries and white get the identity matrix: only their \
+        transfer functions differ, as for ACEScg and ACEScct.
+    * With `settings.matrix_source` set to `PUBLISHED`, a document's printed matrix for the pair is \
+        used when there is one, or the inverse of the one printed for the other direction. They're \
+        the `"to"` matrices of `COLOR_SPACES`. A printed matrix keeps the chromatic adaptation its \
+        document chose, so `adaptation` doesn't change it.
+    * Otherwise, the source's RGB -> XYZ matrix adapted to the target's white with `adaptation`, \
+        followed by the target's XYZ -> RGB matrix, both as `get_working_space_matrix` finds them.
 
     ### Args:
         `source` (ColorSpace): The color space of the input values
         `target` (ColorSpace): The color space of the output values
-        `adaptation` (Adaptation, optional): The adaptation method from the source's white to the target's. \
-            Defaults to BRADFORD.
+        `adaptation` (Adaptation, optional): The adaptation method from the source's white to the \
+            target's. Defaults to BRADFORD.
 
     ### Raises:
         TypeError: If an argument isn't a member of its enum
@@ -316,7 +317,7 @@ def get_conversion_matrix(
         - ITU-R BT.2407-0, 2.2 (Rec. 2020 to Rec. 709): \
             https://www.itu.int/dms_pub/itu-r/opb/rep/R-REP-BT.2407-2017-PDF-E.pdf
         - ACES S-2014-004, 4.6 (ACES2065-1 to and from AP1): http://j.mp/S-2014-004
-        - The camera makers' documents linked in `color_spaces.py` (ARRI, DJI, Panasonic and RED)
+        - The camera makers' documents linked in `data/color_spaces.py` (ARRI, DJI, Panasonic and RED)
     """
     _, _, source, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=source, adaptation=adaptation)
     target = colorimetry_kernels.check_colorimetry(color_space=target)[2]

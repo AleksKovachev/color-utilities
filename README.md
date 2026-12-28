@@ -156,7 +156,7 @@ with cu.settings(allow_imaginary_colors=False):         # Only inside the block,
 By default, every RGB color space's matrix is calculated from its primaries and white point at full
 precision, the way CSS Color 4's sRGB matrix is. `settings.matrix_source` can calculate it with the
 illuminant table's white instead, or use the matrices printed in the standards (`"published matrix"` in
-`color_spaces`). Those are rounded, often to 4 decimals, so results with the calculated matrices can
+`COLOR_SPACES`). Those are rounded, often to 4 decimals, so results with the calculated matrices can
 differ slightly from tools that use the printed ones:
 * Up to about 2e-4 in XYZ (0-1 scale), a dE*ab under 0.06 for the common spaces
 * In 8-bit output, a few percent of colors change by 1 code (up to 3 near black in spaces with a pure
@@ -168,7 +168,7 @@ differ slightly from tools that use the printed ones:
 In return, two color spaces with the same primaries (sRGB and Rec. 709) always give the same XYZ.
 
 With `PUBLISHED`, `RGB_to_RGB` also uses the matrices some documents print from one RGB color space
-to another (the `"to"` matrices in `color_spaces`): ITU-R BT.2087 and BT.2407 between Rec. 709 and
+to another (the `"to"` matrices in `COLOR_SPACES`): ITU-R BT.2087 and BT.2407 between Rec. 709 and
 Rec. 2020, the ACES specifications between ACES2065-1 and AP1, and ARRI's, DJI's, Panasonic's and
 RED's for their cameras. sRGB in the ICC D50 white (`Illuminant.ICC_D50`, the default of `RGB_to_Lab`)
 uses the ICC's printed sRGB -> XYZ matrix for ICC profiles. A printed matrix keeps the chromatic
@@ -205,7 +205,7 @@ Contains the constants and the enums used throughout the library.
 | `BrightnessMethod` | the brightness methods of `get_color_brightness` |
 | `CMYKFormula` | the multiplicative or the PostScript/PDF formula for RGB <-> CMYK |
 | `ColorModel` | RGB, HSL, HSV, HSP or HSI, for the functions that work in a color model |
-| `ColorSpace` | the RGB color spaces of the `color_spaces` module, with their other names as aliases |
+| `ColorSpace` | the RGB color spaces of `COLOR_SPACES`, with their other names as aliases |
 | `Gamut` | what a conversion does with a color outside the RGB range: clip it, keep its values or map it |
 | `GamutMapping` | the algorithms `Gamut.MAP` can use: binary search (the default), EdgeSeeker or Ray Trace, as in CSS Color 4 |
 | `HueInterpolation` | the ways from one hue to another (shorter, longer, increasing, decreasing), as in CSS Color 4 |
@@ -256,9 +256,22 @@ as some combo functions, each made of two converters:
 | **`RGB_to_Yxy`** & **`Yxy_to_RGB`** | Converts an RGB color in any color space to Yxy and vice-versa. |
 
 
-### **color_spaces**
-This module contains data for various color spaces in the `COLOR_SPACES` dictionary, keyed by the members of the
-`ColorSpace` enum. It contains the following color spaces (other names in parentheses):
+### **data**
+This package contains the data tables, with the sources in comments. `color_utilities` exports all of them except
+`DATA_ALEXA_LOG_C_CURVE_CONVERSION`.
+
+| Constant | Module | Description |
+| --- | --- | --- |
+| **`COLOR_SPACES`** | `color_spaces` | A dictionary with the data of various RGB color spaces. |
+| **`ILLUMINANTS`** | `illuminants` | A dictionary containing tristimulus values for various illuminants in both observer angles. |
+| **`ADAPTATION_MATRICES`** | `adaptation_matrices` | A dictionary with various CATs (Chromatic Adaptation Transforms). |
+| **`MAT_D65_10_TO_D50_2`** | `adaptation_matrices` | The ICC White Paper 55 transform from D65/10° to D50/2°, used to estimate 10° values for RGB colors. |
+| **`OKLAB_MATRICES`** | `oklab` | A dictionary with the Oklab matrices of CSS Color 4: XYZ to LMS, LMS to Lab and their inverses. |
+| **`DATA_ALEXA_LOG_C_CURVE_CONVERSION`** | `arri_logc3` | The parameters of the ARRI LogC3 curve, per firmware version and exposure index. |
+
+#### *Color spaces*
+The `COLOR_SPACES` dictionary is keyed by the members of the `ColorSpace` enum. It contains the following color
+spaces (other names in parentheses):
 ACES2065-1 (ACES), ACEScc, ACEScct, ACEScg, ACESproxy, ARRI Wide Gamut 3 (ALEXA Wide Gamut), ARRI Wide Gamut 4,
 Adobe RGB, Adobe Wide Gamut, Apple RGB, Best RGB, Beta RGB, Blackmagic Wide Gamut, Bruce RGB, CIE RGB,
 Cinema Gamut, Colormatch RGB, DaVinci Wide Gamut, DCI-P3, DCI-P3-P, DJI D-Gamut, Display P3,
@@ -392,17 +405,6 @@ It contains the following functions:
 | **`interpolate_color_with_alpha`** & **`composite_colors`** | These two take 2 RGBA colors (an RGB color is fully opaque) and return the new RGBA color. `composite_colors` places the first color over the second (W3C Compositing Level 1), and `interpolate_color_with_alpha` mixes the two by a percentage (CSS Color 4). |
 
 
-### **xyz_data**
-Contains the data for working with XYZ colors, with the sources in comments.
-
-| Constant | Description |
-| --- | --- |
-| **`ILLUMINANTS`** | A dictionary containing tristimulus values for various illuminants in both observer angles. |
-| **`ADAPTATION_MATRICES`** | A dictionary with various CATs (Chromatic Adaptation Transforms). |
-| **`MAT_D65_10_TO_D50_2`** | The ICC White Paper 55 transform from D65/10° to D50/2°, used to estimate 10° values for RGB colors. |
-| **`OKLAB_MATRICES`** | A dictionary with the Oklab matrices of CSS Color 4: XYZ to LMS, LMS to Lab and their inverses. |
-
-
 ### **xyz_helpers**
 Contains the functions for working with XYZ colors.
 It contains the following functions:
@@ -462,10 +464,6 @@ The internal helpers of the `color_utils` functions: the mixing spaces, the limi
 matrices and the color schemes. The package doesn't export them.
 
 
-### **alexa_transfer_function_data**
-This is a data module that contains data for Alexa Log C curve conversion
-
-
 ## **Notebooks**
 The Jupyter notebooks in the `notebooks` directory. They aren't part of the package.
 
@@ -486,7 +484,7 @@ for reference. The package doesn't import or export anything from them. They con
   6800K calibration illuminants
 * `COLOR_SPACE_MATRICES`: pre-calculated matrices for converting between various color spaces
 * `LIGHT_SOURCES`: the chromaticities of various light sources
-* `color_space_props`: unfinished data of the color spaces that the `color_spaces` module doesn't have
+* `color_space_props`: unfinished data of the color spaces that `COLOR_SPACES` doesn't have
 * Older and alternative functions:
     * `get_hue_legacy`: an alternative calculation method for `get_hue()` in `color_utils`
     * `change_color_brightness_legacy`: an old version of `change_color_brightness()`

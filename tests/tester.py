@@ -18,7 +18,7 @@ from color_utilities import color_utils as cu
 from color_utilities._internal.inputs import check_color, check_depth, check_HSW, check_Lab, check_RGBA, check_XYZ
 from color_utilities._internal.outputs import return_RGB, return_RGBA, return_scale
 from color_utilities._kernels.gamut import map_gamut, get_RGB_gamut
-from color_utilities.color_spaces import COLOR_SPACES
+from color_utilities.data.color_spaces import COLOR_SPACES
 from color_utilities.settings import Settings, SettingsBlock
 # Imported so the usual test command runs the comparison with the record
 from .characterization import TestCharacterization  # pylint: disable=unused-import
@@ -202,7 +202,7 @@ class TestXYZConverters(unittest.TestCase):
 
     The expected values are calculated independently of the library: sRGB decoding/encoding of
     IEC 61966-2-1, the RGB<->XYZ matrix calculated from its primaries and the xy white (0.3127, 0.3290),
-    and Bradford adaptation to D50 (from xyz_data.ILLUMINANTS) starting from the white of that matrix
+    and Bradford adaptation to D50 (from ILLUMINANTS) starting from the white of that matrix
     (its row sums: 0.9504559, 1, 1.0890578)"""
 
     def test_rgb_to_xyz(self):
@@ -788,7 +788,7 @@ class TestColorDifference(unittest.TestCase):
 class TestChromaticAdaptation(unittest.TestCase):
     """Tests for get_adaptation_matrix and apply_chromatic_adaptation
 
-    The expected matrices adapt the 2° D65 white of xyz_data.ILLUMINANTS to its D50 white. They are
+    The expected matrices adapt the 2° D65 white of ILLUMINANTS to its D50 white. They are
     colour-science 0.4.7's results (matrix_chromatic_adaptation_VonKries) for the same two whites."""
 
     d65 = ILLUMINANTS[Observer.DEG_2][Illuminant.D65]
@@ -881,11 +881,11 @@ class TestChromaticAdaptation(unittest.TestCase):
 
 
 class TestDataTables(unittest.TestCase):
-    """Tests for the tables of xyz_data and color_spaces"""
+    """Tests for the tables of the data package"""
 
     # The xy of the illuminants, for the 2° observer. A to FL12: CIE 015 as colour-science 0.4.7 lists them
     # (CCS_ILLUMINANTS, citing CIE 015:2004), with 4 or 5 decimals. The others: the xy of their own
-    # definitions, the same as xyz_data quotes.
+    # definitions, the same as data/illuminants.py quotes.
     XY_2 = {
         Illuminant.A: (0.44758, 0.40745), Illuminant.B: (0.34842, 0.35161), Illuminant.C: (0.31006, 0.31616),
         Illuminant.D50: (0.3457, 0.3585), Illuminant.D55: (0.33243, 0.34744), Illuminant.D65: (0.3127, 0.3290),

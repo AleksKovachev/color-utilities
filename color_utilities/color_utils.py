@@ -10,9 +10,9 @@ from ._internal import inputs, numeric, outputs
 from ._kernels import colorimetry as colorimetry_kernels
 from ._kernels import gamut as gamut_kernels
 from ._kernels import hue_models as hue_kernels
-from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, Adaptation, BrightnessChange, BrightnessMethod, ColorModel,
                         ColorSpace, Gamut, GamutMapping, Illuminant, MixSpace, Negatives, Observer)
+from .data.color_spaces import COLOR_SPACES as CS
 from .settings import settings
 from .types import AnyColor, ColorSeq, HexOrTuple, NumericColor
 

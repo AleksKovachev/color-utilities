@@ -1,8 +1,8 @@
 """The check of the illuminants, observers, color spaces and adaptation methods, which reads the data tables"""
 # pylint: disable=invalid-name
-from ..color_spaces import COLOR_SPACES as CS
 from ..constants import Adaptation, ColorSpace, Illuminant, Observer
-from ..xyz_data import ILLUMINANTS
+from ..data.color_spaces import COLOR_SPACES as CS
+from ..data.illuminants import ILLUMINANTS
 
 
 def check_colorimetry(

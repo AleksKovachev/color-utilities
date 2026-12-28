@@ -2,10 +2,10 @@
 # pylint: disable=invalid-name, unsubscriptable-object, unused-argument
 from math import log, log2, log10, log1p, copysign, exp, e, sqrt
 
-from . import alexa_transfer_function_data as atfd
 from ._internal import curves, inputs, outputs
 from .constants import (RGBOut, Negatives, SRGB_SLOPE, SRGB_LINEAR_THRESHOLD, SRGB_ENCODED_THRESHOLD, CIE_E, CIE_K,
                         ROMM_LINEAR_THRESHOLD, REDLOG_BLACK_OFFSET, REDLOGFILM_BLACK_OFFSET)
+from .data.arri_logc3 import DATA_ALEXA_LOG_C_CURVE_CONVERSION
 from .types import Triplet, HexOrTuple
 
 __all__ = [
@@ -1088,7 +1088,7 @@ def ARRI_LogC3(
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     method = {True: "Linear Scene Exposure Factor", False: "Normalised Sensor Signal"}
-    tables = atfd.DATA_ALEXA_LOG_C_CURVE_CONVERSION
+    tables = DATA_ALEXA_LOG_C_CURVE_CONVERSION
     if firmware not in tables:
         raise ValueError(f"Firmware version can only be one of {tuple(sorted(tables))}!")
     curve_table = tables[firmware][method[linear]]

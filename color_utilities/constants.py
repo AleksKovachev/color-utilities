@@ -60,7 +60,7 @@ REDLOGFILM_BLACK_OFFSET: Final[float] = 10 ** ((95 - 685) / 300)
 class Adaptation(Enum):
     """### Chromatic adaptation transforms (CATs) for converting XYZ values between illuminants
 
-    The matrices are in `xyz_data.ADAPTATION_MATRICES`. `BRADFORD` (the default) is the one the ICC recommends.
+    The matrices are in `ADAPTATION_MATRICES`. `BRADFORD` (the default) is the one the ICC recommends.
 
     ### References:
         - Bruce Lindbloom, the chromatic adaptation equations (XYZ_SCALING, BRADFORD and VON_KRIES): \
@@ -169,7 +169,7 @@ class ColorModel(Enum):
 
 class ColorSpace(Enum):
     """### RGB color spaces. Their primaries, white points, matrices and transfer functions are in \
-        `color_spaces.COLOR_SPACES`, keyed by these members.
+        `COLOR_SPACES`, keyed by these members.
 
     Aliases are other names of the same color space: `ColorSpace.BT_709 is ColorSpace.REC_709`.
 
@@ -378,7 +378,7 @@ class HueInterpolation(Enum):
 
 class Illuminant(Enum):
     """### CIE illuminants and other reference whites. Their tristimulus values are in \
-        `xyz_data.ILLUMINANTS`, per observer, keyed by these members.
+        `ILLUMINANTS`, per observer, keyed by these members.
 
     * `A`  : Incandescent/tungsten
     * `B`  : Old direct sunlight at noon (deprecated by CIE 015:2018)

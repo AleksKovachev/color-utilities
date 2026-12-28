@@ -9,12 +9,12 @@ from numpy import array, roots
 from . import hue_models as hue_kernels
 from .. import transfer_functions as tf
 from .. import xyz_helpers as xh
-from ..color_spaces import COLOR_SPACES as CS
 from ..constants import (Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, MatrixSource, Negatives, Observer,
                          RGBOut)
+from ..data.color_spaces import COLOR_SPACES as CS
+from ..data.oklab import OKLAB_MATRICES
 from ..settings import settings
 from ..types import Triplet, TupleTriplet
-from ..xyz_data import OKLAB_MATRICES
 
 
 class RGBGamut:
