@@ -20,7 +20,7 @@ from . import color_utils as cu
 from . import converters as co
 from . import internal_helpers as ih
 from . import xyz_helpers as xh
-from ._internal import inputs, numeric
+from ._internal import inputs, numeric, outputs
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (Adaptation, BrightnessChange, BrightnessMethod, CMYKFormula, ColorModel, ColorSpace, Gamut,
                         GamutMapping, HueOut, Illuminant, IndependentSpace, MixSpace, Observer, RGBOut, ScaleOut,
@@ -603,8 +603,8 @@ class Color:
         """
         self._check_RGB("get_RGB")
         depth = self._code_depth() if depth is None else inputs.check_depth(depth)
-        RGB = ih.apply_gamut(self._values, Gamut.KEEP, output, depth=depth)
-        color = ih.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
+        RGB = outputs.apply_gamut(self._values, Gamut.KEEP, output, depth=depth)
+        color = outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
         return self._add_alpha(color, depth, output) if alpha else color
 
     @_apply_own_settings

@@ -6,7 +6,7 @@ from . import internal_helpers as ih
 from . import converters as co
 from . import transfer_functions as tf
 from . import xyz_helpers as xh
-from ._internal import inputs, numeric
+from ._internal import inputs, numeric, outputs
 from ._kernels import hue_models as hue_kernels
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, Adaptation, BrightnessChange, BrightnessMethod, ColorModel,
@@ -126,7 +126,7 @@ def get_color_brightness(
         case BrightnessMethod.PDF_GRAY:
             brightness = (0.3 * R) + (0.59 * G) + (0.11 * B)
 
-    return ih.return_scale((brightness,), output)[0]
+    return outputs.return_scale((brightness,), output)[0]
 
 
 def get_mean_color(*colors: AnyColor, depth: int = 8, space = MixSpace.SRGB, output = RGBOut.HEX) -> HexOrTuple:
@@ -183,7 +183,7 @@ def get_mean_color(*colors: AnyColor, depth: int = 8, space = MixSpace.SRGB, out
     converted = [ih.sRGB_to_space(RGB, space, depth=depth) for RGB in rgb_colors]
     mean = tuple(sum(channel) / len(channel) for channel in zip(*converted))
     # Unrounded: return_RGB rounds the mean for the output
-    return ih.return_RGB(ih.space_to_sRGB(mean, space, depth=depth), depth=depth, output=output)
+    return outputs.return_RGB(ih.space_to_sRGB(mean, space, depth=depth), depth=depth, output=output)
 
 
 def interpolate_color(
@@ -230,7 +230,7 @@ def interpolate_color(
 
     percent = factor / 100  # Get the factor as e percentage value
     mix = tuple((1 - percent) * converted1[i] + percent * converted2[i] for i in range(3))
-    return ih.return_RGB(ih.space_to_sRGB(mix, space, depth=depth), depth=depth, output=output)
+    return outputs.return_RGB(ih.space_to_sRGB(mix, space, depth=depth), depth=depth, output=output)
 
 def get_gradient(
     *colors: ColorSeq,
@@ -283,14 +283,14 @@ def get_gradient(
     parts = steps + 1  # The new colors split the way between each pair into steps + 1 parts
 
     # The input colors as they are, without a round trip through `space`, with the new colors between them
-    gradient = [ih.return_RGB(rgb_colors[0], depth=depth, output=output)]
+    gradient = [outputs.return_RGB(rgb_colors[0], depth=depth, output=output)]
     for start, end, RGB_end in zip(converted, converted[1:], rgb_colors[1:]):
         # The change of each component from one color to the next
         delta = tuple((end[channel] - start[channel]) / parts for channel in range(3))
         for step in range(1, parts):
             color = tuple(start[channel] + delta[channel] * step for channel in range(3))
-            gradient.append(ih.return_RGB(ih.space_to_sRGB(color, space, depth=depth), depth=depth, output=output))
-        gradient.append(ih.return_RGB(RGB_end, depth=depth, output=output))
+            gradient.append(outputs.return_RGB(ih.space_to_sRGB(color, space, depth=depth), depth=depth, output=output))
+        gradient.append(outputs.return_RGB(RGB_end, depth=depth, output=output))
 
     return gradient
 
@@ -326,7 +326,7 @@ def halve_color(*color: AnyColor, depth: int = 8, operation = BrightnessChange.D
 
     new_color = [i / 2 if darken else min(i * 1.5, 1.0) for i in RGB]
 
-    return ih.return_RGB(new_color, normalized_input=True, depth=depth, output=output)
+    return outputs.return_RGB(new_color, normalized_input=True, depth=depth, output=output)
 
 
 def get_hue(*color: AnyColor, depth: int = 8, output = ScaleOut.DIRECT) -> int | float:
@@ -354,7 +354,7 @@ def get_hue(*color: AnyColor, depth: int = 8, output = ScaleOut.DIRECT) -> int |
     H = hue_kernels.get_hue(R, G, B)
 
     # Rounding can reach 360 (1.0 normalized), which is the same hue as 0. Wrap in the output's own scale.
-    H = ih.return_scale((H,), output, scales=360)[0]
+    H = outputs.return_scale((H,), output, scales=360)[0]
     return numeric.wrap_hue(H, 1) if output == ScaleOut.NORMALIZED else numeric.wrap_hue(H)
 
 
@@ -613,9 +613,9 @@ def map_into_gamut(
     # The values are mapped in linear light
     linear = CS[color_space]["transfer function"](RGB, decode=True, **kwargs)
     RGB = ih.map_gamut(linear, color_space, adaptation, mapping, **kwargs)
-    RGB = ih.apply_gamut(RGB, Gamut.MAP, output, depth=8 if depth is None else depth)
+    RGB = outputs.apply_gamut(RGB, Gamut.MAP, output, depth=8 if depth is None else depth)
 
-    return ih.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
+    return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
 
 
 def get_max_chroma(
@@ -714,7 +714,7 @@ def change_color_brightness(
         # The value is in code values of the bit depth. Stop at 0 and at the maximum.
         step = value / ((2 ** depth) - 1)
         new_color = [max(i - step, 0.0) if darken else min(i + step, 1.0) for i in RGB]
-        return ih.return_RGB(new_color, normalized_input=True, depth=depth, output=output)
+        return outputs.return_RGB(new_color, normalized_input=True, depth=depth, output=output)
 
     # The hue models work on normalized values, so nothing is rounded between the two conversions.
     to_model, from_model = ih.get_model_converters(mode)
@@ -774,12 +774,12 @@ def saturate(
         # Filter functions work on the sRGB values as they are.
         # https://www.w3.org/TR/filter-effects-1/#FilterProperty
         new_color = ih.apply_color_matrix(RGB, ih.get_saturate_matrix(1 + change))
-        return ih.return_RGB(new_color, normalized_input=True, depth=depth, output=output)
+        return outputs.return_RGB(new_color, normalized_input=True, depth=depth, output=output)
 
     # A gray has no hue, so it stays gray. Raising its saturation would color it with hue 0 (red).
     # CSS Color 4, 4.4.1: https://www.w3.org/TR/css-color-4/#powerless
     if max(RGB) == min(RGB):
-        return ih.return_RGB(RGB, normalized_input=True, depth=depth, output=output)
+        return outputs.return_RGB(RGB, normalized_input=True, depth=depth, output=output)
 
     # Normalized values, so nothing is rounded between the two conversions
     to_model, from_model = ih.get_model_converters(mode)
@@ -916,7 +916,7 @@ def make_monochrome_scheme(
 
     new_rgb = [ih.make_scheme_color(RGB, H, sat / 100, light / 100, model=mode, depth=depth)
                for sat, light in zip(values_s, values_l)]
-    return [ih.return_RGB(i, normalized_input=True, depth=depth, output=output) for i in new_rgb]
+    return [outputs.return_RGB(i, normalized_input=True, depth=depth, output=output) for i in new_rgb]
 
 
 def make_monochrome_scheme_alt(
@@ -1106,7 +1106,7 @@ def make_analogous_scheme(
     rgb_colors = new_rgb[hue_colors:minus_start] + new_rgb[:hue_colors] + new_rgb[minus_start:]
     rgb_colors.insert(len(rgb_colors) // 2, RGB)
 
-    return [ih.return_RGB(i, normalized_input=True, depth=depth, output=output) for i in rgb_colors]
+    return [outputs.return_RGB(i, normalized_input=True, depth=depth, output=output) for i in rgb_colors]
 
 
 def make_triadic_scheme(
@@ -1223,7 +1223,7 @@ def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: i
         rgb_color = [(2 * i * target_max_value + base_max_value) // (2 * base_max_value) for i in (R, G, B)]
     else:
         rgb_color = [numeric.round_half_up(target_max_value / base_max_value * i) for i in (R, G, B)]
-    return ih.return_RGB(rgb_color, depth=target_depth, output=output)
+    return outputs.return_RGB(rgb_color, depth=target_depth, output=output)
 
 
 def convert_range(value: int | float, old_range: tuple | list, new_range: tuple | list) -> float:
@@ -1299,7 +1299,7 @@ def composite_colors(color1: ColorSeq, color2: ColorSeq, depth: int = 8, output 
     premultiplied = [i * alpha_s + j * alpha_b * (1 - alpha_s) for i, j in zip(RGB_s, RGB_b)]
     new_color     = [i / alpha_o for i in premultiplied] if alpha_o else premultiplied
 
-    return ih.return_RGBA((*new_color, alpha_o), depth=depth, output=output)
+    return outputs.return_RGBA((*new_color, alpha_o), depth=depth, output=output)
 
 
 def interpolate_color_with_alpha(
@@ -1348,4 +1348,4 @@ def interpolate_color_with_alpha(
     # Undo the premultiplication. With alpha 0 the premultiplied value is kept as it is (it is 0).
     new_color = [i / alpha for i in premultiplied] if alpha else premultiplied
 
-    return ih.return_RGBA((*new_color, alpha), depth=depth, output=output)
+    return outputs.return_RGBA((*new_color, alpha), depth=depth, output=output)

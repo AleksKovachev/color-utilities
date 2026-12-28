@@ -12,8 +12,9 @@ import color_utilities
 from color_utilities import *
 from color_utilities import color_utils as cu
 from color_utilities._internal.inputs import check_color, check_depth, check_HSW, check_Lab, check_RGBA, check_XYZ
+from color_utilities._internal.outputs import return_RGB, return_RGBA, return_scale
 from color_utilities.color_spaces import COLOR_SPACES
-from color_utilities.internal_helpers import map_gamut, return_RGB, return_RGBA, return_scale, get_RGB_gamut
+from color_utilities.internal_helpers import map_gamut, get_RGB_gamut
 from color_utilities.settings import Settings, SettingsBlock
 # Imported so the usual test command runs the comparison with the record
 from .characterization import TestCharacterization  # pylint: disable=unused-import

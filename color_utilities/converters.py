@@ -6,7 +6,7 @@ from math import acos, atan, atan2, copysign, cos, degrees, exp, floor, inf, isf
 from . import internal_helpers as ih
 from . import transfer_functions as tf
 from . import xyz_helpers as xh
-from ._internal import inputs, numeric
+from ._internal import inputs, numeric, outputs
 from ._kernels import hue_models as hue_kernels
 from .color_spaces import COLOR_SPACES as CS
 from .constants import (RGBOut, HueOut, ScaleOut, LStarOut, Adaptation, CMYKFormula, ColorSpace, Gamut, GamutMapping,
@@ -44,7 +44,7 @@ def RGB_to_WebSafe(*color: AnyColor, output = RGBOut.ROUND) -> HexOrTuple:
     # Convert to web safe
     R, G, B = (numeric.round_half_up(i * 5) * 51 for i in (R, G, B))
 
-    return ih.return_RGB((R, G, B), output=output)
+    return outputs.return_RGB((R, G, B), output=output)
 
 
 def Hex_to_RGB(color: str, *, depth: int | float = 8, output = RGBOut.ROUND) -> HexOrTuple:
@@ -71,7 +71,7 @@ def Hex_to_RGB(color: str, *, depth: int | float = 8, output = RGBOut.ROUND) -> 
         raise TypeError(f"A hex color must be a string, got {type(color).__name__}!")
     depth = inputs.check_depth(depth)
     RGB = inputs.parse_Hex(color, depth=depth)
-    return ih.return_RGB(RGB, depth=depth, output=output)
+    return outputs.return_RGB(RGB, depth=depth, output=output)
 
 
 def RGB_to_Hex(*color: AnyColor, depth: int | float = 8, pound: bool = True) -> str:
@@ -107,7 +107,7 @@ def RGB_to_Hex(*color: AnyColor, depth: int | float = 8, pound: bool = True) -> 
 
     # Hex digits hold whole numbers, so floats are rounded to code values
     codes = tuple(i if isinstance(i, int) else numeric.round_half_up(i * max_value) for i in RGB)
-    return ih.format_Hex(codes, depth=depth, pound=pound)
+    return outputs.format_Hex(codes, depth=depth, pound=pound)
 
 
 def RGB_to_HSL(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTriplet:
@@ -145,14 +145,14 @@ def RGB_to_HSL(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
 
     # If all elements have the same values, then the color is in the grayscale.
     if Cmin == Cmax:
-        return ih.return_HSW((0.0, 0.0, L), normalized_input=True, output=output)
+        return outputs.return_HSW((0.0, 0.0, L), normalized_input=True, output=output)
 
     # Find Saturation and Hue
     S = 0 if delta == 0 else (delta / (1 - abs(2 * L - 1)))
 
     H = hue_kernels.get_hue(R, G, B)
 
-    return ih.return_HSW((H, S, L), normalized_input=True, output=output)
+    return outputs.return_HSW((H, S, L), normalized_input=True, output=output)
 
 
 def RGB_to_HLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTriplet:
@@ -188,7 +188,7 @@ def RGB_to_HLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
 
     # If all elements have the same values, then the color is in the grayscale.
     if Cmin == Cmax:
-        return ih.return_HSW((0.0, L, 0.0), normalized_input=True, output=output)
+        return outputs.return_HSW((0.0, L, 0.0), normalized_input=True, output=output)
 
     # Find Saturation
     S = delta / sum_ if L <= 0.5 else delta / (2 - sum_)
@@ -196,7 +196,7 @@ def RGB_to_HLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
     # Find Hue
     H = hue_kernels.get_hue(*RGB)
 
-    return ih.return_HSW((H, L, S), normalized_input=True, output=output)
+    return outputs.return_HSW((H, L, S), normalized_input=True, output=output)
 
 
 def HLS_to_RGB(*HLS: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> HexOrTuple:
@@ -238,13 +238,13 @@ def HLS_to_RGB(*HLS: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
         return m1
 
     if S == 0:
-        return ih.return_RGB((L, L, L), normalized_input=True, depth=depth, output=output)
+        return outputs.return_RGB((L, L, L), normalized_input=True, depth=depth, output=output)
 
     m2 = L * (1 + S) if L < 0.5 else L + S - (L * S)
     m1 = 2 * L - m2
 
     res = hue_to_RGB(m1, m2, H + 1/3), hue_to_RGB(m1, m2, H), hue_to_RGB(m1, m2, H - 1/3)
-    return ih.return_RGB((res), normalized_input=True, depth=depth, output=output)
+    return outputs.return_RGB((res), normalized_input=True, depth=depth, output=output)
 
 
 def HSL_to_RGB(*HSL: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> HexOrTuple:
@@ -273,7 +273,7 @@ def HSL_to_RGB(*HSL: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
     H, S, L = inputs.check_HSW(HSL, output=HueOut.NORMALIZED)
     RGB = hue_kernels.HSL_to_RGB(H, S, L)
 
-    return ih.return_RGB(RGB, normalized_input=True, depth=depth, output=output)
+    return outputs.return_RGB(RGB, normalized_input=True, depth=depth, output=output)
 
 
 def RGB_to_HSV(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTriplet:
@@ -310,12 +310,12 @@ def RGB_to_HSV(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
 
     # If all elements have the same values, then the color is in the grayscale.
     if Cmax == Cmin:
-        return ih.return_HSW((0.0, 0.0, V), normalized_input=True, output=output)
+        return outputs.return_HSW((0.0, 0.0, V), normalized_input=True, output=output)
 
     # Find Hue
     H = hue_kernels.get_hue(R, G, B)
 
-    return ih.return_HSW((H, S, V), normalized_input=True, output=output)
+    return outputs.return_HSW((H, S, V), normalized_input=True, output=output)
 
 
 def HSV_to_RGB(*HSV: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> HexOrTuple:
@@ -345,7 +345,7 @@ def HSV_to_RGB(*HSV: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
 
     # If all elements have the same values, then the color is in the grayscale
     if S == 0:
-        return ih.return_RGB((V, V, V), normalized_input=True, depth=depth, output=output)
+        return outputs.return_RGB((V, V, V), normalized_input=True, depth=depth, output=output)
 
     # Find primary and secondary color on the color wheel (Smith's hexcone model).
     # Smith, "Color Gamut Transform Pairs" and  Smith & Lyons, "HWB"
@@ -369,7 +369,7 @@ def HSV_to_RGB(*HSV: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
     else:  # Magenta, primary_color == 5 (% 6 allows no other value)
         R, G, B = V, a, b
 
-    return ih.return_RGB((R, G, B), normalized_input=True, output=output, depth=depth)
+    return outputs.return_RGB((R, G, B), normalized_input=True, output=output, depth=depth)
 
 
 def HSV_to_HSL(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
@@ -398,7 +398,7 @@ def HSV_to_HSL(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     # Joblove & Greenberg (SIGGRAPH 1978) leave their saturation undefined. CSS Color 4, 7.2 (rgbToHsl) sets it to 0.
     S = 0.0 if L in (0, 1) else (V * S) / (1 - abs(2 * L - 1))
 
-    return ih.return_HSW((H, S, L), normalized_input=True, output=output)
+    return outputs.return_HSW((H, S, L), normalized_input=True, output=output)
 
 
 def HSL_to_HSV(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
@@ -426,7 +426,7 @@ def HSL_to_HSV(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     # so its saturation is 0, as in Smith & Lyons' RGB_to_HSV (see HSV_to_RGB)
     S = 0.0 if V == 0 else (2 * (V - L)) / V
 
-    return ih.return_HSW((H, S, V), normalized_input=True, output=output)
+    return outputs.return_HSW((H, S, V), normalized_input=True, output=output)
 
 
 def RGB_to_HSI(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTriplet:
@@ -457,7 +457,7 @@ def RGB_to_HSI(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
     S = 1 - 3 / (R + G + B) * min(R, G, B) if I > 0 else 0.0
     H = hue_kernels.get_hue(R, G, B)
 
-    return ih.return_HSW((H, S, I), normalized_input=True, output=output)
+    return outputs.return_HSW((H, S, I), normalized_input=True, output=output)
 
 
 def HSI_to_RGB(
@@ -524,9 +524,9 @@ def HSI_to_RGB(
     # MAP takes the values as sRGB
     if gamut == Gamut.MAP:
         RGB = ih.map_encoded_sRGB(RGB, mapping)
-    RGB = ih.apply_gamut(RGB, gamut, output, depth=depth)
+    RGB = outputs.apply_gamut(RGB, gamut, output, depth=depth)
 
-    return ih.return_RGB(RGB, normalized_input=True, depth=depth, clamp=False, output=output)
+    return outputs.return_RGB(RGB, normalized_input=True, depth=depth, clamp=False, output=output)
 
 
 def RGB_to_HSP(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTriplet:
@@ -559,13 +559,13 @@ def RGB_to_HSP(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
 
     # Check if color is in grayscale.
     if R == G == B:
-        return ih.return_HSW((0.0, 0.0, P), normalized_input=True, output=output)
+        return outputs.return_HSW((0.0, 0.0, P), normalized_input=True, output=output)
 
     # Get Hue and Saturation
     H = hue_kernels.get_hue(R, G, B)
     S = (max(R, G, B) - min(R, G, B)) / max(R, G, B)
 
-    return ih.return_HSW((H, S, P), normalized_input=True, output=output)
+    return outputs.return_HSW((H, S, P), normalized_input=True, output=output)
 
 
 def HSP_to_RGB(*HSP: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> HexOrTuple:
@@ -647,7 +647,7 @@ def HSP_to_RGB(*HSP: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
         H = 6 * (-H + 1)
         G, R, B = wrap((H, S, P), Pr, Pb, Pg, S >= 1)
 
-    return ih.return_RGB((R, G, B), depth=depth, normalized_input=True, output=output)
+    return outputs.return_RGB((R, G, B), depth=depth, normalized_input=True, output=output)
 
 
 def RGB_to_HCL(
@@ -815,7 +815,7 @@ def HCL_to_RGB(
 
     # Black: 3C / 4L would be 0 / 0
     if L == 0:
-        return ih.return_RGB((0.0, 0.0, 0.0), normalized_input=True, depth=depth, output=output)
+        return outputs.return_RGB((0.0, 0.0, 0.0), normalized_input=True, depth=depth, output=output)
 
     # The paper gives no inverse. These are the equations of the author's HCL2RGB code (linked in
     # the docstring), which colour-science's HCL_to_RGB also uses.
@@ -864,7 +864,7 @@ def HCL_to_RGB(
         G = (min_ * (tan(3/2 * (H + pi))) + max_) / (1 + tan(3/2 * (H + pi)))
         B = max_
 
-    return ih.return_RGB((R, G, B), normalized_input=True, depth=depth, output=output)
+    return outputs.return_RGB((R, G, B), normalized_input=True, depth=depth, output=output)
 
 
 def RGB_to_IHLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTriplet:
@@ -902,7 +902,7 @@ def RGB_to_IHLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueT
     H = pi*2 - acos_C1_C2 if C2 > 0 else acos_C1_C2
     S = max(R, G, B) - min(R, G, B)
 
-    return ih.return_HSW((degrees(H), Y*100, S*100), output=output)
+    return outputs.return_HSW((degrees(H), Y*100, S*100), output=output)
 
 
 def IHLS_to_RGB(
@@ -955,8 +955,8 @@ def IHLS_to_RGB(
     # MAP takes the values as sRGB
     if gamut == Gamut.MAP:
         RGB = ih.map_encoded_sRGB(RGB, mapping)
-    RGB = ih.apply_gamut(RGB, gamut, output, depth=depth)
-    return ih.return_RGB(RGB, normalized_input=True, depth=depth, clamp=False, output=output)
+    RGB = outputs.apply_gamut(RGB, gamut, output, depth=depth)
+    return outputs.return_RGB(RGB, normalized_input=True, depth=depth, clamp=False, output=output)
 
 
 def RGB_to_XYZ(
@@ -1036,7 +1036,7 @@ def RGB_to_XYZ(
     matrix = xh.get_working_space_matrix(color_space, illuminant, observer, adaptation)
 
     X, Y, Z = ((R * matrix[i][0]) + (G * matrix[i][1]) + (B * matrix[i][2]) for i in range(3))
-    return ih.return_scale((X, Y, Z), output)
+    return outputs.return_scale((X, Y, Z), output)
 
 
 def RGB_to_XYZ_custom(
@@ -1114,7 +1114,7 @@ def RGB_to_XYZ_custom(
     matrix = xh.get_working_space_matrix_custom(color_space, white, observer, adaptation)
 
     X, Y, Z = ((R * matrix[i][0]) + (G * matrix[i][1]) + (B * matrix[i][2]) for i in range(3))
-    return ih.return_scale((X, Y, Z), output)
+    return outputs.return_scale((X, Y, Z), output)
 
 
 def XYZ_to_RGB(
@@ -1219,9 +1219,9 @@ def XYZ_to_RGB(
 
     # Apply gamma. MAP maps the linear values first.
     RGB = ih.encode_linear_RGB(RGB, color_space, gamut, mapping, adaptation, **kwargs)
-    RGB = ih.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
+    RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
-    return ih.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
+    return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
 
 
 def XYZ_to_RGB_custom(
@@ -1324,9 +1324,9 @@ def XYZ_to_RGB_custom(
 
     # Apply gamma. MAP maps the linear values first.
     RGB = ih.encode_linear_RGB(RGB, color_space, gamut, mapping, adaptation, **kwargs)
-    RGB = ih.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
+    RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
-    return ih.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
+    return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
 
 
 def RGB_to_RGB(
@@ -1414,8 +1414,8 @@ def RGB_to_RGB(
     # Apply gamma. MAP maps the linear values first.
     RGB = ih.encode_linear_RGB(RGB, target, gamut, mapping, adaptation, **target_options)
     out_depth = 8 if target_depth is None else target_depth
-    RGB = ih.apply_gamut(RGB, gamut, output, depth=out_depth)
-    return ih.return_RGB(RGB, depth=out_depth, normalized_input=True, clamp=False, output=output)
+    RGB = outputs.apply_gamut(RGB, gamut, output, depth=out_depth)
+    return outputs.return_RGB(RGB, depth=out_depth, normalized_input=True, clamp=False, output=output)
 
 
 def XYZ_to_Lab(
@@ -1478,7 +1478,7 @@ def XYZ_to_Lab(
     B = 200 * (Y - Z)
 
     # Lab has no normalized form, so the values are on a scale of 1
-    return ih.return_scale((L, A, B), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
+    return outputs.return_scale((L, A, B), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
 
 
 def Lab_to_XYZ(
@@ -1537,7 +1537,7 @@ def Lab_to_XYZ(
     # Do chromatic adaptation if the output illuminant or observer aren't the same as the ones of the matrix
     if xyz_illuminant != lab_illuminant:
         X, Y, Z = xh.apply_chromatic_adaptation((X, Y, Z), lab_illuminant, xyz_illuminant, observer, adaptation)
-    return ih.return_scale((X, Y, Z), output)
+    return outputs.return_scale((X, Y, Z), output)
 
 
 def Lab_to_LChab(*LAB: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
@@ -1578,7 +1578,7 @@ def Lab_to_LChab(*LAB: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     H = numeric.wrap_hue(degrees(atan2(B, A))) if C > 0.0015 else 0.0
     if output == LStarOut.ROUND:
         H = numeric.wrap_hue(numeric.round_half_up(H)) # 359.6 rounds to 360, which is 0
-    return ih.return_scale((L, C, H), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
+    return outputs.return_scale((L, C, H), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
 
 
 def LChab_to_Lab(*LCH: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
@@ -1610,7 +1610,7 @@ def LChab_to_Lab(*LCH: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
 
     # a* = C*ab * cos(hab) and b* = C*ab * sin(hab)
     H = radians(H)
-    return ih.return_scale(
+    return outputs.return_scale(
         (L, C * cos(H), C * sin(H)), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
 
 
@@ -1665,8 +1665,8 @@ def XYZ_to_Luv(
     L = 116 * Y ** (1 / 3) - 16 if Y > CIE_E else CIE_K * Y
 
     # u* = 13 * L* * (u' - u'n) and v* = 13 * L* * (v' - v'n). Black gives 0, since L* is 0.
-    return ih.return_scale((L, 13 * L * (u_prime - u_white), 13 * L * (v_prime - v_white)),
-                           ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
+    return outputs.return_scale((L, 13 * L * (u_prime - u_white), 13 * L * (v_prime - v_white)),
+                                ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
 
 
 def Luv_to_XYZ(
@@ -1725,7 +1725,7 @@ def Luv_to_XYZ(
 
     if xyz_illuminant != luv_illuminant:
         X, Y, Z = xh.apply_chromatic_adaptation((X, Y, Z), luv_illuminant, xyz_illuminant, observer, adaptation)
-    return ih.return_scale((X, Y, Z), output)
+    return outputs.return_scale((X, Y, Z), output)
 
 
 def Luv_to_LChuv(*LUV: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
@@ -1764,7 +1764,7 @@ def Luv_to_LChuv(*LUV: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     H = numeric.wrap_hue(degrees(atan2(V, U))) if C > 0.0015 else 0.0
     if output == LStarOut.ROUND:
         H = numeric.wrap_hue(numeric.round_half_up(H)) # 359.6 rounds to 360, which is 0
-    return ih.return_scale(
+    return outputs.return_scale(
         (float(L), C, H), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
 
 
@@ -1797,7 +1797,7 @@ def LChuv_to_Luv(*LCH: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
 
     # u* = C*uv * cos(huv) and v* = C*uv * sin(huv)
     H = radians(H)
-    return ih.return_scale(
+    return outputs.return_scale(
         (L, C * cos(H), C * sin(H)), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
 
 
@@ -1890,7 +1890,7 @@ def Oklab_to_XYZ(
     if xyz_illuminant != Illuminant.CSS_D65:
         X, Y, Z = xh.apply_chromatic_adaptation(
             (X, Y, Z), Illuminant.CSS_D65, xyz_illuminant, Observer.DEG_2, adaptation)
-    return ih.return_scale((X, Y, Z), output)
+    return outputs.return_scale((X, Y, Z), output)
 
 
 def Oklab_to_OkLCh(*OKLAB: NumericColor) -> TupleTriplet:
@@ -2002,7 +2002,7 @@ def XYZ_to_Yxy(
         Xc, Yc, Zc = ILLUMINANTS[observer][illuminant]
     x, y = Xc / (Xc + Yc + Zc), Yc / (Xc + Yc + Zc)
     # Only Y has the 0-100 scale; x and y are fractions and are never rounded
-    return ih.return_scale((Y, x, y), output, scales=(100, 1, 1), rounded=(True, False, False))
+    return outputs.return_scale((Y, x, y), output, scales=(100, 1, 1), rounded=(True, False, False))
 
 
 def Yxy_to_XYZ(*Yxy: NumericColor, big_float: bool = True, output = ScaleOut.DIRECT) -> TupleTriplet:
@@ -2032,7 +2032,7 @@ def Yxy_to_XYZ(*Yxy: NumericColor, big_float: bool = True, output = ScaleOut.DIR
 
     # y can only be 0 for black, where X = Y = Z = 0
     X, Z = (x * Y / y, (1 - x - y) * Y / y) if y else (0.0, 0.0)
-    return ih.return_scale((X, Y, Z), output)
+    return outputs.return_scale((X, Y, Z), output)
 
 
 def XYZ_to_DCDM(
@@ -2087,7 +2087,7 @@ def XYZ_to_DCDM(
     inputs.check_limits((X, Y, Z), ((0, 52.37),) * 3, ("X in cd/m^2", "Y in cd/m^2", "Z in cd/m^2"))
 
     encoded = tf.DCDM((X, Y, Z), depth=depth, output=RGBOut.NORMALIZED)
-    return ih.return_RGB(encoded, depth=depth, normalized_input=True, clamp=False, output=output)
+    return outputs.return_RGB(encoded, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
 def DCDM_to_XYZ(*encoded: AnyColor, absolute: bool = False, depth: int = 12, output = ScaleOut.DIRECT) -> TupleTriplet:
@@ -2129,9 +2129,9 @@ def DCDM_to_XYZ(*encoded: AnyColor, absolute: bool = False, depth: int = 12, out
     X, Y, Z = tf.DCDM(encoded, decode=True, depth=depth)
 
     if absolute:
-        return ih.return_scale((X, Y, Z), output, scales=1)
+        return outputs.return_scale((X, Y, Z), output, scales=1)
     # Relative values have 1 at the 48 cd/m^2 white
-    return ih.return_scale((X / 48, Y / 48, Z / 48), output)
+    return outputs.return_scale((X / 48, Y / 48, Z / 48), output)
 
 
 def RGB_to_CMYK(*color: AnyColor, depth: int = 8, formula = CMYKFormula.MULTIPLICATIVE,
@@ -2183,7 +2183,7 @@ def RGB_to_CMYK(*color: AnyColor, depth: int = 8, formula = CMYKFormula.MULTIPLI
         # Calculate the yellow
         Y = (1 - B - K) / (1 - K)
 
-    return ih.return_scale((C, M, Y, K), output)
+    return outputs.return_scale((C, M, Y, K), output)
 
 
 def CMYK_to_RGB(*CMYK: NumericColor, formula = CMYKFormula.MULTIPLICATIVE, output = RGBOut.ROUND) -> HexOrTuple:
@@ -2232,7 +2232,7 @@ def CMYK_to_RGB(*CMYK: NumericColor, formula = CMYKFormula.MULTIPLICATIVE, outpu
     else:
         raise TypeError("formula must be a CMYKFormula member!")
 
-    return ih.return_RGB((R, G, B), normalized_input=True, output=output)
+    return outputs.return_RGB((R, G, B), normalized_input=True, output=output)
 
 
 def RGB_to_YCbCr(
@@ -2401,4 +2401,4 @@ def YCbCr_to_RGB(
     B = Y + 2 * (1 - Kb) * Cb
     G = (Y - Kr * R - Kb * B) / Kg
 
-    return ih.return_RGB((R, G, B), normalized_input=True, depth=target_depth, output=output)
+    return outputs.return_RGB((R, G, B), normalized_input=True, depth=target_depth, output=output)
