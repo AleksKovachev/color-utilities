@@ -2,10 +2,10 @@
 import unittest
 
 import color_utilities as cu
-from color_utilities import (HSV_to_RGB, HueOut, RGB_to_CMYK, RGB_to_Hex, RGB_to_HLS, RGB_to_HSL,
+from color_utilities import (HSV_to_RGB, HueOut, LStarOut, RGB_to_CMYK, RGB_to_Hex, RGB_to_HLS, RGB_to_HSL,
                              RGB_to_HSV, RGB_to_Lab, RGB_to_WebSafe, RGBOut, ScaleOut)
 from color_utilities._internal.inputs import check_HSW
-from color_utilities._internal.outputs import return_RGB, return_RGBA, return_scale
+from color_utilities._internal.outputs import return_LStar, return_RGB, return_RGBA, return_scale
 from color_utilities.colorimetry import Lab_to_XYZ, RGB_to_XYZ, RGB_to_Yxy, XYZ_to_RGB, XYZ_to_Yxy
 from color_utilities.research_models import RGB_to_IHLS
 
@@ -34,6 +34,15 @@ class TestOutputs(unittest.TestCase):
         self.assertEqual(return_scale((0.5,), ScaleOut.DIRECT, scales=360), (180.0,))
         with self.assertRaises(TypeError):
             return_scale(values, RGBOut.ROUND)
+
+    def test_return_lstar(self):
+        """Test that DIRECT gives floats, ROUND ints, and that only a hue of 360 rounds to 0"""
+        self.assertEqual(repr(return_LStar((50, 1.5, 359.6), LStarOut.DIRECT, has_hue=True)), "(50.0, 1.5, 359.6)")
+        self.assertEqual(repr(return_LStar((50.5, -1.5, 359.6), LStarOut.ROUND)), "(51, -1, 360)")
+        self.assertEqual(repr(return_LStar((50.5, 1.5, 359.6), LStarOut.ROUND, has_hue=True)), "(51, 2, 0)")
+        self.assertEqual(return_LStar((50.5, 1.5, 359.4), LStarOut.ROUND, has_hue=True), (51, 2, 359))
+        with self.assertRaises(TypeError):
+            return_LStar((50, 1, 2), ScaleOut.ROUND)
 
     def test_halves_round_up(self):
         """Test that the hue, scale and Lab outputs round halves up, as return_RGB does"""

@@ -5,8 +5,9 @@ import unittest
 
 from color_utilities import (ColorSpace, Illuminant, Lab_to_RGB, LStarOut, Observer, RGB_to_Lab,
                              RGBOut, ScaleOut, settings)
-from color_utilities.colorimetry import (get_Luv_saturation, LChuv_to_Luv, LChuv_to_RGB,
-                                         Luv_to_LChuv, Luv_to_RGB, Luv_to_XYZ, RGB_to_LChuv,
+from color_utilities.colorimetry import (get_Luv_saturation, Lab_to_XYZ, LChab_to_RGB, LChuv_to_Luv,
+                                         LChuv_to_RGB, Luv_to_LChuv, Luv_to_RGB, Luv_to_XYZ,
+                                         RGB_to_LChab, RGB_to_LChuv,
                                          RGB_to_Luv, RGB_to_XYZ, RGB_to_Yxy, XYZ_to_Lab, XYZ_to_Luv,
                                          Yxy_to_RGB)
 from color_utilities.data.illuminants import ILLUMINANTS
@@ -132,4 +133,49 @@ class TestCIELUV(unittest.TestCase):
             for call in (lambda: Luv_to_XYZ(-1, 0, 0), lambda: Luv_to_LChuv(-1, 0, 0), lambda: LChuv_to_Luv(-1, 1, 0),
                          lambda: get_Luv_saturation(-1, 1, 0)):
                 with self.subTest(call=call), self.assertRaises(ValueError):
+                    call()
+
+
+class TestRGBShortcuts(unittest.TestCase):
+    """Tests for the conversions between RGB and the CIE color spaces, which go through XYZ"""
+
+    PAIRS = ((RGB_to_Lab, XYZ_to_Lab, Lab_to_RGB, Lab_to_XYZ), (RGB_to_Luv, XYZ_to_Luv, Luv_to_RGB, Luv_to_XYZ))
+
+    def test_same_as_through_xyz(self):
+        """Test that the shortcuts give what the separate conversions through XYZ give, for an illuminant and an
+        observer that aren't the ones of the color space"""
+        white = {"illuminant": Illuminant.A, "observer": Observer.DEG_10}
+        RGB, space = (0.2, 0.5, 0.8), {"color_space": ColorSpace.DISPLAY_P3}
+        XYZ = RGB_to_XYZ(RGB, **white, **space)
+        for from_RGB, from_XYZ, to_RGB, to_XYZ in self.PAIRS:
+            with self.subTest(function=from_RGB.__name__):
+                name = from_RGB.__name__[-3:].lower() + "_illuminant"
+                illuminants = {"xyz_illuminant": Illuminant.A, name: Illuminant.A, "observer": Observer.DEG_10}
+                values = from_RGB(RGB, **white, **space)
+                self.assertTrue(all_close(values, from_XYZ(XYZ, **illuminants), 1e-12), values)
+                self.assertTrue(all_close(to_XYZ(values, **illuminants), XYZ, 1e-12), values)
+                back = to_RGB(values, output=RGBOut.NORMALIZED, **white, **space)
+                self.assertTrue(all_close(back, RGB, 1e-12), back)
+
+    def test_adaptation_is_checked(self):
+        """Test that a wrong adaptation raises, also when the two illuminants are the same"""
+        for _, from_XYZ, _, to_XYZ in self.PAIRS:
+            for function in (from_XYZ, to_XYZ):
+                with self.subTest(function=function.__name__), self.assertRaises(TypeError):
+                    function(50, 3, 4, adaptation="bradford")
+
+    def test_imaginary_colors(self):
+        """Test that the shortcuts refuse negative XYZ values in between, only with imaginary colors off"""
+        # ACES2065-1 blue has Y < 0. These L*a*b* and L*u*v* values have Z < 0.
+        blue, space = (0.0, 0.0, 1.0), {"color_space": ColorSpace.ACES2065_1}
+        self.assertLess(Lab_to_XYZ(5, 0, 80)[2], 0)
+        self.assertLess(Luv_to_XYZ(50, 0, 200)[2], 0)
+        calls = [lambda function=function: function(blue, **space)
+                 for function in (RGB_to_Lab, RGB_to_LChab, RGB_to_Luv, RGB_to_LChuv, RGB_to_Yxy)]
+        calls += [lambda: Lab_to_RGB(5, 0, 80), lambda: LChab_to_RGB(5, 80, 90),
+                  lambda: Luv_to_RGB(50, 0, 200), lambda: LChuv_to_RGB(50, 200, 90)]
+        for index, call in enumerate(calls):
+            with self.subTest(call=index):
+                call()
+                with settings(allow_imaginary_colors=False), self.assertRaises(ValueError):
                     call()

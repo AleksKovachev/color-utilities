@@ -4,6 +4,7 @@ from .adaptation import check_white
 from .._internal import inputs, numeric, outputs
 from .._kernels import colorimetry as colorimetry_kernels
 from .._kernels import gamut as gamut_kernels
+from .._kernels import rgb_xyz as rgb_xyz_kernels
 from ..data.color_spaces import COLOR_SPACES as CS
 from ..options import RGBOut, ScaleOut, Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, Observer
 from ..settings import settings
@@ -82,15 +83,9 @@ def RGB_to_XYZ(
     # Check color integrity. Values outside 0-1 are colors outside the gamut (see Gamut.KEEP).
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
-    # Convert to Linear RGB
-    R, G, B = CS[color_space].transfer_function(RGB, decode=True, output=RGBOut.NORMALIZED, **kwargs)
-
-    # Matrix of the color space, adapted to the illuminant when needed
-    matrix = colorimetry_kernels.get_working_space_matrix(
-        color_space, illuminant, observer, adaptation, True, settings.matrix_source)
-
-    X, Y, Z = numeric.apply_matrix(matrix, (R, G, B))
-    return outputs.return_scale((X, Y, Z), output)
+    XYZ = rgb_xyz_kernels.RGB_to_XYZ(
+        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **kwargs)
+    return outputs.return_scale(XYZ, output)
 
 
 def RGB_to_XYZ_custom(
@@ -260,15 +255,10 @@ def XYZ_to_RGB(
         kwargs["depth"] = depth
 
     # Check values integrity
-    X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
+    XYZ = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
-    # Matrix of the color space, adapted to the illuminant when needed
-    matrix = colorimetry_kernels.get_working_space_matrix(
-        color_space, illuminant, observer, adaptation, False, settings.matrix_source)
-    RGB = numeric.apply_matrix(matrix, (X, Y, Z))
-
-    # Apply gamma. CLIP and MAP change the linear values first.
-    RGB = gamut_kernels.encode_linear_RGB(RGB, color_space, gamut, mapping, adaptation, **kwargs)
+    RGB = rgb_xyz_kernels.XYZ_to_RGB(
+        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **kwargs)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)

@@ -1,7 +1,7 @@
 """The helpers that format the results of the public functions"""
 # pylint: disable=invalid-name
 from . import inputs, numeric
-from ..options import Gamut, HueOut, RGBOut, ScaleOut
+from ..options import Gamut, HueOut, LStarOut, RGBOut, ScaleOut
 from ..types import HexOrTuple, HueTriplet, Triplet, TupleTriplet
 
 
@@ -193,6 +193,31 @@ def return_HSW(HSW: tuple | list, output: HueOut, normalized_input: bool = False
             return H * 360, S * 100, W * 100
         case _:
             raise TypeError("Wrong output type!")
+
+
+def return_LStar(values: Triplet, output: LStarOut, has_hue: bool = False) -> TupleTriplet:
+    """### Returns L*a*b*, L*u*v*, LCh(ab) or LCh(uv) values in the output format `output` asks for
+
+    ### Args:
+        `values` (Triplet): The 3 values, L* on the 0-100 scale
+        `output` (LStarOut): The output format, see `LStarOut`
+        `has_hue` (bool, optional): Whether the third value is a hue in degrees, which `ROUND` gives in range \
+            0-359. Defaults to False.
+
+    ### Raises:
+        TypeError: If `output` isn't an LStarOut member
+
+    ### Returns:
+        TupleTriplet: The 3 values: ints for `ROUND`, Python floats for `DIRECT`
+    """
+    if not isinstance(output, LStarOut):
+        raise TypeError("Wrong output type!")
+    # These spaces have no normalized form, so the values are never scaled
+    if output == LStarOut.DIRECT:
+        return tuple(float(i) for i in values)
+    first, second, third = (numeric.round_half_up(float(i)) for i in values)
+    # 359.6 rounds to 360, which is 0
+    return first, second, numeric.wrap_hue(third) if has_hue else third
 
 
 def return_scale(

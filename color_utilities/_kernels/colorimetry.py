@@ -6,6 +6,7 @@ from functools import lru_cache
 import numpy
 from numpy.linalg import pinv
 
+from .._internal import numeric
 from ..data.adaptation_matrices import ADAPTATION_MATRICES, MAT_D65_10_TO_D50_2
 from ..data.color_spaces import COLOR_SPACES as CS
 from ..data.illuminants import ILLUMINANTS
@@ -94,6 +95,43 @@ def get_adaptation_matrix(
 
     # Final transformation matrix
     return pinv(Ma) @ m_rat @ Ma
+
+
+# Cached: the matrix costs about 70 microseconds per call, and conversions ask for the same few pairs of
+# illuminants again and again. The arguments are already checked by check_colorimetry.
+@lru_cache(maxsize=256)
+def _get_illuminant_adaptation_matrix(
+    illum_src: Illuminant,
+    illum_dst: Illuminant,
+    observer: Observer,
+    adaptation: Adaptation) -> tuple[tuple[float, ...], ...]:
+    """Returns the matrix that takes XYZ values from one illuminant to another, for `adapt_XYZ`"""
+    whites = ILLUMINANTS[observer]
+    matrix = get_adaptation_matrix(whites[illum_src], whites[illum_dst], adaptation)
+    return tuple(tuple(row) for row in matrix.tolist())
+
+
+def adapt_XYZ(
+    XYZ: Triplet,
+    illum_src: Illuminant,
+    illum_dst: Illuminant,
+    observer: Observer,
+    adaptation: Adaptation) -> TupleTriplet:
+    """### Takes XYZ values from one illuminant to another
+
+    ### Args:
+        `XYZ` (Triplet): X, Y, Z in any scale
+        `illum_src` (Illuminant): The illuminant of the XYZ values, one with values for `observer`
+        `illum_dst` (Illuminant): The illuminant to adapt them to, one with values for `observer`
+        `observer` (Observer): The observer of both
+        `adaptation` (Adaptation): The adaptation method
+
+    ### Returns:
+        TupleTriplet: X, Y, Z in the scale of the input. The same illuminant gives them unchanged.
+    """
+    if illum_src is illum_dst:
+        return tuple(XYZ)
+    return numeric.apply_matrix(_get_illuminant_adaptation_matrix(illum_src, illum_dst, observer, adaptation), XYZ)
 
 
 def estimate_10_degrees(M: numpy.ndarray, white: Triplet, adaptation: Adaptation) -> numpy.ndarray:

@@ -6,7 +6,6 @@ import numpy
 
 from .._internal import inputs
 from .._kernels import colorimetry as colorimetry_kernels
-from ..data.illuminants import ILLUMINANTS
 from ..options import Adaptation, Illuminant, Observer
 from ..types import Triplet, TupleTriplet
 
@@ -88,15 +87,7 @@ def apply_chromatic_adaptation(
         illuminant=illum_src, observer=observer, adaptation=adaptation)
     illum_dst = colorimetry_kernels.check_colorimetry(illuminant=illum_dst, observer=observer)[0]
 
-    # Get white-points for illuminant
-    wp_src = ILLUMINANTS[observer][illum_src]
-    wp_dst = ILLUMINANTS[observer][illum_dst]
-
-    # Calculate the adaptation matrix from the two white points
-    transform_matrix = colorimetry_kernels.get_adaptation_matrix(wp_src, wp_dst, adaptation)
-
-    # Perform the adaptation via matrix multiplication.
-    return transform_matrix @ XYZ
+    return numpy.array(colorimetry_kernels.adapt_XYZ(XYZ, illum_src, illum_dst, observer, adaptation), dtype=float)
 
 
 def check_white(white: Triplet | numpy.ndarray, normalize: bool = True) -> TupleTriplet:

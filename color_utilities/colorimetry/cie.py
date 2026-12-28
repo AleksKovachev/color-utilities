@@ -2,12 +2,10 @@
 # pylint: disable=invalid-name, unpacking-non-sequence
 from math import inf, sqrt
 
-from .adaptation import apply_chromatic_adaptation
-from .rgb_xyz import RGB_to_XYZ, XYZ_to_RGB
-from .._internal import inputs, numeric, outputs
+from .._internal import inputs, outputs
 from .._kernels import cie as cie_kernels
 from .._kernels import colorimetry as colorimetry_kernels
-from ..data.constants import CIE_E, CIE_K
+from .._kernels import rgb_xyz as rgb_xyz_kernels
 from ..data.illuminants import ILLUMINANTS
 from ..options import (RGBOut, ScaleOut, LStarOut, Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant,
                        Observer)
@@ -56,33 +54,18 @@ def XYZ_to_Lab(
         - CIE 015:2018, 8.2.1: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
         - Bruce Lindbloom, XYZ to Lab: http://www.brucelindbloom.com/index.html?Eqn_XYZ_to_Lab.html
     """
-    if not isinstance(output, LStarOut):
-        raise TypeError("Wrong output type!")
     # Refine arguments to be the correct type and form
-    xyz_illuminant, observer, *_ = colorimetry_kernels.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
+    xyz_illuminant, observer, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        illuminant=xyz_illuminant, observer=observer, adaptation=adaptation)
     lab_illuminant = colorimetry_kernels.check_colorimetry(illuminant=lab_illuminant, observer=observer)[0]
 
     # Check values integrity
-    X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
+    XYZ = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
-    # Do chromatic adaptation if the output illuminant or observer aren't the same as the ones of the matrix
-    if xyz_illuminant != lab_illuminant:
-        X, Y, Z = apply_chromatic_adaptation(
-            (X, Y, Z), xyz_illuminant, lab_illuminant, observer, adaptation)
+    X, Y, Z = colorimetry_kernels.adapt_XYZ(XYZ, xyz_illuminant, lab_illuminant, observer, adaptation)
+    LAB = cie_kernels.XYZ_to_Lab(X, Y, Z, ILLUMINANTS[observer][lab_illuminant])
 
-    # Calculate reference white
-    X, Y, Z = (val / ILLUMINANTS[observer][lab_illuminant][i] for i, val in enumerate((X, Y, Z)))
-
-    # Calculate function of X, Y, Z. That's f(x), f(y), f(z)
-    X, Y, Z = (i ** (1/3) if i > CIE_E else ((CIE_K * i) + 16) / 116 for i in (X, Y, Z))
-
-    # Calculate L*ab based on functions
-    L = (116 * Y) - 16
-    A = 500 * (X - Y)
-    B = 200 * (Y - Z)
-
-    # Lab has no normalized form, so the values are on a scale of 1
-    return outputs.return_scale((L, A, B), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
+    return outputs.return_LStar(LAB, output)
 
 
 def Lab_to_XYZ(
@@ -125,24 +108,14 @@ def Lab_to_XYZ(
     L, A, B = inputs.check_Lab(LAB)
 
     # Refine arguments to be the correct type and form
-    xyz_illuminant, observer, *_ = colorimetry_kernels.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
+    xyz_illuminant, observer, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        illuminant=xyz_illuminant, observer=observer, adaptation=adaptation)
     lab_illuminant = colorimetry_kernels.check_colorimetry(illuminant=lab_illuminant, observer=observer)[0]
 
-    # Calculate function of X, Y, Z. That's f(x), f(y), f(z)
-    Y = (L + 16) / 116
-    X = A / 500 + Y
-    Z = Y - B / 200
-    # Inverse of CIE 015:2018, 8.2.1 with the exact constants, matching XYZ_to_Lab
-    X, Y, Z = [i**3 if i**3 > CIE_E else (116 * i - 16) / CIE_K for i in (X, Y, Z)]
+    XYZ = cie_kernels.Lab_to_XYZ(L, A, B, ILLUMINANTS[observer][lab_illuminant])
+    XYZ = colorimetry_kernels.adapt_XYZ(XYZ, lab_illuminant, xyz_illuminant, observer, adaptation)
 
-    # Calculate reference white
-    X, Y, Z = (val * ILLUMINANTS[observer][lab_illuminant][i] for i, val in enumerate((X, Y, Z)))
-
-    # Do chromatic adaptation if the output illuminant or observer aren't the same as the ones of the matrix
-    if xyz_illuminant != lab_illuminant:
-        X, Y, Z = apply_chromatic_adaptation(
-            (X, Y, Z), lab_illuminant, xyz_illuminant, observer, adaptation)
-    return outputs.return_scale((X, Y, Z), output)
+    return outputs.return_scale(XYZ, output)
 
 
 def Lab_to_LChab(*LAB: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
@@ -173,15 +146,10 @@ def Lab_to_LChab(*LAB: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
         - CSS Color 4, the chroma limit in the sample code, section 19: \
             https://www.w3.org/TR/css-color-4/#color-conversion-code
     """
-    if not isinstance(output, LStarOut):
-        raise TypeError("Wrong output type!")
     L, A, B = inputs.check_Lab(LAB)
+    LCH = cie_kernels.Lab_to_LChab(L, A, B)
 
-    # C*ab = (a*^2 + b*^2)^(1/2) and hab = arctan(b*/a*)
-    C, H = numeric.rectangular_to_polar(A, B, powerless_chroma=0.0015)
-    if output == LStarOut.ROUND:
-        H = numeric.wrap_hue(numeric.round_half_up(H)) # 359.6 rounds to 360, which is 0
-    return outputs.return_scale((L, C, H), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
+    return outputs.return_LStar(LCH, output, has_hue=True)
 
 
 def LChab_to_Lab(*LCH: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
@@ -204,17 +172,13 @@ def LChab_to_Lab(*LCH: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     ### References:
         - CIE 015:2018, 8.2.1.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
-    if not isinstance(output, LStarOut):
-        raise TypeError("Wrong output type!")
     L, C, H = inputs.check_numbers(LCH, 3, "L*, C*, h")
     inputs.check_limits((C,), ((0, inf),), ("C*",))
     if not settings.allow_imaginary_colors:
         inputs.check_limits((L,), ((0, inf),), ("L*",))
+    LAB = cie_kernels.LChab_to_Lab(L, C, H)
 
-    # a* = C*ab * cos(hab) and b* = C*ab * sin(hab)
-    A, B = numeric.polar_to_rectangular(C, H)
-    return outputs.return_scale(
-        (L, A, B), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
+    return outputs.return_LStar(LAB, output)
 
 
 def XYZ_to_Luv(
@@ -251,26 +215,15 @@ def XYZ_to_Luv(
     ### References:
         - CIE 015:2018, 8.1 and 8.2.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
-    if not isinstance(output, LStarOut):
-        raise TypeError("Wrong output type!")
-    xyz_illuminant, observer, *_ = colorimetry_kernels.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
+    xyz_illuminant, observer, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        illuminant=xyz_illuminant, observer=observer, adaptation=adaptation)
     luv_illuminant = colorimetry_kernels.check_colorimetry(illuminant=luv_illuminant, observer=observer)[0]
-    X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
+    XYZ = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
-    if xyz_illuminant != luv_illuminant:
-        X, Y, Z = apply_chromatic_adaptation(
-            (X, Y, Z), xyz_illuminant, luv_illuminant, observer, adaptation)
+    X, Y, Z = colorimetry_kernels.adapt_XYZ(XYZ, xyz_illuminant, luv_illuminant, observer, adaptation)
+    LUV = cie_kernels.XYZ_to_Luv(X, Y, Z, ILLUMINANTS[observer][luv_illuminant])
 
-    u_prime, v_prime = cie_kernels.get_UCS_chromaticity(X, Y, Z)
-    u_white, v_white = cie_kernels.get_UCS_chromaticity(*ILLUMINANTS[observer][luv_illuminant])
-
-    # The same L* as CIELAB: 116 * f(Y/Yn) - 16, which is CIE_K * Y/Yn near black
-    Y /= ILLUMINANTS[observer][luv_illuminant][1]
-    L = 116 * Y ** (1 / 3) - 16 if Y > CIE_E else CIE_K * Y
-
-    # u* = 13 * L* * (u' - u'n) and v* = 13 * L* * (v' - v'n). Black gives 0, since L* is 0.
-    return outputs.return_scale((L, 13 * L * (u_prime - u_white), 13 * L * (v_prime - v_white)),
-                                ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
+    return outputs.return_LStar(LUV, output)
 
 
 def Luv_to_XYZ(
@@ -307,30 +260,14 @@ def Luv_to_XYZ(
     L, U, V = inputs.check_numbers(LUV, 3, "L*, u*, v*")
     if not settings.allow_imaginary_colors:
         inputs.check_limits((L,), ((0, inf),), ("L*",))
-    xyz_illuminant, observer, *_ = colorimetry_kernels.check_colorimetry(illuminant=xyz_illuminant, observer=observer)
+    xyz_illuminant, observer, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        illuminant=xyz_illuminant, observer=observer, adaptation=adaptation)
     luv_illuminant = colorimetry_kernels.check_colorimetry(illuminant=luv_illuminant, observer=observer)[0]
 
-    white = ILLUMINANTS[observer][luv_illuminant]
-    if L == 0:
-        X = Y = Z = 0.0
-    else:
-        # u' = u* / (13 * L*) + u'n and v' = v* / (13 * L*) + v'n
-        u_white, v_white = cie_kernels.get_UCS_chromaticity(*white)
-        u_prime = U / (13 * L) + u_white
-        v_prime = V / (13 * L) + v_white
-        if v_prime == 0:
-            raise ValueError(f"L*, u*, v* = {(L, U, V)} give the chromaticity v' = 0, which no color has!")
+    XYZ = cie_kernels.Luv_to_XYZ(L, U, V, ILLUMINANTS[observer][luv_illuminant])
+    XYZ = colorimetry_kernels.adapt_XYZ(XYZ, luv_illuminant, xyz_illuminant, observer, adaptation)
 
-        # The inverse of L* = 116 * f(Y/Yn) - 16. CIE_K * CIE_E is 8, the L* where the two parts meet.
-        Y = (((L + 16) / 116) ** 3 if L > CIE_K * CIE_E else L / CIE_K) * white[1]
-        # From u' = 4X / (X + 15Y + 3Z) and v' = 9Y / (X + 15Y + 3Z)
-        X = Y * 9 * u_prime / (4 * v_prime)
-        Z = Y * (12 - 3 * u_prime - 20 * v_prime) / (4 * v_prime)
-
-    if xyz_illuminant != luv_illuminant:
-        X, Y, Z = apply_chromatic_adaptation(
-            (X, Y, Z), luv_illuminant, xyz_illuminant, observer, adaptation)
-    return outputs.return_scale((X, Y, Z), output)
+    return outputs.return_scale(XYZ, output)
 
 
 def Luv_to_LChuv(*LUV: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
@@ -357,18 +294,12 @@ def Luv_to_LChuv(*LUV: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     ### References:
         - CIE 015:2018, 8.2.2.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
-    if not isinstance(output, LStarOut):
-        raise TypeError("Wrong output type!")
     L, U, V = inputs.check_numbers(LUV, 3, "L*, u*, v*")
     if not settings.allow_imaginary_colors:
         inputs.check_limits((L,), ((0, inf),), ("L*",))
+    LCH = cie_kernels.Luv_to_LChuv(L, U, V)
 
-    # C*uv = (u*^2 + v*^2)^(1/2) and huv = arctan(v*/u*)
-    C, H = numeric.rectangular_to_polar(U, V, powerless_chroma=0.0015)
-    if output == LStarOut.ROUND:
-        H = numeric.wrap_hue(numeric.round_half_up(H)) # 359.6 rounds to 360, which is 0
-    return outputs.return_scale(
-        (float(L), C, H), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
+    return outputs.return_LStar(LCH, output, has_hue=True)
 
 
 def LChuv_to_Luv(*LCH: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
@@ -391,17 +322,13 @@ def LChuv_to_Luv(*LCH: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     ### References:
         - CIE 015:2018, 8.2.2.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
-    if not isinstance(output, LStarOut):
-        raise TypeError("Wrong output type!")
     L, C, H = inputs.check_numbers(LCH, 3, "L*, C*, h")
     inputs.check_limits((C,), ((0, inf),), ("C*",))
     if not settings.allow_imaginary_colors:
         inputs.check_limits((L,), ((0, inf),), ("L*",))
+    LUV = cie_kernels.LChuv_to_Luv(L, C, H)
 
-    # u* = C*uv * cos(huv) and v* = C*uv * sin(huv)
-    U, V = numeric.polar_to_rectangular(C, H)
-    return outputs.return_scale(
-        (L, U, V), ScaleOut.ROUND if output == LStarOut.ROUND else ScaleOut.DIRECT, scales=1)
+    return outputs.return_LStar(LUV, output)
 
 
 def get_Luv_saturation(*LUV: NumericColor) -> float:
@@ -470,17 +397,10 @@ def XYZ_to_Yxy(
     """
     X, Y, Z = inputs.check_XYZ(XYZ, big_float=big_float, normalized=True)
     illuminant, observer, *_ = colorimetry_kernels.check_colorimetry(illuminant=illuminant, observer=observer)
+    Yxy = cie_kernels.XYZ_to_Yxy(X, Y, Z, ILLUMINANTS[observer][illuminant])
 
-    # x = X / (X + Y + Z) is undefined for black, so it gets the chromaticity of the reference white.
-    # Xc, Yc, Zc are only for the chromaticity: Y stays as it is, since it's part of the output.
-    Xc, Yc, Zc = X, Y, Z
-    if X + Y + Z == 0:
-        if (X, Y, Z) != (0, 0, 0):
-            raise ValueError(f"X, Y, Z = {(X, Y, Z)} add up to 0, so they have no chromaticity!")
-        Xc, Yc, Zc = ILLUMINANTS[observer][illuminant]
-    x, y = Xc / (Xc + Yc + Zc), Yc / (Xc + Yc + Zc)
     # Only Y has the 0-100 scale; x and y are fractions and are never rounded
-    return outputs.return_scale((Y, x, y), output, scales=(100, 1, 1), rounded=(True, False, False))
+    return outputs.return_scale(Yxy, output, scales=(100, 1, 1), rounded=(True, False, False))
 
 
 def Yxy_to_XYZ(*Yxy: NumericColor, big_float: bool = True, output = ScaleOut.DIRECT) -> TupleTriplet:
@@ -507,10 +427,9 @@ def Yxy_to_XYZ(*Yxy: NumericColor, big_float: bool = True, output = ScaleOut.DIR
         - Bruce Lindbloom, xyY to XYZ: http://www.brucelindbloom.com/index.html?Eqn_xyY_to_XYZ.html
     """
     Y, x, y = inputs.check_Yxy(Yxy, big_float=big_float)
+    XYZ = cie_kernels.Yxy_to_XYZ(Y, x, y)
 
-    # y can only be 0 for black, where X = Y = Z = 0
-    X, Z = (x * Y / y, (1 - x - y) * Y / y) if y else (0.0, 0.0)
-    return outputs.return_scale((X, Y, Z), output)
+    return outputs.return_scale(XYZ, output)
 
 
 def RGB_to_Lab(
@@ -565,10 +484,23 @@ def RGB_to_Lab(
         - ICC White Paper 55, the 10° estimate: \
             https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
-    white = {"illuminant": illuminant, "observer": observer, "adaptation": adaptation}
-    xyz_val = RGB_to_XYZ(*color, depth=depth, color_space=color_space, output=ScaleOut.DIRECT, **white, **kwargs)
-    return XYZ_to_Lab(
-        xyz_val, xyz_illuminant=illuminant, lab_illuminant=illuminant, observer=observer, adaptation=adaptation, output=output)
+    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    # None reads ints as 8-bit and leaves the transfer function its own default depth
+    if depth is not None:
+        depth = inputs.check_depth(depth)
+        kwargs["depth"] = depth
+    # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
+    RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
+
+    X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
+        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **kwargs)
+    # With imaginary colors off, the XYZ values in between can't be negative either
+    if not settings.allow_imaginary_colors:
+        inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
+    LAB = cie_kernels.XYZ_to_Lab(X, Y, Z, ILLUMINANTS[observer][illuminant])
+
+    return outputs.return_LStar(LAB, output)
 
 
 def Lab_to_RGB(
@@ -629,11 +561,28 @@ def Lab_to_RGB(
         - ICC White Paper 55, the 10° estimate: \
             https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
+    L, A, B = inputs.check_Lab(LAB)
+    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    if not isinstance(gamut, Gamut):
+        raise TypeError("gamut must be a Gamut member!")
+    if not isinstance(mapping, GamutMapping):
+        raise TypeError("mapping must be a GamutMapping member!")
+    # None gives 8-bit output and leaves the transfer function its own default depth
+    if depth is not None:
+        depth = inputs.check_depth(depth)
+        kwargs["depth"] = depth
+
     # The L*a*b* values are relative to the white of `illuminant`, so decode them with that white
-    white = {"observer": observer, "adaptation": adaptation}
-    xyz_val = Lab_to_XYZ(*LAB, lab_illuminant=illuminant, xyz_illuminant=illuminant, **white)
-    return XYZ_to_RGB(xyz_val, depth=depth, illuminant=illuminant, color_space=color_space, gamut=gamut,
-                      mapping=mapping, output=output, **white, **kwargs)
+    XYZ = cie_kernels.Lab_to_XYZ(L, A, B, ILLUMINANTS[observer][illuminant])
+    # With imaginary colors off, the XYZ values in between can't be negative either
+    if not settings.allow_imaginary_colors:
+        inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
+    RGB = rgb_xyz_kernels.XYZ_to_RGB(
+        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **kwargs)
+    RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
+
+    return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
 
 
 def RGB_to_LChab(
@@ -663,9 +612,24 @@ def RGB_to_LChab(
     ### Returns:
         TupleTriplet: L* (white=100), C*ab (0 or more) and hab in degrees (0-360, 360 excluded). See `Lab_to_LChab`.
     """
-    white = {"illuminant": illuminant, "observer": observer, "adaptation": adaptation}
-    lab = RGB_to_Lab(*color, depth=depth, color_space=color_space, output=LStarOut.DIRECT, **white, **kwargs)
-    return Lab_to_LChab(lab, output=output)
+    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    # None reads ints as 8-bit and leaves the transfer function its own default depth
+    if depth is not None:
+        depth = inputs.check_depth(depth)
+        kwargs["depth"] = depth
+    # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
+    RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
+
+    X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
+        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **kwargs)
+    # With imaginary colors off, the XYZ values in between can't be negative either
+    if not settings.allow_imaginary_colors:
+        inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
+    L, A, B = cie_kernels.XYZ_to_Lab(X, Y, Z, ILLUMINANTS[observer][illuminant])
+    LCH = cie_kernels.Lab_to_LChab(L, A, B)
+
+    return outputs.return_LStar(LCH, output, has_hue=True)
 
 
 def LChab_to_RGB(
@@ -701,9 +665,32 @@ def LChab_to_RGB(
     ### Returns:
         HexOrTuple: Red, Green, Blue
     """
-    lab = LChab_to_Lab(*LCH, output=LStarOut.DIRECT)
-    return Lab_to_RGB(lab, depth=depth, illuminant=illuminant, observer=observer, adaptation=adaptation,
-                      color_space=color_space, gamut=gamut, mapping=mapping, output=output, **kwargs)
+    L, C, H = inputs.check_numbers(LCH, 3, "L*, C*, h")
+    inputs.check_limits((C,), ((0, inf),), ("C*",))
+    if not settings.allow_imaginary_colors:
+        inputs.check_limits((L,), ((0, inf),), ("L*",))
+    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    if not isinstance(gamut, Gamut):
+        raise TypeError("gamut must be a Gamut member!")
+    if not isinstance(mapping, GamutMapping):
+        raise TypeError("mapping must be a GamutMapping member!")
+    # None gives 8-bit output and leaves the transfer function its own default depth
+    if depth is not None:
+        depth = inputs.check_depth(depth)
+        kwargs["depth"] = depth
+
+    # The values are relative to the white of `illuminant`, so decode them with that white
+    L, A, B = cie_kernels.LChab_to_Lab(L, C, H)
+    XYZ = cie_kernels.Lab_to_XYZ(L, A, B, ILLUMINANTS[observer][illuminant])
+    # With imaginary colors off, the XYZ values in between can't be negative either
+    if not settings.allow_imaginary_colors:
+        inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
+    RGB = rgb_xyz_kernels.XYZ_to_RGB(
+        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **kwargs)
+    RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
+
+    return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
 
 
 def RGB_to_Luv(
@@ -732,10 +719,23 @@ def RGB_to_Luv(
     ### Returns:
         TupleTriplet: L* (white=100), u* and v* with no fixed range. See `XYZ_to_Luv`.
     """
-    white = {"illuminant": illuminant, "observer": observer, "adaptation": adaptation}
-    xyz_val = RGB_to_XYZ(*color, depth=depth, color_space=color_space, output=ScaleOut.DIRECT, **white, **kwargs)
-    return XYZ_to_Luv(xyz_val, xyz_illuminant=illuminant, luv_illuminant=illuminant, observer=observer,
-                      adaptation=adaptation, output=output)
+    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    # None reads ints as 8-bit and leaves the transfer function its own default depth
+    if depth is not None:
+        depth = inputs.check_depth(depth)
+        kwargs["depth"] = depth
+    # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
+    RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
+
+    X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
+        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **kwargs)
+    # With imaginary colors off, the XYZ values in between can't be negative either
+    if not settings.allow_imaginary_colors:
+        inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
+    LUV = cie_kernels.XYZ_to_Luv(X, Y, Z, ILLUMINANTS[observer][illuminant])
+
+    return outputs.return_LStar(LUV, output)
 
 
 def Luv_to_RGB(
@@ -770,11 +770,30 @@ def Luv_to_RGB(
     ### Returns:
         HexOrTuple: Red, Green, Blue
     """
+    L, U, V = inputs.check_numbers(LUV, 3, "L*, u*, v*")
+    if not settings.allow_imaginary_colors:
+        inputs.check_limits((L,), ((0, inf),), ("L*",))
+    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    if not isinstance(gamut, Gamut):
+        raise TypeError("gamut must be a Gamut member!")
+    if not isinstance(mapping, GamutMapping):
+        raise TypeError("mapping must be a GamutMapping member!")
+    # None gives 8-bit output and leaves the transfer function its own default depth
+    if depth is not None:
+        depth = inputs.check_depth(depth)
+        kwargs["depth"] = depth
+
     # The L*u*v* values are relative to the white of `illuminant`, so decode them with that white
-    white = {"observer": observer, "adaptation": adaptation}
-    xyz_val = Luv_to_XYZ(*LUV, luv_illuminant=illuminant, xyz_illuminant=illuminant, **white)
-    return XYZ_to_RGB(xyz_val, depth=depth, illuminant=illuminant, color_space=color_space, gamut=gamut,
-                      mapping=mapping, output=output, **white, **kwargs)
+    XYZ = cie_kernels.Luv_to_XYZ(L, U, V, ILLUMINANTS[observer][illuminant])
+    # With imaginary colors off, the XYZ values in between can't be negative either
+    if not settings.allow_imaginary_colors:
+        inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
+    RGB = rgb_xyz_kernels.XYZ_to_RGB(
+        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **kwargs)
+    RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
+
+    return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
 
 
 def RGB_to_LChuv(
@@ -804,9 +823,24 @@ def RGB_to_LChuv(
     ### Returns:
         TupleTriplet: L* (white=100), C*uv (0 or more) and huv in degrees (0-360, 360 excluded). See `Luv_to_LChuv`.
     """
-    white = {"illuminant": illuminant, "observer": observer, "adaptation": adaptation}
-    luv = RGB_to_Luv(*color, depth=depth, color_space=color_space, output=LStarOut.DIRECT, **white, **kwargs)
-    return Luv_to_LChuv(luv, output=output)
+    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    # None reads ints as 8-bit and leaves the transfer function its own default depth
+    if depth is not None:
+        depth = inputs.check_depth(depth)
+        kwargs["depth"] = depth
+    # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
+    RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
+
+    X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
+        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **kwargs)
+    # With imaginary colors off, the XYZ values in between can't be negative either
+    if not settings.allow_imaginary_colors:
+        inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
+    L, U, V = cie_kernels.XYZ_to_Luv(X, Y, Z, ILLUMINANTS[observer][illuminant])
+    LCH = cie_kernels.Luv_to_LChuv(L, U, V)
+
+    return outputs.return_LStar(LCH, output, has_hue=True)
 
 
 def LChuv_to_RGB(
@@ -842,9 +876,32 @@ def LChuv_to_RGB(
     ### Returns:
         HexOrTuple: Red, Green, Blue
     """
-    luv = LChuv_to_Luv(*LCH, output=LStarOut.DIRECT)
-    return Luv_to_RGB(luv, depth=depth, illuminant=illuminant, observer=observer, adaptation=adaptation,
-                      color_space=color_space, gamut=gamut, mapping=mapping, output=output, **kwargs)
+    L, C, H = inputs.check_numbers(LCH, 3, "L*, C*, h")
+    inputs.check_limits((C,), ((0, inf),), ("C*",))
+    if not settings.allow_imaginary_colors:
+        inputs.check_limits((L,), ((0, inf),), ("L*",))
+    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    if not isinstance(gamut, Gamut):
+        raise TypeError("gamut must be a Gamut member!")
+    if not isinstance(mapping, GamutMapping):
+        raise TypeError("mapping must be a GamutMapping member!")
+    # None gives 8-bit output and leaves the transfer function its own default depth
+    if depth is not None:
+        depth = inputs.check_depth(depth)
+        kwargs["depth"] = depth
+
+    # The values are relative to the white of `illuminant`, so decode them with that white
+    L, U, V = cie_kernels.LChuv_to_Luv(L, C, H)
+    XYZ = cie_kernels.Luv_to_XYZ(L, U, V, ILLUMINANTS[observer][illuminant])
+    # With imaginary colors off, the XYZ values in between can't be negative either
+    if not settings.allow_imaginary_colors:
+        inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
+    RGB = rgb_xyz_kernels.XYZ_to_RGB(
+        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **kwargs)
+    RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
+
+    return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
 
 
 def RGB_to_Yxy(
@@ -901,10 +958,24 @@ def RGB_to_Yxy(
         - ICC White Paper 55, the 10° estimate: \
             https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
-    white = {"illuminant": illuminant, "observer": observer}
-    xyz_ = RGB_to_XYZ(*color, depth=depth, adaptation=adaptation, color_space=color_space,
-                      output=ScaleOut.NORMALIZED, **white, **kwargs)
-    return XYZ_to_Yxy(xyz_, big_float=False, output=output, **white)
+    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    # None reads ints as 8-bit and leaves the transfer function its own default depth
+    if depth is not None:
+        depth = inputs.check_depth(depth)
+        kwargs["depth"] = depth
+    # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
+    RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
+
+    X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
+        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **kwargs)
+    # With imaginary colors off, the XYZ values in between can't be negative either
+    if not settings.allow_imaginary_colors:
+        inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
+    Yxy = cie_kernels.XYZ_to_Yxy(X, Y, Z, ILLUMINANTS[observer][illuminant])
+
+    # Only Y has the 0-100 scale; x and y are fractions and are never rounded
+    return outputs.return_scale(Yxy, output, scales=(100, 1, 1), rounded=(True, False, False))
 
 
 def Yxy_to_RGB(
@@ -968,16 +1039,21 @@ def Yxy_to_RGB(
         - ICC White Paper 55, the 10° estimate: \
             https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
-    xyz_val = Yxy_to_XYZ(*Yxy, big_float=big_float, output=ScaleOut.NORMALIZED)
-    return XYZ_to_RGB(
-        xyz_val,
-        big_float=False,
-        depth=depth,
-        illuminant=illuminant,
-        observer=observer,
-        adaptation=adaptation,
-        color_space=color_space,
-        gamut=gamut,
-        mapping=mapping,
-        output=output,
-        **kwargs)
+    Y, x, y = inputs.check_Yxy(Yxy, big_float=big_float)
+    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    if not isinstance(gamut, Gamut):
+        raise TypeError("gamut must be a Gamut member!")
+    if not isinstance(mapping, GamutMapping):
+        raise TypeError("mapping must be a GamutMapping member!")
+    # None gives 8-bit output and leaves the transfer function its own default depth
+    if depth is not None:
+        depth = inputs.check_depth(depth)
+        kwargs["depth"] = depth
+
+    XYZ = cie_kernels.Yxy_to_XYZ(Y, x, y)
+    RGB = rgb_xyz_kernels.XYZ_to_RGB(
+        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **kwargs)
+    RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
+
+    return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)

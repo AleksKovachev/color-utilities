@@ -42,8 +42,10 @@ class Settings:
     * `allow_imaginary_colors` (bool): whether values only colors outside the spectral locus have are \
         accepted: X, Y or Z below 0, L* or Oklab L below 0, and x or y outside 0-1 (or x + y above 1). False \
         makes every function that takes an XYZ, L*a*b*, LCh(ab), L*u*v*, LCh(uv), Oklab, OkLCh or Yxy color \
-        refuse them in its input. Results aren't checked: an RGB color of a space with imaginary primaries \
-        can still give them. a*, b*, u*, v* and Oklab a, b are signed either way. Defaults to True.
+        refuse them in its input. The conversions between RGB and all of these but XYZ go through XYZ, and \
+        also refuse an X, Y or Z below 0 there. Results aren't checked: `RGB_to_XYZ` can still give them for \
+        a color space with imaginary primaries, and `Lab_to_XYZ` for some a*, b*. a*, b*, u*, v* and \
+        Oklab a, b are signed either way. Defaults to True.
 
     ### Raises:
         TypeError: For a setting that doesn't exist, a value of the wrong type, or a second `Settings` object

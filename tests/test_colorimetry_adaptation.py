@@ -57,6 +57,11 @@ class TestChromaticAdaptation(unittest.TestCase):
         expected = numpy.array(self.D65_TO_D50[Adaptation.BRADFORD]) @ XYZ
         result = apply_chromatic_adaptation(XYZ, Illuminant.D65, Illuminant.D50)
         self.assertLess(numpy.abs(result - expected).max(), 1e-9)
+        # The same illuminant changes nothing, not even the last digit
+        for adaptation in Adaptation:
+            with self.subTest(adaptation=adaptation):
+                same = apply_chromatic_adaptation(XYZ, Illuminant.D65, Illuminant.D65, adaptation=adaptation)
+                self.assertEqual((type(same), same.dtype, tuple(same)), (numpy.ndarray, numpy.float64, XYZ))
         # The whites of the observer are used
         for observer in Observer:
             with self.subTest(observer=observer):
