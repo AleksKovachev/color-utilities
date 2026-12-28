@@ -181,7 +181,7 @@ class ColorSpace(Enum):
         to that range. The float scRGB of Windows is `SRGB_LINEAR` with `Gamut.KEEP`, which has no range limit.
 
     Transfer function options: the converters that take a `color_space` pass their extra keyword \
-        arguments (`**kwargs`) to its transfer function, in the `transfer_functions` module. These \
+        arguments (`**kwargs`) to its transfer function, in the `transfer_functions` package. These \
         color spaces have options (the transfer function in parentheses):
 
     * ARRI_WIDE_GAMUT_3 (`ARRI_LogC3`): `EI`, the exposure index, 160 to 1600 (default 800); \
@@ -213,7 +213,7 @@ class ColorSpace(Enum):
         - IEC 61966-2-2:2003 (scRGB), 4.2 and 4.3, read in the free preview: \
             https://cdn.standards.iteh.ai/samples/35876/24e0310d04e54233abf5d067e49a8eb7/IEC-61966-2-2-2003.pdf
         - ITU-R BT.1886: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.1886-0-201103-I!!PDF-E.pdf
-        - The references of each transfer function, in the `transfer_functions` module
+        - The references of each transfer function, in the `transfer_functions` package
     """
     ACES2065_1                = "ACES2065-1"
     ACES                      = "ACES2065-1" # Alias

@@ -1020,7 +1020,7 @@ def RGB_to_XYZ(
         - Bruce Lindbloom, the chromatic adaptation equations: http://brucelindbloom.com/index.html?Eqn_ChromAdapt.html
         - ICC White Paper 55, the 10° estimate: \
             https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
-        - The references of the color space's transfer function, in the `transfer_functions` module
+        - The references of the color space's transfer function, in the `transfer_functions` package
     """
 
     illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
@@ -1099,7 +1099,7 @@ def RGB_to_XYZ_custom(
         - Bruce Lindbloom, the chromatic adaptation equations: http://brucelindbloom.com/index.html?Eqn_ChromAdapt.html
         - ICC White Paper 55, the 10° estimate: \
             https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
-        - The references of the color space's transfer function, in the `transfer_functions` module
+        - The references of the color space's transfer function, in the `transfer_functions` package
     """
     _, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         observer=observer, color_space=color_space, adaptation=adaptation)
@@ -1191,7 +1191,7 @@ def XYZ_to_RGB(
         - Bruce Lindbloom, the chromatic adaptation equations: http://brucelindbloom.com/index.html?Eqn_ChromAdapt.html
         - ICC White Paper 55, the 10° estimate: \
             https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
-        - The references of the color space's transfer function, in the `transfer_functions` module
+        - The references of the color space's transfer function, in the `transfer_functions` package
         - The references of `GamutMapping`, for `Gamut.MAP`
     """
     # Refine arguments to be the correct type and form
@@ -1297,7 +1297,7 @@ def XYZ_to_RGB_custom(
         - Bruce Lindbloom, the chromatic adaptation equations: http://brucelindbloom.com/index.html?Eqn_ChromAdapt.html
         - ICC White Paper 55, the 10° estimate: \
             https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
-        - The references of the color space's transfer function, in the `transfer_functions` module
+        - The references of the color space's transfer function, in the `transfer_functions` package
         - The references of `GamutMapping`, for `Gamut.MAP`
     """
     # Refine arguments to be the correct type and form
@@ -1385,7 +1385,7 @@ def RGB_to_RGB(
 
     ### References:
         - The references of `xyz_helpers.get_conversion_matrix`
-        - The references of the two color spaces' transfer functions, in the `transfer_functions` module
+        - The references of the two color spaces' transfer functions, in the `transfer_functions` package
         - The references of `GamutMapping`, for `Gamut.MAP`
     """
     _, _, source, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=source, adaptation=adaptation)

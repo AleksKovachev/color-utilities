@@ -116,7 +116,7 @@ for special cases when those aren't enough. The words in *italics* are explained
 * **Encoded and linear values**: the R, G, B values in files and hex strings are encoded with a
   *transfer function* (a gamma curve), which gives more of the values to the dark tones, where the eye
   notices small steps more. Linear values are proportional to the light. Mixing light, the conversion
-  matrices and the luminance need linear values; the `transfer_functions` module converts between the two.
+  matrices and the luminance need linear values; the `transfer_functions` package converts between the two.
 * **Transfer function**: the curve that encodes linear values and decodes them back. Each RGB color
   space has its own.
 * **Illuminant** and **white point**: the light a color is seen under, and the white of a color space.
@@ -287,12 +287,17 @@ DCDM, which is X'Y'Z' rather than RGB, has its own functions, `XYZ_to_DCDM` and 
 
 
 ### **transfer_functions**
-Contains transfer functions methods for various color spaces. Encoding/Decoding, EOTF, OETF, CCTF. All functions
-convert a color in both directions - to linear and to a given color space. It consists of the following functions:
+This package contains transfer functions for various color spaces. Encoding/Decoding, EOTF, OETF, CCTF. All functions
+convert a color in both directions - to linear and to a given color space. They're in one module per family, and all
+of them can be imported from `transfer_functions` itself:
 
-sRGB, Rec709, Rec2020, PQ, HLG, ROMM, ECI, RIMM, ERIMM, BlackmagicFilmGen5, DaVinciIntermediate, DCDM, SLog, SLog2,
-SLog3, VLog, FLog, NLog, DJI_DLog, FilmLight_TLog, ARRI_LogC3, ARRI_LogC4, REDlog, REDlogFilm, Log3G10, Log3G12,
-ACEScc, ACEScct, ACESproxy, Protune, SMPTE_240M, gamma_function, linear, scRGB.
+| Module | Functions |
+| --- | --- |
+| `display` | sRGB, Rec709, Rec2020, SMPTE_240M, gamma_function, linear, scRGB |
+| `hdr` | PQ, HLG, DCDM |
+| `photo` | ROMM, RIMM, ERIMM, ECI |
+| `aces` | ACEScc, ACEScct, ACESproxy |
+| `camera` | SLog, SLog2, SLog3, VLog, FLog, NLog, DJI_DLog, ARRI_LogC3, ARRI_LogC4, REDlog, REDlogFilm, Log3G10, Log3G12, Protune, BlackmagicFilmGen5, DaVinciIntermediate, FilmLight_TLog |
 
 Some of these are used for more than one color space since the calculations are the same (`Rec709` also covers
 Rec. 601). gamma_function is used for typical gamma encoding/decoding using the gamma of a given color space and is
@@ -494,7 +499,7 @@ for reference. The package doesn't import or export anything from them. They con
     * `HSL_to_RGB_legacy`: the alternative HSL to RGB formula of Wikipedia's
       [HSL and HSV](https://en.wikipedia.org/wiki/HSL_and_HSV#HSL_to_RGB_alternative) article. Needs speed testing.
     * `convert_to_linear_legacy & convert_linear_to_legacy`: used before the code was refactored to use the
-      transfer_functions module
+      transfer_functions package
 * Alternative formulas, each under the library function it belongs to:
     * `get_Lab_f_rounded`: `XYZ_to_Lab` with the rounded slope 7.787
     * `get_Lab_inverse_f_alternatives`: three other forms of the inverse in `Lab_to_XYZ`
