@@ -1,6 +1,10 @@
 """The math of the hue models on normalized floats, with no checks and no formatting"""
 # pylint: disable=invalid-name
+from collections.abc import Callable
+from typing import Final
+
 from .._internal import numeric
+from ..options import ColorModel
 
 
 def get_hue(R: float, G: float, B: float) -> float:
@@ -402,3 +406,63 @@ def _get_HSP_channels(
     smallest = P / (largest_weight / min_over_max ** 2 + middle_weight * part ** 2 + smallest_weight) ** 0.5
     largest = smallest / min_over_max
     return smallest, largest, smallest + position * (largest - smallest)
+
+
+def get_max_brightness(H: float, S: float, model: ColorModel) -> float:
+    """### Returns the highest lightness, value, perceived brightness or intensity a hue and saturation can \
+        have inside the RGB range
+
+    In HSL and HSV every value up to 1 fits. In HSP and HSI the R, G and B values grow in proportion to \
+        the brightness at a fixed hue and saturation, and the largest of them reaches 1 before the brightness does.
+
+    ### Args:
+        `H` (float): Hue in turns, range 0-1 (1 excluded)
+        `S` (float): The saturation of the model in range 0-1
+        `model` (ColorModel): HSL, HSV, HSP or HSI
+
+    ### Returns:
+        float: The highest brightness in range 0-1
+    """
+    match model:
+        case ColorModel.HSP:
+            # HSP's hue and saturation are those of HSV, so the brightest color is the one with V = 1
+            return RGB_to_HSP(*HSV_to_RGB(H, S, 1.0))[2]
+        case ColorModel.HSI:
+            # From HSI_to_RGB: the largest channel is I x (1 + S x (2 - Z) / (1 + Z)), and it must be at most 1
+            Z = 1 - abs((H * 6) % 2 - 1)
+            return (1 + Z) / (1 + Z + S * (2 - Z))
+    return 1.0
+
+
+def get_max_saturation(H: float, W: float, model: ColorModel) -> float:
+    """### Returns the highest saturation a hue and brightness (L, V, P or I) can have inside the RGB range
+
+    ### Args:
+        `H` (float): Hue in turns, range 0-1 (1 excluded)
+        `W` (float): The lightness, value, perceived brightness or intensity in range 0-1
+        `model` (ColorModel): HSL, HSV, HSP or HSI
+
+    ### Returns:
+        float: The highest saturation in range 0-1
+    """
+    match model:
+        case ColorModel.HSP:
+            # The brightest P falls as S rises, so search for the S where it reaches W
+            if get_max_brightness(H, 1.0, model) >= W:
+                return 1.0
+            return numeric.bisect_largest(lambda saturation: get_max_brightness(H, saturation, model) >= W)
+        case ColorModel.HSI:
+            # The inverse of get_max_brightness: I x (1 + S x (2 - Z) / (1 + Z)) = 1, solved for S
+            if W == 0:
+                return 1.0
+            Z = 1 - abs((H * 6) % 2 - 1)
+            return min((1 / W - 1) * (1 + Z) / (2 - Z), 1.0)
+    return 1.0
+
+
+# The conversions from and to RGB of each hue model
+MODEL_CONVERTERS: Final[dict[ColorModel, tuple[Callable, Callable]]] = {
+    ColorModel.HSL: (RGB_to_HSL, HSL_to_RGB),
+    ColorModel.HSV: (RGB_to_HSV, HSV_to_RGB),
+    ColorModel.HSP: (RGB_to_HSP, HSP_to_RGB),
+    ColorModel.HSI: (RGB_to_HSI, HSI_to_RGB)}

@@ -7,6 +7,7 @@ from . import hue_models
 from . import measure
 from ._internal import inputs, numeric, outputs
 from ._kernels import filters as filter_kernels
+from ._kernels import hue_models as hue_kernels
 from .options import ColorModel, HueOut, RGBOut, ScaleOut
 from .types import AnyColor, HexOrTuple, Triplet, TupleTriplet
 
@@ -74,7 +75,7 @@ def make_monochrome_scheme(
     values_s = pick_random_values(rng, value_range, new_colors, threshold=30)
     values_l = pick_random_values(rng, value_range, new_colors, threshold=15)
 
-    new_rgb = [make_scheme_color(RGB, H, sat / 100, light / 100, model=mode, depth=depth)
+    new_rgb = [make_scheme_color(RGB, H, sat / 100, light / 100, model=mode)
                for sat, light in zip(values_s, values_l)]
     return [outputs.return_RGB(i, normalized_input=True, depth=depth, output=output) for i in new_rgb]
 
@@ -260,8 +261,8 @@ def make_analogous_scheme(
         # RGB mode turns the color itself; the hue models use the turned hue
         turned = (filter_kernels.apply_color_matrix(RGB, filter_kernels.get_hue_rotate_matrix(angle))
                   if mode == ColorModel.RGB else RGB)
-        new_hue = (H + angle / 360) % 1
-        new_rgb.append(make_scheme_color(turned, new_hue, sat / 100, light / 100, model=mode, depth=depth))
+        new_hue = numeric.wrap_hue(H + angle / 360, 1)
+        new_rgb.append(make_scheme_color(turned, new_hue, sat / 100, light / 100, model=mode))
 
     # +30 degrees first, then the input's hue with the input in the middle, then -30 degrees
     minus_start = hue_colors + hue1_colors
@@ -383,16 +384,14 @@ def make_tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, outp
     return [hue_models.HSL_to_RGB(numeric.wrap_hue(hue, 1), S, L, depth=depth, output=output) for hue in hues]
 
 
-def make_scheme_color(
-    RGB: Triplet, H: float, saturation: float, lightness: float, model: ColorModel, depth: int) -> TupleTriplet:
+def make_scheme_color(RGB: Triplet, H: float, saturation: float, lightness: float, model: ColorModel) -> TupleTriplet:
     """### Makes one color of a monochrome or analogous scheme, as normalized R, G, B
 
     ### Args:
         `RGB` (Triplet): The normalized color the scheme starts from
-        `H` (float): The hue in range 0-1. Not used in RGB mode.
+        `H` (float): The hue in range 0-1 (1 excluded). Not used in RGB mode.
         `saturation, lightness` (float): In range 0-1
         `model` (ColorModel): The model the saturation and lightness belong to
-        `depth` (int): The bit depth
 
     ### Returns:
         TupleTriplet: R, G, B as floats in range 0-1
@@ -409,8 +408,9 @@ def make_scheme_color(
         saturation = 0.0
     # HSP and HSI can describe colors brighter than R, G and B allow. Clamping R, G or B would
     # change the hue, so the brightness is lowered to the most the hue and saturation allow.
-    lightness = min(lightness, hue_models.get_max_brightness(H, saturation, model))
-    return hue_models.get_model_converters(model)[1](H, saturation, lightness, depth=depth, output=RGBOut.NORMALIZED)
+    lightness = min(lightness, hue_kernels.get_max_brightness(H, saturation, model))
+    _, from_model = hue_kernels.MODEL_CONVERTERS[model]
+    return from_model(H, saturation, lightness)
 
 
 def pick_random_values(rng, value_range: tuple[int, int], count: int, threshold: int) -> list[int]:
