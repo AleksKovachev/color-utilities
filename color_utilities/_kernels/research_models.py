@@ -1,18 +1,23 @@
 """The math of the research hue models, HCL and IHLS, with no checks and no formatting"""
 # pylint: disable=invalid-name
-from math import acos, atan, copysign, cos, exp, inf, pi, radians, sin, sqrt, tan
+from math import atan, atan2, copysign, cos, exp, inf, pi, radians, sin, sqrt, tan
 from typing import Final
-
-from numpy.linalg import inv
 
 from .._internal import numeric
 
+# The weights of R, G and B in the luminance of IHLS. They add up to 1.
+WEIGHT_R: Final = 0.2126
+WEIGHT_G: Final = 0.7152
+WEIGHT_B: Final = 0.0722
 MATRIX_RGB_TO_YC1C2: Final[tuple] = (
-    (0.2126, 0.7152, 0.0722),
+    (WEIGHT_R, WEIGHT_G, WEIGHT_B),
     (1.0, -0.5, -0.5),
     (0.0, -sqrt(3) / 2, sqrt(3) / 2))
-# Python floats, which are faster than numpy's to multiply one by one
-MATRIX_YC1C2_TO_RGB: Final[tuple] = tuple(tuple(row) for row in inv(MATRIX_RGB_TO_YC1C2).tolist())
+# The inverse, solved by hand: numpy's has rounding errors, such as 1.0000000000000002 for 1
+MATRIX_YC1C2_TO_RGB: Final[tuple] = (
+    (1.0, 1 - WEIGHT_R, (WEIGHT_G - WEIGHT_B) / sqrt(3)),
+    (1.0, -WEIGHT_R, (WEIGHT_G - WEIGHT_B - 1) / sqrt(3)),
+    (1.0, -WEIGHT_R, (WEIGHT_G - WEIGHT_B + 1) / sqrt(3)))
 
 
 def RGB_to_HCL(R: float, G: float, B: float, gamma: float, Y0: float) -> tuple[float, float, float]:
@@ -165,20 +170,17 @@ def RGB_to_IHLS(R: float, G: float, B: float) -> tuple[float, float, float]:
         `B` (float): Blue in range 0-1
 
     ### Returns:
-        tuple[float, float, float]: Hue in radians (0 to 2 pi), Luminance and Saturation, in range 0-1. A gray \
-            gets the hue 0.
+        tuple[float, float, float]: Hue in radians (0 to 2 pi, 2 pi excluded), Luminance and Saturation, in \
+            range 0-1. A gray gets the hue 0.
 
     ### References:
         - https://sites.google.com/site/mcvibot2011sep/Modules/IHLSNHS
         - https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
     """
     Y, C1, C2 = numeric.apply_matrix(MATRIX_RGB_TO_YC1C2, (R, G, B))
-    C = sqrt(C1**2 + C2**2)
-    C1C = 0 if C == 0 else C1 / C
-    # Grays (C = 0) have no hue and get 0. C1 = 0 with C > 0 is a real angle: acos(0) = 90 degrees.
-    acos_C1_C2 = 0 if C == 0 else acos(C1C)
-
-    H = pi*2 - acos_C1_C2 if C2 > 0 else acos_C1_C2
+    # The same angle as the paper's arccos(C1 / C), or 2 pi minus it for C2 > 0, but arccos loses precision
+    # next to the hues 0 and pi. Grays (C1 = C2 = 0) have no hue and get 0.
+    H = numeric.wrap_hue(atan2(-C2, C1), 2 * pi)
     S = max(R, G, B) - min(R, G, B)
     return H, Y, S
 
