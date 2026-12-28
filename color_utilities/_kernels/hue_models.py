@@ -50,27 +50,26 @@ def HSL_to_RGB(H: float, S: float, L: float) -> tuple[float, float, float]:
 
     ### References:
         - Wikipedia, HSL and HSV, HSL to RGB: https://en.wikipedia.org/wiki/HSL_and_HSV#HSL_to_RGB
+        - The same page, with half the chroma: https://en.wikipedia.org/wiki/HSL_and_HSV#HSL_to_RGB_alternative
+        - CSS Color 4, 7.1 (hslToRgb): https://www.w3.org/TR/css-color-4/#hsl-to-rgb
     """
-    # Find Chroma
-    C = (1 - abs(2 * L - 1)) * S
-    # Find a point (R1, G1, B1) along the bottom three faces of the RGB cube, with the same hue and chroma
-    # as our color (using the intermediate value X for the second largest component of this color)
     H6 = H * 6  # The 60-degree region of the hue, in range 0-6 (6 excluded)
-    X = C * (1 - abs(H6 % 2 - 1))
-    m = L - C / 2
+    # The smallest and the largest of R, G and B are half the chroma below and above the lightness,
+    # and the hue sets where the middle one is between them. Adding to L directly rounds less than
+    # building the color from 0 and shifting it to match the lightness.
+    half_chroma = S * min(L, 1 - L)
+    smallest = L - half_chroma
+    largest = L + half_chroma
+    middle = L + half_chroma * (1 - 2 * abs(H6 % 2 - 1))
 
     if H6 < 1:
-        R, G, B = C, X, 0
-    elif H6 < 2:
-        R, G, B = X, C, 0
-    elif H6 < 3:
-        R, G, B = 0, C, X
-    elif H6 < 4:
-        R, G, B = 0, X, C
-    elif H6 < 5:
-        R, G, B = X, 0, C
-    else:
-        R, G, B = C, 0, X
-
-    # Match lightness
-    return R + m, G + m, B + m
+        return largest, middle, smallest
+    if H6 < 2:
+        return middle, largest, smallest
+    if H6 < 3:
+        return smallest, largest, middle
+    if H6 < 4:
+        return smallest, middle, largest
+    if H6 < 5:
+        return middle, smallest, largest
+    return largest, smallest, middle
