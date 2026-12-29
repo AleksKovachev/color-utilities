@@ -2,7 +2,6 @@
 # pylint: disable=invalid-name, unpacking-non-sequence
 from math import radians
 
-from .matrices import get_working_space_matrix
 from .._internal import inputs, numeric, outputs
 from .._kernels import colorimetry as colorimetry_kernels
 from .._kernels import gamut as gamut_kernels
@@ -54,7 +53,8 @@ def is_in_gamut(
     XYZ = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
     # The linear values, as XYZ_to_RGB computes them
-    matrix = get_working_space_matrix(color_space, illuminant, observer, adaptation, to_xyz=False)
+    matrix = colorimetry_kernels.get_working_space_matrix(
+        color_space, illuminant, observer, adaptation, False, settings.matrix_source)
     linear = numeric.apply_matrix(matrix, XYZ)
     space = gamut_kernels.get_RGB_gamut(
         color_space, adaptation, tuple(sorted(kwargs.items())), settings.matrix_source)

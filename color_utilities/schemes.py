@@ -3,12 +3,10 @@
 import random
 from math import inf
 
-from . import hue_models
-from . import measure
 from ._internal import inputs, numeric, outputs
 from ._kernels import filters as filter_kernels
 from ._kernels import hue_models as hue_kernels
-from .options import ColorModel, HueOut, RGBOut, ScaleOut
+from .options import ColorModel, RGBOut
 from .types import AnyColor, HexOrTuple, Triplet, TupleTriplet
 
 __all__ = [
@@ -65,7 +63,7 @@ def make_monochrome_scheme(
     inputs.check_limits((new_colors,), ((0, value_range[1] - value_range[0] + 1),), ("new_colors",))
 
     RGB = inputs.check_color(color, normalized=True, depth=depth)
-    H = measure.get_hue(*color, depth=depth, output=ScaleOut.NORMALIZED)
+    H = hue_kernels.get_hue(*RGB)
 
     # A generator of its own, so the seed doesn't change the caller's random numbers.
     # Random(seed) gives the same numbers as random.seed(seed), so a seed still gives the same colors.
@@ -152,7 +150,8 @@ def make_monochrome_scheme_alt(
     if not 0 <= low <= high <= 1:
         raise ValueError(f"lightness_range must be (low, high) with 0 <= low <= high <= 1, got {lightness_range}!")
 
-    H, S, L = hue_models.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
+    RGB = inputs.check_color(color, normalized=True, depth=depth)
+    H, S, L = hue_kernels.RGB_to_HSL(*RGB)
     step = (high - low) / (new_colors + 1) if step is None else step
     start = min(max(L, low), high)
 
@@ -172,8 +171,10 @@ def make_monochrome_scheme_alt(
         saturations = [rng.uniform(max(sat - saturation_variation, 0.0), min(sat + saturation_variation, 1.0))
                        for sat in saturations]
 
-    return [hue_models.HSL_to_RGB(H, sat, light, depth=depth, output=output)
-            for sat, light in zip(saturations, lightness)]
+    # A lightness can be up to 1e-9 outside `lightness_range` (the tolerance of pick_scheme_lightness),
+    # so below 0 or above 1 when the range ends there. return_RGB clamps the color to black or white.
+    new_rgb = [hue_kernels.HSL_to_RGB(H, sat, light) for sat, light in zip(saturations, lightness)]
+    return [outputs.return_RGB(i, normalized_input=True, depth=depth, output=output) for i in new_rgb]
 
 
 def make_analogous_scheme(
@@ -240,7 +241,7 @@ def make_analogous_scheme(
     inputs.check_limits((output_colors,), ((1, max_colors),), ("output_colors",))
 
     RGB = inputs.check_color(color, normalized=True, depth=depth)
-    H = measure.get_hue(*color, depth=depth, output=ScaleOut.NORMALIZED)
+    H = hue_kernels.get_hue(*RGB)
 
     # A generator of its own, so the seed doesn't change the caller's random numbers.
     # Random(seed) gives the same numbers as random.seed(seed), so a seed still gives the same colors.
@@ -291,11 +292,13 @@ def get_complementary_color(*color: AnyColor, depth: int = 8, output = RGBOut.HE
         - Sass, the complement() function: https://sass-lang.com/documentation/modules/color/#complement
         - Wikipedia, Color scheme, complementary colors: https://en.wikipedia.org/wiki/Color_scheme#Complementary
     """
-    # Get the color at the opposite side of the color wheel
-    H, S, L = hue_models.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
-    H = numeric.wrap_hue(H + 0.5, 1)
+    RGB = inputs.check_color(color, normalized=True, depth=depth)
 
-    return hue_models.HSL_to_RGB(H, S, L, depth=depth, output=output)
+    # Get the color at the opposite side of the color wheel
+    H, S, L = hue_kernels.RGB_to_HSL(*RGB)
+    new_color = hue_kernels.HSL_to_RGB(numeric.wrap_hue(H + 0.5, 1), S, L)
+
+    return outputs.return_RGB(new_color, normalized_input=True, depth=depth, output=output)
 
 
 def make_triadic_scheme(
@@ -336,7 +339,8 @@ def make_triadic_scheme(
     inputs.check_limits((angle,), ((0, 120),), ("angle",))
 
     # Convert color to HSL
-    H, S, L = hue_models.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
+    RGB = inputs.check_color(color, normalized=True, depth=depth)
+    H, S, L = hue_kernels.RGB_to_HSL(*RGB)
     angle /= 360    # The angle in turns
 
     if complementary:
@@ -344,8 +348,9 @@ def make_triadic_scheme(
         H += 0.5    # Go to the opposite side of the color wheel
 
     # Calculate Hues with equal distance from H in opposite directions
-    hues = (numeric.wrap_hue(H - angle, 1), numeric.wrap_hue(H + angle, 1))
-    return [hue_models.HSL_to_RGB(hue, S, L, depth=depth, output=output) for hue in hues]
+    hues = (H - angle, H + angle)
+    new_rgb = [hue_kernels.HSL_to_RGB(numeric.wrap_hue(hue, 1), S, L) for hue in hues]
+    return [outputs.return_RGB(i, normalized_input=True, depth=depth, output=output) for i in new_rgb]
 
 
 def make_tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, output = RGBOut.HEX) -> list[HexOrTuple]:
@@ -377,11 +382,13 @@ def make_tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, outp
     inputs.check_limits((angle,), ((-90, 90),), ("angle",))
 
     # Convert color to HSL
-    H, S, L = hue_models.RGB_to_HSL(*color, depth=depth, output=HueOut.NORMALIZED)
+    RGB = inputs.check_color(color, normalized=True, depth=depth)
+    H, S, L = hue_kernels.RGB_to_HSL(*RGB)
 
     # Calculate the 3 new Hues, in turns
     hues = (H + (90 - angle) / 360, H + 0.5, H + (270 - angle) / 360)
-    return [hue_models.HSL_to_RGB(numeric.wrap_hue(hue, 1), S, L, depth=depth, output=output) for hue in hues]
+    new_rgb = [hue_kernels.HSL_to_RGB(numeric.wrap_hue(hue, 1), S, L) for hue in hues]
+    return [outputs.return_RGB(i, normalized_input=True, depth=depth, output=output) for i in new_rgb]
 
 
 def make_scheme_color(RGB: Triplet, H: float, saturation: float, lightness: float, model: ColorModel) -> TupleTriplet:

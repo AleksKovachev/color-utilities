@@ -212,5 +212,6 @@ def desaturate(
         - Sass, the desaturate() function (the HSL mode): \
             https://sass-lang.com/documentation/modules/color/#desaturate
     """
+    # Checked before the minus, which turns True into -1 and numpy's unsigned 5 into 251. saturate checks the rest.
     value, = inputs.check_numbers((value,), 1, "value")
     return saturate(*color, depth=depth, value=-value, mode=mode, output=output)

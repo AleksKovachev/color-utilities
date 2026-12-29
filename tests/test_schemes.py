@@ -78,6 +78,20 @@ class TestMonochromeSchemeAlt(unittest.TestCase):
                 gaps = [above - below for below, above in zip(points, points[1:])]
                 self.assertGreaterEqual(min(gaps), 0.02 - 1e-9, gaps)
 
+    def test_black_and_white_ends(self):
+        """Test the ranges that end at 0 or 1, where a lightness can land a hair outside: it gives exact black
+        or white"""
+        options = {"step": 0.2, "output": RGBOut.NORMALIZED}
+        scheme = cu.make_monochrome_scheme_alt((11, 177, 132), lightness_range=(0, 0.9), **options)
+        self.assertIn((0.0, 0.0, 0.0), scheme)
+        scheme = cu.make_monochrome_scheme_alt((18, 110, 210), lightness_range=(0.1, 1), **options)
+        self.assertIn((1.0, 1.0, 1.0), scheme)
+        # A range of one int value
+        for end in (0, 1):
+            with self.subTest(end=end):
+                scheme = cu.make_monochrome_scheme_alt(self.purple, step=0, lightness_range=(end, end))
+                self.assertEqual(scheme, [("000000", "ffffff")[end]] * 4)
+
     def test_seed(self):
         """Test that a seed gives the same scheme and doesn't change the caller's random numbers"""
         options = {"step_variation": 0.05, "saturation_variation": 0.2, "seed": 5}
