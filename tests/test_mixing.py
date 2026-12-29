@@ -36,10 +36,10 @@ class TestBlending(unittest.TestCase):
         self.assertEqual(cu.interpolate_color_with_alpha((0.5, 0.0, 0.2), (1.0, 1.0, 0.6)), "bf8066ff")
         self.assertEqual(cu.interpolate_color_with_alpha((255, 0, 0, 0), self.blue, output=self.R), (*self.blue, 128))
         self.assertEqual(cu.interpolate_color_with_alpha((255, 0, 0, 0), (0, 0, 255, 0), output=self.R), (0, 0, 0, 0))
-        self.assertEqual(cu.interpolate_color_with_alpha(self.red, self.blue, percent=0, output=self.R), (*self.red, 255))
-        self.assertEqual(cu.interpolate_color_with_alpha(self.red, self.blue, percent=100, output=RGBOut.HEXP), "#0000ffff")
+        self.assertEqual(cu.interpolate_color_with_alpha(self.red, self.blue, factor=0, output=self.R), (*self.red, 255))
+        self.assertEqual(cu.interpolate_color_with_alpha(self.red, self.blue, factor=1, output=RGBOut.HEXP), "#0000ffff")
         # Alpha 0.5 + 0.25 (1 - 0.5) = 0.625. Red 0.5 - 0.25 * 0.5 = 0.375 and blue 0.25, divided by it.
-        result = cu.interpolate_color_with_alpha((1.0, 0.0, 0.0, 0.5), (0.0, 0.0, 1.0), percent=25, output=self.N)
+        result = cu.interpolate_color_with_alpha((1.0, 0.0, 0.0, 0.5), (0.0, 0.0, 1.0), factor=0.25, output=self.N)
         self.assertTrue(all_close(result, (0.6, 0.0, 0.4, 0.625), 1e-12), result)
         # 10 bits: 3 hex digits and codes 0-1023 for the alpha too
         self.assertEqual(cu.interpolate_color_with_alpha("3ff0000003ff", "0000003ff3ff", depth=10, output=self.R), (512, 0, 512, 1023))
@@ -53,10 +53,12 @@ class TestBlending(unittest.TestCase):
         self.assertEqual(check_RGBA((0, 0, 0)), (0.0, 0.0, 0.0, 1.0))
 
     def test_errors(self):
-        """Test the alphas and percentages outside their ranges, and alphas of another form than R, G, B"""
-        for kwargs in ({"percent": 101}, {"percent": 1.5}):
-            with self.subTest(**kwargs), self.assertRaises(ValueError):
-                cu.interpolate_color_with_alpha(self.red, self.blue, **kwargs)
+        """Test the factors and alphas outside their ranges, and alphas of another form than R, G, B"""
+        for function in (cu.interpolate_color, cu.interpolate_color_with_alpha):
+            for factor, error in ((-0.1, ValueError), (1.5, ValueError), (50, ValueError), (float("nan"), ValueError),
+                                  (True, TypeError), ("0.5", TypeError)):
+                with self.subTest(function=function.__name__, factor=factor), self.assertRaises(error):
+                    function(self.red, self.blue, factor=factor)
         for color in ((255, 0, 0, 256), (1.0, 0.0, 0.0, 1.5), (255, 0, 0, -1), "ff0000g0"):
             with self.subTest(color=color), self.assertRaises(ValueError):
                 cu.composite_colors(color, self.blue)
@@ -152,7 +154,7 @@ class TestMixing(unittest.TestCase):
         for space in MixSpace:
             with self.subTest(space=space):
                 mean = cu.get_mean_color(*self.pair, space=space, output=RGBOut.NORMALIZED)
-                halfway = cu.interpolate_color(*self.pair, factor=50, space=space, output=RGBOut.NORMALIZED)
+                halfway = cu.interpolate_color(*self.pair, factor=0.5, space=space, output=RGBOut.NORMALIZED)
                 self.assertTrue(all_close(halfway, mean, 1e-12), halfway)
                 gradient = cu.get_gradient(*self.pair, steps=1, space=space, output=RGBOut.NORMALIZED)
                 self.assertTrue(all_close(gradient[1], mean, 1e-12), gradient)
@@ -191,7 +193,7 @@ class TestMixing(unittest.TestCase):
         for space in MixSpace:
             with self.subTest(space=space):
                 gradient = cu.get_gradient(*self.pair, steps=4, space=space, output=RGBOut.NORMALIZED)
-                expected = [cu.interpolate_color(*self.pair, factor=20 * step, space=space, output=RGBOut.NORMALIZED)
+                expected = [cu.interpolate_color(*self.pair, factor=step / 5, space=space, output=RGBOut.NORMALIZED)
                             for step in range(6)]
                 self.assertEqual(len(gradient), 6)
                 self.assertEqual(gradient[0], (0.0, 0.0, 1.0))

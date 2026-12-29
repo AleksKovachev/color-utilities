@@ -121,7 +121,7 @@ DEEP_RGB_INPUTS = (((1023, 512, 0), 10), ((65535, 32768, 1000), 16), ((4095, 0, 
 
 # The values an option takes besides its default, by the option's name, for options that aren't enums or bools
 ALTERNATIVE_VALUES = {
-    "factor": (0, 25, 100), "percent": (0, 100), "steps": (0, 1, 7), "value": (0, 50, 100), "angle": (0, 45, 180),
+    "factor": (0, 0.25, 1), "steps": (0, 1, 7), "value": (0, 50, 100), "angle": (0, 45, 180),
     "new_colors": (1, 6), "output_colors": (1, 5), "gamma": (2.2,), "Y0": (50,), "exposure": (4,),
     "exp_min": (0.01,), "exp_max": (100,), "kL": (2,), "kC": (2,), "kH": (2,), "firmware": (2,), "EI": (160, 1600),
     "black_offset": (0,), "w": (100,), "g": (10,), "o": (0.1,), "step": (0.05,), "growth": (1.5,),

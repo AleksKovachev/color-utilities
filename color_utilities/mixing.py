@@ -79,10 +79,10 @@ def interpolate_color(
     color1: ColorSeq,
     color2: ColorSeq,
     depth: int = 8,
-    factor: int | float = 50,
+    factor: float = 0.5,
     space = MixSpace.SRGB,
     output = RGBOut.HEX) -> HexOrTuple:
-    """### Mixes color1 and color2, `factor` percent of the way from color1 to color2
+    """### Mixes color1 and color2
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
@@ -93,7 +93,8 @@ def interpolate_color(
                                 are either int in range 0-255 or float in range 0-1
 
         `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
-        `factor` (int | float, optional): Range 0-100. 0 == color1, 100 == color2. Defaults to 50.
+        `factor` (float, optional): How far the mix goes from color1 to color2, in range 0-1: 0 gives \
+            color1 and 1 gives color2. Defaults to 0.5 (equal parts).
         `space` (MixSpace, optional): The color space the colors are mixed in, as in `get_mean_color`. \
             Defaults to SRGB, the gamma-encoded values as they are.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
@@ -103,22 +104,22 @@ def interpolate_color(
         >>>   "dec0de" | "#0ff1ce" | (222, 192, 222) | (0.0705882, 0.94509803, 0.8078431)
 
     ### Raises:
-        TypeError: If `space` isn't a MixSpace member
+        TypeError: If `space` isn't a MixSpace member or `factor` isn't a number
+        ValueError: If `factor` is outside 0-1
 
     ### References:
         - CSS Color 4, 13 and 13.3: https://www.w3.org/TR/css-color-4/#interpolation
         - CSS Color 5, 3, the color-mix() function: https://www.w3.org/TR/css-color-5/#color-mix
     """
-    if not 0 <= factor <= 100:  # Check factor validity
-        raise ValueError("factor must be int | float in range 0-100")
+    factor, = inputs.check_numbers((factor,), 1, "factor")
+    inputs.check_limits((factor,), ((0, 1),), ("factor",))
     depth = inputs.check_depth(depth)
 
     # Check color integrity, and convert to the space the colors are mixed in
     converted1 = sRGB_to_space(inputs.check_color(color1, depth=depth), space, depth=depth)
     converted2 = sRGB_to_space(inputs.check_color(color2, depth=depth), space, depth=depth)
 
-    percent = factor / 100  # Get the factor as e percentage value
-    mix = tuple((1 - percent) * converted1[i] + percent * converted2[i] for i in range(3))
+    mix = tuple((1 - factor) * converted1[i] + factor * converted2[i] for i in range(3))
     return outputs.return_RGB(space_to_sRGB(mix, space, depth=depth), depth=depth, output=output)
 
 
@@ -234,7 +235,7 @@ def composite_colors(color1: ColorSeq, color2: ColorSeq, depth: int = 8, output 
 def interpolate_color_with_alpha(
     color1: ColorSeq,
     color2: ColorSeq,
-    percent: int | float = 50,
+    factor: float = 0.5,
     depth: int = 8,
     output = RGBOut.HEX) -> HexOrTuple:
     """### Mixes color1 and color2, each with its alpha, and returns the resulting color with its alpha
@@ -252,8 +253,8 @@ def interpolate_color_with_alpha(
         *       `tuple | list`: These should be passed ordered as (R, G, B, A) or (R, G, B) where \
                                 all elements are either int in range 0-255 or float in range 0-1
 
-        `percent` (int | float, optional): How far the mix goes from color1 to color2: 0 gives color1 and 100 \
-            gives color2. An int in range 0-100 or a float in range 0-1. Defaults to 50 (equal parts).
+        `factor` (float, optional): How far the mix goes from color1 to color2, in range 0-1: 0 gives \
+            color1 and 1 gives color2. Defaults to 0.5 (equal parts).
         `depth` (int | float): The bit depth of the input and the output values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`. The alpha is the 4th component, in the \
             same form as R, G and B: `HEX` and `HEXP` add its hex digits at the end, "bf8066ff".
@@ -264,16 +265,21 @@ def interpolate_color_with_alpha(
         >>> interpolate_color_with_alpha((0.5, 0.0, 0.2), (1.0, 1.0, 0.6), output=RGBOut.NORMALIZED)
         (0.75, 0.5, 0.4, 1.0)
 
+    ### Raises:
+        TypeError: If `factor` isn't a number
+        ValueError: If `factor` is outside 0-1
+
     ### References:
         - CSS Color 4, 13.5: https://www.w3.org/TR/css-color-4/#interpolation-alpha
     """
     *RGB1, alpha1 = inputs.check_RGBA(color1, depth=depth)
     *RGB2, alpha2 = inputs.check_RGBA(color2, depth=depth)
-    weight = inputs.check_percent(percent)
+    factor, = inputs.check_numbers((factor,), 1, "factor")
+    inputs.check_limits((factor,), ((0, 1),), ("factor",))
 
     # Mix the alphas and the premultiplied colors
-    alpha = alpha1 + weight * (alpha2 - alpha1)
-    premultiplied = [i * alpha1 + weight * (j * alpha2 - i * alpha1) for i, j in zip(RGB1, RGB2)]
+    alpha = alpha1 + factor * (alpha2 - alpha1)
+    premultiplied = [i * alpha1 + factor * (j * alpha2 - i * alpha1) for i, j in zip(RGB1, RGB2)]
     # Undo the premultiplication. With alpha 0 the premultiplied value is kept as it is (it is 0).
     new_color = [i / alpha for i in premultiplied] if alpha else premultiplied
 

@@ -53,7 +53,7 @@ _DEFAULT_ILLUMINANTS = {
 _OKLAB_SPACES = (IndependentSpace.OKLAB, IndependentSpace.OKLCH)
 
 
-def _check_alpha(alpha: int | float) -> float:
+def _check_alpha(alpha: float) -> float:
     """Checks an alpha given on the 0-1 scale and returns it as a float"""
     alpha, = inputs.check_numbers((alpha,), 1, "alpha")
     inputs.check_limits((alpha,), ((0, 1),), ("alpha",))
@@ -120,7 +120,7 @@ class Color:
             function its own default depth. Defaults to None.
         `options` (dict | None, optional): Only for an RGB color: the options of its color space's \
             transfer function, listed in the `ColorSpace` docstring. Defaults to None.
-        `alpha` (int | float | None, optional): The alpha (opacity) on the 0-1 scale, 0 fully transparent. An RGB \
+        `alpha` (float | None, optional): The alpha (opacity) on the 0-1 scale, 0 fully transparent. An RGB \
             color can also get it as a 4th value, in the same form as R, G and B, or as one more group of hex \
             digits ("ff804080"). None makes the color fully opaque. Defaults to None.
         `settings` (dict | None, optional): The color's own settings, by the names of `color_utilities.settings` \
@@ -156,7 +156,7 @@ class Color:
         observer = Observer.DEG_2,
         depth: int | None = None,
         options: dict | None = None,
-        alpha: int | float | None = None,
+        alpha: float | None = None,
         settings: dict | None = None) -> None:
         own_settings = dict(settings or {})
         SettingsBlock(own_settings)  # Checks the names and the types of the values
@@ -219,25 +219,25 @@ class Color:
 
     @classmethod
     def from_HSL(cls, *HSL, space = ColorSpace.SRGB, depth: int | None = None, options: dict | None = None,
-                 alpha: int | float | None = None, settings: dict | None = None) -> "Color":
+                 alpha: float | None = None, settings: dict | None = None) -> "Color":
         """### Returns an RGB color from HSL values, as `hue_models.HSL_to_RGB` reads them"""
         return cls._from_RGB_converter(hue_models.HSL_to_RGB, HSL, {}, space, depth, options, alpha, settings)
 
     @classmethod
     def from_HLS(cls, *HLS, space = ColorSpace.SRGB, depth: int | None = None, options: dict | None = None,
-                 alpha: int | float | None = None, settings: dict | None = None) -> "Color":
+                 alpha: float | None = None, settings: dict | None = None) -> "Color":
         """### Returns an RGB color from HLS values, as `hue_models.HLS_to_RGB` reads them"""
         return cls._from_RGB_converter(hue_models.HLS_to_RGB, HLS, {}, space, depth, options, alpha, settings)
 
     @classmethod
     def from_HSV(cls, *HSV, space = ColorSpace.SRGB, depth: int | None = None, options: dict | None = None,
-                 alpha: int | float | None = None, settings: dict | None = None) -> "Color":
+                 alpha: float | None = None, settings: dict | None = None) -> "Color":
         """### Returns an RGB color from HSV values, as `hue_models.HSV_to_RGB` reads them"""
         return cls._from_RGB_converter(hue_models.HSV_to_RGB, HSV, {}, space, depth, options, alpha, settings)
 
     @classmethod
     def from_HSI(cls, *HSI, gamut = Gamut.CLIP, mapping = GamutMapping.BINARY_SEARCH, space = ColorSpace.SRGB,
-                 depth: int | None = None, options: dict | None = None, alpha: int | float | None = None,
+                 depth: int | None = None, options: dict | None = None, alpha: float | None = None,
                  settings: dict | None = None) -> "Color":
         """### Returns an RGB color from HSI values, as `hue_models.HSI_to_RGB` reads them, with its arguments"""
         return cls._from_RGB_converter(hue_models.HSI_to_RGB, HSI, {"gamut": gamut, "mapping": mapping}, space, depth,
@@ -245,21 +245,21 @@ class Color:
 
     @classmethod
     def from_HSP(cls, *HSP, space = ColorSpace.SRGB, depth: int | None = None, options: dict | None = None,
-                 alpha: int | float | None = None, settings: dict | None = None) -> "Color":
+                 alpha: float | None = None, settings: dict | None = None) -> "Color":
         """### Returns an RGB color from HSP values, as `hue_models.HSP_to_RGB` reads them"""
         return cls._from_RGB_converter(hue_models.HSP_to_RGB, HSP, {}, space, depth, options, alpha, settings)
 
     @classmethod
     def from_HCL(cls, *HCL, gamma: int | float = 3, Y0: int | float = 100, exact: bool = True,
                  space = ColorSpace.SRGB, depth: int | None = None, options: dict | None = None,
-                 alpha: int | float | None = None, settings: dict | None = None) -> "Color":
+                 alpha: float | None = None, settings: dict | None = None) -> "Color":
         """### Returns an RGB color from HCL values, as `research_models.HCL_to_RGB` reads them, with its arguments"""
         return cls._from_RGB_converter(research_models.HCL_to_RGB, HCL, {"gamma": gamma, "Y0": Y0, "exact": exact},
                                        space, depth, options, alpha, settings)
 
     @classmethod
     def from_IHLS(cls, *IHLS, gamut = Gamut.CLIP, mapping = GamutMapping.BINARY_SEARCH, space = ColorSpace.SRGB,
-                  depth: int | None = None, options: dict | None = None, alpha: int | float | None = None,
+                  depth: int | None = None, options: dict | None = None, alpha: float | None = None,
                   settings: dict | None = None) -> "Color":
         """### Returns an RGB color from IHLS values, as `research_models.IHLS_to_RGB` reads them, with its arguments"""
         return cls._from_RGB_converter(research_models.IHLS_to_RGB, IHLS, {"gamut": gamut, "mapping": mapping}, space,
@@ -267,7 +267,7 @@ class Color:
 
     @classmethod
     def from_CMYK(cls, *CMYK, formula = CMYKFormula.MULTIPLICATIVE, space = ColorSpace.SRGB,
-                  depth: int | None = None, options: dict | None = None, alpha: int | float | None = None,
+                  depth: int | None = None, options: dict | None = None, alpha: float | None = None,
                   settings: dict | None = None) -> "Color":
         """### Returns an RGB color from C, M, Y, K values, as `cmyk.CMYK_to_RGB` reads them, with its \
             arguments"""
@@ -276,7 +276,7 @@ class Color:
 
     @classmethod
     def from_YCbCr(cls, *YCbCr, standard = YCbCrStandard.BT_601, legal: bool = True, space = ColorSpace.SRGB,
-                   depth: int | None = None, options: dict | None = None, alpha: int | float | None = None,
+                   depth: int | None = None, options: dict | None = None, alpha: float | None = None,
                    settings: dict | None = None) -> "Color":
         """### Returns an RGB color from Y'CbCr values, as `video.YCbCr_to_RGB` reads them, with its \
             arguments
@@ -288,7 +288,7 @@ class Color:
 
     @classmethod
     def from_DCDM(cls, *encoded, depth: int = 12, illuminant: Illuminant | None = None,
-                  alpha: int | float | None = None, settings: dict | None = None) -> "Color":
+                  alpha: float | None = None, settings: dict | None = None) -> "Color":
         """### Returns an XYZ color from the DCDM X'Y'Z' values of digital cinema, as `video.DCDM_to_XYZ` \
             reads them, with its arguments
 
@@ -826,7 +826,7 @@ class Color:
     #* Without alpha in their names, they mix the alphas the same way as the colors, which gives CSS's result
     #* when the alphas are equal.
     @_apply_own_settings
-    def interpolate_color(self, other, factor: int | float = 50, space = MixSpace.SRGB) -> "Color":
+    def interpolate_color(self, other, factor: float = 0.5, space = MixSpace.SRGB) -> "Color":
         """### Mixes an RGB color with another color, as `mixing.interpolate_color` does, with its arguments
 
         ### References:
@@ -835,7 +835,7 @@ class Color:
         self._check_RGB("interpolate_color")
         other = self._read_color(other)
         RGB = mixing.interpolate_color(self._values, other.values, factor=factor, space=space, output=RGBOut.NORMALIZED)
-        return self._make_RGB(RGB, alpha=self._alpha + factor / 100 * (other.alpha - self._alpha))
+        return self._make_RGB(RGB, alpha=self._alpha + factor * (other.alpha - self._alpha))
 
     @_apply_own_settings
     def get_gradient(self, *colors, steps: int = 4, space = MixSpace.SRGB) -> list:
@@ -879,13 +879,13 @@ class Color:
         return self._make_RGB(tuple(RGB), alpha=alpha)
 
     @_apply_own_settings
-    def interpolate_color_with_alpha(self, other, percent: int | float = 50) -> "Color":
+    def interpolate_color_with_alpha(self, other, factor: float = 0.5) -> "Color":
         """### Mixes an RGB color with another color, each with its alpha, as \
             `mixing.interpolate_color_with_alpha` does, with its arguments"""
         self._check_RGB("interpolate_color_with_alpha")
         other = self._read_color(other)
         *RGB, alpha = mixing.interpolate_color_with_alpha((*self._values, self._alpha), (*other.values, other.alpha),
-                                                          percent=percent, output=RGBOut.NORMALIZED)
+                                                          factor=factor, output=RGBOut.NORMALIZED)
         return self._make_RGB(tuple(RGB), alpha=alpha)
 
     @_apply_own_settings

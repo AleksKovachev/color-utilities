@@ -207,11 +207,11 @@ class TestColor(unittest.TestCase):
                          make_monochrome_scheme("ff8040", seed=3))
         self.assertEqual([i.get_hex(pound=False) for i in color.make_analogous_scheme(seed=3)],
                          make_analogous_scheme("ff8040", seed=3))
-        self.assertEqual(color.interpolate_color(blue, 25).get_hex(pound=False),
-                         interpolate_color("ff8040", "0000ff", factor=25))
+        self.assertEqual(color.interpolate_color(blue, 0.25).get_hex(pound=False),
+                         interpolate_color("ff8040", "0000ff", factor=0.25))
         # The other color is converted to this color's space first
         p3_blue = blue.convert_to(ColorSpace.DISPLAY_P3)
-        self.assertEqual(color.interpolate_color(p3_blue, 25).get_hex(), color.interpolate_color(blue, 25).get_hex())
+        self.assertEqual(color.interpolate_color(p3_blue, 0.25).get_hex(), color.interpolate_color(blue, 0.25).get_hex())
         self.assertEqual([i.get_hex(pound=False) for i in color.make_monochrome_scheme_alt()],
                          make_monochrome_scheme_alt("ff8040"))
         self.assertEqual(color.get_WebSafe_color().get_hex(pound=False), RGB_to_WebSafe("ff8040", output=RGBOut.HEX))
@@ -223,8 +223,8 @@ class TestColor(unittest.TestCase):
         for other in (Color("0000ff"), Color("0000ff").convert_to(ColorSpace.DISPLAY_P3), "#0000ff", (0, 0, 255),
                       [0.0, 0.0, 1.0]):
             with self.subTest(other=other):
-                self.assertEqual(color.interpolate_color(other, 25).get_hex(pound=False),
-                                 interpolate_color("ff8040", "0000ff", factor=25))
+                self.assertEqual(color.interpolate_color(other, 0.25).get_hex(pound=False),
+                                 interpolate_color("ff8040", "0000ff", factor=0.25))
         self.assertEqual([i.get_hex(pound=False) for i in color.get_gradient("00ff00", (0, 0, 255), steps=3)],
                          get_gradient("ff8040", "00ff00", "0000ff", steps=3))
         self.assertEqual(color.get_gradient("0000ff")[0], color)
@@ -268,9 +268,9 @@ class TestColor(unittest.TestCase):
         # The methods that mix or composite it
         self.assertEqual(color.composite_colors("ffffff").get_hex(pound=False, alpha=True),
                          composite_colors("ff804080", "ffffff"))
-        self.assertEqual(color.interpolate_color_with_alpha((0, 0, 255, 0), 25).get_hex(pound=False, alpha=True),
-                         interpolate_color_with_alpha("ff804080", "0000ff00", percent=25))
-        self.assertAlmostEqual(color.interpolate_color("0000ff", 25).alpha, 0.75 * color.alpha + 0.25, places=15)
+        self.assertEqual(color.interpolate_color_with_alpha((0, 0, 255, 0), 0.25).get_hex(pound=False, alpha=True),
+                         interpolate_color_with_alpha("ff804080", "0000ff00", factor=0.25))
+        self.assertAlmostEqual(color.interpolate_color("0000ff", 0.25).alpha, 0.75 * color.alpha + 0.25, places=15)
         self.assertEqual([i.alpha for i in Color("ff804000").get_gradient("0000ffff", steps=3)],
                          [0.0, 0.25, 0.5, 0.75, 1.0])
         self.assertEqual(Color("ff804000").get_mean_color("0000ffff").alpha, 0.5)

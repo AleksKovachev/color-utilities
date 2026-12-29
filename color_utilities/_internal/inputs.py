@@ -428,27 +428,6 @@ def check_percent_range(value_range, name: str) -> tuple[int, int]:
     return low, high
 
 
-def check_percent(value: int | float) -> float:
-    """### Checks a percentage (an alpha, a mix weight, etc.) and returns it as a float in range 0-1
-
-    ### Args:
-        `value` (int | float): An int in range 0-100 or a float in range 0-1
-
-    ### Raises:
-        TypeError: If the value isn't an int or a float
-        ValueError: If the value is NaN, infinite or out of range
-
-    ### Returns:
-        float: The value in range 0-1
-    """
-    value, = check_numbers((value,), 1, "A percentage")
-    if isinstance(value, int):
-        check_limits((value,), ((0, 100),), ("The percentage",))
-        return value / 100
-    check_limits((value,), ((0, 1),), ("The percentage (use an int for range 0-100)",))
-    return value
-
-
 def check_XYZ(XYZ, normalized: bool = False, big_float: bool = True) -> TupleTriplet:
     """### Checks XYZ values for errors and returns the requested type
 
