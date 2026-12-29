@@ -7,10 +7,10 @@ from color_utilities import (change_color_brightness, CMYK_to_RGB, Color, ColorS
                              get_complementary_color, get_DeltaE2000, get_DeltaE_OK, get_gradient,
                              get_hue, get_mean_color, halve_color, HLS_to_RGB, HSI_to_RGB,
                              HSL_to_RGB, HSP_to_RGB, HSV_to_RGB, Illuminant, IndependentSpace,
-                             interpolate_color, interpolate_color_with_alpha, make_analogous_scheme,
-                             make_monochrome_scheme, make_monochrome_scheme_alt,
+                             interpolate_color, interpolate_color_with_alpha, Lab_to_RGB,
+                             make_analogous_scheme, make_monochrome_scheme, make_monochrome_scheme_alt,
                              make_tetradic_scheme, make_triadic_scheme, MatrixSource, MixSpace,
-                             Observer, RGB_to_CMYK, RGB_to_Hex, RGB_to_HLS, RGB_to_HSI, RGB_to_HSL,
+                             Observer, Oklab_to_RGB, RGB_to_CMYK, RGB_to_Hex, RGB_to_HLS, RGB_to_HSI, RGB_to_HSL,
                              RGB_to_HSP, RGB_to_HSV, RGB_to_Lab, RGB_to_Oklab, RGB_to_OkLCh,
                              RGB_to_WebSafe, RGBOut, saturate, ScaleOut, settings)
 from color_utilities.colorimetry import (get_Luv_saturation, get_max_chroma, Lab_to_LChab,
@@ -98,6 +98,29 @@ class TestColor(unittest.TestCase):
         for space in (*I, S.DISPLAY_P3, S.REC_2020, S.ACESCCT):
             with self.subTest(space=space):
                 self.assertEqual(color.convert_to(space).convert_to(S.SRGB).get_hex(), "#ff8040")
+
+    def test_conversions_between_whites(self):
+        """Test that a color comes back to RGB from another white as the converters give it, with white exact"""
+        S, I = ColorSpace, IndependentSpace
+        lab = Color(50, 10, 20, space=I.LAB)
+        self.assertEqual(lab.convert_to(S.SRGB).values, Lab_to_RGB(50, 10, 20, output=RGBOut.NORMALIZED))
+        oklab = Color(0.5, 0.1, 0.05, space=I.OKLAB)
+        self.assertEqual(oklab.convert_to(S.SRGB).values, Oklab_to_RGB(0.5, 0.1, 0.05, output=RGBOut.NORMALIZED))
+        # D55 is the illuminant of none of these spaces. At its own, a space has its xy white, a little off
+        # the illuminant's.
+        D55 = Illuminant.D55
+        for space in (S.SRGB, S.PROPHOTO, S.ACESCG, S.NTSC_1953):
+            for observer in Observer:
+                with self.subTest(space=space, observer=observer):
+                    white = Color(100, 0, 0, space=I.LAB, illuminant=D55, observer=observer)
+                    values = white.convert_to(space, gamut=Gamut.KEEP).values
+                    self.assertTrue(all_close(values, (1, 1, 1), 1e-12))
+                    self.assertTrue(white.is_in_gamut(space))
+                    color = Color("ff8040", space=space)
+                    back = color.convert_to(I.LAB, illuminant=D55, observer=observer).convert_to(space)
+                    self.assertTrue(all_close(back.values, color.values, 1e-12))
+                    # The white of an RGB color space is in the gamut of the others too
+                    self.assertTrue(Color("ffffff", space=space).is_in_gamut(S.DISPLAY_P3))
 
     def test_outputs(self):
         """Test the output methods against the converters"""

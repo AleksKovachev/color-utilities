@@ -528,8 +528,7 @@ gradient = color.get_gradient("0000ff", steps=1)          # Colors "#ff8040", "#
 glass = Color.from_HSL(20, 100, 63, alpha=0.5)            # A half-transparent sRGB color from HSL
 published = Color("ff8040", settings={"matrix_source": MatrixSource.PUBLISHED})  # Settings of its own
 ```
-* `convert_to`: to any `ColorSpace` or `IndependentSpace`, with `RGB_to_RGB` between RGB color
-  spaces, directly between a space and its polar form, and through XYZ otherwise
+* `convert_to`: to any `ColorSpace` or `IndependentSpace`, as `convert` does
 * `from_HSL`, `from_HLS`, `from_HSV`, `from_HSI`, `from_HSP`, `from_HCL`, `from_IHLS`, `from_CMYK`,
   `from_YCbCr` and `from_DCDM`: new colors from the values of other color models
 * `get_RGB`, `get_hex`, `get_HSL`, `get_HLS`, `get_HSV`, `get_HSI`, `get_HSP`, `get_HCL`,
