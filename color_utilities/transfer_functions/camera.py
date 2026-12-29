@@ -20,7 +20,7 @@ def BlackmagicFilmGen5(RGB: Triplet, decode: bool = False, depth: int = 12, outp
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 12-bit (range 0-4095)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 12-bit (range 0-4095)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
@@ -51,7 +51,7 @@ def DaVinciIntermediate(RGB: Triplet, decode: bool = False, depth: int = 10, out
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
@@ -88,7 +88,7 @@ def SLog(
         `RGB` (Triplet): The R, G, B values to be converted
         `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
@@ -129,7 +129,7 @@ def SLog2(
         `RGB` (Triplet): The R, G, B values to be converted
         `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
@@ -170,7 +170,7 @@ def SLog3(
         `RGB` (Triplet): The R, G, B values to be converted
         `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
@@ -208,7 +208,7 @@ def VLog(
         `RGB` (Triplet): The R, G, B values to be converted
         `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
@@ -246,7 +246,7 @@ def FLog(
         `RGB` (Triplet): The R, G, B values to be converted
         `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
@@ -284,7 +284,7 @@ def NLog(
         `RGB` (Triplet): The R, G, B values to be converted
         `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
@@ -315,7 +315,7 @@ def DJI_DLog(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOu
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
@@ -355,7 +355,7 @@ def FilmLight_TLog(
         `g` (int, optional): The gradient at x = 0. Defaults to 16.
         `o` (float, optional): y value for x = 0.0. Defaults to 0.075.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
@@ -406,7 +406,7 @@ def ARRI_LogC3(
                                                 False ("Normalised Sensor Signal"). Defaults to True.
         `EI` (int, optional): Exposure index. One of (160, 200, 250, 320, 400, 500, 640, 800, 1000, 1280, 1600). Defaults to 800.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values [10 or 12]. Defaults to 10-bit (range 0-1023)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values [10 or 12]. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
@@ -439,7 +439,7 @@ def ARRI_LogC4(RGB: Triplet, decode: bool = False, depth: int = 12, output = RGB
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values [10 or 12]. Defaults to 12-bit (range 0-4095)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values [10 or 12]. Defaults to 12-bit (range 0-4095)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
@@ -476,7 +476,7 @@ def REDlog(
         `RGB` (Triplet): The R, G, B values to be converted
         `black_offset` (float, optional): Black offset. Defaults to ~0.009955041
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
@@ -524,7 +524,7 @@ def REDlogFilm(
         `RGB` (Triplet): The R, G, B values to be converted
         `black_offset` (float, optional): Black offset. Defaults to ~0.01079775
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
@@ -571,7 +571,7 @@ def Log3G10(RGB: Triplet, method: int = 3, decode: bool = False, depth: int = 10
         `RGB` (Triplet): The R, G, B values to be converted
         `method` (int, optional): Computation method. Either 1, 2 or 3 (version). Defaults to 3.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value \
             outside 0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
@@ -617,7 +617,7 @@ def Log3G12(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
@@ -651,7 +651,7 @@ def Protune(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values [10 or 12]. Defaults to 10-bit (range 0-1023)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values [10 or 12]. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.

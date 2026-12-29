@@ -22,7 +22,7 @@ def PQ(
         `RGB` (Triplet): The R, G, B values to be converted. Linear values are in range 0-1, \
             where 1.0 is 10000 cd/m^2.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
             The curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
@@ -69,7 +69,7 @@ def HLG(
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
             The curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
@@ -107,7 +107,7 @@ def DCDM(XYZ: Triplet, decode: bool = False, depth: int = 12, output = RGBOut.NO
     ### Args:
         `XYZ` (Triplet): The X, Y, Z tristimulus values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input XYZ values. Defaults to 12-bit (range 0-4095)
+        `depth` (int | float): The bit depth of the input and the encoded XYZ values. Defaults to 12-bit (range 0-4095)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, for X', Y', Z' \
             instead of R, G, B, with 2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: \
             an encoded value outside 0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.

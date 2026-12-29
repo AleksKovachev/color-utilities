@@ -25,7 +25,7 @@ def sRGB(
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `pure_gamma` (bool, optional): Use a pure 2.2 power instead of the piecewise sRGB curve. \
             IEC 61966-2-1 defines the piecewise curve, while the 1996 sRGB proposal pairs it with a reference \
             CRT of gamma 2.2, and many displays decode sRGB that way. The two differ mostly in the shadows: \
@@ -70,7 +70,7 @@ def Rec709(
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
             With `bt1886`, the curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
@@ -134,7 +134,7 @@ def Rec2020(
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 10-bit (range 0-1023)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
             With `bt1886`, the curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
@@ -192,7 +192,7 @@ def SMPTE_240M(
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
             Defaults to MIRROR.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
@@ -223,7 +223,7 @@ def linear(RGB: Triplet, decode: bool = False, depth: int = 8, output = RGBOut.N
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
@@ -293,7 +293,7 @@ def gamma_function(
         `RGB` (Triplet): The R, G, B values to be converted
         `gamma` (int | float): The gamma exponent of the RGB value's color space.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
             The curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \

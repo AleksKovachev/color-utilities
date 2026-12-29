@@ -28,7 +28,7 @@ def make_monochrome_scheme(
     ### Args:
         `color` (AnyColor): String "decade", "#facade", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
         `new_colors` (int, optional): How many new colors to be generated, at most 95. Defaults to 4.
         `seed` (int, optional): Use if you want to get the same colors every time. Defaults to None (different).
         `mode` (ColorModel, optional): RGB, HSL, HSV, HSP or HSI. Defaults to HSL.
@@ -101,7 +101,7 @@ def make_monochrome_scheme_alt(
     ### Args:
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range 0-255 or \
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255).
+        `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255).
         `new_colors` (int, optional): The number of colors for the scheme to produce. Defaults to 4.
         `step` (float | None, optional): The HSL lightness gap between the input and its nearest colors. \
                 Smaller steps keep the colors closer to the input. None spaces the input and the colors \
@@ -193,7 +193,7 @@ def make_analogous_scheme(
     ### Args:
         `color` (AnyColor): String "decade", "#facade", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
         `output_colors` (int, optional): How many colors to return, the input one included. Defaults to 3.
         `seed` (int, optional): Use if you want to get the same colors every time. Defaults to None (different).
         `lightness_range` (tuple, optional): The lowest and the highest lightness (value, perceived brightness \
@@ -279,7 +279,7 @@ def get_complementary_color(*color: AnyColor, depth: int = 8, output = RGBOut.HE
     ### Args:
         `color` (AnyColor): String "add1c7", "#effec7", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
@@ -312,7 +312,7 @@ def make_triadic_scheme(
     ### Args:
         `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
         `angle` (int | float, optional): The angle in degrees, in range 0-120. If no angle is specified, \
             120 degree angle will be used which will generate the triadic scheme. If angle != 120, \
             2 new colors will be generated equally distanced from the input color.
@@ -360,7 +360,7 @@ def make_tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, outp
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
         `angle` (int | float, optional): The angle to subtract from the adjacent colors hues [-90...90]. \
             You can use an angle of zero to generate a square tetrad.
         `output` (RGBOut, optional): The output format, see `RGBOut`.

@@ -25,7 +25,7 @@ def change_color_brightness(
     ### Args:
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
         `value` (int | float, optional): How much to brighten/darken the color, 0 or more. Defaults to 5. \
             The value is in code values (0-255) for RGB and in percent (0-100) for the others. \
             Larger values stop at the min/max.
@@ -89,7 +89,7 @@ def halve_color(*color: AnyColor, depth: int = 8, operation = BrightnessChange.D
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
         `operation` (BrightnessChange, optional): DARKEN or BRIGHTEN. Defaults to DARKEN.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
@@ -124,7 +124,7 @@ def saturate(
     ### Args:
         `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
         `value` (int | float, optional): How much to saturate the color, in percent: -100 or more. \
                 A negative value desaturates, as `desaturate` does. Defaults to 5.
         `mode` (ColorModel, optional): RGB, HSL, HSV, HSP or HSI. Defaults to HSV.
@@ -187,7 +187,7 @@ def desaturate(
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
         `value` (int | float, optional): How much to desaturate the color, in percent: 100 or less. \
                 A negative value saturates, as `saturate` does. Defaults to 5.
         `mode` (ColorModel, optional): RGB, HSL, HSV, HSP or HSI. Defaults to HSV.

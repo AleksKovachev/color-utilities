@@ -38,7 +38,7 @@ def return_RGB(
     ### Args:
         `RGB` (Triplet): The input color
         `output` (RGBOut): The output format, see `RGBOut`
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
         `clamp` (bool, optional): Clamps the values in valid range. Ex. -1 to 0, 262 to 255 for range 0-255. Defaults to True.
         `normalized_input` (bool): Whether the R, G, B values are in range 0-1 or the default range 0-255
 

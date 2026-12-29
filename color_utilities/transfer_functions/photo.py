@@ -22,7 +22,7 @@ def ROMM(
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
             Defaults to MIRROR.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
@@ -60,7 +60,7 @@ def ECI(
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
             Defaults to MIRROR.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
@@ -93,7 +93,7 @@ def RIMM(RGB: Triplet, decode: bool = False, exposure: int = 2, depth: int = 8, 
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `exposure` (int, optional): Maximum exposure level.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
@@ -133,7 +133,7 @@ def ERIMM(
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `exp_min` (int, optional): Minimum exposure. Defaults to 0.001.
         `exp_max` (int, optional): Maximum exposure. Defaults to 316.2.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.

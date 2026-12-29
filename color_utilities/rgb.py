@@ -37,7 +37,7 @@ def Hex_to_RGB(color: str, *, depth: int | float = 8, output = RGBOut.ROUND) -> 
 
     ### Args:
         `color` (str): A hex color in the form "dec0de" or "#0ff1ce"
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the hex color and the output RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Raises:
@@ -67,7 +67,7 @@ def RGB_to_Hex(*color: AnyColor, depth: int | float = 8, pound: bool = True) -> 
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values. \
                 Floats are rounded to the nearest code value, halves up.
         N/B: If a color is passed as a hex in a string form, the result will be the same string
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input RGB values and the hex color. Defaults to 8-bit (range 0-255)
         `pound` (bool): Whether to return the result with a pound sign prefix "#c0ffed" instead of just "dec1de"
 
     ### Raises:
@@ -95,6 +95,9 @@ def RGB_to_Hex(*color: AnyColor, depth: int | float = 8, pound: bool = True) -> 
 
 def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: int | float, output = RGBOut.HEX) -> HexOrTuple:
     """### Converts a color to a different bit depth. Ex. 8-bit color in range 0-255 to 10-bit in range 0-1023
+
+    #### N/B: To convert the result of another function, take its `RGBOut.NORMALIZED` output. A `ROUND` \
+        or hex output is already rounded at the first depth, so the color would be rounded twice.
 
     ### Args:
         `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either int in range \

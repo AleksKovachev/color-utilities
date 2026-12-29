@@ -320,7 +320,7 @@ This module consists of the functions for hexadecimal and web safe colors, and f
 | --- | --- |
 | **`RGB_to_WebSafe`** | Converts an 8-bit sRGB color to a web safe color. |
 | **`Hex_to_RGB`** & **`RGB_to_Hex`** | Converts a hexadecimal color representation to RGB set of values and vice-versa. |
-| **`convert_bit_depth`** | Takes an RGB color in given bit depth and returns it in the desired bit depth. |
+| **`convert_bit_depth`** | Takes an RGB color in given bit depth and returns it in the desired bit depth. For the result of another function, take its `RGBOut.NORMALIZED` output, so the color is rounded only once. |
 | **`convert_range`** | Converts a number in a given range to the same position in a new range. |
 
 
