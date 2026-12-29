@@ -72,8 +72,8 @@ def convert(
     depth: int | None = None,
     target_depth: int | None = None,
     color_space: ColorSpace | None = None,
-    source_white: Illuminant | None = None,
-    target_white: Illuminant | None = None,
+    source_white: Illuminant | Triplet | None = None,
+    target_white: Illuminant | Triplet | None = None,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     gamut = Gamut.CLIP,
@@ -108,10 +108,10 @@ def convert(
         `color_space` (ColorSpace | None, optional): Only with a `ColorModel`: the RGB color space the model \
             describes. None takes it from the other side when that is a `ColorSpace`, and SRGB otherwise. \
             Defaults to None.
-        `source_white` (Illuminant | None, optional): Only for an `IndependentSpace`: the white of the input. \
-            None gives D65 for XYZ, Yxy, L*u*v* and LCh(uv) and ICC_D50 for L*a*b* and LCh(ab). Oklab and OkLCh \
-            always have CSS_D65. Defaults to None.
-        `target_white` (Illuminant | None, optional): The same for the output. None keeps the white of the \
+        `source_white` (Illuminant | Triplet | None, optional): Only for an `IndependentSpace`: the white of the \
+            input, see `Illuminant`. None gives D65 for XYZ, Yxy, L*u*v* and LCh(uv) and ICC_D50 for L*a*b* and \
+            LCh(ab). Oklab and OkLCh always have CSS_D65. Defaults to None.
+        `target_white` (Illuminant | Triplet | None, optional): The same for the output. None keeps the white of the \
             source between XYZ and Yxy and between a space and its polar form. Defaults to None.
         `observer` (Observer, optional): The observer of the `IndependentSpace` values. Defaults to DEG_2.
         `adaptation` (Adaptation, optional): The adaptation method between two whites. Defaults to BRADFORD.
@@ -269,7 +269,8 @@ def _get_RGB_spaces(source: ColorForm, target: ColorForm, color_space: ColorSpac
 
 
 def _get_white(
-    form: ColorForm, white: Illuminant | None, observer: Observer, name: str) -> Illuminant | None:
+    form: ColorForm, white: Illuminant | Triplet | None, observer: Observer,
+    name: str) -> Illuminant | TupleTriplet | None:
     """Returns the white of an `IndependentSpace`, the default one if none is given. The other color forms have \
         no white of their own, so they get None."""
     if not isinstance(form, IndependentSpace):
@@ -277,7 +278,7 @@ def _get_white(
             raise TypeError(f"{name} is only for an IndependentSpace, and {form.name} has the white of its color space!")
         return None
     if form in _OKLAB_SPACES:
-        if white not in (None, Illuminant.CSS_D65):
+        if white is not None and white is not Illuminant.CSS_D65:
             raise ValueError(f"{form.value} always has the CSS_D65 white, got {white}!")
         if observer is not Observer.DEG_2:
             raise ValueError(f"{form.value} is defined for the 2° observer only!")
@@ -308,7 +309,7 @@ def _check_middle_XYZ(values: Triplet, arguments: dict) -> None:
         if isinstance(target, ColorSpace):
             return
         white = arguments["target_white"]
-    elif white is arguments["target_white"] and _have_one_white(source, target):
+    elif white == arguments["target_white"] and _have_one_white(source, target):
         return
     arguments = {**arguments, "target": IndependentSpace.XYZ, "target_white": white}
     XYZ = convert_kernels.convert_space(values, **arguments)

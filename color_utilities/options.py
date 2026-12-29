@@ -345,6 +345,11 @@ class Illuminant(Enum):
     """### CIE illuminants and other reference whites. Their tristimulus values are in \
         `ILLUMINANTS`, per observer, keyed by these members.
 
+    The functions that take a white (`white`, `xyz_white`, `source_white`, ...) take one of these \
+        members, or the X, Y, Z values of any other white, such as a measured one, in a tuple, a \
+        list or a numpy array. Any scale works: (95.047, 100, 108.883) and (0.95047, 1, 1.08883) \
+        are the same white. The `observer` argument is then the observer the values were measured for.
+
     * `A`  : Incandescent/tungsten
     * `B`  : Old direct sunlight at noon (deprecated by CIE 015:2018)
     * `C`  : Old daylight

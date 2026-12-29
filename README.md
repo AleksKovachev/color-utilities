@@ -398,6 +398,8 @@ ___
 #### **`RGB_to_XYZ`** & **`XYZ_to_RGB`**
 Converts an RGB color in any color space to its XYZ representation and vice-versa, for any white,
 observer and chromatic adaptation method. Both functions are in the `rgb_xyz` module.
+Every `white` argument takes an `Illuminant` member or the X, Y, Z values of another white, such as a measured one:
+`white=Illuminant.D50` or `white=(0.9642, 1.0, 0.8249)`.
 Many references contradict one-another and there's no really one single official way to do it, which is why
 converting an RGB color to XYZ using different converters gives various results (They mostly vary after the
 3rd / 4th digit after the decimal point).
@@ -412,7 +414,6 @@ gamut mapping does. `mapping` picks its algorithm (`GamutMapping`): CSS's binary
 Ray Trace.
 | Function | Module | Description |
 | --- | --- | --- |
-| **`RGB_to_XYZ_custom`** & **`XYZ_to_RGB_custom`** | `rgb_xyz` | The same as `RGB_to_XYZ` and `XYZ_to_RGB`, with a white given as X, Y, Z values instead of an `Illuminant` member, such as a measured white. |
 | **`RGB_to_RGB`** | `rgb_xyz` | Converts an RGB color from one color space to another with one matrix, a printed one with `MatrixSource.PUBLISHED` when a document prints it. |
 | **`XYZ_to_Lab`** & **`Lab_to_XYZ`** | `cie` | Converts an XYZ color to its CIE L*ab representation and vice-versa. |
 | **`Lab_to_LChab`** & **`LChab_to_Lab`** | `cie` | Converts a CIE L*ab color to CIE LCh(ab) (lightness, chroma, hue angle) and vice-versa (CIE 015:2018). |
@@ -432,7 +433,7 @@ Ray Trace.
 | **`get_adaptation_matrix`** | `adaptation` | Takes the tristimulus values of the source and target whitepoints and the desired adaptation method and returns an adaptation matrix to be used with X, Y, Z values. |
 | **`apply_chromatic_adaptation`** | `adaptation` | Takes an X, Y, Z color and uses `get_adaptation_matrix()` to apply chromatic adaptation to it. |
 | **`estimate_10_degrees`** | `adaptation` | Turns an RGB -> XYZ matrix for the 2° observer into an estimate for the 10° observer (ICC White Paper 55). |
-| **`get_working_space_matrix`** & **`get_working_space_matrix_custom`** | `matrices` | Create a matrix for converting between R, G, B and X, Y, Z colors in various color spaces, for the white of an illuminant or, in the custom version, a white given as X, Y, Z values. |  
+| **`get_working_space_matrix`** | `matrices` | Creates a matrix for converting between R, G, B and X, Y, Z colors in various color spaces and for any white. |  
 | **`get_conversion_matrix`** | `matrices` | Returns the matrix from one color space's linear R, G, B to another's, which `RGB_to_RGB` uses. |
 | **`get_DeltaE2000`** | `difference` | Returns the CIEDE2000 color difference of two CIE L*a*b* colors (CIE 015:2018). |
 | **`get_DeltaE_OK`** | `difference` | Returns the deltaEOK color difference of two Oklab colors (CSS Color 4). |

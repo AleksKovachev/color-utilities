@@ -8,7 +8,7 @@ from .._kernels import gamut as gamut_kernels
 from ..data.color_spaces import COLOR_SPACES as CS
 from ..options import Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, Observer, RGBOut
 from ..settings import settings
-from ..types import HexOrTuple, NumericColor
+from ..types import HexOrTuple, NumericColor, Triplet
 
 __all__ = ["is_in_gamut", "map_into_gamut", "get_max_chroma"]
 
@@ -16,7 +16,7 @@ __all__ = ["is_in_gamut", "map_into_gamut", "get_max_chroma"]
 def is_in_gamut(
     *XYZ: NumericColor,
     big_float: bool = True,
-    white = Illuminant.D65,
+    white: Illuminant | Triplet = Illuminant.D65,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
@@ -31,7 +31,7 @@ def is_in_gamut(
         `XYZ` (NumericColor): XYZ value in 3 consecutive int(0, 100), float(0, 100) or float(0, 1) \
             or list/tuple containing the same
         `big_float` (bool, optional): Whether the input XYZ values are floats in range 0-100. Defaults to True.
-        `white` (Illuminant, optional): The white of the input XYZ color. Defaults to D65.
+        `white` (Illuminant | Triplet, optional): The white of the input XYZ color, see `Illuminant`. Defaults to D65.
         `observer` (Observer, optional): The observer of the input XYZ color. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The RGB color space. List available in the \

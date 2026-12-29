@@ -8,7 +8,7 @@ from .._kernels import oklab as oklab_kernels
 from .._kernels import rgb_xyz as rgb_xyz_kernels
 from ..options import RGBOut, ScaleOut, Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, Observer
 from ..settings import settings
-from ..types import AnyColor, HexOrTuple, NumericColor, TupleTriplet
+from ..types import AnyColor, HexOrTuple, NumericColor, Triplet, TupleTriplet
 
 __all__ = [
     "XYZ_to_Oklab", "Oklab_to_XYZ", "Oklab_to_OkLCh", "OkLCh_to_Oklab", "RGB_to_Oklab",
@@ -18,7 +18,7 @@ __all__ = [
 def XYZ_to_Oklab(
     *XYZ: NumericColor,
     big_float: bool = True,
-    xyz_white = Illuminant.D65,
+    xyz_white: Illuminant | Triplet = Illuminant.D65,
     adaptation = Adaptation.BRADFORD) -> TupleTriplet:
     """### Takes an XYZ color and returns its Oklab values (Ottosson 2020), as CSS Color 4 computes them
 
@@ -29,12 +29,14 @@ def XYZ_to_Oklab(
         `XYZ` (NumericColor): XYZ color in 3 consecutive int(0, 100), float(0, 100) or float(0, 1) or \
             list/tuple containing the same
         `big_float` (bool, optional): Whether the input XYZ values are floats in range 0-100. Defaults to True.
-        `xyz_white` (Illuminant, optional): The white of the input XYZ color. Defaults to D65.
+        `xyz_white` (Illuminant | Triplet, optional): The white of the input XYZ color, see `Illuminant`. \
+            Defaults to D65.
         `adaptation` (Adaptation, optional): The adaptation method from `xyz_white` to Oklab's white. \
             Defaults to BRADFORD.
 
     ### Raises:
-        TypeError: If a value isn't a number, or `xyz_white` or `adaptation` isn't a member of its enum
+        TypeError: If a value isn't a number, `xyz_white` isn't an Illuminant member or X, Y, Z values, or \
+            `adaptation` isn't an Adaptation member
         ValueError: If there aren't 3 values, or a value is NaN or infinite
 
     ### Returns:
@@ -55,7 +57,7 @@ def XYZ_to_Oklab(
 
 def Oklab_to_XYZ(
     *OKLAB: NumericColor,
-    xyz_white = Illuminant.D65,
+    xyz_white: Illuminant | Triplet = Illuminant.D65,
     adaptation = Adaptation.BRADFORD,
     output = ScaleOut.DIRECT) -> TupleTriplet:
     """### Converts an Oklab color to XYZ, the inverse of `XYZ_to_Oklab`
@@ -63,14 +65,14 @@ def Oklab_to_XYZ(
     ### Args:
         `OKLAB` (NumericColor): L, a, b in 3 consecutive int or float values, or list/tuple containing the same: \
             L 0 or more (0 at black, 1 at white; below 0 only for imaginary colors), a and b with no fixed range
-        `xyz_white` (Illuminant, optional): The white of the output XYZ color. The values are \
+        `xyz_white` (Illuminant | Triplet, optional): The white of the output XYZ color. The values are \
             adapted to it from Oklab's white, `Illuminant.CSS_D65`. Defaults to D65.
         `adaptation` (Adaptation, optional): The adaptation method. Defaults to BRADFORD.
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
 
     ### Raises:
-        TypeError: If a value isn't a number, `xyz_white` or `adaptation` isn't a member of its enum, or \
-            `output` isn't a ScaleOut member
+        TypeError: If a value isn't a number, `xyz_white` isn't an Illuminant member or X, Y, Z values, or \
+            `adaptation` or `output` isn't a member of its enum
         ValueError: If there aren't 3 values, a value is NaN or infinite, or L is below 0 while \
             `settings.allow_imaginary_colors` is False
 

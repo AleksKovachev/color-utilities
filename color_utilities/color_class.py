@@ -110,8 +110,8 @@ class Color:
             and floats on the 0-1 scale (possibly outside it, for colors outside the gamut). XYZ takes \
             floats on the 0-1 scale (Y = 1 at the white) or ints on the 0-100 scale, and Yxy the same for Y.
         `space` (ColorSpace | IndependentSpace, optional): The color space of the values. Defaults to SRGB.
-        `white` (Illuminant | None, optional): Only for an `IndependentSpace`: the white of the values. \
-            None gives the default of the library's converters: D65 for XYZ, Yxy, L*u*v* and LCh(uv), \
+        `white` (Illuminant | Triplet | None, optional): Only for an `IndependentSpace`: the white of the values, \
+            see `Illuminant`. None gives the default of the library's converters: D65 for XYZ, Yxy, L*u*v* and LCh(uv), \
             and ICC_D50 for L*a*b* and LCh(ab). Oklab and OkLCh always have CSS_D65. Defaults to None.
         `observer` (Observer, optional): Only for an `IndependentSpace`: the observer of the values. \
             RGB colors define 2° colorimetry, and Oklab and OkLCh are 2° only. Defaults to DEG_2.
@@ -141,7 +141,7 @@ class Color:
     # Set once, in __init__, through object.__setattr__
     _space: ColorSpace | IndependentSpace
     _values: TupleTriplet
-    _white: Illuminant
+    _white: Illuminant | TupleTriplet
     _observer: Observer
     _depth: int | None
     _options: dict
@@ -152,7 +152,7 @@ class Color:
         self,
         *color,
         space: ColorSpace | IndependentSpace = ColorSpace.SRGB,
-        white: Illuminant | None = None,
+        white: Illuminant | Triplet | None = None,
         observer = Observer.DEG_2,
         depth: int | None = None,
         options: dict | None = None,
@@ -195,7 +195,7 @@ class Color:
         if depth is not None or options:
             raise TypeError("depth and options are only for RGB colors!")
         alpha = 1.0 if alpha is None else _check_alpha(alpha)
-        if space in _OKLAB_SPACES and white not in (None, Illuminant.CSS_D65):
+        if space in _OKLAB_SPACES and white is not None and white is not Illuminant.CSS_D65:
             raise ValueError(f"{space.value} always has the CSS_D65 white, got {white}!")
         if space in _OKLAB_SPACES and observer is not Observer.DEG_2:
             raise ValueError(f"{space.value} is defined for the 2° observer only!")
@@ -287,7 +287,7 @@ class Color:
         return cls._from_RGB_converter(video.YCbCr_to_RGB, YCbCr, arguments, space, depth, options, alpha, settings)
 
     @classmethod
-    def from_DCDM(cls, *encoded, depth: int = 12, white: Illuminant | None = None,
+    def from_DCDM(cls, *encoded, depth: int = 12, white: Illuminant | Triplet | None = None,
                   alpha: float | None = None, settings: dict | None = None) -> "Color":
         """### Returns an XYZ color from the DCDM X'Y'Z' values of digital cinema, as `video.DCDM_to_XYZ` \
             reads them, with its arguments
@@ -345,7 +345,7 @@ class Color:
         return self._values
 
     @property
-    def white(self) -> Illuminant:
+    def white(self) -> Illuminant | TupleTriplet:
         """The white of the values: the color space's own for an RGB color"""
         return self._white
 
@@ -395,7 +395,7 @@ class Color:
         self,
         values: Triplet,
         space: ColorSpace | IndependentSpace,
-        white: Illuminant,
+        white: Illuminant | TupleTriplet,
         observer: Observer,
         depth: int | None = None,
         options: dict | None = None,
@@ -433,7 +433,7 @@ class Color:
     def _get_values(
         self,
         space: ColorSpace | IndependentSpace,
-        white: Illuminant | None,
+        white: Illuminant | Triplet | None,
         observer: Observer,
         adaptation: Adaptation,
         gamut = Gamut.CLIP,
@@ -472,7 +472,7 @@ class Color:
         self,
         space: ColorSpace | IndependentSpace,
         *,
-        white: Illuminant | None = None,
+        white: Illuminant | Triplet | None = None,
         observer: Observer | None = None,
         adaptation = Adaptation.BRADFORD,
         gamut = Gamut.CLIP,
@@ -486,9 +486,9 @@ class Color:
 
         ### Args:
             `space` (ColorSpace | IndependentSpace): The color space of the new color
-            `white` (Illuminant | None, optional): Only for an `IndependentSpace` other than Oklab and OkLCh: \
-                the white of the new color. None keeps this color's white (its color space's for an RGB color), \
-                so nothing is adapted. Defaults to None.
+            `white` (Illuminant | Triplet | None, optional): Only for an `IndependentSpace` other than Oklab and \
+                OkLCh: the white of the new color, see `Illuminant`. None keeps this color's white \
+                (its color space's for an RGB color), so nothing is adapted. Defaults to None.
             `observer` (Observer | None, optional): Only for an `IndependentSpace`: the observer of the new color. \
                 None keeps this color's. Only RGB colors can go to the 10° observer, as an estimate. Defaults to None.
             `adaptation` (Adaptation, optional): The adaptation method between two whites. Defaults to BRADFORD.
@@ -530,7 +530,7 @@ class Color:
             raise TypeError("depth and options are only for RGB color spaces!")
         observer = self._observer if observer is None else observer
         if space in _OKLAB_SPACES:
-            if white not in (None, Illuminant.CSS_D65):
+            if white is not None and white is not Illuminant.CSS_D65:
                 raise ValueError(f"{space.value} always has the CSS_D65 white, got {white}!")
             if observer is not Observer.DEG_2:
                 raise ValueError(f"{space.value} is defined for the 2° observer only!")
@@ -539,7 +539,7 @@ class Color:
             white = self._white if white is None else white
         white, observer, *_ = colorimetry_kernels.check_colorimetry(white=white, observer=observer)
 
-        if (space is self._space and white is self._white and observer is self._observer):
+        if (space is self._space and white == self._white and observer is self._observer):
             return self
         if observer is not self._observer and not isinstance(self._space, ColorSpace):
             raise ValueError(

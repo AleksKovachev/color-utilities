@@ -10,10 +10,9 @@ from . import oklab as oklab_kernels
 from . import rgb_xyz as rgb_xyz_kernels
 from .._internal import numeric
 from ..data.color_spaces import COLOR_SPACES as CS
-from ..data.illuminants import ILLUMINANTS
 from ..options import (Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, IndependentSpace, MatrixSource,
                        Observer)
-from ..types import Triplet
+from ..types import Triplet, TupleTriplet
 
 
 class Space(NamedTuple):
@@ -63,8 +62,8 @@ def convert_space(
     target: ColorSpace | IndependentSpace,
     depth: int | None,
     target_depth: int | None,
-    source_white: Illuminant | None,
-    target_white: Illuminant | None,
+    source_white: Illuminant | TupleTriplet | None,
+    target_white: Illuminant | TupleTriplet | None,
     observer: Observer,
     adaptation: Adaptation,
     gamut: Gamut,
@@ -82,9 +81,9 @@ def convert_space(
         `target` (ColorSpace | IndependentSpace): The color space of the output values
         `depth` (int | None): The bit depth for the transfer function of an RGB source. None leaves it its default.
         `target_depth` (int | None): The same for an RGB target
-        `source_white` (Illuminant | None): The white of the values, one with values for `observer`. None for \
-            an RGB source.
-        `target_white` (Illuminant | None): The same for the output values
+        `source_white` (Illuminant | TupleTriplet | None): The white of the values, from `check_colorimetry`. None \
+            for an RGB source.
+        `target_white` (Illuminant | TupleTriplet | None): The same for the output values
         `observer` (Observer): The observer of the values that aren't RGB
         `adaptation` (Adaptation): The adaptation method between two whites
         `gamut` (Gamut): What a color outside the gamut of an RGB target gets. The caller applies the rest of it to \
@@ -126,8 +125,8 @@ def _convert_independent(
     values: Triplet,
     source: IndependentSpace,
     target: IndependentSpace,
-    source_white: Illuminant,
-    target_white: Illuminant,
+    source_white: Illuminant | TupleTriplet,
+    target_white: Illuminant | TupleTriplet,
     observer: Observer,
     adaptation: Adaptation) -> Triplet:
     """Converts between two spaces of `IndependentSpace`: from base to base up to the first one that both share, and \
@@ -136,17 +135,17 @@ def _convert_independent(
     way = [target]
     while way[-1] is not IndependentSpace.XYZ:
         way.append(SPACES[way[-1]].base)
-    shared = way if source_white is target_white else (IndependentSpace.XYZ,)
+    shared = way if source_white == target_white else (IndependentSpace.XYZ,)
 
-    white = ILLUMINANTS[observer][source_white]
+    white = colorimetry_kernels.get_white_values(source_white, observer)
     space = source
     while space not in shared:
         values = SPACES[space].to_base(values, white)
         space = SPACES[space].base
-    if source_white is not target_white:
+    if source_white != target_white:
         values = colorimetry_kernels.adapt_XYZ(values, source_white, target_white, observer, adaptation)
 
-    white = ILLUMINANTS[observer][target_white]
+    white = colorimetry_kernels.get_white_values(target_white, observer)
     for step in reversed(way[:way.index(space)]):
         values = SPACES[step].from_base(values, white)
     return values

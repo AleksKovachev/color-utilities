@@ -10,12 +10,12 @@ from ..options import Adaptation, ColorSpace, Illuminant, Observer
 from ..settings import settings
 from ..types import Triplet
 
-__all__ = ["get_working_space_matrix", "get_working_space_matrix_custom", "get_conversion_matrix"]
+__all__ = ["get_working_space_matrix", "get_conversion_matrix"]
 
 
 def get_working_space_matrix(
     color_space: ColorSpace,
-    white: Illuminant | None = None,
+    white: Illuminant | Triplet | None = None,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     to_xyz: bool = True) -> tuple[tuple[float, ...], ...]:
@@ -27,6 +27,8 @@ def get_working_space_matrix(
         (the default) or its own xy `whitepoint`, or one of the `published_matrices` of its standard
     * If `white` isn't the color space's own illuminant, the matrix is chromatically adapted \
         to it with `adaptation`
+    * If `white` is given as X, Y, Z values, the matrix is always adapted, so RGB white gives exactly \
+        `white`, even when it's the color space's own white
     * The XYZ -> RGB matrix is the exact inverse of that matrix. With `PUBLISHED`, it's the printed \
         `to_RGB` matrix instead, with the same adaptation undone
     * With `PUBLISHED` and the 2° observer, a matrix a document prints for the requested white is used \
@@ -43,8 +45,8 @@ def get_working_space_matrix(
 
     ### Args:
         `color_space` (ColorSpace): The color space that the values will be calculated for
-        `white` (Illuminant, optional): The white of the X, Y, Z values we want to convert to/from. \
-                                    Defaults to the color space's own illuminant.
+        `white` (Illuminant | Triplet, optional): The white of the X, Y, Z values we want to convert to/from, \
+            see `Illuminant`. Defaults to the color space's own illuminant.
         `observer` (Observer, optional): The observer of the X, Y, Z values we want to convert to/from. \
                                     Defaults to DEG_2.
         `adaptation` (Adaptation, optional): The adaptation method (matrix) to be used for the conversion. \
@@ -78,45 +80,6 @@ def get_working_space_matrix(
         white=white, observer=observer, color_space=color_space, adaptation=adaptation)
 
     return colorimetry_kernels.get_working_space_matrix(
-        color_space, white, observer, adaptation, to_xyz, settings.matrix_source)
-
-
-def get_working_space_matrix_custom(
-    color_space: ColorSpace,
-    white: Triplet,
-    observer = Observer.DEG_2,
-    adaptation = Adaptation.BRADFORD,
-    to_xyz: bool = True) -> tuple[tuple[float, ...], ...]:
-    """### Returns the RGB <-> XYZ matrix of a color space, adapted to a white given as X, Y, Z values
-
-    #### The same as `get_working_space_matrix` (`settings.matrix_source` picks the matrix), except \
-        that the matrix is always adapted, so RGB white gives exactly `white`, even when `white` is \
-        the color space's own white.
-
-    ### Args:
-        `color_space` (ColorSpace): The color space that the values will be calculated for
-        `white` (Triplet): The X, Y, Z values of the white, in any scale: \
-            (95.047, 100, 108.883) and (0.95047, 1, 1.08883) are the same white.
-        `observer` (Observer, optional): The observer of `white`. Defaults to DEG_2.
-        `adaptation` (Adaptation, optional): The adaptation method (matrix) to be used for the \
-            conversion. Defaults to BRADFORD.
-        `to_xyz` (bool, optional): If the generated matrix will be used for converting to XYZ \
-            values or from XYZ values to something else. Defaults to True (Converting to XYZ).
-
-    ### Returns:
-        tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]:
-        A 3x3 conversion matrix in the form of a tuple
-
-    ### References:
-        - The references of `get_working_space_matrix`
-    """
-    _, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        observer=observer, color_space=color_space, adaptation=adaptation)
-
-    # check_white returns a tuple, which the cache needs
-    white = inputs.check_white(white, normalize=True)
-
-    return colorimetry_kernels.get_working_space_matrix_custom(
         color_space, white, observer, adaptation, to_xyz, settings.matrix_source)
 
 

@@ -9,13 +9,13 @@ from ..options import RGBOut, ScaleOut, Adaptation, ColorSpace, Gamut, GamutMapp
 from ..settings import settings
 from ..types import AnyColor, HexOrTuple, NumericColor, Triplet, TupleTriplet
 
-__all__ = ["RGB_to_XYZ", "RGB_to_XYZ_custom", "XYZ_to_RGB", "XYZ_to_RGB_custom", "RGB_to_RGB"]
+__all__ = ["RGB_to_XYZ", "XYZ_to_RGB", "RGB_to_RGB"]
 
 
 def RGB_to_XYZ(
     *color: AnyColor,
     depth: int | None = None,
-    white = Illuminant.D65,
+    white: Illuminant | Triplet = Illuminant.D65,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
@@ -23,7 +23,8 @@ def RGB_to_XYZ(
     options: dict | None = None) ->TupleTriplet:
     """### Takes an RGB color in any color space and returns its XYZ values (where Y is Luminance)
 
-    #### `RGB_to_XYZ_custom` does the same for a white given as X, Y, Z values instead of an `Illuminant` member.
+    #### `white` can also be the X, Y, Z values of a white that isn't an `Illuminant` member, such as a measured \
+        one. RGB white then always gives exactly `white`, so even the color space's own white is adapted to.
 
     ### Args:
         `color` (AnyColor): String "decade", "#facade", consecutive values either \
@@ -31,7 +32,7 @@ def RGB_to_XYZ(
         `depth` (int | None, optional): The bit depth of the input RGB values, also passed to the transfer \
             function. None reads ints as 8-bit and leaves the transfer function its own default depth. \
             Defaults to None.
-        `white` (Illuminant): The white of the output XYZ values. Defaults to D65.
+        `white` (Illuminant | Triplet): The white of the output XYZ values, see `Illuminant`. Defaults to D65.
         `observer` (Observer): The observer of the output XYZ values. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace): The color space of the input R, G, B values. Defaults to SRGB.
@@ -88,93 +89,11 @@ def RGB_to_XYZ(
     return outputs.return_scale(XYZ, output)
 
 
-def RGB_to_XYZ_custom(
-    *color: AnyColor,
-    white: Triplet,
-    depth: int | None = None,
-    observer = Observer.DEG_2,
-    adaptation = Adaptation.BRADFORD,
-    color_space = ColorSpace.SRGB,
-    output = ScaleOut.DIRECT,
-    options: dict | None = None) ->TupleTriplet:
-    """### Takes an RGB color in any color space and returns its XYZ values for a white given as X, Y, Z
-
-    #### For a white that isn't an Illuminant member, such as a measured one. RGB white always gives exactly \
-        `white`, so even the color space's own white is adapted to (see `colorimetry.get_working_space_matrix_custom`).
-
-    ### Args:
-        `color` (AnyColor): String "decade", "#facade", consecutive values either \
-                in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
-        `white` (Triplet): Keyword only. The X, Y, Z values of the output white, in any scale: \
-            (95.047, 100, 108.883) and (0.95047, 1, 1.08883) are the same white.
-        `depth` (int | None, optional): The bit depth of the input RGB values, also passed to the transfer \
-            function. None reads ints as 8-bit and leaves the transfer function its own default depth. \
-            Defaults to None.
-        `observer` (Observer): The observer of `white`. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
-        `color_space` (ColorSpace): The color space of the input R, G, B values. Defaults to SRGB.
-        `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
-
-        `options` (dict | None, optional): The options of the color space's transfer function, such as \
-            {"EI": 1600}, described in the `ColorSpace` docstring. An option the transfer function \
-            doesn't take raises a TypeError. Defaults to None. Only these color spaces have options:
-            * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
-            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
-              VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
-            * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4: `black_offset`
-            * REDWIDEGAMUTRGB: `method`
-            * FILMLIGHT_E_GAMUT: `w`, `g`, `o`
-            * RIMM: `exposure`
-            * ERIMM: `exp_min`, `exp_max`
-            * SRGB and DISPLAY_P3: `pure_gamma`
-            * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
-              `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
-
-    RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see \
-        `colorimetry.estimate_10_degrees`). The adaptation methods are described in the Adaptation enum.
-
-    #### N/B: Don't use round if the output color is going to be used to further conversion!
-
-    ### Returns:
-        TupleTriplet: X, Y, Z
-
-    ### References:
-        - Bruce Lindbloom, the RGB to XYZ matrix: http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
-        - Bruce Lindbloom, the chromatic adaptation equations: http://brucelindbloom.com/index.html?Eqn_ChromAdapt.html
-        - ICC White Paper 55, the 10° estimate: \
-            https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
-        - The references of the color space's transfer function, in the `transfer_functions` package
-    """
-    _, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        observer=observer, color_space=color_space, adaptation=adaptation)
-    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
-    # None reads ints as 8-bit and leaves the transfer function its own default depth
-    if depth is not None:
-        depth = inputs.check_depth(depth)
-        options["depth"] = depth
-
-    # Check color integrity. Values outside 0-1 are colors outside the gamut (see Gamut.KEEP).
-    RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
-
-    white = inputs.check_white(white, normalize=True)
-
-    # Convert to Linear RGB
-    R, G, B = CS[color_space].transfer_kernel(RGB, decode=True, **options)
-
-    # Matrix of the color space, adapted to the white
-    matrix = colorimetry_kernels.get_working_space_matrix_custom(
-        color_space, white, observer, adaptation, True, settings.matrix_source)
-
-    X, Y, Z = numeric.apply_matrix(matrix, (R, G, B))
-    return outputs.return_scale((X, Y, Z), output)
-
-
 def XYZ_to_RGB(
     *XYZ: NumericColor,
     big_float: bool = True,
     depth: int | None = None,
-    white = Illuminant.D65,
+    white: Illuminant | Triplet = Illuminant.D65,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
@@ -184,7 +103,8 @@ def XYZ_to_RGB(
     options: dict | None = None) ->HexOrTuple:
     """### Takes XYZ color and returns its RGB values in any color space
 
-    #### `XYZ_to_RGB_custom` does the same for a white given as X, Y, Z values instead of an `Illuminant` member.
+    #### `white` can also be the X, Y, Z values of a white that isn't an `Illuminant` member, such as a measured \
+        one. `white` then always gives exactly RGB white, so even the color space's own white is adapted from.
 
     ### Args:
         `XYZ` (NumericColor): XYZ value in 3 consecutive int(0, 100), float(0, 100) or float(0, 1)  \
@@ -193,7 +113,7 @@ def XYZ_to_RGB(
         `depth` (int | None, optional): The bit depth of the output RGB values, also passed to the transfer \
             function. None gives 8-bit output and leaves the transfer function its own default depth. \
             Defaults to None.
-        `white` (Illuminant, optional): The white of the input XYZ color. Defaults to D65.
+        `white` (Illuminant | Triplet, optional): The white of the input XYZ color, see `Illuminant`. Defaults to D65.
         `observer` (Observer, optional): The observer of the input XYZ color. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
@@ -261,110 +181,6 @@ def XYZ_to_RGB(
 
     RGB = rgb_xyz_kernels.XYZ_to_RGB(
         XYZ, color_space, white, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
-    RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
-
-    return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
-
-
-def XYZ_to_RGB_custom(
-    *XYZ: NumericColor,
-    white: Triplet,
-    big_float: bool = True,
-    depth: int | None = None,
-    observer = Observer.DEG_2,
-    adaptation = Adaptation.BRADFORD,
-    color_space = ColorSpace.SRGB,
-    gamut = Gamut.CLIP,
-    mapping = GamutMapping.BINARY_SEARCH,
-    output = RGBOut.ROUND,
-    options: dict | None = None) ->HexOrTuple:
-    """### Takes XYZ color for a white given as X, Y, Z values and returns its RGB values in any color space
-
-    #### For a white that isn't an Illuminant member, such as a measured one. `white` always gives exactly \
-        RGB white, so even the color space's own white is adapted from \
-        (see `colorimetry.get_working_space_matrix_custom`).
-
-    ### Args:
-        `XYZ` (NumericColor): XYZ value in 3 consecutive int(0, 100), float(0, 100) or float(0, 1)  \
-            or list/tuple containing the same
-        `white` (Triplet): Keyword only. The X, Y, Z values of the input white, in any scale: \
-            (95.047, 100, 108.883) and (0.95047, 1, 1.08883) are the same white.
-        `big_float` (bool, optional): Whether the input XYZ values are floats in range 0-100. Defaults to True.
-        `depth` (int | None, optional): The bit depth of the output RGB values, also passed to the transfer \
-            function. None gives 8-bit output and leaves the transfer function its own default depth. \
-            Defaults to None.
-        `observer` (Observer, optional): The observer of `white`. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
-        `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
-        `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
-            Defaults to CLIP.
-        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
-            BINARY_SEARCH.
-        `output` (RGBOut, optional): The output format, see `RGBOut`.
-
-        `options` (dict | None, optional): The options of the color space's transfer function, such as \
-            {"EI": 1600}, described in the `ColorSpace` docstring. An option the transfer function \
-            doesn't take raises a TypeError. Defaults to None. Only these color spaces have options:
-            * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
-            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
-              VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
-            * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4: `black_offset`
-            * REDWIDEGAMUTRGB: `method`
-            * FILMLIGHT_E_GAMUT: `w`, `g`, `o`
-            * RIMM: `exposure`
-            * ERIMM: `exp_min`, `exp_max`
-            * SRGB and DISPLAY_P3: `pure_gamma`
-            * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
-              `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
-
-    RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see \
-        `colorimetry.estimate_10_degrees`). The adaptation methods are described in the Adaptation enum.
-
-    #### N/B: Don't use round if the output color is going to be used to further conversion!
-
-    ### Raises:
-        TypeError: If `gamut` isn't a Gamut member or `mapping` isn't a GamutMapping member
-        ValueError: With `Gamut.KEEP`, for a color outside the color space's range and a `HEX`, `HEXP` or \
-            `ROUND` output. With `GamutMapping.EDGE_SEEKER`, for a color space it can't map into.
-
-    ### Returns:
-        HexOrTuple: Red, Green, Blue
-
-    ### References:
-        - Bruce Lindbloom, the RGB to XYZ matrix: http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
-        - Bruce Lindbloom, the chromatic adaptation equations: http://brucelindbloom.com/index.html?Eqn_ChromAdapt.html
-        - ICC White Paper 55, the 10° estimate: \
-            https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
-        - The references of the color space's transfer function, in the `transfer_functions` package
-        - The references of `GamutMapping`, for `Gamut.MAP`
-    """
-    # Refine arguments to be the correct type and form
-    _, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        observer=observer, color_space=color_space, adaptation=adaptation)
-    if not isinstance(gamut, Gamut):
-        raise TypeError("gamut must be a Gamut member!")
-    if not isinstance(mapping, GamutMapping):
-        raise TypeError("mapping must be a GamutMapping member!")
-    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
-    # None gives 8-bit output and leaves the transfer function its own default depth
-    if depth is not None:
-        depth = inputs.check_depth(depth)
-        options["depth"] = depth
-
-    # Check values integrity
-    X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
-
-    white = inputs.check_white(white, normalize=True)
-
-    # Matrix of the color space, adapted to the white
-    matrix = colorimetry_kernels.get_working_space_matrix_custom(
-        color_space, white, observer, adaptation, False, settings.matrix_source)
-    RGB = numeric.apply_matrix(matrix, (X, Y, Z))
-
-    # Apply gamma. CLIP and MAP change the linear values first.
-    RGB = gamut_kernels.encode_linear_RGB(
-        RGB, color_space, gamut, mapping, adaptation, settings.matrix_source, **options)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)

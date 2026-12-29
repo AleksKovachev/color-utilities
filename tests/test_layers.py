@@ -167,8 +167,8 @@ class TestLayers(unittest.TestCase):
         """Test that only public functions call the checks of the input values and the return helpers
 
         The foundations define them, the private functions of `convert` pick them for each color form, and the \
-            private methods of Color share them between its constructors. The kernels of the transfer functions \
-            call only `TRANSFER_CHECKS`."""
+            private methods of Color share them between its constructors. A check can call another one. The \
+            kernels of the transfer functions call only `TRANSFER_CHECKS`."""
         found = set()
         for module, tree in self.trees.items():
             if get_layer(module) in map(get_layer, ("_internal", "convert", "color_class")):
@@ -176,6 +176,8 @@ class TestLayers(unittest.TestCase):
             is_private = get_layer(module) in map(get_layer, KERNELS)
             allowed = TRANSFER_CHECKS if get_layer(module) == get_layer("_kernels.transfer_functions") else ()
             for function, called in get_calls(tree):
+                if function.startswith("check_"):
+                    continue
                 if called.startswith(("check_", "return_")) and called not in allowed and (
                         is_private or function.startswith("_") or not function):
                     found.add((f"{module}.{function}", called))

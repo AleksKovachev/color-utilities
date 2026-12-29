@@ -8,10 +8,8 @@ import numpy
 from color_utilities import (Adaptation, ColorSpace, Gamut, Illuminant, Lab_to_RGB, MatrixSource,
                              Observer, RGB_to_Lab, RGBOut, ScaleOut, settings, YCbCrStandard)
 from color_utilities.colorimetry import (get_conversion_matrix, get_working_space_matrix,
-                                         RGB_to_RGB, RGB_to_XYZ, RGB_to_XYZ_custom, XYZ_to_RGB,
-                                         XYZ_to_RGB_custom)
+                                         RGB_to_RGB, RGB_to_XYZ, XYZ_to_RGB)
 from color_utilities.data.color_spaces import COLOR_SPACES
-from color_utilities.data.illuminants import ILLUMINANTS
 from color_utilities.transfer_functions import Rec2020, Rec709, SLog
 from color_utilities.video import RGB_to_YCbCr
 
@@ -42,29 +40,6 @@ class TestXYZConverters(unittest.TestCase):
 
         res = XYZ_to_RGB(71.57450814706772, 74.30297029704606, 37.36077258089662)
         self.assertEqual(res, (254, 220, 145))
-
-    def test_custom_white(self):
-        """Test the custom white functions against the illuminant ones and their round trip"""
-        d50 = ILLUMINANTS[Observer.DEG_2][Illuminant.D50]
-        res = RGB_to_XYZ_custom('7838d5', white=d50)
-        self.assertEqual(res, RGB_to_XYZ('7838d5', white=Illuminant.D50))
-        # Any scale of the white is the same white
-        self.assertTrue(all_close(RGB_to_XYZ_custom('7838d5', white=[i * 100 for i in d50]), res, 1e-12))
-        self.assertEqual(XYZ_to_RGB_custom(res, white=d50), (120, 56, 213))
-
-        d65_10 = ILLUMINANTS[Observer.DEG_10][Illuminant.D65]
-        res = RGB_to_XYZ_custom('7838d5', white=d65_10, observer=Observer.DEG_10, color_space=ColorSpace.ADOBE_RGB)
-        expected = RGB_to_XYZ(
-            '7838d5', white=Illuminant.D65, observer=Observer.DEG_10, color_space=ColorSpace.ADOBE_RGB)
-        self.assertEqual(res, expected)
-
-        # RGB white gives exactly the custom white
-        res = RGB_to_XYZ_custom(255, 255, 255, white=(0.9, 1.0, 0.8), output=ScaleOut.NORMALIZED)
-        self.assertTrue(all_close(res, (0.9, 1.0, 0.8), 1e-12), res)
-
-        for white in ((0.9, 1.0), (0.9, 0, 0.8), (0.9, float("nan"), 0.8), Illuminant.D50, "D50"):
-            with self.subTest(white=white), self.assertRaises((TypeError, ValueError)):
-                RGB_to_XYZ_custom('7838d5', white=white)
 
     def test_enum_arguments(self):
         """Test that illuminants, observers and color spaces take only their enum members, and the aliases"""

@@ -6,7 +6,7 @@ from functools import lru_cache
 import numpy
 from numpy.linalg import pinv
 
-from .._internal import numeric
+from .._internal import inputs, numeric
 from ..data.adaptation_matrices import ADAPTATION_MATRICES, MAT_D65_10_TO_D50_2
 from ..data.color_spaces import COLOR_SPACES as CS
 from ..data.illuminants import ILLUMINANTS
@@ -16,15 +16,15 @@ from ..types import Triplet, TupleTriplet
 
 def check_colorimetry(
     *,
-    white: Illuminant | None = None,
+    white: Illuminant | Triplet | numpy.ndarray | None = None,
     observer: Observer | None = None,
     color_space: ColorSpace | None = None,
     adaptation: Adaptation | None = None) -> tuple:
-    """### Checks that the arguments are members of their enums, and that the white has values \
-        for the observer
+    """### Checks that the arguments are members of their enums, and that the white is one with \
+        values for the observer, or X, Y, Z values
 
     ### Args:
-        `white` (Illuminant): The white
+        `white` (Illuminant | Triplet | numpy.ndarray): The white, an `Illuminant` member or X, Y, Z in any scale
         `observer` (Observer): The observer
         `color_space` (ColorSpace): The color space
         `adaptation` (Adaptation): The adaptation method
@@ -32,16 +32,19 @@ def check_colorimetry(
     ### All arguments default to None so the function can be used for any combination of them
 
     ### Raises:
-        TypeError: If an argument isn't a member of its enum
-        ValueError: If the white has no values for the observer
+        TypeError: If an argument isn't a member of its enum, or the white isn't one and isn't 3 numbers either
+        ValueError: If the white has no values for the observer, or its X, Y, Z aren't 3 finite numbers above 0
 
     ### Returns:
-        tuple: Always 5 values: (white, observer, color_space, adaptation, rgb_illum), where rgb_illum is \
-            the illuminant of the chosen color_space. With the 10° observer, ICC_D50 and CSS_D50 become D50, \
-            and CSS_D65 becomes D65. Arguments that weren't given (and rgb_illum without a color_space) are None.
+        tuple: Always 5 values: (white, observer, color_space, adaptation, rgb_illum), where \
+            rgb_illum is the illuminant of the chosen color_space. With the 10° observer, ICC_D50 \
+            and CSS_D50 become D50, and CSS_D65 becomes D65. A white given as X, Y, Z becomes a tuple \
+            with Y = 1. Arguments that weren't given (and rgb_illum without a color_space) are None.
     """
     if white is not None and not isinstance(white, Illuminant):
-        raise TypeError(f"White must be an Illuminant member, one of: {[i.name for i in Illuminant]}")
+        if not isinstance(white, (tuple, list, numpy.ndarray)):
+            raise TypeError(f"White must be X, Y, Z values or an Illuminant member, one of: {[i.name for i in Illuminant]}")
+        white = inputs.check_white(white, normalize=True)
     if observer is not None and not isinstance(observer, Observer):
         raise TypeError(f"Observer must be an Observer member, one of: {[i.name for i in Observer]}")
     if adaptation is not None and not isinstance(adaptation, Adaptation):
@@ -49,7 +52,7 @@ def check_colorimetry(
     if color_space is not None and not isinstance(color_space, ColorSpace):
         raise TypeError("Color space must be a ColorSpace member!")
 
-    if white is not None:
+    if isinstance(white, Illuminant):
         # ICC_D50, CSS_D50 and CSS_D65 are D50 and D65 rounded for the 2° observer. For 10°,
         # use the 10° values of D50 and D65.
         if observer is Observer.DEG_10 and white in (Illuminant.ICC_D50, Illuminant.CSS_D50):
@@ -64,6 +67,12 @@ def check_colorimetry(
 
     rgb_illum = None if color_space is None else CS[color_space].illuminant
     return white, observer, color_space, adaptation, rgb_illum
+
+
+def get_white_values(white: Illuminant | TupleTriplet, observer: Observer) -> TupleTriplet:
+    """Returns the X, Y, Z (Y = 1) of a white from `check_colorimetry`: an `Illuminant` member with values for \
+        `observer`, or X, Y, Z values, which are returned as they are"""
+    return ILLUMINANTS[observer][white] if isinstance(white, Illuminant) else white
 
 
 def get_adaptation_matrix(
@@ -98,40 +107,40 @@ def get_adaptation_matrix(
 
 
 # Cached: the matrix costs about 70 microseconds per call, and conversions ask for the same few pairs of
-# illuminants again and again. The arguments are already checked by check_colorimetry.
+# whites again and again. The arguments are already checked by check_colorimetry.
 @lru_cache(maxsize=256)
-def _get_illuminant_adaptation_matrix(
-    white_src: Illuminant,
-    white_dst: Illuminant,
+def _get_cached_adaptation_matrix(
+    white_src: Illuminant | TupleTriplet,
+    white_dst: Illuminant | TupleTriplet,
     observer: Observer,
     adaptation: Adaptation) -> tuple[tuple[float, ...], ...]:
-    """Returns the matrix that takes XYZ values from one illuminant to another, for `adapt_XYZ`"""
-    whites = ILLUMINANTS[observer]
-    matrix = get_adaptation_matrix(whites[white_src], whites[white_dst], adaptation)
+    """Returns the matrix that takes XYZ values from one white to another, for `adapt_XYZ`"""
+    matrix = get_adaptation_matrix(
+        get_white_values(white_src, observer), get_white_values(white_dst, observer), adaptation)
     return tuple(tuple(row) for row in matrix.tolist())
 
 
 def adapt_XYZ(
     XYZ: Triplet,
-    white_src: Illuminant,
-    white_dst: Illuminant,
+    white_src: Illuminant | TupleTriplet,
+    white_dst: Illuminant | TupleTriplet,
     observer: Observer,
     adaptation: Adaptation) -> TupleTriplet:
     """### Takes XYZ values from one white to another
 
     ### Args:
         `XYZ` (Triplet): X, Y, Z in any scale
-        `white_src` (Illuminant): The white of the XYZ values, one with values for `observer`
-        `white_dst` (Illuminant): The white to adapt them to, one with values for `observer`
+        `white_src` (Illuminant | TupleTriplet): The white of the XYZ values, from `check_colorimetry`
+        `white_dst` (Illuminant | TupleTriplet): The white to adapt them to, from `check_colorimetry`
         `observer` (Observer): The observer of both
         `adaptation` (Adaptation): The adaptation method
 
     ### Returns:
         TupleTriplet: X, Y, Z in the scale of the input. The same white gives them unchanged.
     """
-    if white_src is white_dst:
+    if white_src == white_dst:
         return tuple(XYZ)
-    return numeric.apply_matrix(_get_illuminant_adaptation_matrix(white_src, white_dst, observer, adaptation), XYZ)
+    return numeric.apply_matrix(_get_cached_adaptation_matrix(white_src, white_dst, observer, adaptation), XYZ)
 
 
 def estimate_10_degrees(M: numpy.ndarray, white: Triplet, adaptation: Adaptation) -> numpy.ndarray:
@@ -212,22 +221,22 @@ def _adapt_matrix(M: numpy.ndarray, white: Triplet, observer: Observer, adaptati
 
 
 # Cached: the inverse and the adaptations cost about 80 µs per call, and conversions ask for the
-# same few matrices again and again. They take the arguments already checked by check_colorimetry
-# and check_white, and return a tuple of tuples, so callers can't change a cached matrix. Pass their
-# arguments by position: the cache keeps a call with names as a separate one.
+# same few matrices again and again. They take the arguments already checked by check_colorimetry,
+# and return a tuple of tuples, so callers can't change a cached matrix. Pass their arguments by
+# position: the cache keeps a call with names as a separate one.
 @lru_cache(maxsize=256)
 def get_working_space_matrix(
     color_space: ColorSpace,
-    white: Illuminant,
+    white: Illuminant | TupleTriplet,
     observer: Observer,
     adaptation: Adaptation,
     to_xyz: bool,
     matrix_source: MatrixSource) -> tuple[tuple[float, ...], ...]:
-    """### Returns the RGB <-> XYZ matrix of a color space, adapted to the white of an illuminant
+    """### Returns the RGB <-> XYZ matrix of a color space, adapted to a white
 
     ### Args:
         `color_space` (ColorSpace): The color space
-        `white` (Illuminant): The white of the X, Y, Z values, one with values for `observer`
+        `white` (Illuminant | TupleTriplet): The white of the X, Y, Z values, from `check_colorimetry`
         `observer` (Observer): The observer of the X, Y, Z values
         `adaptation` (Adaptation): The adaptation method
         `to_xyz` (bool): True gives the RGB -> XYZ matrix, False the XYZ -> RGB one
@@ -244,36 +253,11 @@ def get_working_space_matrix(
         return tuple(tuple(float(i) for i in row) for row in (M if to_xyz else pinv(M)))
 
     native = M = _get_native_matrix(color_space, matrix_source)
+    # Only the member of the color space's own illuminant keeps the matrix as it is. X, Y, Z values are always
+    # adapted to, so RGB white gives exactly those values.
     if observer is Observer.DEG_10 or white is not CS[color_space].illuminant:
-        M = _adapt_matrix(native, ILLUMINANTS[observer][white], observer, adaptation)
+        M = _adapt_matrix(native, get_white_values(white, observer), observer, adaptation)
 
-    M = M if to_xyz else _get_inverse_matrix(color_space, matrix_source, native, M)
-    return tuple(tuple(row) for row in M.tolist())
-
-
-@lru_cache(maxsize=256)
-def get_working_space_matrix_custom(
-    color_space: ColorSpace,
-    white: TupleTriplet,
-    observer: Observer,
-    adaptation: Adaptation,
-    to_xyz: bool,
-    matrix_source: MatrixSource) -> tuple[tuple[float, ...], ...]:
-    """### Returns the RGB <-> XYZ matrix of a color space, adapted to a white given as X, Y, Z values
-
-    ### Args:
-        `color_space` (ColorSpace): The color space
-        `white` (TupleTriplet): The X, Y, Z of the white, with Y = 1. A tuple, which the cache needs.
-        `observer` (Observer): The observer of `white`
-        `adaptation` (Adaptation): The adaptation method
-        `to_xyz` (bool): True gives the RGB -> XYZ matrix, False the XYZ -> RGB one
-        `matrix_source` (MatrixSource): Where the matrix comes from
-
-    ### Returns:
-        tuple[tuple[float, ...], ...]: The 3x3 matrix
-    """
-    native = _get_native_matrix(color_space, matrix_source)
-    M = _adapt_matrix(native, white, observer, adaptation)
     M = M if to_xyz else _get_inverse_matrix(color_space, matrix_source, native, M)
     return tuple(tuple(row) for row in M.tolist())
 

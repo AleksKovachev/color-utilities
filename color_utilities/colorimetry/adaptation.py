@@ -44,8 +44,8 @@ def get_adaptation_matrix(
 
 def apply_chromatic_adaptation(
     XYZ: Triplet,
-    white_src: Illuminant,
-    white_dst: Illuminant,
+    white_src: Illuminant | Triplet,
+    white_dst: Illuminant | Triplet,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD) -> numpy.ndarray:
     """### Applies a chromatic adaptation matrix to convert XYZ values between whites.
@@ -55,8 +55,8 @@ def apply_chromatic_adaptation(
 
     ### Args:
         `XYZ` (Triplet): The X, Y, Z values we want to apply the chromatic adaptation to
-        `white_src` (Illuminant): The white of the XYZ color
-        `white_dst` (Illuminant): The white we want to convert the XYZ values to
+        `white_src` (Illuminant | Triplet): The white of the XYZ color, see `Illuminant`
+        `white_dst` (Illuminant | Triplet): The white we want to convert the XYZ values to
         `observer` (Observer, optional): The observer of the whites. Defaults to DEG_2.
         `adaptation` (Adaptation, optional): The adaptation method (matrix) to be used for the conversion. \
             Defaults to BRADFORD.
@@ -66,10 +66,10 @@ def apply_chromatic_adaptation(
     The adaptation methods are described in the Adaptation enum.
 
     ### Raises:
-        TypeError: If `XYZ` isn't 3 numbers, or a white, the observer or the adaptation isn't a member \
-            of its enum
-        ValueError: If `XYZ` doesn't have 3 values, a value is NaN or infinite, or a white has no values \
-            for the observer
+        TypeError: If `XYZ` or a white given as X, Y, Z isn't 3 numbers, or another argument isn't \
+            a member of its enum
+        ValueError: If `XYZ` doesn't have 3 values, a value is NaN or infinite, a white has no \
+            values for the observer, or its X, Y, Z aren't 3 finite numbers above 0
 
     ### Returns:
         numpy.ndarray: An array of the 3 new X, Y, Z values

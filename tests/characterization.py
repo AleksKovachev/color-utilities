@@ -127,8 +127,6 @@ ALTERNATIVE_VALUES = {
     "black_offset": (0,), "w": (100,), "g": (10,), "o": (0.1,), "step": (0.05,), "growth": (1.5,),
     "step_variation": (0.1,), "saturation_variation": (0,), "lightness_range": ((0.2, 0.8), (20, 60)),
     "saturation_range": ((10, 50),), "seed": (1,), "target_depth": (10, 16), "alpha": (0.5, 0)}
-# Options that default to None and take enum members
-ENUM_OPTIONS = {"white": Illuminant, "target": ColorSpace}
 # The options of each call besides the ones it varies: a seed, so the random schemes repeat
 FIXED_OPTIONS = {"seed": 7}
 
@@ -142,6 +140,8 @@ LAB_PAIRS = (((50, 2.6772, -79.7751), (50, 0, -82.7485)), ((50, 0, 0), (50, -1, 
              ((22.7233, 20.0904, -46.694), (23.0331, 14.973, -42.5619)))
 OKLAB_PAIRS = (((0.6, 0.1, -0.1), (0.62, 0.08, -0.12)), ((0, 0, 0), (1, 0, 0)), ((0.5, 0, 0), (0.5, 0, 0)))
 WHITES = ((0.9642, 1.0, 0.8249), (95.047, 100, 108.883), (0.31271, 0.32902, 0.35827))
+# Options that default to None and take enum members. A white also takes X, Y, Z values.
+ENUM_OPTIONS = {"white": (*Illuminant, *WHITES), "target": tuple(ColorSpace)}
 SRGB_MATRIX = ((0.4124, 0.3576, 0.1805), (0.2126, 0.7152, 0.0722), (0.0193, 0.1192, 0.9505))
 
 # The functions with inputs of their own, and the options they always need
@@ -163,8 +163,6 @@ SPECIAL_FUNCTIONS = {
     "convert_bit_depth": {"options": {"base_depth": 8, "target_depth": 10}},
     "convert_range": {"inputs": {"valid": ((25, (0, 100), (100, 0)), (0.5, (0, 1), (0, 255)), (5, (0, 10), (0, 10))),
                                  "variations": (), "invalid": ((5, (0, 0), (0, 1)), (5, (0,), (0, 1)))}},
-    "RGB_to_XYZ_custom": {"options": {"white": WHITES[0]}},
-    "XYZ_to_RGB_custom": {"options": {"white": WHITES[0]}},
     "RGB_to_RGB": {"options": {"source": ColorSpace.SRGB, "target": ColorSpace.DISPLAY_P3}},
     "gamma_function": {"options": {"gamma": 2.2}},
     "DCDM": {"inputs": CURVE_XYZ_INPUTS},
@@ -181,9 +179,6 @@ SPECIAL_FUNCTIONS = {
     "get_working_space_matrix": {"inputs": {"valid": tuple((space,) for space in ColorSpace),
                                             "variations": ((ColorSpace.SRGB,), (ColorSpace.ACES2065_1,)),
                                             "invalid": (("sRGB",),)}},
-    "get_working_space_matrix_custom": {"inputs": {
-        "valid": tuple((space, white) for space in (ColorSpace.SRGB, ColorSpace.PROPHOTO) for white in WHITES),
-        "variations": ((ColorSpace.SRGB, WHITES[0]),), "invalid": ((ColorSpace.SRGB, (1, 2)),)}},
     "get_conversion_matrix": {"inputs": {
         "valid": tuple((ColorSpace.SRGB, space) for space in ColorSpace) + tuple(
             (space, ColorSpace.SRGB) for space in ColorSpace),
@@ -327,18 +322,19 @@ def get_alternatives(parameter: inspect.Parameter) -> tuple:
     if isinstance(default, ColorModel):
         return tuple(member for member in MODES if member is not default)
     if isinstance(default, Enum):
-        return tuple(member for member in type(default) if member is not default)
+        members = tuple(member for member in type(default) if member is not default)
+        return members + WHITES if isinstance(default, Illuminant) else members
     if isinstance(default, bool):
         return (not default,)
     if parameter.name == "depth":
         return (8, 10, 16, 0) if default is None else (10, 16, 0)
     if default is None and parameter.name in ENUM_OPTIONS:
-        return tuple(ENUM_OPTIONS[parameter.name])
+        return ENUM_OPTIONS[parameter.name]
     return ALTERNATIVE_VALUES.get(parameter.name, ())
 
 
 def get_variations(options: dict[str, inspect.Parameter], fixed: dict) -> list[dict]:
-    """Returns the options of the calls that vary one option each, and the gamut, illuminant and observer pairs"""
+    """Returns the options of the calls that vary one option each, and the gamut, white and observer pairs"""
     variations = []
     for name, parameter in options.items():
         if name in fixed or name == "output":
@@ -349,7 +345,7 @@ def get_variations(options: dict[str, inspect.Parameter], fixed: dict) -> list[d
     if "observer" in options:
         for name in ("white", "xyz_white", "lab_white", "luv_white"):
             if name in options:
-                variations += [{name: illuminant, "observer": Observer.DEG_10} for illuminant in Illuminant]
+                variations += [{name: white, "observer": Observer.DEG_10} for white in ENUM_OPTIONS["white"]]
     return variations
 
 
