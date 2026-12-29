@@ -197,7 +197,7 @@ class Color:
         options = dict(options or {})
         # Decoding once checks the transfer function's options
         transfer_options = options if depth is None else {**options, "depth": depth}
-        CS[space].transfer_function(RGB, decode=True, output=RGBOut.NORMALIZED, **transfer_options)
+        CS[space].transfer_kernel(RGB, decode=True, **transfer_options)
         for name, value in (("_space", space), ("_values", tuple(float(i) for i in RGB)),
                             ("_illuminant", CS[space].illuminant), ("_observer", Observer.DEG_2),
                             ("_depth", depth), ("_options", options), ("_alpha", alpha)):

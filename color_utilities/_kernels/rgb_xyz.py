@@ -4,7 +4,7 @@ from . import colorimetry as colorimetry_kernels
 from . import gamut as gamut_kernels
 from .._internal import numeric
 from ..data.color_spaces import COLOR_SPACES as CS
-from ..options import Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, MatrixSource, Observer, RGBOut
+from ..options import Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, MatrixSource, Observer
 from ..types import Triplet, TupleTriplet
 
 
@@ -31,7 +31,7 @@ def RGB_to_XYZ(
         TupleTriplet: X, Y, Z on the 0-1 scale
     """
     # Convert to Linear RGB
-    linear = CS[color_space].transfer_function(RGB, decode=True, output=RGBOut.NORMALIZED, **kwargs)
+    linear = CS[color_space].transfer_kernel(RGB, decode=True, **kwargs)
 
     # Matrix of the color space, adapted to the illuminant when needed
     matrix = colorimetry_kernels.get_working_space_matrix(

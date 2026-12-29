@@ -1,8 +1,7 @@
 """The transfer functions of HDR video (PQ and HLG) and digital cinema (DCDM)"""
 # pylint: disable=invalid-name
-from math import log, exp, sqrt
-
-from .._internal import curves, inputs, outputs
+from .._internal import inputs, outputs
+from .._kernels.transfer_functions import hdr as hdr_kernels
 from ..options import RGBOut, Negatives
 from ..types import Triplet, HexOrTuple
 
@@ -51,26 +50,9 @@ def PQ(
             https://pdfs.semanticscholar.org/e946/68cd54571e419a4440b85bc6e3f23ab99cb3.pdf
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
-
-    # PQ constants: started with Barten's CSF which predicts the smallest luminance change a human eye
-    # can detect (JND) from below 0.001 up to 10_000 cd/m^2 (BT.2390 section 5.2). Then use a modified
-    # Naka-Rushton equation wrapped in an outer power function. c1 + c2 = 1 + c3 => c3 = c1 + c2 - 1.
-    m1 = 0.1593017578125 # 2610 / 16384; Inner exponent - controls mid-tones and highlights
-    m2 = 78.84375        # (2523 / 4096) * 128; Outer exponent - shapes the steepness of the curve.
-    c1 = 0.8359375       # 3424 / 4096; Black offset ensuring deep shadow codes near zero.
-    c2 = 18.8515625      # (2413 / 4096) * 32; Numerator weight - control the saturation/asymptote.
-    c3 = 18.6875         # (2392 / 4096) * 32; Denominator weight - control the saturation/asymptote.
-
-    if decode: # EOTF, without the 10_000 cd/m^2 scale
-        # Linear values approach (c2 / c3)^m2 as they grow, so higher encoded values have no linear value
-        highest = (c2 / c3) ** m2
-        for E in RGB:
-            if abs(E) >= highest:
-                raise ValueError(f"PQ can't decode {E}: encoded values must be below {highest}!")
-        return curves.apply_curve(
-            RGB, lambda E: (max(E ** (1 / m2) - c1, 0) / (c2 - c3 * E ** (1 / m2))) ** (1 / m1), negatives, False)
-    # Inverse EOTF
-    RGB = curves.apply_curve(RGB, lambda Y: ((c1 + c2 * Y ** m1) / (1 + c3 * Y ** m1)) ** m2, negatives, False)
+    RGB = hdr_kernels.PQ(RGB, decode=decode, depth=depth, negatives=negatives)
+    if decode:
+        return RGB
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -112,18 +94,9 @@ def HLG(
         - https://www.itu.int/dms_pub/itu-r/opb/rep/R-REP-BT.2390-10-2021-PDF-E.pdf
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
-
-    # HLG constants: A single curve that behaves like traditional SDR gamma in the shadows/mid-tones
-    # and like a logarithmic curve in the highlights with no visible seam where the two pieces meet.
-    a = 0.17883277 # A free design parameter controlling the total dynamic range of the curve.
-    b = 0.28466892             # 1 - 4 * a
-    c = 0.5 - a * log(4 * a) # ~0.55991073
-
-    if decode: # Inverse OETF
-        return curves.apply_curve(
-            RGB, lambda E: (E ** 2) / 3 if E <= 0.5 else (exp((E - c) / a) + b) / 12, negatives, False)
-    # OETF
-    RGB = curves.apply_curve(RGB, lambda E: sqrt(3 * E) if E <= 1/12 else a * log(12 * E - b) + c, negatives, False)
+    RGB = hdr_kernels.HLG(RGB, decode=decode, depth=depth, negatives=negatives)
+    if decode:
+        return RGB
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -154,10 +127,7 @@ def DCDM(XYZ: Triplet, decode: bool = False, depth: int = 12, output = RGBOut.NO
             https://www.filmlight.ltd.uk/pdf/whitepapers/FL-TL-TN-0417-StdColourSpaces.pdf
     """
     XYZ = inputs.check_color(XYZ, depth=depth, normalized=True, limits=None)
-
-    if decode:  # Decoding: EOTF
-        return tuple(52.37 * i ** 2.6 for i in XYZ)
-
-    # Encoding: inverse EOTF
-    XYZ = ((i / 52.37) ** (1 / 2.6) for i in XYZ)
+    XYZ = hdr_kernels.DCDM(XYZ, decode=decode, depth=depth)
+    if decode:
+        return XYZ
     return outputs.return_RGB(XYZ, depth=depth, normalized_input=True, clamp=False, output=output)

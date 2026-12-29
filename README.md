@@ -267,9 +267,9 @@ This package contains the data tables, with the sources in comments. Each one is
 
 #### *Color spaces*
 The `COLOR_SPACES` dictionary is keyed by the members of the `ColorSpace` enum. Each value is an `RGBColorSpace`
-record, whose fields have names: `illuminant`, `primaries`, `whitepoint`, `transfer_function`, `published_matrices`
-and `linear_minimum`. For example, `COLOR_SPACES[ColorSpace.SRGB].primaries.xr` is 0.64. The dictionary contains the
-following color spaces (other names in parentheses):
+record, whose fields have names: `illuminant`, `primaries`, `whitepoint`, `transfer_function`, `transfer_kernel`
+(internal), `published_matrices` and `linear_minimum`. For example, `COLOR_SPACES[ColorSpace.SRGB].primaries.xr` is
+0.64. The dictionary contains the following color spaces (other names in parentheses):
 ACES2065-1 (ACES), ACEScc, ACEScct, ACEScg, ACESproxy, ARRI Wide Gamut 3 (ALEXA Wide Gamut), ARRI Wide Gamut 4,
 Adobe RGB, Adobe Wide Gamut, Apple RGB, Best RGB, Beta RGB, Blackmagic Wide Gamut, Bruce RGB, CIE RGB,
 Cinema Gamut, Colormatch RGB, DaVinci Wide Gamut, DCI-P3, DCI-P3-P, DJI D-Gamut, Display P3,

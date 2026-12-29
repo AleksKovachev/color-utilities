@@ -2,11 +2,11 @@
 # pylint: disable=invalid-name, unpacking-non-sequence
 from math import inf
 
-from . import transfer_functions as tf
 from ._internal import inputs, numeric, outputs
 from ._kernels import cie as cie_kernels
 from ._kernels import oklab as oklab_kernels
 from ._kernels import rgb_xyz as rgb_xyz_kernels
+from ._kernels.transfer_functions import display as display_kernels
 from .data.illuminants import ILLUMINANTS
 from .options import (Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, MixSpace, Negatives, Observer,
                       RGBOut)
@@ -307,7 +307,7 @@ def sRGB_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet
     max_value = (2 ** depth) - 1
     normalized = tuple(float(i / max_value) for i in RGB)
     if space == MixSpace.SRGB_LINEAR:
-        return tf.sRGB(normalized, depth=depth, decode=True, negatives=Negatives.MIRROR)
+        return display_kernels.sRGB(normalized, decode=True, negatives=Negatives.MIRROR)
 
     # The XYZ values in between have the white of the space: CSS_D65 for Oklab and CSS_D50 for L*a*b*
     illuminant = Illuminant.CSS_D65 if space == MixSpace.OKLAB else Illuminant.CSS_D50
@@ -341,7 +341,7 @@ def space_to_sRGB(values: Triplet, space: MixSpace, depth: int = 8) -> TupleTrip
 
     max_value = (2 ** depth) - 1
     if space == MixSpace.SRGB_LINEAR:
-        RGB = tf.sRGB(tuple(values), depth=depth, negatives=Negatives.MIRROR, output=RGBOut.NORMALIZED)
+        RGB = display_kernels.sRGB(values, negatives=Negatives.MIRROR)
         return tuple(i * max_value for i in RGB)
 
     # The XYZ values in between have the white of the space: CSS_D65 for Oklab and CSS_D50 for L*a*b*

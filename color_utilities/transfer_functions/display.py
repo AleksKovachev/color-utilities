@@ -1,32 +1,15 @@
 """The transfer functions of displays, SDR video and computer graphics, the power curve and the linear one"""
 # pylint: disable=invalid-name
-from typing import Final
-
-from .._internal import curves, inputs, outputs
+from .._internal import inputs, outputs
+from .._kernels.transfer_functions import display as display_kernels
+# The kernels hold the constants, next to the formulas that use them
+from .._kernels.transfer_functions.display import SRGB_ENCODED_THRESHOLD, SRGB_LINEAR_THRESHOLD, SRGB_SLOPE
 from ..options import RGBOut, Negatives
 from ..types import Triplet, HexOrTuple
 
 __all__ = [
     "SRGB_SLOPE", "SRGB_ENCODED_THRESHOLD", "SRGB_LINEAR_THRESHOLD",
     "sRGB", "Rec709", "Rec2020", "SMPTE_240M", "linear", "scRGB", "gamma_function"]
-
-# sRGB transfer function constants from IEC 61966-2-1, as quoted in the ICC sRGB specification:
-# https://registry.color.org/rgb-registry/files/sRGB.pdf
-# Derivation and history: https://en.wikipedia.org/wiki/SRGB#Deriving_the_transfer_function
-
-# Slope of the linear segment near black. The 1996 sRGB draft joins this segment to the power
-# segment ((V + 0.055) / 1.055) ** 2.4 with matching value and slope, which gives the breakpoint
-# 0.055 / (2.4 - 1) = 0.0392857 and the slope 12.9232102. The draft rounds the slope to 12.92.
-SRGB_SLOPE: Final[float] = 12.92
-
-# Decoding: encoded values at or below this use the linear segment (V / 12.92).
-# With the rounded slope, the two segments cross at 0.0381548 and 0.0404482.
-# IEC 61966-2-1 sets the breakpoint to 0.04045, the upper crossing rounded to 5 decimals.
-SRGB_ENCODED_THRESHOLD: Final[float] = 0.04045
-
-# Encoding: linear values at or below this use the linear segment (12.92 * L).
-# It is the IEC 61966-2-1 decoding breakpoint in linear light: 0.04045 / 12.92 = 0.00313080.
-SRGB_LINEAR_THRESHOLD: Final[float] = 0.0031308
 
 
 def sRGB(
@@ -66,20 +49,9 @@ def sRGB(
         - The 1996 sRGB proposal, Stokes et al.: https://www.w3.org/Graphics/Color/sRGB.html
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
-    if decode: # EOTF
-        # Linear values have no standard digital range, so they stay on the 0-1 scale
-        if pure_gamma:
-            # Encoded V to linear L: L = V ** 2.2
-            return curves.apply_curve(RGB, lambda i: i ** 2.2, negatives, False)
-        return curves.apply_curve(
-            RGB, lambda i: ((i + 0.055) / 1.055) ** 2.4 if i > SRGB_ENCODED_THRESHOLD else i / SRGB_SLOPE, negatives)
-    # Inverse EOTF
-    if pure_gamma:
-        # Linear L to encoded V: V = L ** (1 / 2.2)
-        RGB = curves.apply_curve(RGB, lambda i: i ** (1 / 2.2), negatives, False)
-    else:
-        RGB = curves.apply_curve(
-            RGB, lambda i: 1.055 * (i ** (1 / 2.4)) - 0.055 if i > SRGB_LINEAR_THRESHOLD else i * SRGB_SLOPE, negatives)
+    RGB = display_kernels.sRGB(RGB, decode=decode, depth=depth, pure_gamma=pure_gamma, negatives=negatives)
+    if decode:
+        return RGB
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -141,21 +113,9 @@ def Rec709(
             https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
-    bt1886 = kwargs.pop("bt1886", False)
-    if kwargs and not bt1886:
-        raise TypeError(f"Unexpected options {list(kwargs)}: Rec709 takes bt1886, and LW and LB with bt1886=True!")
+    RGB = display_kernels.Rec709(RGB, decode=decode, depth=depth, negatives=negatives, **kwargs)
     if decode:
-        if bt1886: # EOTF
-            return curves.apply_BT1886(RGB, negatives, decode=True, **kwargs)
-        # Inverse OETF
-        # 0.08124794403514046 = Rec709((0.018, 0.018, 0.018))[0], the encoded breakpoint
-        return curves.apply_curve(
-            RGB, lambda i: i / 4.5 if i < 0.08124794403514046 else ((i + 0.099) / 1.099) ** (1 / 0.45), negatives)
-    if bt1886: # Inverse EOTF
-        RGB = curves.apply_BT1886(RGB, negatives, decode=False, **kwargs)
-    else: # OETF
-        RGB = curves.apply_curve(RGB, lambda i: i * 4.5 if i < 0.018 else 1.099 * i ** 0.45 - 0.099, negatives)
-    # Full range: BT.709's narrow-range codes, D = INT[(219 * E' + 16) * 2^(n - 8)], aren't applied
+        return RGB
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -213,27 +173,10 @@ def Rec2020(
         - BT.1886: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.1886-0-201103-I!!PDF-E.pdf
         - BT.2087: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2087-0-201510-I!!PDF-E.pdf
     """
-    depth = inputs.check_depth(depth, allowed=(10, 12))
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
-    bt1886 = kwargs.pop("bt1886", False)
-    if kwargs and not bt1886:
-        raise TypeError(f"Unexpected options {list(kwargs)}: Rec2020 takes bt1886, and LW and LB with bt1886=True!")
-
-    # BT.2020-2 defines alpha and beta for 12-bit precision as follows
-    beta = 0.018053968510807
-    alpha = 1 + 5.5 * beta # ~1.099296826809442 # 10 * BETA ** 0.55
-
+    RGB = display_kernels.Rec2020(RGB, decode=decode, depth=depth, negatives=negatives, **kwargs)
     if decode:
-        if bt1886: # EOTF
-            return curves.apply_BT1886(RGB, negatives, decode=True, **kwargs)
-        # Inverse OETF
-        # 0.0812428582986352 = Rec2020((beta, beta, beta))[0], the encoded breakpoint
-        return curves.apply_curve(
-            RGB, lambda E: E / 4.5 if E < 0.0812428582986352 else ((E + (alpha - 1)) / alpha) ** (1 / 0.45), negatives)
-    if bt1886: # Inverse EOTF
-        RGB = curves.apply_BT1886(RGB, negatives, decode=False, **kwargs)
-    else: # OETF
-        RGB = curves.apply_curve(RGB, lambda E: E * 4.5 if E < beta else alpha * (E ** 0.45) - (alpha - 1), negatives)
+        return RGB
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -268,13 +211,9 @@ def SMPTE_240M(
         - http://car.france3.mars.free.fr/HD/INA-%2026%20jan%2006/SMPTE%20normes%20et%20confs/s240m.pdf
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
-
-    if decode:  # Decoding: inverse OETF; 0.0913 = SMPTE_240M((0.0228, 0.0228, 0.0228))[0]
-        return curves.apply_curve(
-            RGB, lambda V: V / 4. if V < 0.0913 else ((V + 0.1115) / 1.1115) ** (1 / 0.45), negatives)
-
-    # Encoding: OETF
-    RGB = curves.apply_curve(RGB, lambda L: 4. * L if L < 0.0228 else 1.1115 * (L** 0.45) - 0.1115, negatives)
+    RGB = display_kernels.SMPTE_240M(RGB, decode=decode, depth=depth, negatives=negatives)
+    if decode:
+        return RGB
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -298,8 +237,9 @@ def linear(RGB: Triplet, decode: bool = False, depth: int = 8, output = RGBOut.N
             spaces like ACES2065-1. When encoding, the same values in the form set by `output`
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
+    RGB = display_kernels.linear(RGB, decode=decode, depth=depth)
     if decode:
-        return tuple(RGB)
+        return RGB
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -331,14 +271,10 @@ def scRGB(RGB: Triplet, decode: bool = False, depth: int = 16, output = RGBOut.N
         - IEC 61966-2-2:2003, 4.2 and 4.3, read in the free preview: \
             https://cdn.standards.iteh.ai/samples/35876/24e0310d04e54233abf5d067e49a8eb7/IEC-61966-2-2-2003.pdf
     """
-    depth = inputs.check_depth(depth, allowed=(16,))
-    max_value = (2 ** depth) - 1
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
-
-    # The standard's codes are 8192 x + 4096; the values here are those codes divided by 65535
+    RGB = display_kernels.scRGB(RGB, decode=decode, depth=depth)
     if decode:
-        return tuple(i * max_value / 8192 - 0.5 for i in RGB)
-    RGB = ((i + 0.5) * 8192 / max_value for i in RGB)
+        return RGB
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -377,8 +313,7 @@ def gamma_function(
             https://www.adobe.com/digitalimag/pdfs/AdobeRGB1998.pdf
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
-    if decode:  # Linearize, encoded V to linear L: L = V ** gamma
-        return curves.apply_curve(RGB, lambda i: i ** gamma, negatives, False)
-    # Apply gamma, linear L to encoded V: V = L ** (1 / gamma)
-    RGB = curves.apply_curve(RGB, lambda i: i ** (1 / gamma), negatives, False)
-    return outputs.return_RGB(RGB, normalized_input=True, depth=depth, clamp=False, output=output)
+    RGB = display_kernels.gamma_function(RGB, gamma=gamma, decode=decode, depth=depth, negatives=negatives)
+    if decode:
+        return RGB
+    return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)

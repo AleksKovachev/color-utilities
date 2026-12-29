@@ -8,6 +8,11 @@ from types import MappingProxyType
 from typing import Final, NamedTuple
 
 from .. import transfer_functions as tf
+from .._kernels.transfer_functions import aces as aces_kernels
+from .._kernels.transfer_functions import camera as camera_kernels
+from .._kernels.transfer_functions import display as display_kernels
+from .._kernels.transfer_functions import hdr as hdr_kernels
+from .._kernels.transfer_functions import photo as photo_kernels
 from ..options import ColorSpace, Illuminant
 
 __all__ = ["COLOR_SPACES", "RGBColorSpace", "Primaries", "PublishedMatrices"]
@@ -66,6 +71,8 @@ class RGBColorSpace(NamedTuple):
         `primaries` (Primaries): The x and y of the red, green and blue primaries
         `whitepoint` (tuple[float, float]): The x and y of the white, as the color space's standard gives them
         `transfer_function` (Callable): Encodes linear values, and decodes them with `decode=True`
+        `transfer_kernel` (Callable): The math of `transfer_function`, without the checks of the color and the \
+            output forms. Internal: the conversions call it, and its signature can change in any version.
         `published_matrices` (PublishedMatrices | None): The printed matrices, or None when there aren't any
         `linear_minimum` (float): The lowest linear value, where `Gamut.CLIP` clips the linear values before \
             the encoding
@@ -74,6 +81,7 @@ class RGBColorSpace(NamedTuple):
     primaries: Primaries
     whitepoint: tuple[float, float]
     transfer_function: Callable
+    transfer_kernel: Callable
     published_matrices: PublishedMatrices | None = None
     linear_minimum: float = 0.0
 
@@ -139,7 +147,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     ( 0.062575,  0.206536,  0.730792))
             }
         ), #+ Calculation should be the same as published
-        transfer_function=tf.linear
+        transfer_function=tf.linear,
+        transfer_kernel=display_kernels.linear
     ),  # http://j.mp/TB-2014-004
 
     ColorSpace.ACESCC: RGBColorSpace(
@@ -161,7 +170,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                 ColorSpace.ACES2065_1: ACES_MATRICES["AP1 to AP0"]
             }
         ), #+ Calculation should be the same as published
-        transfer_function=tf.ACEScc),
+        transfer_function=tf.ACEScc,
+        transfer_kernel=aces_kernels.ACEScc),
 
     ColorSpace.ACESCCT: RGBColorSpace(
         illuminant=Illuminant.ACES,
@@ -182,7 +192,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                 ColorSpace.ACES2065_1: ACES_MATRICES["AP1 to AP0"]
             }
         ), #+ Calculation should be the same as published
-        transfer_function=tf.ACEScct
+        transfer_function=tf.ACEScct,
+        transfer_kernel=aces_kernels.ACEScct
     ),
 
     ColorSpace.ACESCG: RGBColorSpace(
@@ -204,7 +215,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                 ColorSpace.ACES2065_1: ACES_MATRICES["AP1 to AP0"]
             }
         ), #+ Calculation should be the same as published
-        transfer_function=tf.linear
+        transfer_function=tf.linear,
+        transfer_kernel=display_kernels.linear
     ),  # http://j.mp/S-2014-004
 
     ColorSpace.ACESPROXY: RGBColorSpace(
@@ -224,7 +236,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (-0.00557465, 0.00406073, 1.0103391 )),
             to_color_spaces={ColorSpace.ACES2065_1: ACES_MATRICES["AP1 to AP0"]}
         ), #+ Calculation should be the same as published
-        transfer_function=tf.ACESproxy
+        transfer_function=tf.ACESproxy,
+        transfer_kernel=aces_kernels.ACESproxy
     ),
 
     ColorSpace.ARRI_WIDE_GAMUT_3: RGBColorSpace(
@@ -253,7 +266,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                                      (-0.021102, -0.226954,  1.248056))
             }
         ), #+ Actual published matrix
-        transfer_function=tf.ARRI_LogC3
+        transfer_function=tf.ARRI_LogC3,
+        transfer_kernel=camera_kernels.ARRI_LogC3
     ),
 
     ColorSpace.ARRI_WIDE_GAMUT_4: RGBColorSpace(
@@ -278,7 +292,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                                         (-0.000499952143533471, -0.000854177231436971,  1.001354129374970370))
             }
         ), #+ Actual published matrix
-        transfer_function=tf.ARRI_LogC4
+        transfer_function=tf.ARRI_LogC4,
+        transfer_kernel=camera_kernels.ARRI_LogC4
     ),
 
     # Source: Adobe RGB (1998) Color Image Encoding, version 2005-05, 4.3.1 (primaries, white point and gamma),
@@ -307,7 +322,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
             #         (0.2973769, 0.6273491, 0.0752741),
             #         (0.0270343, 0.0706872, 0.9911085))
         ), #+ Actual published matrix
-        transfer_function=partial(tf.gamma_function, gamma=2.19921875)
+        transfer_function=partial(tf.gamma_function, gamma=2.19921875),
+        transfer_kernel=partial(display_kernels.gamma_function, gamma=2.19921875)
     ), # gamma=2 + 51/256 or 563/256
 
     # Source: Adobe's "Wide Gamut RGB" ICC profile (WideGamutRGB.icc, Copyright 2000 Adobe Systems, installed with
@@ -331,7 +347,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.25872824, 0.72468231, 0.01658944),
                     (0.0,        0.05121182, 0.77389278))
         ), #+ Calculation should be the same as published
-        transfer_function=partial(tf.gamma_function, gamma=2.19921875)
+        transfer_function=partial(tf.gamma_function, gamma=2.19921875),
+        transfer_kernel=partial(display_kernels.gamma_function, gamma=2.19921875)
     ),  # gamma=2 + 51/256 or 563/256
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
@@ -351,7 +368,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.24461592, 0.67204425, 0.08333983),
                     (0.02518105, 0.14118577, 0.92269093))
         ), #+ Calculation should be the same as published
-        transfer_function=partial(tf.gamma_function, gamma=1.8)
+        transfer_function=partial(tf.gamma_function, gamma=1.8),
+        transfer_kernel=partial(display_kernels.gamma_function, gamma=1.8)
     ),
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
@@ -373,7 +391,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.22849330, 0.73732026, 0.03418644),
                     (0.0,        0.00951381, 0.81559079))
         ), #+ Calculation should be the same as published
-        transfer_function=partial(tf.gamma_function, gamma=2.2)
+        transfer_function=partial(tf.gamma_function, gamma=2.2),
+        transfer_kernel=partial(display_kernels.gamma_function, gamma=2.2)
     ),
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
@@ -393,7 +412,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.30331875, 0.66374423, 0.03293701),
                     (0.0,        0.04069839, 0.78440621))
         ), #+ Calculation should be the same as published
-        transfer_function=partial(tf.gamma_function, gamma=2.2)
+        transfer_function=partial(tf.gamma_function, gamma=2.2),
+        transfer_kernel=partial(display_kernels.gamma_function, gamma=2.2)
     ),
 
     # Source: https://drive.google.com/file/d/1FF5WO2nvI9GEWb4_EntrBoV9ZIuFToZd/view
@@ -413,7 +433,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     ( 0.267989,  0.832731, -0.10072 ),
                     (-0.029442, -0.086611,  1.204861))
         ), #+ Actual published matrix. Don't USE!
-        transfer_function=tf.BlackmagicFilmGen5
+        transfer_function=tf.BlackmagicFilmGen5,
+        transfer_kernel=camera_kernels.BlackmagicFilmGen5
     ),
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
@@ -425,7 +446,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
             xb=0.15, yb=0.06,
         ),
         whitepoint=(0.3127, 0.329),
-        transfer_function=partial(tf.gamma_function, gamma=2.2)), #! Not confirmed, no info about transfer function
+        transfer_function=partial(tf.gamma_function, gamma=2.2),
+        transfer_kernel=partial(display_kernels.gamma_function, gamma=2.2)), #! Not confirmed, no info about transfer function
 
     # Source: CIE 015:2018, Annex B, equation (B.5): https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     # (B.5) divided by 5.6508 so that Y = 1 for white E. The primaries follow from the matrix columns.
@@ -447,7 +469,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.17696609, 0.81239824, 0.01063566),
                     (0.0,        0.01,       0.99      ))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.linear
+        transfer_function=tf.linear,
+        transfer_kernel=display_kernels.linear
     ),  # CIE RGB is a linear colorimetric system with no transfer curve
 
     ColorSpace.CINEMA_GAMUT: RGBColorSpace(
@@ -466,7 +489,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     ( 0.26126136,  0.86964215, -0.1309035 ),
                     (-0.00967635, -0.23648164,  1.33521573))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.linear
+        transfer_function=tf.linear,
+        transfer_kernel=display_kernels.linear
     ),
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
@@ -486,7 +510,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.27495034, 0.658075,   0.06697467),
                     (0.02426032, 0.10877273, 0.69207155))
         ), #+ Calculation should be the same as published
-        transfer_function=partial(tf.gamma_function, gamma=1.8)
+        transfer_function=partial(tf.gamma_function, gamma=1.8),
+        transfer_kernel=partial(display_kernels.gamma_function, gamma=1.8)
     ),
 
     ColorSpace.DAVINCI_WIDE_GAMUT: RGBColorSpace(
@@ -505,7 +530,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     ( 0.27411851,  0.8736319,  -0.14775041),
                     (-0.09896291, -0.13789533,  1.32591599))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.DaVinciIntermediate
+        transfer_function=tf.DaVinciIntermediate,
+        transfer_kernel=camera_kernels.DaVinciIntermediate
     ),
 
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
@@ -526,7 +552,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.20949168, 0.72159525, 0.06891307),
                     (0.0,        0.04706056, 0.90735539))
         ), #+ Calculation should be the same as published
-        transfer_function=partial(tf.gamma_function, gamma=2.6)
+        transfer_function=partial(tf.gamma_function, gamma=2.6),
+        transfer_kernel=partial(display_kernels.gamma_function, gamma=2.6)
     ),
 
     ColorSpace.DCI_P3_P: RGBColorSpace(
@@ -545,7 +572,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     ( 0.2039863,  0.88259109, -0.08657739),
                     (-0.00755505, 0,           0.961971  ))
         ), #+ Calculation should be the same as published
-        transfer_function=partial(tf.gamma_function, gamma=2.6)
+        transfer_function=partial(tf.gamma_function, gamma=2.6),
+        transfer_kernel=partial(display_kernels.gamma_function, gamma=2.6)
     ),
 
     # Source: https://dl.djicdn.com/downloads/zenmuse+x7/20171010/D-Log_D-Gamut_Whitepaper.pdf
@@ -573,7 +601,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                                      (-0.0410, -0.2430,  1.2840))
             }
         ), #+ Actual published matrix
-        transfer_function=tf.DJI_DLog
+        transfer_function=tf.DJI_DLog,
+        transfer_kernel=camera_kernels.DJI_DLog
     ),
 
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
@@ -593,7 +622,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.22897456, 0.69173852, 0.07928691),
                     (0.0,        0.04511338, 1.04394437))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.sRGB
+        transfer_function=tf.sRGB,
+        transfer_kernel=display_kernels.sRGB
     ),  # The sRGB curve, or a pure 2.2 power with pure_gamma=True
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
@@ -613,7 +643,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.27813723, 0.68785827, 0.0340045 ),
                     (0.00400197, 0.01799629, 0.80310634))
         ), #+ Calculation should be the same as published
-        transfer_function=partial(tf.gamma_function, gamma=2.2)
+        transfer_function=partial(tf.gamma_function, gamma=2.2),
+        transfer_kernel=partial(display_kernels.gamma_function, gamma=2.2)
     ),
 
     # Source: https://github.com/colour-science/colour/blob/develop/colour/models/rgb/datasets/red.py
@@ -634,7 +665,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     ( 0.21699218,  0.83802234, -0.05501452),
                     (-0.05846657, -0.00352329,  1.15104761))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.REDlogFilm
+        transfer_function=tf.REDlogFilm,
+        transfer_kernel=camera_kernels.REDlogFilm
     ),
 
     # Source: https://github.com/colour-science/colour/blob/develop/colour/models/rgb/datasets/red.py
@@ -655,7 +687,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     ( 0.19097146,  0.73753094, 0.0714976 ),
                     (-0.05145591, -0.0031012,  1.14361486))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.REDlogFilm
+        transfer_function=tf.REDlogFilm,
+        transfer_kernel=camera_kernels.REDlogFilm
     ),
 
     ColorSpace.EBU_TECH_3213_E: RGBColorSpace(
@@ -674,7 +707,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.22272077, 0.70600344, 0.07127579),
                     (0.02024734, 0.12943396, 0.93846459))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.linear
+        transfer_function=tf.linear,
+        transfer_kernel=display_kernels.linear
     ),
 
     # Source: https://registry.color.org/rgb-registry/ecirgb (ISO 22028-4)
@@ -697,7 +731,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.320302, 0.602029, 0.077669),
                     (0,        0.067834, 0.75727 ))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.ECI
+        transfer_function=tf.ECI,
+        transfer_kernel=photo_kernels.ECI
     ),
 
     # Source: https://www.josephholmes.com/profiles/my-spaces-and-sets (gamma 2.2)
@@ -722,7 +757,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.2606659, 0.7349243, 0.0044098),
                     (0.0,       0.0419922, 0.7829132))
         ), #+ Actual published matrix
-        transfer_function=partial(tf.gamma_function, gamma=2.2)
+        transfer_function=partial(tf.gamma_function, gamma=2.2),
+        transfer_kernel=partial(display_kernels.gamma_function, gamma=2.2)
     ),
 
     # Source: https://registry.color.org/rgb-registry/erimmrgb
@@ -743,7 +779,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.2881, 0.7118, 0.0001),
                     (0.0,    0.0,    0.8249))
         ), #+ Actual published matrix
-        transfer_function=tf.ERIMM
+        transfer_function=tf.ERIMM,
+        transfer_kernel=photo_kernels.ERIMM
     ),
 
     ColorSpace.F_GAMUT: RGBColorSpace(  #~ FUJI
@@ -762,7 +799,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.26270021, 0.67799807, 0.05930172),
                     (0.0,        0.02807269, 1.06098506))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.FLog
+        transfer_function=tf.FLog,
+        transfer_kernel=camera_kernels.FLog
     ),
 
     ColorSpace.FILMLIGHT_E_GAMUT: RGBColorSpace(
@@ -781,7 +819,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     ( 0.28013072,  0.82020664, -0.10033737),
                     (-0.10378151, -0.07290726,  1.26574652))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.FilmLight_TLog
+        transfer_function=tf.FilmLight_TLog,
+        transfer_kernel=camera_kernels.FilmLight_TLog
     ),
 
     ColorSpace.ITU_T_H273_22_UNSPECIFIED: RGBColorSpace(
@@ -800,7 +839,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.23175055, 0.67225077, 0.09599868),
                     (0.02044858, 0.11111583, 0.95749334))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.linear
+        transfer_function=tf.linear,
+        transfer_kernel=display_kernels.linear
     ),
 
     ColorSpace.ITU_T_H273_GENERIC_FILM: RGBColorSpace(
@@ -819,7 +859,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.25358536, 0.67833578, 0.06807886),
                     (0.0,        0.06371651, 1.11982779))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.linear
+        transfer_function=tf.linear,
+        transfer_kernel=display_kernels.linear
     ),
 
     # Source: ITU-R BO.650-2, Table 2 (C-, D- and D2-MAC/packet), items 2.6 to 2.8:
@@ -835,7 +876,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
         ),
         whitepoint=(0.313, 0.329),
         # BO.650-2 gives an assumed display gamma of 2.8 and an overall gamma of 1.2, but no curve formula
-        transfer_function=partial(tf.gamma_function, gamma=2.8)
+        transfer_function=partial(tf.gamma_function, gamma=2.8),
+        transfer_kernel=partial(display_kernels.gamma_function, gamma=2.8)
     ),
 
     ColorSpace.MAX_RGB: RGBColorSpace(
@@ -854,7 +896,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.31011011, 0.68988989, 0.0       ),
                     (0.0,        0.0,        0.8251046 ))
         ), #+ Calculation should be the same as published
-        transfer_function=partial(tf.gamma_function, gamma=2.2)
+        transfer_function=partial(tf.gamma_function, gamma=2.2),
+        transfer_kernel=partial(display_kernels.gamma_function, gamma=2.2)
     ),
 
     ColorSpace.N_GAMUT: RGBColorSpace(  #~ NIKON
@@ -873,7 +916,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.26270021, 0.67799807, 0.05930172),
                     (0.0,        0.02807269, 1.06098506))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.NLog
+        transfer_function=tf.NLog,
+        transfer_kernel=camera_kernels.NLog
     ),
 
     # Source: ITU-R BT.470-6, Table 2 (M/NTSC) and Annex 2:
@@ -897,7 +941,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.0,        0.06607563, 1.11746867))
         ), #+ Calculation should be the same as published
         # BT.470-6 gives 2.2 for M/NTSC; 2.8 is the value for the 625-line PAL and SECAM systems
-        transfer_function=partial(tf.gamma_function, gamma=2.2)
+        transfer_function=partial(tf.gamma_function, gamma=2.2),
+        transfer_kernel=partial(display_kernels.gamma_function, gamma=2.2)
     ),
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html | SMPTE C
@@ -918,7 +963,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.21237636, 0.70105986, 0.08656378),
                     (0.01873909, 0.11193393, 0.95838473))
         ), #+ Calculation should be the same as published
-        transfer_function=partial(tf.gamma_function, gamma=2.2)
+        transfer_function=partial(tf.gamma_function, gamma=2.2),
+        transfer_kernel=partial(display_kernels.gamma_function, gamma=2.2)
     ),
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
@@ -938,7 +984,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.22897456, 0.69173852, 0.07928691),
                     (0.0,        0.04511338, 1.04394437))
         ), #+ Calculation should be the same as published
-        transfer_function=partial(tf.gamma_function, gamma=2.6)
+        transfer_function=partial(tf.gamma_function, gamma=2.6),
+        transfer_kernel=partial(display_kernels.gamma_function, gamma=2.6)
     ),
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
@@ -963,7 +1010,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.02018221, 0.12955337, 0.93932217))
         ), #+ Calculation should be the same as published
         # BT.470-6, Table 2, item 2.3: 2.8 (Lindbloom uses 2.2, and the ICC registry's BT.601 entry 2.4)
-        transfer_function=partial(tf.gamma_function, gamma=2.8)
+        transfer_function=partial(tf.gamma_function, gamma=2.8),
+        transfer_kernel=partial(display_kernels.gamma_function, gamma=2.8)
     ),
 
     # Source: https://registry.color.org/rgb-registry/files/ROMMRGB.pdf (ISO 22028-2)
@@ -985,7 +1033,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.2881, 0.7118, 0.0001),
                     (0.0,    0.0,    0.8249))
         ), #+ Actual published matrix
-        transfer_function=tf.ROMM
+        transfer_function=tf.ROMM,
+        transfer_kernel=photo_kernels.ROMM
     ),  # gamma = 1.8
 
     ColorSpace.PROTUNE_NATIVE: RGBColorSpace(  #~ GoPro
@@ -1004,7 +1053,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.13879976,  0.91084146, -0.04964122),
                     (0.07801426, -0.31483251,  1.325876  ))
         ),#+ Calculation should be the same as published
-        transfer_function=tf.Protune
+        transfer_function=tf.Protune,
+        transfer_kernel=camera_kernels.Protune
     ),
 
     # Source: ITU-R BT.601-7, item 2.6: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
@@ -1028,7 +1078,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.21237636, 0.70105986, 0.08656378),
                     (0.01873909, 0.11193393, 0.95838473))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.Rec709
+        transfer_function=tf.Rec709,
+        transfer_kernel=display_kernels.Rec709
     ),  # The camera OETF (BT.709's), or the BT.1886 display EOTF with bt1886=True
 
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
@@ -1063,7 +1114,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                                              (0.058875, 0.273495, 0.667533))
             }
         ), #+ Calculation should be the same as published
-        transfer_function=tf.Rec709
+        transfer_function=tf.Rec709,
+        transfer_kernel=display_kernels.Rec709
     ),  # The camera OETF, or the BT.1886 display EOTF with bt1886=True
 
     # Source: http://www.russellcottrell.com/photo/matrixCalculator.htm
@@ -1095,7 +1147,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                                              (0.051575, 0.208097, 0.740329))
             }
         ), #+ Calculation should be the same as published
-        transfer_function=tf.Rec2020
+        transfer_function=tf.Rec2020,
+        transfer_kernel=display_kernels.Rec2020
     ),  # The camera OETF, or the BT.1886 display EOTF with bt1886=True
 
     # Source: https://en.wikipedia.org/wiki/Rec._2100
@@ -1119,7 +1172,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
         # Rec. 2100 defines two HDR transfer functions: perceptual quantization (PQ) and
         # hybrid log-gamma (HLG). HLG's display light also depends on the display's peak luminance
         # (system gamma 1.2 at 1000 cd/m^2), so PQ is used here.
-        transfer_function=tf.PQ
+        transfer_function=tf.PQ,
+        transfer_kernel=hdr_kernels.PQ
     ),
 
     ColorSpace.REDCOLOR: RGBColorSpace(
@@ -1138,7 +1192,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     ( 0.19923335, 0.75759632, 0.04317033),
                     (-0.01885014, 0.09212233, 1.01578557))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.REDlogFilm
+        transfer_function=tf.REDlogFilm,
+        transfer_kernel=camera_kernels.REDlogFilm
     ),
 
     ColorSpace.REDCOLOR2: RGBColorSpace(
@@ -1157,7 +1212,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     ( 0.16571026, 0.86366248, -0.02937275),
                     (-0.11431396, 0.02440023,  1.17897148))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.REDlogFilm
+        transfer_function=tf.REDlogFilm,
+        transfer_kernel=camera_kernels.REDlogFilm
     ),
 
     # Source: https://github.com/colour-science/colour/blob/develop/colour/models/rgb/datasets/red.py
@@ -1178,7 +1234,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     ( 0.22551123, 0.77980008, -0.00531131),
                     (-0.02239109, 0.01635861,  1.09509023))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.REDlogFilm
+        transfer_function=tf.REDlogFilm,
+        transfer_kernel=camera_kernels.REDlogFilm
     ),
 
     # Source: https://github.com/colour-science/colour/blob/develop/colour/models/rgb/datasets/red.py
@@ -1198,7 +1255,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     ( 0.20880659, 0.72203852, 0.06915489),
                     (-0.02073188, 0.0151468,  1.09464284))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.REDlogFilm
+        transfer_function=tf.REDlogFilm,
+        transfer_kernel=camera_kernels.REDlogFilm
     ),
 
     ColorSpace.REDWIDEGAMUTRGB: RGBColorSpace(
@@ -1229,7 +1287,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                                       (-0.074360, -0.362078,  1.436437))
             }
         ),  #+ Actual published matrix
-        transfer_function=tf.Log3G10
+        transfer_function=tf.Log3G10,
+        transfer_kernel=camera_kernels.Log3G10
     ),
 
     # Source: https://registry.color.org/rgb-registry/rimmrgb
@@ -1251,7 +1310,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.2881, 0.7118, 0.0001),
                     (0.0,    0.0,    0.8249))
         ),  #+ Actual published matrix
-        transfer_function=tf.RIMM
+        transfer_function=tf.RIMM,
+        transfer_kernel=photo_kernels.RIMM
     ),  # gamma =  2.222 | 20/9
 
     ColorSpace.RUSSELL_RGB: RGBColorSpace(
@@ -1270,7 +1330,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.31520429, 0.66483604, 0.01995967),
                     (0.0,        0.04317117, 0.87822533))
         ),  #+ Actual published matrix
-        transfer_function=partial(tf.gamma_function, gamma=2.2)
+        transfer_function=partial(tf.gamma_function, gamma=2.2),
+        transfer_kernel=partial(display_kernels.gamma_function, gamma=2.2)
     ),
 
     ColorSpace.S_GAMUT: RGBColorSpace(  #~ SONY
@@ -1289,7 +1350,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     ( 0.27097967, 0.78660641, -0.05758608),
                     (-0.00967785, 0.00460004,  1.09413556))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.SLog2
+        transfer_function=tf.SLog2,
+        transfer_kernel=camera_kernels.SLog2
     ),
 
     ColorSpace.S_GAMUT3: RGBColorSpace(  #~ SONY
@@ -1308,7 +1370,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     ( 0.27097967, 0.78660641, -0.05758608),
                     (-0.00967785, 0.00460004,  1.09413556))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.SLog3
+        transfer_function=tf.SLog3,
+        transfer_kernel=camera_kernels.SLog3
     ),
 
     # Source: https://github.com/aces-aswf/aces-core/blob/710ecbe52c87ce9f4a1e02c8ddf7ea0d6b611cc8/transforms/ctl/idt/vendorSupplied/sony/IDT.Sony.SLog3_SGamut3Cine.ctl
@@ -1329,7 +1392,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     ( 0.21507582,  0.8850685,  -0.10014432),
                     (-0.03206585, -0.02765839,  1.14878199))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.SLog3
+        transfer_function=tf.SLog3,
+        transfer_kernel=camera_kernels.SLog3
     ),
 
     # Source: https://en.wikipedia.org/wiki/RGB_color_spaces
@@ -1356,7 +1420,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
         # The 16-bit codes, 8192 x + 4096, hold linear values from -0.5 to 7.4999. The 12-bit scRGB-nl of
         # Annex B isn't in the preview, so it isn't supported.
         linear_minimum=-0.5,
-        transfer_function=tf.scRGB
+        transfer_function=tf.scRGB,
+        transfer_kernel=display_kernels.scRGB
     ),
 
     ColorSpace.SHARP_RGB: RGBColorSpace(
@@ -1375,7 +1440,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     ( 0.37907887, 0.57690884, 0.04401229),
                     (-0.01229701, 0.01672478, 0.99557223))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.linear
+        transfer_function=tf.linear,
+        transfer_kernel=display_kernels.linear
     ),
 
     ColorSpace.SMPTE_240M: RGBColorSpace(
@@ -1394,7 +1460,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.21237636, 0.70105986, 0.08656378),
                     (0.01873909, 0.11193393, 0.95838473))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.SMPTE_240M
+        transfer_function=tf.SMPTE_240M,
+        transfer_kernel=display_kernels.SMPTE_240M
     ),
 
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
@@ -1422,7 +1489,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
         ),  #+ Actual published matrix
         # The sRGB encoding: a 2.4 power with an offset and a linear segment near black, close to a 2.2 gamma.
         # pure_gamma=True uses the pure 2.2 power instead.
-        transfer_function=tf.sRGB
+        transfer_function=tf.sRGB,
+        transfer_kernel=display_kernels.sRGB
     ),
 
     # sRGB without its encoding. With Gamut.KEEP its values have no range limit, as the float scRGB of Windows:
@@ -1446,7 +1514,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                 Illuminant.ICC_D50: SRGB_TO_ICC_D50
             }
         ),  #+ Actual published matrix, the one of SRGB
-        transfer_function=tf.linear
+        transfer_function=tf.linear,
+        transfer_kernel=display_kernels.linear
     ),
 
     ColorSpace.V_GAMUT: RGBColorSpace(  #~ PANASONIC
@@ -1475,7 +1544,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                                         (-0.009234, -0.001043,  1.010273))
             }
         ),  #+ Actual published matrix
-        transfer_function=tf.VLog
+        transfer_function=tf.VLog,
+        transfer_kernel=camera_kernels.VLog
     ),
 
     ColorSpace.VENICE_S_GAMUT3: RGBColorSpace(
@@ -1494,7 +1564,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     ( 0.28078248, 0.78028572, -0.0610682 ),
                     (-0.01992929, 0.01479657,  1.09419047))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.SLog3
+        transfer_function=tf.SLog3,
+        transfer_kernel=camera_kernels.SLog3
     ),
 
     ColorSpace.VENICE_S_GAMUT3_CINE: RGBColorSpace(
@@ -1513,7 +1584,8 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     ( 0.22368436,  0.88001406, -0.10369842),
                     (-0.04107303, -0.01844361,  1.14857439))
         ), #+ Calculation should be the same as published
-        transfer_function=tf.SLog3
+        transfer_function=tf.SLog3,
+        transfer_kernel=camera_kernels.SLog3
     ),
 
     ColorSpace.XTREME_RGB: RGBColorSpace(
@@ -1532,6 +1604,7 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
                     (0.0,        1.0, 0.0      ),
                     (0.0,        0.0, 0.8251046))
         ), #+ Calculation should be the same as published
-        transfer_function=partial(tf.gamma_function, gamma=2.2)
+        transfer_function=partial(tf.gamma_function, gamma=2.2),
+        transfer_kernel=partial(display_kernels.gamma_function, gamma=2.2)
     ),
 }

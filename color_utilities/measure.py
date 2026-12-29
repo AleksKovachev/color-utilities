@@ -1,8 +1,8 @@
 """Measurements of RGB colors: the brightness and the hue"""
 # pylint: disable=invalid-name, unpacking-non-sequence
-from . import transfer_functions as tf
 from ._internal import inputs, numeric, outputs
 from ._kernels import hue_models as hue_kernels
+from ._kernels.transfer_functions import display as display_kernels
 from .data.constants import YCBCR_WEIGHTS
 from .options import BrightnessMethod, Negatives, ScaleOut, YCbCrStandard
 from .types import AnyColor
@@ -108,7 +108,7 @@ def get_color_brightness(
         # Relative luminance (Y) of the linear sRGB values, and L* (from L*ab) of that Y.
         # The weights of Y are those of BT.709 luma: sRGB has the same primaries and white.
         case BrightnessMethod.RELATIVE_LUMINANCE | BrightnessMethod.CIE_LIGHTNESS:
-            R, G, B = tf.sRGB((R, G, B), decode=True, depth=depth, negatives=Negatives.MIRROR)
+            R, G, B = display_kernels.sRGB((R, G, B), decode=True, negatives=Negatives.MIRROR)
             Kr, Kg, Kb = YCBCR_WEIGHTS[YCbCrStandard.BT_709]
             Y = (Kr * R) + (Kg * G) + (Kb * B)
             if method == BrightnessMethod.RELATIVE_LUMINANCE:

@@ -18,12 +18,14 @@ PACKAGE = cu.__name__
 LAYERS = (
     # The foundations: the options, the types, the settings, the checks and the return helpers
     ("options", "types", "settings", "_internal"),
-    # The data tables. The curves read two of them.
+    # The data tables. The kernels of the transfer functions read two of them.
     ("data",),
+    # The math of the transfer functions, which checks only their options
+    ("_kernels.transfer_functions",),
     ("transfer_functions",),
-    # The color space table, which holds the curves
+    # The color space table, which holds the transfer functions and their kernels
     ("data.color_spaces",),
-    # The math, without checks and output forms
+    # The rest of the math, without checks and output forms
     ("_kernels",),
     # The public functions
     ("rgb", "hue_models", "cmyk", "perceptual", "measure", "adjust", "mixing", "schemes", "research_models",
@@ -31,6 +33,11 @@ LAYERS = (
     # The Color class and the package itself
     ("color_class", ""),
 )
+# The layers of the kernels
+KERNELS = ("_kernels", "_kernels.transfer_functions")
+# The checks that the kernels of the transfer functions call. The conversions pass on the options and the depth
+# without knowing the transfer function, so only its kernel can check them.
+TRANSFER_CHECKS = ("check_depth", "check_limits")
 
 
 def get_layer(module: str) -> int:
@@ -124,8 +131,13 @@ class TestLayers(unittest.TestCase):
             self.fail(f"The modules import each other in a loop: {loop}")
 
     def test_import_layers(self):
-        """Test that every module imports only from its own layer and the ones below it"""
-        upward = {(module, imported) for module, imports in self.imports.items() for imported in imports
+        """Test that every module imports only from its own layer and the ones below it
+
+        A package that imports nothing itself is the exception: the lower layers load `_kernels` when they import
+        `_kernels.transfer_functions`."""
+        empty = {module for module, path in self.paths.items() if path.name == "__init__.py" and not self.imports[module]}
+        self.assertIn("_kernels", empty)
+        upward = {(module, imported) for module, imports in self.imports.items() for imported in imports - empty
                   if get_layer(imported) > get_layer(module)}
         self.assertEqual(upward, set())
 
@@ -138,25 +150,38 @@ class TestLayers(unittest.TestCase):
                  for imported in self.imports[module] & public}
         self.assertEqual(found, set())
 
+    def test_transfer_functions(self):
+        """Test that the layers above the color space table use the kernels of the transfer functions, not the \
+            public ones, which check and format the colors again"""
+        found = {(module, imported) for module, imports in self.imports.items() for imported in imports
+                 if module and get_layer(module) >= get_layer("_kernels")
+                 and get_layer(imported) == get_layer("transfer_functions")}
+        self.assertEqual(found, set())
+        readers = {module for module, tree in self.trees.items() for node in ast.walk(tree)
+                   if isinstance(node, ast.Attribute) and node.attr == "transfer_function"}
+        self.assertEqual(readers, set())
+
     def test_checks(self):
         """Test that only public functions call the checks of the input values and the return helpers
 
-        The foundations define them, and the private methods of Color share them between its constructors."""
+        The foundations define them, and the private methods of Color share them between its constructors. The \
+            kernels of the transfer functions call only `TRANSFER_CHECKS`."""
         found = set()
         for module, tree in self.trees.items():
             if get_layer(module) in (get_layer("_internal"), get_layer("color_class")):
                 continue
-            is_private = get_layer(module) == get_layer("_kernels")
+            is_private = get_layer(module) in map(get_layer, KERNELS)
+            allowed = TRANSFER_CHECKS if get_layer(module) == get_layer("_kernels.transfer_functions") else ()
             for function, called in get_calls(tree):
-                if called.startswith(("check_", "return_")) and (is_private or function.startswith("_")
-                                                                 or not function):
+                if called.startswith(("check_", "return_")) and called not in allowed and (
+                        is_private or function.startswith("_") or not function):
                     found.add((f"{module}.{function}", called))
         self.assertEqual(found, set())
 
     def test_kernels_and_settings(self):
         """Test that no kernel reads the settings: a kernel takes them as arguments"""
         readers = {module for module, imports in self.imports.items()
-                   if get_layer(module) == get_layer("_kernels") and "settings" in imports}
+                   if get_layer(module) in map(get_layer, KERNELS) and "settings" in imports}
         self.assertEqual(readers, set())
 
     def test_data(self):

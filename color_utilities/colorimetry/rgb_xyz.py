@@ -158,7 +158,7 @@ def RGB_to_XYZ_custom(
     white = inputs.check_white(white, normalize=True)
 
     # Convert to Linear RGB
-    R, G, B = CS[color_space].transfer_function(RGB, decode=True, output=RGBOut.NORMALIZED, **kwargs)
+    R, G, B = CS[color_space].transfer_kernel(RGB, decode=True, **kwargs)
 
     # Matrix of the color space, adapted to the white
     matrix = colorimetry_kernels.get_working_space_matrix_custom(
@@ -439,7 +439,7 @@ def RGB_to_RGB(
 
     # Check color integrity. Values outside 0-1 are colors outside the gamut (see Gamut.KEEP).
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
-    linear = CS[source].transfer_function(RGB, decode=True, output=RGBOut.NORMALIZED, **source_options)
+    linear = CS[source].transfer_kernel(RGB, decode=True, **source_options)
 
     matrix = colorimetry_kernels.get_conversion_matrix(source, target, adaptation, settings.matrix_source)
     RGB = numeric.apply_matrix(matrix, linear)

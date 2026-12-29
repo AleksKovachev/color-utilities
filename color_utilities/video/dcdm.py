@@ -1,7 +1,7 @@
 """Conversions between XYZ and the DCDM X'Y'Z' codes of digital cinema"""
 # pylint: disable=invalid-name, unpacking-non-sequence
-from .. import transfer_functions as tf
 from .._internal import inputs, outputs
+from .._kernels.transfer_functions import hdr as hdr_kernels
 from ..options import RGBOut, ScaleOut
 from ..types import AnyColor, HexOrTuple, NumericColor, TupleTriplet
 
@@ -59,7 +59,7 @@ def XYZ_to_DCDM(
     # code, 4095, is 52.37 cd/m^2
     inputs.check_limits((X, Y, Z), ((0, 52.37),) * 3, ("X in cd/m^2", "Y in cd/m^2", "Z in cd/m^2"))
 
-    encoded = tf.DCDM((X, Y, Z), depth=depth, output=RGBOut.NORMALIZED)
+    encoded = hdr_kernels.DCDM((X, Y, Z))
     return outputs.return_RGB(encoded, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
@@ -99,7 +99,7 @@ def DCDM_to_XYZ(*encoded: AnyColor, absolute: bool = False, depth: int = 12, out
     # Check values integrity
     encoded = inputs.check_color(encoded, depth=depth, normalized=True)
     # Decode to cd/m^2
-    X, Y, Z = tf.DCDM(encoded, decode=True, depth=depth)
+    X, Y, Z = hdr_kernels.DCDM(encoded, decode=True)
 
     if absolute:
         return outputs.return_scale((X, Y, Z), output, scales=1)

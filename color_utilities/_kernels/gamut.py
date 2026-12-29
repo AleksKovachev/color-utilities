@@ -9,11 +9,11 @@ from numpy import array, matmul, roots
 from . import colorimetry as colorimetry_kernels
 from . import hue_models as hue_kernels
 from . import oklab as oklab_kernels
-from .. import transfer_functions as tf
+from .transfer_functions import display as display_kernels
 from .._internal import numeric
 from ..data.color_spaces import COLOR_SPACES as CS
 from ..data.oklab import OKLAB_MATRICES
-from ..options import Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, MatrixSource, Negatives, Observer, RGBOut
+from ..options import Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, MatrixSource, Negatives, Observer
 from ..types import Triplet, TupleTriplet
 
 
@@ -37,7 +37,7 @@ class RGBGamut:
     def __init__(
         self, color_space: ColorSpace, adaptation: Adaptation, options: tuple, matrix_source: MatrixSource) -> None:
         self.color_space = color_space
-        self.transfer = CS[color_space].transfer_function
+        self.transfer = CS[color_space].transfer_kernel
         self.options = dict(options)
         # Oklab's white is CSS_D65, so the white of the space becomes L = 1, a = b = 0. RGB values
         # define 2° colorimetry, whatever the observer of the XYZ values they came from.
@@ -55,11 +55,11 @@ class RGBGamut:
 
     def encode(self, linear: Triplet) -> TupleTriplet:
         """Encodes linear values with the transfer function of the color space"""
-        return tuple(self.transfer(linear, output=RGBOut.NORMALIZED, **self.options))
+        return self.transfer(linear, **self.options)
 
     def decode(self, encoded: Triplet) -> TupleTriplet:
         """Decodes encoded values with the transfer function of the color space"""
-        return tuple(float(i) for i in self.transfer(encoded, decode=True, **self.options))
+        return self.transfer(encoded, decode=True, **self.options)
 
     def to_Oklab(self, linear: Triplet) -> TupleTriplet:
         """Converts linear values to Oklab L, a, b"""
@@ -607,7 +607,7 @@ def encode_linear_RGB(
     if gamut == Gamut.CLIP:
         lowest = CS[color_space].linear_minimum
         RGB = [max(i, lowest) for i in RGB]
-    return tuple(CS[color_space].transfer_function(RGB, output=RGBOut.NORMALIZED, **kwargs))
+    return CS[color_space].transfer_kernel(RGB, **kwargs)
 
 
 def map_encoded_sRGB(RGB: Triplet, mapping: GamutMapping, matrix_source: MatrixSource) -> TupleTriplet:
@@ -626,5 +626,5 @@ def map_encoded_sRGB(RGB: Triplet, mapping: GamutMapping, matrix_source: MatrixS
     RGB = tuple(float(i) for i in RGB)
     if all(0 <= i <= 1 for i in RGB):
         return RGB
-    linear = tf.sRGB(RGB, decode=True, negatives=Negatives.MIRROR)
+    linear = display_kernels.sRGB(RGB, decode=True, negatives=Negatives.MIRROR)
     return map_gamut(linear, ColorSpace.SRGB, Adaptation.BRADFORD, mapping, matrix_source, negatives=Negatives.MIRROR)

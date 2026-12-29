@@ -2,9 +2,14 @@
 # pylint: disable=invalid-name
 import math
 import unittest
+from functools import partial
+from inspect import getmembers, isfunction, signature
 
-from color_utilities import ColorSpace, Gamut, Illuminant, Negatives, RGBOut, ScaleOut
+from color_utilities import ColorSpace, Gamut, Illuminant, Negatives, RGBOut, ScaleOut, transfer_functions
 from color_utilities._internal.inputs import check_XYZ
+from color_utilities._kernels.transfer_functions import (aces as aces_kernels, camera as camera_kernels,
+                                                         display as display_kernels, hdr as hdr_kernels,
+                                                         photo as photo_kernels)
 from color_utilities.colorimetry import (Lab_to_XYZ, RGB_to_XYZ, XYZ_to_Lab, XYZ_to_RGB, XYZ_to_Yxy,
                                          Yxy_to_XYZ)
 from color_utilities.data.color_spaces import COLOR_SPACES
@@ -168,6 +173,50 @@ class TestTransferFunctions(unittest.TestCase):
         self.assertEqual(ACEScc((0., 0., 0.), output=RGBOut.ROUND), (-367, -367, -367))
         with self.assertRaises(ValueError):
             ACEScc((0., 0., 0.), output=RGBOut.HEX)
+
+
+class TestTransferKernels(unittest.TestCase):
+    """Tests for the kernels of the transfer functions, which the conversions call"""
+
+    def test_signatures(self):
+        """Test that every transfer function has a kernel with the same arguments and defaults, except `output`"""
+        functions = dict(getmembers(transfer_functions, isfunction))
+        modules = (aces_kernels, camera_kernels, display_kernels, hdr_kernels, photo_kernels)
+        kernels = {name: kernel for module in modules for name, kernel in getmembers(module, isfunction)
+                   if kernel.__module__ == module.__name__}
+        self.assertEqual(len(functions), 34)
+        self.assertEqual(kernels.keys(), functions.keys())
+        for name, kernel in kernels.items():
+            with self.subTest(function=name):
+                expected = [i for i in signature(functions[name]).parameters.values() if i.name != "output"]
+                # The hints are the same too
+                self.assertEqual(list(signature(kernel).parameters.values()), expected)
+
+    def test_color_spaces(self):
+        """Test that the kernel of every color space is the one of its transfer function, with the same options"""
+        for space, data in COLOR_SPACES.items():
+            with self.subTest(color_space=space.name):
+                function, kernel = data.transfer_function, data.transfer_kernel
+                self.assertEqual(isinstance(kernel, partial), isinstance(function, partial))
+                if isinstance(function, partial):
+                    self.assertEqual((kernel.args, kernel.keywords), (function.args, function.keywords))
+                    function, kernel = function.func, kernel.func
+                self.assertEqual(kernel.__name__, function.__name__)
+                self.assertIn("_kernels", kernel.__module__)
+
+    def test_options_in_conversions(self):
+        """Test that the conversions reject the options, depths and values that a transfer function doesn't take"""
+        for color, options, error in (
+                ((0.5, 0.5, 0.5), {"color_space": ColorSpace.SRGB, "EI": 800}, TypeError),
+                ((0.5, 0.5, 0.5), {"color_space": ColorSpace.SRGB, "negatives": "mirror"}, TypeError),
+                ((0.5, 0.5, 0.5), {"color_space": ColorSpace.REC_709, "LW": 100}, TypeError),
+                ((0.5, 0.5, 0.5), {"color_space": ColorSpace.REC_709, "bt1886": True, "LB": 2}, ValueError),
+                ((0.5, 0.5, 0.5), {"color_space": ColorSpace.ARRI_WIDE_GAMUT_3, "EI": 801}, ValueError),
+                ((0.5, 0.5, 0.5), {"color_space": ColorSpace.REC_2020, "depth": 8}, ValueError),
+                ((1.2, 0.5, 0.5), {"color_space": ColorSpace.RIMM}, ValueError),
+                ((2.0, 0.5, 0.5), {"color_space": ColorSpace.REC_2100}, ValueError)):
+            with self.subTest(color=color, options=options), self.assertRaises(error):
+                RGB_to_XYZ(color, **options)
 
 
 class TestScRGB(unittest.TestCase):
