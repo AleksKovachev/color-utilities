@@ -109,6 +109,11 @@ class TestLayers(unittest.TestCase):
                     imports.add(name)
         return imports
 
+    @classmethod
+    def only_exports(cls, module: str) -> bool:
+        """Checks if a module is there only to export the functions of other modules: a package or `perceptual`"""
+        return cls.paths[module].name == "__init__.py" or module == "perceptual"
+
     def test_import_loops(self):
         """Test that the modules of the package don't import each other in a loop"""
         self.assertIn("options", self.imports["colorimetry.rgb_xyz"])
@@ -123,6 +128,15 @@ class TestLayers(unittest.TestCase):
         upward = {(module, imported) for module, imports in self.imports.items() for imported in imports
                   if get_layer(imported) > get_layer(module)}
         self.assertEqual(upward, set())
+
+    def test_public_modules(self):
+        """Test that no public module imports another one: what they share is in the layers below them
+
+        The modules that only export the functions of other modules are the exception."""
+        public = {module for module in self.paths if get_layer(module) == get_layer("rgb")}
+        found = {(module, imported) for module in public if not self.only_exports(module)
+                 for imported in self.imports[module] & public}
+        self.assertEqual(found, set())
 
     def test_checks(self):
         """Test that only public functions call the checks of the input values and the return helpers
@@ -159,10 +173,11 @@ class TestLayers(unittest.TestCase):
                         self.assertTrue(isinstance(node, (ast.Import, ast.ImportFrom)) or is_docstring(node)
                                         or get_assigned_names(node), ast.unparse(node)[:80])
 
-    def test_init_files(self):
-        """Test that the `__init__.py` files hold only imports, `__all__` and the removal of helper names"""
+    def test_exporting_modules(self):
+        """Test that the `__init__.py` files and `perceptual` hold only imports, `__all__` and the removal of \
+            helper names"""
         for module, tree in self.trees.items():
-            if self.paths[module].name != "__init__.py":
+            if not self.only_exports(module):
                 continue
             for node in tree.body:
                 with self.subTest(module=module or PACKAGE, line=node.lineno):

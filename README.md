@@ -415,7 +415,6 @@ Ray Trace.
 | **`RGB_to_OkLCh`** & **`OkLCh_to_RGB`** | `oklab` | Convert an RGB color in any color space to OkLCh and vice-versa. |
 | **`get_adaptation_matrix`** | `adaptation` | Takes the tristimulus values of the source and target whitepoints and the desired adaptation method and returns an adaptation matrix to be used with X, Y, Z values. |
 | **`apply_chromatic_adaptation`** | `adaptation` | Takes an X, Y, Z color and uses `get_adaptation_matrix()` to apply chromatic adaptation to it. |
-| **`check_white`** | `adaptation` | Checks a white given as X, Y, Z values and returns it scaled to Y = 1. |
 | **`estimate_10_degrees`** | `adaptation` | Turns an RGB -> XYZ matrix for the 2° observer into an estimate for the 10° observer (ICC White Paper 55). |
 | **`get_working_space_matrix`** & **`get_working_space_matrix_custom`** | `matrices` | Create a matrix for converting between R, G, B and X, Y, Z colors in various color spaces and illuminants, or, in the custom version, for a white given as X, Y, Z values. |  
 | **`get_conversion_matrix`** | `matrices` | Returns the matrix from one color space's linear R, G, B to another's, which `RGB_to_RGB` uses. |

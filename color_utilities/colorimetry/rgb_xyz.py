@@ -1,6 +1,5 @@
 """Conversions between RGB and XYZ, and from one RGB color space to another"""
 # pylint: disable=invalid-name, unpacking-non-sequence
-from .adaptation import check_white
 from .._internal import inputs, numeric, outputs
 from .._kernels import colorimetry as colorimetry_kernels
 from .._kernels import gamut as gamut_kernels
@@ -156,7 +155,7 @@ def RGB_to_XYZ_custom(
     # Check color integrity. Values outside 0-1 are colors outside the gamut (see Gamut.KEEP).
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
-    white = check_white(white, normalize=True)
+    white = inputs.check_white(white, normalize=True)
 
     # Convert to Linear RGB
     R, G, B = CS[color_space].transfer_function(RGB, decode=True, output=RGBOut.NORMALIZED, **kwargs)
@@ -352,7 +351,7 @@ def XYZ_to_RGB_custom(
     # Check values integrity
     X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
-    white = check_white(white, normalize=True)
+    white = inputs.check_white(white, normalize=True)
 
     # Matrix of the color space, adapted to the white
     matrix = colorimetry_kernels.get_working_space_matrix_custom(

@@ -171,8 +171,6 @@ SPECIAL_FUNCTIONS = {
                   ((0.9505, 1.0, 1.089), Illuminant.D65, Illuminant.D65)),
         "variations": (((0.2, 0.3, 0.4), Illuminant.D65, Illuminant.D50),),
         "invalid": (((0.2, 0.3), Illuminant.D65, Illuminant.D50), ((0.2, 0.3, 0.4), "D65", Illuminant.D50))}},
-    "check_white": {"inputs": {"valid": tuple((white,) for white in WHITES), "variations": ((WHITES[1],),),
-                               "invalid": (((1, 2),), ("x",), ((1, 0, 1),), ((-1, 1, 1),))}},
     "estimate_10_degrees": {"inputs": {"valid": ((SRGB_MATRIX, (0.94811, 1.0, 1.07305)),),
                                        "variations": ((SRGB_MATRIX, (0.94811, 1.0, 1.07305)),),
                                        "invalid": ((((1, 2),), (0.94811, 1.0, 1.07305)),)}},

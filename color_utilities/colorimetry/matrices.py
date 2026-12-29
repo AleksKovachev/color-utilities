@@ -4,7 +4,7 @@
 # More information: https://ninedegreesbelow.com/photography/srgb-color-space-to-profile.html
 # More information: https://www.easyrgb.com/en/math.php
 
-from .adaptation import check_white
+from .._internal import inputs
 from .._kernels import colorimetry as colorimetry_kernels
 from ..options import Adaptation, ColorSpace, Illuminant, Observer
 from ..settings import settings
@@ -95,7 +95,8 @@ def get_working_space_matrix_custom(
 
     ### Args:
         `color_space` (ColorSpace): The color space that the values will be calculated for
-        `white` (Triplet): The X, Y, Z values of the white, in any scale (see `check_white`)
+        `white` (Triplet): The X, Y, Z values of the white, in any scale: \
+            (95.047, 100, 108.883) and (0.95047, 1, 1.08883) are the same white.
         `observer` (Observer, optional): The observer of `white`. Defaults to DEG_2.
         `adaptation` (Adaptation, optional): The adaptation method (matrix) to be used for the \
             conversion. Defaults to BRADFORD.
@@ -113,7 +114,7 @@ def get_working_space_matrix_custom(
         observer=observer, color_space=color_space, adaptation=adaptation)
 
     # check_white returns a tuple, which the cache needs
-    white = check_white(white, normalize=True)
+    white = inputs.check_white(white, normalize=True)
 
     return colorimetry_kernels.get_working_space_matrix_custom(
         color_space, white, observer, adaptation, to_xyz, settings.matrix_source)

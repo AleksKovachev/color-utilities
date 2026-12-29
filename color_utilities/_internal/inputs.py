@@ -8,7 +8,7 @@ from numpy import bool_, ndarray
 from . import numeric
 from ..options import HueOut
 from ..settings import settings
-from ..types import ColorSeq, HueTriplet, TupleTriplet
+from ..types import ColorSeq, HueTriplet, Triplet, TupleTriplet
 
 
 def check_depth(depth: int, allowed: tuple | None = None) -> int:
@@ -427,6 +427,37 @@ def check_XYZ(XYZ, normalized: bool = False, big_float: bool = True) -> TupleTri
         return X / scale, Y / scale, Z / scale
     factor = 100 / scale
     return X * factor, Y * factor, Z * factor
+
+
+def check_white(white: Triplet | ndarray, normalize: bool = True) -> TupleTriplet:
+    """### Checks a white given as X, Y, Z values and returns them as floats, scaled to Y = 1 by default
+
+    #### Scaled to Y = 1, only the chromaticity of a white is kept, so any scale works: \
+        (95.047, 100, 108.883) and (0.95047, 1, 1.08883) are the same white.
+
+    ### Args:
+        `white` (Triplet | numpy.ndarray): The X, Y, Z values of the white, in any scale: a tuple, \
+            a list or a 1-D numpy array
+        `normalize` (bool, optional): True scales the white to Y = 1, the form of `ILLUMINANTS`. \
+            False keeps its scale. Defaults to True.
+
+    ### Raises:
+        TypeError: If the white isn't 3 numbers, or a value is a bool
+        ValueError: If there aren't 3 values, or a value isn't a finite number greater than 0, before or after \
+            the scaling
+
+    ### Returns:
+        TupleTriplet: X, Y, Z of the white as floats
+    """
+    X, Y, Z = (float(i) for i in check_numbers((white,), 3, "The X, Y, Z of the white"))
+    if not all(i > 0 for i in (X, Y, Z)):
+        raise ValueError(f"The X, Y, Z of the white must be greater than 0, got {(X, Y, Z)}!")
+    if not normalize:
+        return X, Y, Z
+    # An extreme Y can scale X or Z to 0 or infinity
+    if not (0 < X / Y < inf and 0 < Z / Y < inf):
+        raise ValueError(f"The X, Y, Z of the white can't be scaled to Y = 1, got {(X, Y, Z)}!")
+    return X / Y, 1.0, Z / Y
 
 
 def check_Lab(LAB) -> TupleTriplet:

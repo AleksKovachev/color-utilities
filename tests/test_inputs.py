@@ -8,7 +8,7 @@ import color_utilities as cu
 from color_utilities import (CMYK_to_RGB, Hex_to_RGB, HSL_to_RGB, HSV_to_RGB, HueOut, RGB_to_CMYK,
                              RGB_to_Hex, RGBOut, settings)
 from color_utilities._internal.inputs import (check_color, check_depth, check_HSW, check_Lab,
-                                              check_XYZ)
+                                              check_white, check_XYZ)
 from color_utilities.colorimetry import Lab_to_XYZ
 from color_utilities.research_models import HCL_to_RGB, RGB_to_HCL
 from color_utilities.video import YCbCr_to_RGB
@@ -77,6 +77,21 @@ class TestInputChecks(unittest.TestCase):
                 Lab_to_XYZ(lab)
         with settings(allow_imaginary_colors=False), self.assertRaises(ValueError):
             Lab_to_XYZ(-1, 0, 0)
+
+    def test_check_white(self):
+        """Test that a white is scaled to Y = 1 or keeps its scale, and that it's 3 finite numbers above 0"""
+        for white in ((96, 100, 108), [0.96, 1.0, 1.08], numpy.array([1.92, 2.0, 2.16])):
+            with self.subTest(white=white):
+                self.assertTrue(all_close(check_white(white), (0.96, 1.0, 1.08), 1e-12))
+                self.assertEqual(check_white(white, normalize=False), tuple(white))
+        for white in ((1, 2), (1, 0, 1), (-1, 1, 1), (1, float("nan"), 1), (1, True, 1), "white"):
+            with self.subTest(white=white), self.assertRaises((TypeError, ValueError)):
+                check_white(white)
+        # Scaled to Y = 1, these whites have an X of infinity and of 0
+        for white in ((1e308, 1e-308, 1.0), (1e-308, 1e308, 1.0)):
+            self.assertEqual(check_white(white, normalize=False), white)
+            with self.subTest(white=white), self.assertRaises(ValueError):
+                check_white(white, normalize=True)
 
     def test_other_checks(self):
         """Test that the other checks reject bools, NaN and wrong counts too"""

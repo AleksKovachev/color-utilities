@@ -1,15 +1,13 @@
 """Chromatic adaptation: the conversion of XYZ values from one white to another"""
 # pylint: disable=invalid-name
-from math import inf
-
 import numpy
 
 from .._internal import inputs
 from .._kernels import colorimetry as colorimetry_kernels
 from ..options import Adaptation, Illuminant, Observer
-from ..types import Triplet, TupleTriplet
+from ..types import Triplet
 
-__all__ = ["get_adaptation_matrix", "apply_chromatic_adaptation", "check_white", "estimate_10_degrees"]
+__all__ = ["get_adaptation_matrix", "apply_chromatic_adaptation", "estimate_10_degrees"]
 
 
 def get_adaptation_matrix(
@@ -38,8 +36,8 @@ def get_adaptation_matrix(
     """
     adaptation = colorimetry_kernels.check_colorimetry(adaptation=adaptation)[3]
     # Their scale stays: the matrix takes wp_src to wp_dst as given
-    wp_src = check_white(wp_src, normalize=False)
-    wp_dst = check_white(wp_dst, normalize=False)
+    wp_src = inputs.check_white(wp_src, normalize=False)
+    wp_dst = inputs.check_white(wp_dst, normalize=False)
 
     return colorimetry_kernels.get_adaptation_matrix(wp_src, wp_dst, adaptation)
 
@@ -90,37 +88,6 @@ def apply_chromatic_adaptation(
     return numpy.array(colorimetry_kernels.adapt_XYZ(XYZ, illum_src, illum_dst, observer, adaptation), dtype=float)
 
 
-def check_white(white: Triplet | numpy.ndarray, normalize: bool = True) -> TupleTriplet:
-    """### Checks a white given as X, Y, Z values and returns them as floats, scaled to Y = 1 by default
-
-    #### Scaled to Y = 1, only the chromaticity of a white is kept, so any scale works: \
-        (95.047, 100, 108.883) and (0.95047, 1, 1.08883) are the same white.
-
-    ### Args:
-        `white` (Triplet | numpy.ndarray): The X, Y, Z values of the white, in any scale: a tuple, \
-            a list or a 1-D numpy array
-        `normalize` (bool, optional): True scales the white to Y = 1, the form of `ILLUMINANTS`. \
-            False keeps its scale. Defaults to True.
-
-    ### Raises:
-        TypeError: If the white isn't 3 numbers, or a value is a bool
-        ValueError: If there aren't 3 values, or a value isn't a finite number greater than 0, before or after \
-            the scaling
-
-    ### Returns:
-        TupleTriplet: X, Y, Z of the white as floats
-    """
-    X, Y, Z = (float(i) for i in inputs.check_numbers((white,), 3, "The X, Y, Z of the white"))
-    if not all(i > 0 for i in (X, Y, Z)):
-        raise ValueError(f"The X, Y, Z of the white must be greater than 0, got {(X, Y, Z)}!")
-    if not normalize:
-        return X, Y, Z
-    # An extreme Y can scale X or Z to 0 or infinity
-    if not (0 < X / Y < inf and 0 < Z / Y < inf):
-        raise ValueError(f"The X, Y, Z of the white can't be scaled to Y = 1, got {(X, Y, Z)}!")
-    return X / Y, 1.0, Z / Y
-
-
 def estimate_10_degrees(M, white: Triplet, adaptation = Adaptation.BRADFORD) -> numpy.ndarray:
     """### Turns an RGB -> XYZ matrix for the 2° observer into an estimate for the 10° observer
 
@@ -150,7 +117,7 @@ def estimate_10_degrees(M, white: Triplet, adaptation = Adaptation.BRADFORD) -> 
     adaptation = colorimetry_kernels.check_colorimetry(adaptation=adaptation)[3]
     M = numpy.asarray(M)
     # The white the matrix itself gives (RGB 1, 1, 1 = the row sums)
-    check_white(M.sum(axis=1), normalize=False)
-    white = check_white(white, normalize=False)
+    inputs.check_white(M.sum(axis=1), normalize=False)
+    white = inputs.check_white(white, normalize=False)
 
     return colorimetry_kernels.estimate_10_degrees(M, white, adaptation)
