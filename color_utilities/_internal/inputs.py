@@ -384,30 +384,6 @@ def check_HCL(HCL: tuple | list, big_float: bool, depth: int) -> TupleTriplet:
     return H, C, L
 
 
-def add_to_triplets(triplets: list, element: int | float) -> None:
-    """### Adds one of the consecutive R, G, B values passed to a function to a list of (R, G, B) triplets
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
-
-    ### Args:
-        `triplets` (list): A list of lists of up to 3 integers or floats. The last one may have fewer than 3.
-        `element` (int | float): An RGB element. Integer in range 0-255 or float in range 0-1
-    """
-    # Put the element as the first one in the first RGB triplet
-    if not triplets:
-        triplets.append([element])
-    else:
-        # Add to the triplet with less than 3 values or create a new one
-        for count, lst in enumerate(triplets):
-            if len(lst) != 3:
-                lst.append(element)
-                break
-            if count == len(triplets) - 1:
-            #* if not len(triplets[-1]) % 3: # Alternative
-                triplets.append([element])
-                break
-
-
 def check_percent_range(value_range, name: str) -> tuple[int, int]:
     """### Checks a (lowest, highest) range of percentages and returns it
 

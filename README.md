@@ -487,7 +487,7 @@ This module consists of the functions that mix RGB colors:
 
 | Function | Description |
 | --- | --- |
-| **`get_mean_color`** | Takes an unlimited number of colors and returns the mean (average) color of all, mixed in encoded sRGB (the default), linear sRGB, CIE Lab or Oklab, as in [CSS Color 4](https://www.w3.org/TR/css-color-4/#interpolation-space). |
+| **`get_mean_color`** | Takes an unlimited number of colors, each one as a separate argument, and returns the mean (average) color of all, mixed in encoded sRGB (the default), linear sRGB, CIE Lab or Oklab, as in [CSS Color 4](https://www.w3.org/TR/css-color-4/#interpolation-space). |
 | **`interpolate_color`** | Takes two colors and returns a color between them based on a factor from 0 to 1 (0.5 is an equal mix), mixed in the same spaces. |
 | **`get_gradient`** | Takes two or more colors and returns a gradient through them, with the desired amount of equally spaced colors between each pair. |
 | **`interpolate_color_with_alpha`** & **`composite_colors`** | These two take 2 RGBA colors (an RGB color is fully opaque) and return the new RGBA color. `composite_colors` places the first color over the second (W3C Compositing Level 1), and `interpolate_color_with_alpha` mixes the two based on the same factor (CSS Color 4). |

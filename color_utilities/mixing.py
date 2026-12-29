@@ -11,21 +11,24 @@ from .data.illuminants import ILLUMINANTS
 from .options import (Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, MixSpace, Negatives, Observer,
                       RGBOut)
 from .settings import settings
-from .types import AnyColor, ColorSeq, HexOrTuple, Triplet, TupleTriplet
+from .types import ColorSeq, HexOrTuple, Triplet, TupleTriplet
 
 __all__ = [
     "get_mean_color", "interpolate_color", "get_gradient", "composite_colors",
     "interpolate_color_with_alpha"]
 
 
-def get_mean_color(*colors: AnyColor, depth: int = 8, space = MixSpace.SRGB, output = RGBOut.HEX) -> HexOrTuple:
+def get_mean_color(*colors: ColorSeq, depth: int = 8, space = MixSpace.SRGB, output = RGBOut.HEX) -> HexOrTuple:
     """### Calculates the mean (average) color of multiple sRGB colors
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
         If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
-        `colors` (AnyColor): Input colors as string "c0ffee", "#decaff", consecutive values either int \
-            in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `colors` (ColorSeq): One or more colors, each one as a separate argument, in any of these forms:
+        *       `str`: Strings should be passed in the form of a hex color "c0ffee" or "#decaff"
+        *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements \
+                                are either int in range 0-255 or float in range 0-1
+
         `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
         `space` (MixSpace, optional): The color space the mean is taken in. Defaults to SRGB.
         *     SRGB averages the gamma-encoded values as they are: black and white give (128, 128, 128)
@@ -39,37 +42,19 @@ def get_mean_color(*colors: AnyColor, depth: int = 8, space = MixSpace.SRGB, out
         >>>   "c0ffee" | "#dec1de" | (192, 255, 237) | (0.8705882, 0.7568627, 0.8705882)
 
     ### Raises:
-        TypeError: If `space` isn't a MixSpace member
-        ValueError: If there are no colors, or the consecutive values don't make whole colors (their count \
-            isn't a multiple of 3)
+        TypeError: If `space` isn't a MixSpace member, or an argument isn't a whole color, such as a single number
+        ValueError: If there are no colors
 
     ### References:
         - CSS Color 4, 13.3, the color spaces of `space`: https://www.w3.org/TR/css-color-4/#interpolation-space
     """
     if not isinstance(space, MixSpace):
         raise TypeError("space must be a MixSpace member!")
-    rgb_colors = []  # The final colors to be processed
-    triplets   = []    # Collecting loose ints and floats in groups of 3 to be added to rgb_colors
-
-    # Collect the colors, as unrounded values of the bit depth
-    for color in colors:
-        if isinstance(color, (str, tuple, list)):
-            rgb_colors.append(inputs.check_color(color, depth=depth))
-        elif isinstance(color, (int, float)):
-            inputs.add_to_triplets(triplets, color)
-        else:
-            raise ValueError("Incorrect colors input!")
-
-    # Add the triplets of ints/floats to the rgb_colors list
-    if triplets:
-        for lst in triplets:
-            if len(lst) != 3:
-                raise ValueError(f"Loose R, G, B values must come in groups of 3, but {lst} is left over!")
-            rgb_colors.append(inputs.check_color(lst, depth=depth))
-    if not rgb_colors:
+    if not colors:
         raise ValueError("get_mean_color needs at least one color!")
 
-    converted = [sRGB_to_space(RGB, space, depth=depth) for RGB in rgb_colors]
+    # Check color integrity, and convert to the space the mean is taken in, without rounding
+    converted = [sRGB_to_space(inputs.check_color(color, depth=depth), space, depth=depth) for color in colors]
     mean = tuple(sum(channel) / len(channel) for channel in zip(*converted))
     # Unrounded: return_RGB rounds the mean for the output
     return outputs.return_RGB(space_to_sRGB(mean, space, depth=depth), depth=depth, output=output)

@@ -84,7 +84,8 @@ class TestMeanColor(unittest.TestCase):
         self.assertEqual(cu.get_mean_color(*self.black_white), "808080")
         # 126.5 rounds up, as CSS Color 4 rounds halves
         self.assertEqual(cu.get_mean_color((0, 0, 0), (253, 253, 253), output=RGBOut.ROUND), (127, 127, 127))
-        self.assertEqual(cu.get_mean_color("ff0000", 0, 0, 255, "#00ff00", output=RGBOut.DIRECT), (85, 85, 85))
+        # The forms of the colors can be mixed
+        self.assertEqual(cu.get_mean_color("ff0000", (0, 0, 255), "#00ff00", output=RGBOut.DIRECT), (85, 85, 85))
 
     def test_srgb_linear(self):
         """Test the mean in linear light: black and white give linear 0.5, encoded with the sRGB curve"""
@@ -129,11 +130,10 @@ class TestMeanColor(unittest.TestCase):
         self.assertEqual(result, (512, 0, 512))
 
     def test_errors(self):
-        """Test the invalid inputs"""
-        with self.assertRaises(ValueError):
-            cu.get_mean_color(0, 0, 0, 255, 255)
-        with self.assertRaises(ValueError):
-            cu.get_mean_color()
+        """Test that no colors, loose R, G, B values instead of colors, and a wrong space raise"""
+        for colors, error in (((), ValueError), ((255, 0, 0), TypeError), (("ff0000", 0, 0, 255), TypeError)):
+            with self.subTest(colors=colors), self.assertRaises(error):
+                cu.get_mean_color(*colors)
         with self.assertRaises(TypeError):
             cu.get_mean_color(*self.black_white, space="lab")
 
