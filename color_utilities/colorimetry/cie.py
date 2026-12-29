@@ -443,6 +443,8 @@ def RGB_to_Lab(
     **kwargs) -> TupleTriplet:
     """### Takes an RGB color in any color space and returns its CIE L*ab values
 
+    For two color forms without a function of their own, use `convert`.
+
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
@@ -515,6 +517,8 @@ def Lab_to_RGB(
     output = RGBOut.ROUND,
     **kwargs) -> HexOrTuple:
     """### Takes CIE L*ab color and returns its RGB values in any color space
+
+    For two color forms without a function of their own, use `convert`.
 
     ### Args:
         `LAB` (NumericColor): L*ab color in 3 consecutive int or float values, L* > 0 (white=100), \
@@ -596,6 +600,8 @@ def RGB_to_LChab(
     **kwargs) -> TupleTriplet:
     """### Takes an RGB color in any color space and returns its CIE LCh(ab) values (lightness, chroma, hue)
 
+    For two color forms without a function of their own, use `convert`.
+
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
@@ -644,6 +650,8 @@ def LChab_to_RGB(
     output = RGBOut.ROUND,
     **kwargs) -> HexOrTuple:
     """### Takes a CIE LCh(ab) color and returns its RGB values in any color space
+
+    For two color forms without a function of their own, use `convert`.
 
     ### Args:
         `LCH` (NumericColor): L*, C*ab and hab in 3 consecutive int or float values, or list/tuple containing \
@@ -704,6 +712,8 @@ def RGB_to_Luv(
     **kwargs) -> TupleTriplet:
     """### Takes an RGB color in any color space and returns its CIE L*u*v* (CIELUV) values
 
+    For two color forms without a function of their own, use `convert`.
+
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
@@ -750,6 +760,8 @@ def Luv_to_RGB(
     output = RGBOut.ROUND,
     **kwargs) -> HexOrTuple:
     """### Takes a CIE L*u*v* (CIELUV) color and returns its RGB values in any color space
+
+    For two color forms without a function of their own, use `convert`.
 
     ### Args:
         `LUV` (NumericColor): L*u*v* color in 3 consecutive int or float values, L* 0 or more (white=100), \
@@ -807,6 +819,8 @@ def RGB_to_LChuv(
     **kwargs) -> TupleTriplet:
     """### Takes an RGB color in any color space and returns its CIE LCh(uv) values (lightness, chroma, hue)
 
+    For two color forms without a function of their own, use `convert`.
+
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
@@ -855,6 +869,8 @@ def LChuv_to_RGB(
     output = RGBOut.ROUND,
     **kwargs) -> HexOrTuple:
     """### Takes a CIE LCh(uv) color and returns its RGB values in any color space
+
+    For two color forms without a function of their own, use `convert`.
 
     ### Args:
         `LCH` (NumericColor): L*, C*uv and huv in 3 consecutive int or float values, or list/tuple containing \
@@ -914,6 +930,8 @@ def RGB_to_Yxy(
     output = ScaleOut.DIRECT,
     **kwargs) -> YxyTriplet:
     """### Takes an RGB color in any color space and returns its Yxy values (where Y is Luminance)
+
+    For two color forms without a function of their own, use `convert`.
 
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
@@ -991,6 +1009,8 @@ def Yxy_to_RGB(
     output = RGBOut.ROUND,
     **kwargs) -> HexOrTuple:
     """### Takes a Yxy color and returns its RGB values in any color space
+
+    For two color forms without a function of their own, use `convert`.
 
     ### Args:
         `Yxy` (NumericColor): Y as an int(0, 100), float(0, 100) or float(0, 1), and x, y in range 0-1, \

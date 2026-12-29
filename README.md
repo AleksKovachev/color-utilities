@@ -325,7 +325,8 @@ This module consists of the functions for hexadecimal and web safe colors, and f
 
 
 ### **hue\_models**
-This module consists of functions for converting a color between RGB and the hue models, and from one hue model to another:
+This module consists of functions for converting a color between RGB and the hue models, and from one hue model to another.
+The pairs without a function of their own, such as HSV and HLS, are for [`convert`](#convert).
 
 | Function | Description |
 | --- | --- |
@@ -379,6 +380,7 @@ the results differ from those of applications like Adobe Photoshop, which conver
 ### **colorimetry**
 This package contains the conversions between RGB, XYZ, the CIE color spaces and Oklab, the chromatic adaptation,
 the matrices of the color spaces, the color differences and the gamuts. All of the functions can be imported from `colorimetry` itself.
+The pairs without a function of their own, such as L*a*b* and Oklab, are for [`convert`](#convert).
 ___
 #### **`RGB_to_XYZ`** & **`XYZ_to_RGB`**
 Converts an RGB color in any color space to its XYZ representation and vice-versa, for any illuminant,

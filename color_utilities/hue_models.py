@@ -372,6 +372,8 @@ def HSP_to_RGB(*HSP: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
 def HSV_to_HSI(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSV values to HSI
 
+    For two color forms without a function of their own, use `convert`.
+
     ### Args:
         `HSV` (NumericColor): Hue, Saturation, Value either H in int range 0-359, SV range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
@@ -392,6 +394,8 @@ def HSV_to_HSI(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
 
 def HSV_to_HSP(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSV values to HSP
+
+    For two color forms without a function of their own, use `convert`.
 
     ### Args:
         `HSV` (NumericColor): Hue, Saturation, Value either H in int range 0-359, SV range 0-100 \
@@ -414,6 +418,8 @@ def HSV_to_HSP(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
 def HSL_to_HSI(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSL values to HSI
 
+    For two color forms without a function of their own, use `convert`.
+
     ### Args:
         `HSL` (NumericColor): Hue, Saturation, Lightness either H in int range 0-359, SL range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
@@ -435,6 +441,8 @@ def HSL_to_HSI(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
 def HSL_to_HSP(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSL values to HSP
 
+    For two color forms without a function of their own, use `convert`.
+
     ### Args:
         `HSL` (NumericColor): Hue, Saturation, Lightness either H in int range 0-359, SL range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
@@ -455,6 +463,8 @@ def HSL_to_HSP(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
 
 def HSI_to_HSV(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSI values to HSV
+
+    For two color forms without a function of their own, use `convert`.
 
     ### Args:
         `HSI` (NumericColor): Hue, Saturation, Intensity either H in int range 0-359, SI range 0-100 \
@@ -478,6 +488,8 @@ def HSI_to_HSV(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
 def HSI_to_HSL(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSI values to HSL
 
+    For two color forms without a function of their own, use `convert`.
+
     ### Args:
         `HSI` (NumericColor): Hue, Saturation, Intensity either H in int range 0-359, SI range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
@@ -499,6 +511,8 @@ def HSI_to_HSL(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
 
 def HSI_to_HSP(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSI values to HSP
+
+    For two color forms without a function of their own, use `convert`.
 
     ### Args:
         `HSI` (NumericColor): Hue, Saturation, Intensity either H in int range 0-359, SI range 0-100 \
@@ -522,6 +536,8 @@ def HSI_to_HSP(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
 def HSP_to_HSV(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSP values to HSV
 
+    For two color forms without a function of their own, use `convert`.
+
     ### Args:
         `HSP` (NumericColor): Hue, Saturation, Perceived brightness either H in int range 0-359, SP range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
@@ -544,6 +560,8 @@ def HSP_to_HSV(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
 def HSP_to_HSL(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSP values to HSL
 
+    For two color forms without a function of their own, use `convert`.
+
     ### Args:
         `HSP` (NumericColor): Hue, Saturation, Perceived brightness either H in int range 0-359, SP range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
@@ -565,6 +583,8 @@ def HSP_to_HSL(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
 
 def HSP_to_HSI(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
     """### Convert HSP values to HSI
+
+    For two color forms without a function of their own, use `convert`.
 
     ### Args:
         `HSP` (NumericColor): Hue, Saturation, Perceived brightness either H in int range 0-359, SP range 0-100 \

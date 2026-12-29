@@ -162,6 +162,8 @@ def RGB_to_Oklab(
     **kwargs) -> TupleTriplet:
     """### Takes an RGB color in any color space and returns its Oklab values
 
+    For two color forms without a function of their own, use `convert`.
+
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
@@ -203,6 +205,8 @@ def Oklab_to_RGB(
     output = RGBOut.ROUND,
     **kwargs) -> HexOrTuple:
     """### Takes an Oklab color and returns its RGB values in any color space
+
+    For two color forms without a function of their own, use `convert`.
 
     ### Args:
         `OKLAB` (NumericColor): L, a, b in 3 consecutive int or float values, or list/tuple containing the same: \
@@ -256,6 +260,8 @@ def RGB_to_OkLCh(
     **kwargs) -> TupleTriplet:
     """### Takes an RGB color in any color space and returns its OkLCh values (lightness, chroma, hue)
 
+    For two color forms without a function of their own, use `convert`.
+
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
@@ -298,6 +304,8 @@ def OkLCh_to_RGB(
     output = RGBOut.ROUND,
     **kwargs) -> HexOrTuple:
     """### Takes an OkLCh color and returns its RGB values in any color space
+
+    For two color forms without a function of their own, use `convert`.
 
     ### Args:
         `OKLCH` (NumericColor): L, C and h in 3 consecutive int or float values, or list/tuple containing the \
