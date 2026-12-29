@@ -16,17 +16,14 @@ __all__ = [
 
 def RGB_to_HSL(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTriplet:
     """### Takes an RGB color and returns its HSL (Hue, Saturation, Lightness) representation
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values \
                 either int in range 0-255 or float in range 0-1 or an \
                 RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+            Defaults to 8-bit (range 0-255)
         `output` (HueOut, optional): The output format, see `HueOut`.
-
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
     ### Returns:
         HueTriplet: Hue, Saturation, Lightness
@@ -44,17 +41,14 @@ def RGB_to_HSL(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
 
 def RGB_to_HLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTriplet:
     """### Takes an RGB color and returns its HLS (Hue, Lightness, Saturation) representation
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values \
                 either int in range 0-255 or float in range 0-1 or an \
                 RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+            Defaults to 8-bit (range 0-255)
         `output` (HueOut, optional): The output format, see `HueOut`.
-
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
     ### Returns:
         HueTriplet: Hue, Lightness, Saturation
@@ -72,16 +66,11 @@ def RGB_to_HLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
 def HLS_to_RGB(*HLS: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> HexOrTuple:
     """### Converts HLS values to RGB
 
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
-
     ### Args:
         `HLS` (NumericColor): Hue, Lightness, Saturation in either int range H 0-360, LS range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
         `depth` (int | float): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-
-    #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
@@ -102,16 +91,11 @@ def HLS_to_RGB(*HLS: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
 def HSL_to_RGB(*HSL: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> HexOrTuple:
     """### Converts HSL values to RGB
 
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
-
     ### Args:
         `HSL` (NumericColor): hue, saturation, lightness either in int H range 0-359, SL range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
         `depth` (int | float): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-
-    #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
@@ -130,16 +114,13 @@ def HSL_to_RGB(*HSL: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
 
 def RGB_to_HSV(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTriplet:
     """### Takes an RGB color and returns its HSV (Hue, Saturation, Value) representation
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `color` (AnyColor): String "add1c7", "#effec7", consecutive values either \
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+            Defaults to 8-bit (range 0-255)
         `output` (HueOut, optional): The output format, see `HueOut`.
-
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
     ### Returns:
         HueTriplet: Hue, Saturation, Value
@@ -157,16 +138,12 @@ def RGB_to_HSV(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
 
 def HSV_to_RGB(*HSV: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> HexOrTuple:
     """### Converts HSV values to RGB
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `HSV` (NumericColor): Hue, Saturation, Value either H in int range 0-360, SV range 0-100, \
             float range 0-1 or H in int range 0-359, SV in float range 0-1 or a tuple/list with the same values
         `depth` (int | float): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-
-    #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
@@ -192,8 +169,6 @@ def HSV_to_HSL(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
 
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
-
     ### Returns:
         HueTriplet: Hue, Saturation, Lightness
 
@@ -216,8 +191,6 @@ def HSL_to_HSV(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
 
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
-
     ### Returns:
         HueTriplet: Hue, Saturation, Value
 
@@ -233,16 +206,13 @@ def HSL_to_HSV(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
 
 def RGB_to_HSI(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTriplet:
     """### Takes an RGB color and returns its HSI (Hue, Saturation, Intensity) representation
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+            Defaults to 8-bit (range 0-255)
         `output` (HueOut, optional): The output format, see `HueOut`.
-
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
     ### Returns:
         HueTriplet: Hue, Saturation, Intensity
@@ -266,9 +236,6 @@ def HSI_to_RGB(
     output = RGBOut.ROUND) -> HexOrTuple:
     """### Converts HSI values to RGB
 
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
-
     ### Args:
         `HSI` (NumericColor): Hue, Saturation, Intensity either H in int range 0-359, SI range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
@@ -278,8 +245,6 @@ def HSI_to_RGB(
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
             BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-
-    #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Raises:
         TypeError: If `mapping` isn't a GamutMapping member
@@ -312,16 +277,12 @@ def RGB_to_HSP(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
     #### This is not an actual color representation! The Hue and Saturation are being calculated the same  \
             way as in HSV. The perceived brightness is being calculated using the Weighted Euclidean Norm of the R, G, B
 
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
-
     ### Args:
         `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either \
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+            Defaults to 8-bit (range 0-255)
         `output` (HueOut, optional): The output format, see `HueOut`.
-
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
     ### Returns:
         HueTriplet: Hue, Saturation, Perceived brightness
@@ -339,16 +300,11 @@ def RGB_to_HSP(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
 def HSP_to_RGB(*HSP: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> HexOrTuple:
     """### Takes an HSP color and returns RGB values.
 
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
-
     ### Args:
         `HSP` (NumericColor): Hue, Saturation, Perceived brightness either H in int range 0-359, SP range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
         `depth` (int | float): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
     The weights 0.299, 0.587 and 0.114 are those of ITU-R BT.601 luma, but HSP applies them to squared values.
 
@@ -379,8 +335,6 @@ def HSV_to_HSI(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
 
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
-
     ### Returns:
         HueTriplet: Hue, Saturation, Intensity
     """
@@ -401,8 +355,6 @@ def HSV_to_HSP(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:
         `HSV` (NumericColor): Hue, Saturation, Value either H in int range 0-359, SV range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
-
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
     ### Returns:
         HueTriplet: Hue, Saturation, Perceived brightness
@@ -425,8 +377,6 @@ def HSL_to_HSI(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
 
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
-
     ### Returns:
         HueTriplet: Hue, Saturation, Intensity
     """
@@ -448,8 +398,6 @@ def HSL_to_HSP(*HSL: NumericColor, output = HueOut.ROUND) -> HueTriplet:
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
 
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
-
     ### Returns:
         HueTriplet: Hue, Saturation, Perceived brightness
     """
@@ -470,8 +418,6 @@ def HSI_to_HSV(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
         `HSI` (NumericColor): Hue, Saturation, Intensity either H in int range 0-359, SI range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
-
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
     ### Returns:
         HueTriplet: Hue, Saturation, Value
@@ -495,8 +441,6 @@ def HSI_to_HSL(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
 
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
-
     ### Returns:
         HueTriplet: Hue, Saturation, Lightness
     """
@@ -518,8 +462,6 @@ def HSI_to_HSP(*HSI: NumericColor, output = HueOut.ROUND) -> HueTriplet:
         `HSI` (NumericColor): Hue, Saturation, Intensity either H in int range 0-359, SI range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
-
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
     ### Returns:
         HueTriplet: Hue, Saturation, Perceived brightness
@@ -543,8 +485,6 @@ def HSP_to_HSV(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
 
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
-
     ### Returns:
         HueTriplet: Hue, Saturation, Value
     """
@@ -567,8 +507,6 @@ def HSP_to_HSL(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
 
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
-
     ### Returns:
         HueTriplet: Hue, Saturation, Lightness
     """
@@ -590,8 +528,6 @@ def HSP_to_HSI(*HSP: NumericColor, output = HueOut.ROUND) -> HueTriplet:
         `HSP` (NumericColor): Hue, Saturation, Perceived brightness either H in int range 0-359, SP range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
         `output` (HueOut, optional): The output format, see `HueOut`.
-
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
     ### Returns:
         HueTriplet: Hue, Saturation, Intensity

@@ -17,8 +17,6 @@ def RGB_to_YCbCr(
     legal: bool = True,
     output = ScaleOut.ROUND) -> TupleTriplet:
     """### Takes an R'G'B' color and returns its Y'CbCr representation
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     #### Y' is luma: a weighted sum of the gamma-encoded R'G'B' values, not the luminance Y of XYZ.
 
@@ -26,7 +24,8 @@ def RGB_to_YCbCr(
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range 0-255 or \
             float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
         `standard` (YCbCrStandard, optional): The standard, which sets the luma weights. Defaults to BT_601.
-        `depth` (int, optional): The bit depth of the input RGB values. Defaults to 8.
+        `depth` (int, optional): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+            Defaults to 8.
         `target_depth` (int | None, optional): The bit depth of the output code values, for example 10 for \
             10-bit codes from 8-bit RGB. None uses `depth`. Defaults to None.
         `legal` (bool, optional): Legal (studio, narrow) range codes, used by video, or full range codes. \
@@ -109,8 +108,6 @@ def YCbCr_to_RGB(
     legal: bool = True,
     output = RGBOut.ROUND) -> HexOrTuple:
     """### Takes a Y'CbCr color and returns its R'G'B' representation
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `YCbCr` (NumericColor): Y', Cb, Cr either as int code values (legal range: Y' in range \
@@ -119,7 +116,7 @@ def YCbCr_to_RGB(
         `legal` (bool, optional): Whether int code values are legal (studio, narrow) range or full range \
             (JPEG with BT_601 at 8 bits). Floats are the same in both. Defaults to True.
         `standard` (YCbCrStandard, optional): The standard, which sets the luma weights. Defaults to BT_601.
-        `depth` (int, optional): The bit depth of the input code values. Defaults to 8.
+        `depth` (int, optional): The bit depth of the input code values, which scales their ranges above. Defaults to 8.
         `target_depth` (int | None, optional): The bit depth of the output RGB values, for example 8 for 8-bit \
             RGB from 10-bit codes. None uses `depth`. Defaults to None.
         `output` (RGBOut, optional): The output format, see `RGBOut`.

@@ -47,8 +47,6 @@ def RGB_to_XYZ(
 
     The adaptation methods are described in the Adaptation enum.
 
-    #### N/B: Don't use round if the output color is going to be used to further conversion!
-
     ### Returns:
         TupleTriplet: X, Y, Z
 
@@ -118,8 +116,6 @@ def XYZ_to_RGB(
         `colorimetry.estimate_10_degrees`).
 
     The adaptation methods are described in the Adaptation enum.
-
-    #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Raises:
         TypeError: If `gamut` isn't a Gamut member or `mapping` isn't a GamutMapping member
@@ -201,8 +197,6 @@ def RGB_to_RGB(
         `target_options` (dict | None, optional): The options of the target's transfer function, as the \
             `options` of `XYZ_to_RGB`. Defaults to None.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-
-    #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Raises:
         TypeError: If an argument isn't a member of its enum, or a transfer function doesn't take an option

@@ -23,8 +23,6 @@ def RGB_to_HCL(
     output = HueOut.ROUND) -> TupleTriplet:
     """### Takes an RGB color and returns its HCL (Hue, Chroma, Luminance) representation \
         according to Sarifuddin and Missaoui (2005) method.
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range 0-255 \
@@ -33,15 +31,14 @@ def RGB_to_HCL(
             of white grows, 0 or more. Defaults to 3, the paper's value.
         `Y0` (int | float, optional): Divides `gamma`, above 0: only gamma / Y0 matters. Defaults to 100, \
             the paper's value.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+            Defaults to 8-bit (range 0-255)
         `output` (HueOut, optional): The output format of H, see `HueOut`. C and L aren't scaled: their \
             range depends on `gamma` and `Y0`, and only `ROUND` rounds them. With the defaults and 8 bits, \
             C is up to 170 and L up to about 135.
 
     #### N/B: This is Sarifuddin & Missaoui's HCL, calculated directly from RGB. It isn't CIE LCh(uv) or \
         LCh(ab), the polar forms of CIELUV and CIELAB, which some libraries also call HCL.
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
-
     ### Returns:
         TupleTriplet: Hue (degrees), Chroma, Luminance
 
@@ -78,8 +75,6 @@ def HCL_to_RGB(
     big_float: bool = True,
     output = RGBOut.ROUND) -> HexOrTuple:
     """### Takes an HCL color (Sarifuddin and Missaoui (2005) method) and returns its RGB representation.
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `HCL` (NumericColor): Hue, Chroma, Luminance either H in int range 0-359, CL range 0-255, \
@@ -123,16 +118,13 @@ def HCL_to_RGB(
 
 def RGB_to_IHLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTriplet:
     """### Takes an RGB color and returns its IHLS (Improved HLS: Hue, Luminance, Saturation) representation
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range 0-255 or \
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+            Defaults to 8-bit (range 0-255)
         `output` (HueOut, optional): The output format, see `HueOut`.
-
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
     ### Returns:
         HueTriplet: Hue (degrees), Luminance, Saturation
@@ -158,8 +150,6 @@ def IHLS_to_RGB(
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND) -> HexOrTuple:
     """### Converts IHLS (Improved HLS: Hue, Luminance, Saturation) values to RGB
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `HYS` (NumericColor): Hue, Luminance, Saturation in either int range H 0-360, LS range 0-100 \
@@ -170,8 +160,6 @@ def IHLS_to_RGB(
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
             BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-
-    #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Raises:
         TypeError: If `mapping` isn't a GamutMapping member

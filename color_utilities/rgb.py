@@ -32,8 +32,6 @@ def RGB_to_WebSafe(*color: AnyColor, output = RGBOut.ROUND) -> HexOrTuple:
 
 def Hex_to_RGB(color: str, *, depth: int | float = 8, output = RGBOut.ROUND) -> HexOrTuple:
     """### Converts a hex color to RGB values
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `color` (str): A hex color in the form "dec0de" or "#0ff1ce"
@@ -59,15 +57,14 @@ def Hex_to_RGB(color: str, *, depth: int | float = 8, output = RGBOut.ROUND) -> 
 
 def RGB_to_Hex(*color: AnyColor, depth: int | float = 8, pound: bool = True) -> str:
     """### Converts RGB values to a hexadecimal color string representation
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `color` (AnyColor): String "decade", "#facade", consecutive values either \
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values. \
                 Floats are rounded to the nearest code value, halves up.
         N/B: If a color is passed as a hex in a string form, the result will be the same string
-        `depth` (int | float): The bit depth of the input RGB values and the hex color. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input RGB values and the hex color, with ints \
+            in range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `pound` (bool): Whether to return the result with a pound sign prefix "#c0ffed" instead of just "dec1de"
 
     ### Raises:

@@ -16,13 +16,12 @@ def get_color_brightness(
     method = BrightnessMethod.CIE_LIGHTNESS,
     output = ScaleOut.DIRECT) -> int | float:
     """### Get the brightness value of a color
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+            Defaults to 8-bit (range 0-255)
         `method` (BrightnessMethod, optional): How to measure the brightness. Defaults to CIE_LIGHTNESS (L*).
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
 
@@ -124,13 +123,12 @@ def get_color_brightness(
 
 def get_hue(*color: AnyColor, depth: int = 8, output = ScaleOut.DIRECT) -> int | float:
     """### Takes a color and returns its Hue
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `color` (AnyColor): String "add1c7", "#effec7", consecutive values either int in range 0-255 or \
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+            Defaults to 8-bit (range 0-255)
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-360 degrees: \
             `ROUND` gives 0-359 and `DIRECT` 0-360 (360 excluded).
 

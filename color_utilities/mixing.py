@@ -20,8 +20,6 @@ __all__ = [
 
 def get_mean_color(*colors: ColorSeq, depth: int = 8, space = MixSpace.SRGB, output = RGBOut.HEX) -> HexOrTuple:
     """### Calculates the mean (average) color of multiple sRGB colors
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `colors` (ColorSeq): One or more colors, each one as a separate argument, in any of these forms:
@@ -29,7 +27,8 @@ def get_mean_color(*colors: ColorSeq, depth: int = 8, space = MixSpace.SRGB, out
         *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements \
                                 are either int in range 0-255 or float in range 0-1
 
-        `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+            range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `space` (MixSpace, optional): The color space the mean is taken in. Defaults to SRGB.
         *     SRGB averages the gamma-encoded values as they are: black and white give (128, 128, 128)
         *     SRGB_LINEAR averages linear light, as colored lights mix: black and white give (188, 188, 188)
@@ -68,8 +67,6 @@ def interpolate_color(
     space = MixSpace.SRGB,
     output = RGBOut.HEX) -> HexOrTuple:
     """### Mixes color1 and color2
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `color1, color2` (ColorSeq):
@@ -77,7 +74,8 @@ def interpolate_color(
         *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements \
                                 are either int in range 0-255 or float in range 0-1
 
-        `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+            range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `factor` (float, optional): How far the mix goes from color1 to color2, in range 0-1: 0 gives \
             color1 and 1 gives color2. Defaults to 0.5 (equal parts).
         `space` (MixSpace, optional): The color space the colors are mixed in, as in `get_mean_color`. \
@@ -115,8 +113,6 @@ def get_gradient(
     space = MixSpace.SRGB,
     output = RGBOut.HEX) -> list[HexOrTuple]:
     """### Calculates a gradient through the colors, with `steps` equally spaced colors between each pair
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `colors` (ColorSeq): Two or more colors, each one as a separate argument, in any of these forms:
@@ -124,7 +120,8 @@ def get_gradient(
         *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements \
                                 are either int in range 0-255 or float in range 0-1
 
-        `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+            range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `steps` (int, optional): The number of new colors between each pair of neighboring colors, 1 or more. \
             Defaults to 4
         `space` (MixSpace, optional): The color space the colors are spaced evenly in, as in `get_mean_color`. \
@@ -173,8 +170,6 @@ def get_gradient(
 
 def composite_colors(color1: ColorSeq, color2: ColorSeq, depth: int = 8, output = RGBOut.HEX) -> HexOrTuple:
     """### Places color1 over color2 (alpha compositing) and returns the resulting color with its alpha
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     Simple alpha compositing (source-over) from W3C Compositing and Blending Level 1, 5.1.
 
@@ -185,7 +180,8 @@ def composite_colors(color1: ColorSeq, color2: ColorSeq, depth: int = 8, output 
         *       `tuple | list`: These should be passed ordered as (R, G, B, A) or (R, G, B) where all elements \
                                 are either int in range 0-255 or float in range 0-1
 
-        `depth` (int | float): The bit depth of the input and the output values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output values, with ints in \
+            range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`. The alpha is the 4th component, \
             in the same form as R, G and B: `HEX` and `HEXP` add its hex digits at the end, "ffe1c2d6".
 
@@ -224,8 +220,6 @@ def interpolate_color_with_alpha(
     depth: int = 8,
     output = RGBOut.HEX) -> HexOrTuple:
     """### Mixes color1 and color2, each with its alpha, and returns the resulting color with its alpha
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     Interpolation with alpha from CSS Color 4, 13.5: each color is multiplied by its alpha (premultiplied), \
         the premultiplied colors and the alphas are mixed, and the result is divided by the mixed alpha. \
@@ -240,7 +234,8 @@ def interpolate_color_with_alpha(
 
         `factor` (float, optional): How far the mix goes from color1 to color2, in range 0-1: 0 gives \
             color1 and 1 gives color2. Defaults to 0.5 (equal parts).
-        `depth` (int | float): The bit depth of the input and the output values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output values, with ints in \
+            range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`. The alpha is the 4th component, in the \
             same form as R, G and B: `HEX` and `HEXP` add its hex digits at the end, "bf8066ff".
 

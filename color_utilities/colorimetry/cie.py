@@ -42,8 +42,6 @@ def XYZ_to_Lab(
 
     The whites and observers are described in the Illuminant and Observer enums.
 
-    #### N/B: Don't use round if the output color is going to be used to further conversion!
-
     ### Raises:
         TypeError: If `output` isn't an LStarOut member
 
@@ -469,8 +467,6 @@ def RGB_to_Lab(
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see \
         `colorimetry.estimate_10_degrees`).
 
-    #### N/B: Don't use round if the output color is going to be used to further conversion!
-
     ### Returns:
         TupleTriplet: L* > 0 (white=100, more for brighter colors), a* and b* with no fixed range
 
@@ -535,8 +531,6 @@ def Lab_to_RGB(
     The whites and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see \
         `colorimetry.estimate_10_degrees`).
-
-    #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
@@ -955,8 +949,6 @@ def RGB_to_Yxy(
 
     The adaptation methods are described in the Adaptation enum.
 
-    #### N/B: Don't use round if the output color is going to be used to further conversion!
-
     ### Returns:
         YxyTriplet: Y, x, y
 
@@ -1025,8 +1017,6 @@ def Yxy_to_RGB(
         `colorimetry.estimate_10_degrees`).
 
     The adaptation methods are described in the Adaptation enum.
-
-    #### N/B: Don't use round if the output color is going to be used to further conversion!
 
     ### Returns:
         HexOrTuple: Red, Green, Blue

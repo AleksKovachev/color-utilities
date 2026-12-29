@@ -115,12 +115,11 @@ def check_limits(values: tuple, limits: tuple, names: tuple) -> None:
 
 def parse_Hex(color: str, depth: int = 8) -> list[int]:
     """### Reads a hex color and returns its R, G, B code values
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `color` (str): A hex color in the form "dec0de" or "#0ff1ce"
-        `depth` (int): The bit depth of the code values, already checked. Defaults to 8-bit (range 0-255)
+        `depth` (int): The bit depth of the code values (range 0-(2^depth - 1)), already checked. \
+            Defaults to 8-bit (range 0-255)
 
     ### Raises:
         ValueError: If the string isn't 3 hex numbers of the depth's length
@@ -148,8 +147,6 @@ def check_color(
     normalized: bool | None = False,
     limits: tuple | None = (0, 1)) -> TupleTriplet:
     """### Checks the type of the color input and returns R, G, B values
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     Ints (Python or numpy) are code values in range 0-255, and floats (Python or numpy) are in range 0-1. \
         All three must be of one kind. Nothing is rounded.
@@ -157,7 +154,8 @@ def check_color(
     ### Args:
         `color` (ColorSeq): String "c0ffee", "#decaff", or a tuple/list/1-D numpy array (R, G, B) \
             where the values should be either int in range 0-255 or float in range 0-1.
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255).
+        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+            Defaults to 8-bit (range 0-255).
         `normalized` (bool | None, optional): True returns R, G, B as floats in range 0-1. False returns them \
             in range 0-255: ints for int and hex input, unrounded floats for float input. None returns them \
             as given (ints for int and hex input, floats in range 0-1 for float input). Defaults to False.
@@ -203,8 +201,6 @@ def check_color(
 
 def check_RGBA(color: ColorSeq, depth: int = 8) -> tuple[float, float, float, float]:
     """### Checks a color with an alpha and returns R, G, B and the alpha as floats in range 0-1
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     The alpha is the 4th value, in the same form as R, G and B: as many more hex digits as each of R, G and B \
         has ("ff800080" at 8 bits), an int in range 0-255 or a float in range 0-1. A color without one is \
@@ -213,7 +209,8 @@ def check_RGBA(color: ColorSeq, depth: int = 8) -> tuple[float, float, float, fl
     ### Args:
         `color` (ColorSeq): String "c0ffee", "#decaff80", or a tuple/list/1-D numpy array (R, G, B) or \
             (R, G, B, A), as `check_color` takes it
-        `depth` (int | float): The bit depth of the input values. Defaults to 8-bit (range 0-255).
+        `depth` (int | float): The bit depth of the input values, with ints in range 0-(2^depth - 1). \
+            Defaults to 8-bit (range 0-255).
 
     ### Raises:
         TypeError: As `check_color`, or if the alpha and R, G, B aren't all ints or all floats

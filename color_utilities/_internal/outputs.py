@@ -9,12 +9,11 @@ from ..types import HexOrTuple, HueTriplet, Triplet, TupleTriplet
 
 def format_Hex(codes: tuple[int, ...], depth: int = 8, pound: bool = True) -> str:
     """### Writes R, G, B code values as a hex color
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `codes` (tuple[int, ...]): Red, Green, Blue as ints in range 0-255
-        `depth` (int): The bit depth of the code values, already checked. Defaults to 8-bit (range 0-255)
+        `depth` (int): The bit depth of the code values (range 0-(2^depth - 1)), already checked. \
+            Defaults to 8-bit (range 0-255)
         `pound` (bool): Whether to return the result with a pound sign prefix "#c0ffed" instead of just "dec1de"
 
     ### Returns:
@@ -32,13 +31,12 @@ def format_Hex(codes: tuple[int, ...], depth: int = 8, pound: bool = True) -> st
 def return_RGB(
     RGB: Triplet, output: RGBOut, depth: int = 8, clamp: bool = True, normalized_input: bool = False) -> HexOrTuple:
     """### Returns R, G, B values in the output format `output` asks for
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `RGB` (Triplet): The input color
         `output` (RGBOut): The output format, see `RGBOut`
-        `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+            range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `clamp` (bool, optional): Clamps the values in valid range. Ex. -1 to 0, 262 to 255 for range 0-255. Defaults to True.
         `normalized_input` (bool): Whether the R, G, B values are in range 0-1 or the default range 0-255
 
@@ -127,8 +125,6 @@ def apply_gamut(RGB: Triplet, gamut: Gamut, output: RGBOut, depth: int = 8) -> T
 def return_RGBA(RGBA: tuple | list, output: RGBOut, depth: int = 8) -> HexOrTuple:
     """### Returns R, G, B and the alpha in the output format `output` asks for, the alpha in the same form \
         as each of R, G and B
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. If you want \
-        to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `RGBA` (tuple | list): R, G, B and the alpha in range 0-1. Values outside it are clamped.

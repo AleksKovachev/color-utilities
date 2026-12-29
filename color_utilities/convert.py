@@ -131,8 +131,6 @@ def convert(
             none. None gives the default of those functions: rounded for a `ColorSpace` and the models, \
             unrounded floats for the rest. Defaults to None.
 
-    #### N/B: Don't use round output if the output color is going to be used to further conversion!
-
     ### Raises:
         TypeError: If an argument isn't a member of its enum, is given for a form that doesn't take it, or the \
             values have the wrong type

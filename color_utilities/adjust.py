@@ -19,13 +19,12 @@ def change_color_brightness(
     mode = ColorModel.RGB,
     output = RGBOut.HEX) -> HexOrTuple:
     """### Takes an RGB color and brightens/darkens it based on the value and mode
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+            range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `value` (int | float, optional): How much to brighten/darken the color, 0 or more. Defaults to 5. \
             The value is in code values (0-255) for RGB and in percent (0-100) for the others. \
             Larger values stop at the min/max.
@@ -79,8 +78,6 @@ def change_color_brightness(
 
 def halve_color(*color: AnyColor, depth: int = 8, operation = BrightnessChange.DARKEN, output = RGBOut.HEX) -> HexOrTuple:
     """### Makes a color darker or brighter by half
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     Darken keeps half of each R, G, B value, so the color is half as bright. Brighten adds another \
         half of each value on top, so the color is one and a half times as bright. Values can't go above \
@@ -89,7 +86,8 @@ def halve_color(*color: AnyColor, depth: int = 8, operation = BrightnessChange.D
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+            range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `operation` (BrightnessChange, optional): DARKEN or BRIGHTEN. Defaults to DARKEN.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
@@ -118,13 +116,12 @@ def saturate(
     mode = ColorModel.HSV,
     output = RGBOut.HEX) -> HexOrTuple:
     """### Get a more saturated version of given color.
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in range 0-(2^depth - 1). \
+            Defaults to 8-bit (range 0-255)
         `value` (int | float, optional): How much to saturate the color, in percent: -100 or more. \
                 A negative value desaturates, as `desaturate` does. Defaults to 5.
         `mode` (ColorModel, optional): RGB, HSL, HSV, HSP or HSI. Defaults to HSV.
@@ -181,13 +178,12 @@ def desaturate(
     mode = ColorModel.HSV,
     output = RGBOut.HEX) -> HexOrTuple:
     """### Get a more desaturated version of a given color.
-    #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
-        If you want to use this function with a different depth the actual range is 0-(max value for bit depth).
 
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input and the output RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+            range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `value` (int | float, optional): How much to desaturate the color, in percent: 100 or less. \
                 A negative value saturates, as `saturate` does. Defaults to 5.
         `mode` (ColorModel, optional): RGB, HSL, HSV, HSP or HSI. Defaults to HSV.
