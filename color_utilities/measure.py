@@ -3,7 +3,8 @@
 from . import transfer_functions as tf
 from ._internal import inputs, numeric, outputs
 from ._kernels import hue_models as hue_kernels
-from .options import BrightnessMethod, Negatives, ScaleOut
+from .data.constants import YCBCR_WEIGHTS
+from .options import BrightnessMethod, Negatives, ScaleOut, YCbCrStandard
 from .types import AnyColor
 
 __all__ = ["get_color_brightness", "get_hue"]
@@ -81,7 +82,8 @@ def get_color_brightness(
             brightness = (min(R, G, B) + max(R, G, B)) / 2
         # P (perceived brightness) from HSP / RMS. Weighted Euclidean Norm (ITU-R BT.601 / Rec.601)
         case BrightnessMethod.HSP_BRIGHTNESS:
-            brightness = ((0.299 * R ** 2) + (0.587 * G ** 2) + (0.114 * B ** 2)) ** 0.5
+            Kr, Kg, Kb = YCBCR_WEIGHTS[YCbCrStandard.BT_601]
+            brightness = ((Kr * R ** 2) + (Kg * G ** 2) + (Kb * B ** 2)) ** 0.5
         # P (perceived brightness) from HSP old
         case BrightnessMethod.HSP_BRIGHTNESS_OLD:
             brightness = ((0.241 * R ** 2) + (0.691 * G ** 2) + (0.068 * B ** 2)) ** 0.5
@@ -93,17 +95,22 @@ def get_color_brightness(
             brightness = (R * G * B) ** (1 / 3)
         # Luma, ITU-R BT.709-6, item 3.2 / Rec.709 / sRGB (HDTV)
         case BrightnessMethod.LUMA_BT709:
-            brightness = (0.2126 * R) + (0.7152 * G) + (0.0722 * B)
+            Kr, Kg, Kb = YCBCR_WEIGHTS[YCbCrStandard.BT_709]
+            brightness = (Kr * R) + (Kg * G) + (Kb * B)
         # Luma, SMPTE_240M / ITU-T H.273
         case BrightnessMethod.LUMA_SMPTE_240M:
-            brightness = (0.212 * R) + (0.701 * G) + (0.087 * B)
+            Kr, Kg, Kb = YCBCR_WEIGHTS[YCbCrStandard.SMPTE_240M]
+            brightness = (Kr * R) + (Kg * G) + (Kb * B)
         # Luma, ITU-R BT.2020-2, Table 4 / Rec.2020 (UHDTV, HDR)
         case BrightnessMethod.LUMA_BT2020:
-            brightness = (0.2627 * R) + (0.678 * G) + (0.0593 * B)
-        # Relative luminance (Y) of the linear sRGB values, and L* (from L*ab) of that Y
+            Kr, Kg, Kb = YCBCR_WEIGHTS[YCbCrStandard.BT_2020]
+            brightness = (Kr * R) + (Kg * G) + (Kb * B)
+        # Relative luminance (Y) of the linear sRGB values, and L* (from L*ab) of that Y.
+        # The weights of Y are those of BT.709 luma: sRGB has the same primaries and white.
         case BrightnessMethod.RELATIVE_LUMINANCE | BrightnessMethod.CIE_LIGHTNESS:
             R, G, B = tf.sRGB((R, G, B), decode=True, depth=depth, negatives=Negatives.MIRROR)
-            Y = (0.2126 * R) + (0.7152 * G) + (0.0722 * B)
+            Kr, Kg, Kb = YCBCR_WEIGHTS[YCbCrStandard.BT_709]
+            Y = (Kr * R) + (Kg * G) + (Kb * B)
             if method == BrightnessMethod.RELATIVE_LUMINANCE:
                 brightness = Y
             else:

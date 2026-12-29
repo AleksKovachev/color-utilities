@@ -1,42 +1,64 @@
-"""The luma weights of the Y'CbCr standards"""
-# pylint: disable=invalid-name
-from fractions import Fraction
-from functools import cache
-from math import lcm
+"""The math of Y'CbCr on normalized floats, with no checks and no formatting
 
+The signals are E'Y in range 0-1 and E'CB, E'CR in range -0.5 to 0.5, before their quantization to code values.
+"""
+# pylint: disable=invalid-name
 from ..data.constants import YCBCR_WEIGHTS
 from ..options import YCbCrStandard
 
 
-def check_YCbCr_standard(standard: YCbCrStandard) -> tuple[float, float]:
-    """### Returns the luma weights (Kr, Kb) of a Y'CbCr standard from `YCBCR_WEIGHTS`
+def RGB_to_YCbCr(R: float, G: float, B: float, standard: YCbCrStandard) -> tuple[float, float, float]:
+    """### Returns the Y'CbCr signals of an R'G'B' color
 
     ### Args:
-        `standard` (YCbCrStandard): The standard
-
-    ### Raises:
-        TypeError: If the standard isn't a YCbCrStandard member
-    """
-    if not isinstance(standard, YCbCrStandard):
-        raise TypeError(f"Standard must be a YCbCrStandard member, one of: {[i.name for i in YCbCrStandard]}")
-    return YCBCR_WEIGHTS[standard]
-
-
-@cache
-def get_YCbCr_integer_weights(standard: YCbCrStandard) -> tuple[int, int, int]:
-    """### Returns the luma weights of a Y'CbCr standard as integers kr, kb over a common denominator
-
-    The weights are read as the decimals the standards print (0.2126 = 1063/5000), not as binary floats.
-
-    ### Args:
-        `standard` (YCbCrStandard): The standard
-
-    ### Raises:
-        TypeError: If the standard isn't a YCbCrStandard member
+        `R` (float): Red in range 0-1
+        `G` (float): Green in range 0-1
+        `B` (float): Blue in range 0-1
+        `standard` (YCbCrStandard): The standard, which sets the luma weights
 
     ### Returns:
-        tuple[int, int, int]: kr, kb and the denominator, with Kr = kr / denominator and Kb = kb / denominator
+        tuple[float, float, float]: E'Y in range 0-1, E'CB and E'CR in range -0.5 to 0.5. A gray gets its own \
+            value as E'Y, and E'CB and E'CR of 0, exactly.
+
+    ### References:
+        - ITU-T H.273, 8.3: https://www.itu.int/rec/T-REC-H.273
+        - ITU-R BT.601-7, 2.5: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
+        - ITU-R BT.709-6, items 3.2 and 3.3: \
+            https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.709-6-201506-I!!PDF-E.pdf
+        - ITU-R BT.2020-2, Table 4: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
     """
-    Kr, Kb = (Fraction(repr(k)) for k in check_YCbCr_standard(standard))
-    denom = lcm(Kr.denominator, Kb.denominator)
-    return Kr.numerator * (denom // Kr.denominator), Kb.numerator * (denom // Kb.denominator), denom
+    Kr, _, Kb = YCBCR_WEIGHTS[standard]
+    # Luma,E'Y = Kr E'R + Kg E'G + Kb E'B with Kg = 1 - Kr - Kb, written with the differences from G. They're 0 for
+    # a gray, so its luma is exact, while the sum of the three products is off by a rounding error for many grays.
+    Y = G + Kr * (R - G) + Kb * (B - G)
+    # The colour-difference signals. E'CB = (E'B - E'Y) / (2 (1 - Kb)) and
+    # E'CR = (E'R - E'Y) / (2 (1 - Kr)) are BT.601's 1.772 and 1.402, BT.709's 1.8556 and 1.5748 and
+    # BT.2020's 1.8814 and 1.4746.
+    # In this form the rounding errors never put a signal outside its range, so there's nothing to clip.
+    return Y, (B - Y) / (2 * (1 - Kb)), (R - Y) / (2 * (1 - Kr))
+
+
+def YCbCr_to_RGB(Y: float, Cb: float, Cr: float, standard: YCbCrStandard) -> tuple[float, float, float]:
+    """### Returns the R', G', B' values of a Y'CbCr color
+
+    ### Args:
+        `Y` (float): E'Y in range 0-1
+        `Cb` (float): E'CB in range -0.5 to 0.5
+        `Cr` (float): E'CR in range -0.5 to 0.5
+        `standard` (YCbCrStandard): The standard, which sets the luma weights
+
+    ### Returns:
+        tuple[float, float, float]: Red, Green, Blue. Not every E'CB and E'CR fit every E'Y, so the values can be \
+            outside the RGB range. Without a color difference (E'CB = E'CR = 0) all three are exactly E'Y.
+
+    ### References:
+        - ITU-T H.273, 8.3: https://www.itu.int/rec/T-REC-H.273
+    """
+    Kr, Kg, Kb = YCBCR_WEIGHTS[standard]
+
+    # Invert the colour-difference signals of RGB_to_YCbCr, to E'R - E'Y and E'B - E'Y
+    R_minus_Y = 2 * (1 - Kr) * Cr
+    B_minus_Y = 2 * (1 - Kb) * Cb
+    # The weights add up to 1, so E'Y = Kr E'R + Kg E'G + Kb E'B is the same as
+    # Kr (E'R - E'Y) + Kg (E'G - E'Y) + Kb (E'B - E'Y) = 0, which gives E'G - E'Y
+    return Y + R_minus_Y, Y - (Kr * R_minus_Y + Kb * B_minus_Y) / Kg, Y + B_minus_Y

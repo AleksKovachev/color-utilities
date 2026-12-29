@@ -636,7 +636,7 @@ class LStarOut(Enum):
 
 class YCbCrStandard(Enum):
     """### Standards for converting between R'G'B' and Y'CbCr. They differ in their luma weights \
-        (Kr, Kb), which are in `YCBCR_WEIGHTS`, keyed by these members.
+        (Kr, Kg, Kb), which are in `YCBCR_WEIGHTS`, keyed by these members.
 
     * `BT_601`    : ITU-R BT.601, standard definition TV. With full range codes at 8 bits, JPEG.
     * `BT_709`    : ITU-R BT.709, HDTV

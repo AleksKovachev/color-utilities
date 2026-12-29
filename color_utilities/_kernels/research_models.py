@@ -4,11 +4,13 @@ from math import atan, atan2, copysign, cos, exp, inf, pi, radians, sin, sqrt, t
 from typing import Final
 
 from .._internal import numeric
+from ..data.constants import YCBCR_WEIGHTS
+from ..options import YCbCrStandard
 
-# The weights of R, G and B in the luminance of IHLS. They add up to 1.
-WEIGHT_R: Final = 0.2126
-WEIGHT_G: Final = 0.7152
-WEIGHT_B: Final = 0.0722
+
+WEIGHT_R: Final[float] = YCBCR_WEIGHTS[YCbCrStandard.BT_709][0]
+WEIGHT_G: Final[float] = YCBCR_WEIGHTS[YCbCrStandard.BT_709][1]
+WEIGHT_B: Final[float] = YCBCR_WEIGHTS[YCbCrStandard.BT_709][2]
 MATRIX_RGB_TO_YC1C2: Final[tuple] = (
     (WEIGHT_R, WEIGHT_G, WEIGHT_B),
     (1.0, -0.5, -0.5),

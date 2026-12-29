@@ -4,6 +4,7 @@ from math import floor
 
 from .._internal import inputs, outputs
 from .._kernels import ycbcr as ycbcr_kernels
+from ..data.constants import YCBCR_WEIGHTS
 from ..options import RGBOut, ScaleOut, YCbCrStandard
 from ..types import AnyColor, HexOrTuple, NumericColor, TupleTriplet
 
@@ -54,17 +55,22 @@ def RGB_to_YCbCr(
     depth = inputs.check_depth(depth)
     target_depth = depth if target_depth is None else inputs.check_depth(target_depth)
     R, G, B = inputs.check_color(color, normalized=None, depth=depth)
+    if not isinstance(standard, YCbCrStandard):
+        raise TypeError(f"Standard must be a YCbCrStandard member, one of: {[i.name for i in YCbCrStandard]}")
     max_value = (2 ** depth) - 1
     target_max_value = (2 ** target_depth) - 1
 
     # Int input to ROUND codes, in integers. With floats, a code that is exactly x.5 can come out as
     # x.4999... or x.5000...1 and round either way.
     if output == ScaleOut.ROUND and isinstance(R, int):
-        kr, kb, denom = ycbcr_kernels.get_YCbCr_integer_weights(standard)
+        # The luma weights have at most 4 decimals, so as fractions of 10,000 they're whole: 0.2126 = 2126 / 10,000
+        denom = 10_000
+        Kr, Kg, Kb = YCBCR_WEIGHTS[standard]
+        kr, kg, kb = round(Kr * denom), round(Kg * denom), round(Kb * denom)
 
-        # With Kr = kr / denom, Kb = kb / denom and R, G, B divided by max_value, the signals are
+        # With Kr = kr / denom, Kg = kg / denom, Kb = kb / denom and R, G, B divided by max_value, the signals are
         # E'Y = ny / (denom * max_value), E'CB = nb / (max_value * db) and E'CR = nr / (max_value * dr)
-        ny = kr * R + (denom - kr - kb) * G + kb * B
+        ny = kr * R + kg * G + kb * B
         nb, nr = denom * B - ny, denom * R - ny
         db, dr = 2 * (denom - kb), 2 * (denom - kr)
         dy = denom * max_value
@@ -93,17 +99,7 @@ def RGB_to_YCbCr(
 
     if isinstance(R, int):
         R, G, B = R / max_value, G / max_value, B / max_value
-    Kr, Kb = ycbcr_kernels.check_YCbCr_standard(standard)
-    Kg = 1 - Kr - Kb
-
-    # Luma and the colour-difference signals. E'CB = (E'B - E'Y) / (2 (1 - Kb)) and
-    # E'CR = (E'R - E'Y) / (2 (1 - Kr)) are BT.601's 1.772 and 1.402, BT.709's 1.8556 and 1.5748 and
-    # BT.2020's 1.8814 and 1.4746.
-    Y = Kr * R + Kg * G + Kb * B
-    Cb = (B - Y) / (2 * (1 - Kb))
-    Cr = (R - Y) / (2 * (1 - Kr))
-    # Float noise can put them a hair outside their range: yellow's Cb is -0.5000000000000001
-    Y, Cb, Cr = min(max(Y, 0.0), 1.0), min(max(Cb, -0.5), 0.5), min(max(Cr, -0.5), 0.5)
+    Y, Cb, Cr = ycbcr_kernels.RGB_to_YCbCr(R, G, B, standard)
     if output == ScaleOut.NORMALIZED:
         return Y, Cb, Cr
 
@@ -168,12 +164,8 @@ def YCbCr_to_RGB(
     depth = inputs.check_depth(depth)
     target_depth = depth if target_depth is None else inputs.check_depth(target_depth)
     Y, Cb, Cr = inputs.check_YCbCr(YCbCr, depth=depth, legal=legal)
-    Kr, Kb = ycbcr_kernels.check_YCbCr_standard(standard)
-    Kg = 1 - Kr - Kb
+    if not isinstance(standard, YCbCrStandard):
+        raise TypeError(f"Standard must be a YCbCrStandard member, one of: {[i.name for i in YCbCrStandard]}")
 
-    # Invert the colour-difference signals of RGB_to_YCbCr, then E'Y = Kr E'R + Kg E'G + Kb E'B for E'G
-    R = Y + 2 * (1 - Kr) * Cr
-    B = Y + 2 * (1 - Kb) * Cb
-    G = (Y - Kr * R - Kb * B) / Kg
-
-    return outputs.return_RGB((R, G, B), normalized_input=True, depth=target_depth, output=output)
+    RGB = ycbcr_kernels.YCbCr_to_RGB(Y, Cb, Cr, standard)
+    return outputs.return_RGB(RGB, normalized_input=True, depth=target_depth, output=output)

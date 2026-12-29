@@ -1,11 +1,12 @@
 """Tests for the `video.ycbcr` module"""
 # pylint: disable=invalid-name
+import itertools
 import math
 import random
 import unittest
 from fractions import Fraction
 
-from color_utilities import RGBOut, YCbCrStandard
+from color_utilities import RGBOut, ScaleOut, YCbCrStandard
 from color_utilities.data.constants import YCBCR_WEIGHTS
 from color_utilities.video import RGB_to_YCbCr, YCbCr_to_RGB
 
@@ -14,9 +15,9 @@ from .helpers import all_close
 
 def reference_ycbcr_codes(RGB: tuple, standard: YCbCrStandard, depth: int, target_depth: int, legal: bool) -> tuple:
     """Y'CbCr codes of int R, G, B, computed with exact fractions from ITU-T H.273's formulas"""
-    Kr, Kb = (Fraction(repr(k)) for k in YCBCR_WEIGHTS[standard])
+    Kr, Kg, Kb = (Fraction(repr(k)) for k in YCBCR_WEIGHTS[standard])
     R, G, B = (Fraction(i, (2 ** depth) - 1) for i in RGB)
-    Y = Kr * R + (1 - Kr - Kb) * G + Kb * B
+    Y = Kr * R + Kg * G + Kb * B
     Cb, Cr = (B - Y) / (2 * (1 - Kb)), (R - Y) / (2 * (1 - Kr))
     target_max_value = (2 ** target_depth) - 1
     if legal:
@@ -38,6 +39,34 @@ class TestYCbCr(unittest.TestCase):
         self.assertEqual(RGB_to_YCbCr(1.0, 1.0, 1.0, standard=YCbCrStandard.BT_709, depth=10), (940, 512, 512))
         result = YCbCr_to_RGB(502, 512, 512, standard=YCbCrStandard.BT_709, depth=10, output=RGBOut.NORMALIZED)
         self.assertTrue(all_close(result, (0.5, 0.5, 0.5), 1e-12), result)
+
+    def test_grays(self):
+        """Test that a gray gets exactly its own value as luma and no color difference, and comes back exactly"""
+        for standard in YCbCrStandard:
+            for gray in (i / 255 for i in range(256)):
+                with self.subTest(standard=standard, gray=gray):
+                    signals = RGB_to_YCbCr(gray, gray, gray, standard=standard, output=ScaleOut.NORMALIZED)
+                    self.assertEqual(signals, (gray, 0.0, 0.0))
+                    self.assertEqual(YCbCr_to_RGB(signals, standard=standard, output=RGBOut.NORMALIZED), (gray,) * 3)
+
+    def test_ranges(self):
+        """Test that rounding errors don't put the signals outside their ranges, with values on and next to the \
+            ends of the RGB range"""
+        values = (0.0, 5e-324, 1e-17, 1e-16, 0.5, 1 - 2 ** -52, 1 - 2 ** -53, 1.0)
+        for standard in YCbCrStandard:
+            for RGB in itertools.product(values, repeat=3):
+                with self.subTest(standard=standard, RGB=RGB):
+                    Y, Cb, Cr = RGB_to_YCbCr(RGB, standard=standard, output=ScaleOut.NORMALIZED)
+                    self.assertTrue(0 <= Y <= 1 and -0.5 <= Cb <= 0.5 and -0.5 <= Cr <= 0.5, (Y, Cb, Cr))
+
+    def test_standard_errors(self):
+        """Test that the standard has to be a YCbCrStandard member, for int and for float values"""
+        for standard in ("ITU-R BT.601", 1, None):
+            for function, color in ((RGB_to_YCbCr, (120, 56, 213)), (RGB_to_YCbCr, (0.5, 0.2, 0.8)),
+                                    (YCbCr_to_RGB, (60, 180, 140)), (YCbCr_to_RGB, (0.5, 0.2, -0.1))):
+                with self.subTest(standard=standard, function=function.__name__, color=color):
+                    with self.assertRaises(TypeError):
+                        function(color, standard=standard)
 
     def test_target_depth(self):
         """Test white, black and gray from one bit depth to another, both ways"""

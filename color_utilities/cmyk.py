@@ -5,6 +5,7 @@
 #   inks and paper (rendering intents, black point compensation)
 
 from ._internal import inputs, outputs
+from ._kernels import cmyk as cmyk_kernels
 from .options import RGBOut, ScaleOut, CMYKFormula
 from .types import AnyColor, HexOrTuple, NumericColor, CMYKColor
 
@@ -37,30 +38,10 @@ def RGB_to_CMYK(*color: AnyColor, depth: int = 8, formula = CMYKFormula.MULTIPLI
     """
     # Check color integrity
     R, G, B = inputs.check_color(color, normalized=True, depth=depth)
-
-    # Calculate the black key
-    K = 1 - max(R, G, B)
-
-    if formula == CMYKFormula.POSTSCRIPT:
-        # PostScript Language Reference 7.2.3 and ISO 32000-1 10.3.4, with black generation and
-        # undercolor removal equal to K. Their clamps to 0-1 never apply here: 0 <= 1 - R - K <= 1.
-        C, M, Y = (1 - R) - K, (1 - G) - K, (1 - B) - K
-    elif formula != CMYKFormula.MULTIPLICATIVE:
+    if not isinstance(formula, CMYKFormula):
         raise TypeError("formula must be a CMYKFormula member!")
-    # Black (K = 1) is all key: there's no color left for C, M and Y, and 1 - K would be 0
-    elif K == 1:
-        C = M = Y = 0.0
-    else:
-        # Calculate the cyan
-        C = (1 - R - K) / (1 - K)
 
-        # Calculate the magenta
-        M = (1 - G - K) / (1 - K)
-
-        # Calculate the yellow
-        Y = (1 - B - K) / (1 - K)
-
-    return outputs.return_scale((C, M, Y, K), output)
+    return outputs.return_scale(cmyk_kernels.RGB_to_CMYK(R, G, B, formula), output)
 
 
 def CMYK_to_RGB(*CMYK: NumericColor, formula = CMYKFormula.MULTIPLICATIVE, output = RGBOut.ROUND) -> HexOrTuple:
@@ -97,16 +78,7 @@ def CMYK_to_RGB(*CMYK: NumericColor, formula = CMYKFormula.MULTIPLICATIVE, outpu
         raise TypeError("All elements should be the same type: int (0-100) or float (0-1)!")
     if not all(0 <= i <= 1 for i in (C, M, Y, K)):
         raise ValueError("CMYK values must be in range 0-100 (int) or 0-1 (float)!")
-
-    # Calculate R, G, B
-    if formula == CMYKFormula.POSTSCRIPT:
-        # PostScript Language Reference 7.2.4 and ISO 32000-1 10.3.5
-        R, G, B = (1 - min(1, i + K) for i in (C, M, Y))
-    elif formula == CMYKFormula.MULTIPLICATIVE:
-        R = (1 - C) * (1 - K)
-        G = (1 - M) * (1 - K)
-        B = (1 - Y) * (1 - K)
-    else:
+    if not isinstance(formula, CMYKFormula):
         raise TypeError("formula must be a CMYKFormula member!")
 
-    return outputs.return_RGB((R, G, B), normalized_input=True, output=output)
+    return outputs.return_RGB(cmyk_kernels.CMYK_to_RGB(C, M, Y, K, formula), normalized_input=True, output=output)

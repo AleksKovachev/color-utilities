@@ -4,7 +4,8 @@ from collections.abc import Callable
 from typing import Final
 
 from .._internal import numeric
-from ..options import ColorModel
+from ..data.constants import YCBCR_WEIGHTS
+from ..options import ColorModel, YCbCrStandard
 
 
 def get_hue(R: float, G: float, B: float) -> float:
@@ -350,7 +351,8 @@ def RGB_to_HSP(R: float, G: float, B: float) -> tuple[float, float, float]:
         - http://alienryderflex.com/hsp.html
     """
     # The perceived brightness is the weighted Euclidean norm of R, G, B
-    P = (0.299 * R * R + 0.587 * G * G + 0.114 * B * B) ** 0.5
+    Pr, Pg, Pb = YCBCR_WEIGHTS[YCbCrStandard.BT_601]
+    P = (Pr * R * R + Pg * G * G + Pb * B * B) ** 0.5
     # The hue and saturation are those of HSV
     H, S, _ = RGB_to_HSV(R, G, B)
     return H, S, P
@@ -373,7 +375,7 @@ def HSP_to_RGB(H: float, S: float, P: float) -> tuple[float, float, float]:
         - ITU-R BT.601-7, 2.5.1, the weights: \
             https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
     """
-    Pr, Pg, Pb = 0.299, 0.587, 0.114
+    Pr, Pg, Pb = YCBCR_WEIGHTS[YCbCrStandard.BT_601]
 
     if H < 1 / 6:  # R > G > B
         B, R, G = _get_HSP_channels(6 * H, S, P, Pr, Pg, Pb)

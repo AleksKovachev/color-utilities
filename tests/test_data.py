@@ -1,14 +1,16 @@
 """Tests for the tables of the `data` package, and the matrices calculated from them"""
 # pylint: disable=invalid-name
 import unittest
+from decimal import Decimal
 
 import numpy
 
-from color_utilities import Adaptation, ColorSpace, Illuminant, MatrixSource, Observer, settings
+from color_utilities import Adaptation, ColorSpace, Illuminant, MatrixSource, Observer, YCbCrStandard, settings
 from color_utilities.colorimetry import (estimate_10_degrees, get_adaptation_matrix,
                                          get_working_space_matrix)
 from color_utilities.data.adaptation_matrices import ADAPTATION_MATRICES, MAT_D65_10_TO_D50_2
 from color_utilities.data.color_spaces import COLOR_SPACES, ICC_D50_TO_REGEBE, RGBColorSpace
+from color_utilities.data.constants import YCBCR_WEIGHTS
 from color_utilities.data.illuminants import ILLUMINANTS
 from color_utilities.transfer_functions import PQ
 
@@ -119,6 +121,17 @@ class TestDataTables(unittest.TestCase):
         self.assertTrue(all_close(MAT_D65_10_TO_D50_2 @ d65_10, icc_d50, 5e-4))
         matrix = estimate_10_degrees(get_working_space_matrix(ColorSpace.SRGB), d65_10)
         self.assertTrue(all_close(matrix.sum(axis=1), d65_10, 1e-12))
+
+    def test_ycbcr_weights(self):
+        """Test that every YCbCrStandard member has its three luma weights, that they add up to exactly 1 as
+        decimals, and that they have at most the 4 decimals RGB_to_YCbCr's integer calculation needs"""
+        self.assertEqual(set(YCBCR_WEIGHTS), set(YCbCrStandard))
+        for standard, weights in YCBCR_WEIGHTS.items():
+            with self.subTest(standard=standard):
+                decimals = [Decimal(repr(weight)) for weight in weights]
+                self.assertEqual(len(decimals), 3)
+                self.assertEqual(sum(decimals), 1)
+                self.assertTrue(all(weight == round(weight, 4) for weight in decimals), decimals)
 
     def test_color_spaces(self):
         """Test that every color space's white point is its illuminant's (they're printed with 3 or 4

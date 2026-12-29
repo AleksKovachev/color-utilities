@@ -262,7 +262,7 @@ This package contains the data tables, with the sources in comments. Each one is
 | **`MAT_D65_10_TO_D50_2`** | `adaptation_matrices` | The ICC White Paper 55 transform from D65/10° to D50/2°, used to estimate 10° values for RGB colors. |
 | **`OKLAB_MATRICES`** | `oklab` | A dictionary with the Oklab matrices of CSS Color 4: XYZ to LMS, LMS to Lab and their inverses. |
 | **`CIE_E`** & **`CIE_K`** | `constants` | Epsilon and kappa of CIELAB (CIE 015:2018). |
-| **`YCBCR_WEIGHTS`** | `constants` | A dictionary with the luma weights (Kr, Kb) of each `YCbCrStandard` member. |
+| **`YCBCR_WEIGHTS`** | `constants` | A dictionary with the luma weights (Kr, Kg, Kb) of each `YCbCrStandard` member. |
 | **`DATA_ALEXA_LOG_C_CURVE_CONVERSION`** | `arri_logc3` | The parameters of the ARRI LogC3 curve, per firmware version and exposure index. |
 
 #### *Color spaces*

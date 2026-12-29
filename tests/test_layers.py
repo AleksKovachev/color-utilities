@@ -32,9 +32,6 @@ LAYERS = (
     ("color_class", ""),
 )
 
-# The places that still break a rule. A place that no longer does has to be removed from here.
-CHECKS_OUTSIDE_PUBLIC_FUNCTIONS = {("_kernels.ycbcr.get_YCbCr_integer_weights", "check_YCbCr_standard")}
-
 
 def get_layer(module: str) -> int:
     """Returns the position in LAYERS of a module, by its name inside the package"""
@@ -140,7 +137,7 @@ class TestLayers(unittest.TestCase):
                 if called.startswith(("check_", "return_")) and (is_private or function.startswith("_")
                                                                  or not function):
                     found.add((f"{module}.{function}", called))
-        self.assertEqual(found, CHECKS_OUTSIDE_PUBLIC_FUNCTIONS)
+        self.assertEqual(found, set())
 
     def test_kernels_and_settings(self):
         """Test that no kernel reads the settings: a kernel takes them as arguments"""

@@ -22,7 +22,8 @@ CIE_E: Final[float] = 216 / 24389
 # 116 * 841/108 = (29/3) ** 3 = 24389/27 ~ 903.296
 CIE_K: Final[float] = 24389 / 27
 
-# Y'CbCr luma weights (Kr, Kb); Kg = 1 - Kr - Kb
+# Y'CbCr luma weights (Kr, Kg, Kb). They add up to 1, so Kg = 1 - Kr - Kb. It's written out because
+# floats give a noisy 0.5870000000000001 for BT.601's 0.587.
 #   ITU-R BT.601-7, 2.5.1: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
 #   ITU-R BT.709-6, item 3.2: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.709-6-201506-I!!PDF-E.pdf
 #   ITU-R BT.2020-2, Table 4: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
@@ -30,10 +31,10 @@ CIE_K: Final[float] = 24389 / 27
 #   SMPTE-240M: SMPTE ST 240 is paywalled. These are its values as listed by ITU-T H.273, Table 4 (value 7),
 #       which also lists BT.470-6 System B, G with the BT.601 weights (value 5). FFmpeg uses the same.
 #       https://www.itu.int/rec/T-REC-H.273
-YCBCR_WEIGHTS: Final[dict[YCbCrStandard, tuple[float, float]]] = {
-    YCbCrStandard.BT_601: (0.299, 0.114),
-    YCbCrStandard.BT_709: (0.2126, 0.0722),
-    YCbCrStandard.BT_2020: (0.2627, 0.0593),
-    YCbCrStandard.BT_470_6: (0.299, 0.114),
-    YCbCrStandard.SMPTE_240M: (0.212, 0.087)
+YCBCR_WEIGHTS: Final[dict[YCbCrStandard, tuple[float, float, float]]] = {
+    YCbCrStandard.BT_601:     (0.299,  0.587,  0.114),
+    YCbCrStandard.BT_709:     (0.2126, 0.7152, 0.0722),
+    YCbCrStandard.BT_2020:    (0.2627, 0.678,  0.0593),
+    YCbCrStandard.BT_470_6:   (0.299,  0.587,  0.114),
+    YCbCrStandard.SMPTE_240M: (0.212,  0.701,  0.087)
 }

@@ -1,7 +1,7 @@
 """Tests for the `cmyk` module"""
 import unittest
 
-from color_utilities import CMYK_to_RGB, RGB_to_CMYK, RGBOut, ScaleOut
+from color_utilities import CMYK_to_RGB, CMYKFormula, RGB_to_CMYK, RGBOut, ScaleOut
 
 from .helpers import all_close
 
@@ -29,3 +29,27 @@ class TestCMYKConverters(unittest.TestCase):
 
         res = CMYK_to_RGB(0, 10, 20, 30, output=RGBOut.DIRECT)
         self.assertTrue(all_close(res, (178.5, 160.65, 142.8), 1e-9), res)
+
+    def test_postscript_formula(self):
+        """Test the POSTSCRIPT formula both ways: C, M and Y are what K leaves, and C + K above 1 gives 0"""
+        res = RGB_to_CMYK((0.2, 0.5, 0.4), formula=CMYKFormula.POSTSCRIPT, output=ScaleOut.NORMALIZED)
+        self.assertTrue(all_close(res, (0.3, 0.0, 0.1, 0.5), 1e-12), res)
+
+        res = CMYK_to_RGB(0.3, 0.0, 0.1, 0.5, formula=CMYKFormula.POSTSCRIPT, output=RGBOut.NORMALIZED)
+        self.assertTrue(all_close(res, (0.2, 0.5, 0.4), 1e-12), res)
+        self.assertEqual(CMYK_to_RGB(80, 0, 0, 50, formula=CMYKFormula.POSTSCRIPT), (0, 128, 128))
+
+    def test_black_and_white(self):
+        """Test that black is all key and white has no ink, in both formulas"""
+        for formula in CMYKFormula:
+            with self.subTest(formula=formula):
+                self.assertEqual(RGB_to_CMYK(0, 0, 0, formula=formula), (0, 0, 0, 100))
+                self.assertEqual(RGB_to_CMYK(255, 255, 255, formula=formula), (0, 0, 0, 0))
+
+    def test_formula_errors(self):
+        """Test that the formula has to be a CMYKFormula member"""
+        for formula in (0, "MULTIPLICATIVE", None):
+            with self.subTest(formula=formula), self.assertRaises(TypeError):
+                RGB_to_CMYK(120, 56, 213, formula=formula)
+            with self.subTest(formula=formula), self.assertRaises(TypeError):
+                CMYK_to_RGB(44, 74, 0, 16, formula=formula)
