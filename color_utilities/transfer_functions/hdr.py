@@ -12,8 +12,9 @@ def PQ(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 10,
-    negatives = Negatives.MIRROR,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    output = RGBOut.NORMALIZED,
+    *,
+    negatives = Negatives.MIRROR) -> HexOrTuple:
     """### Converts between linear and PQ-encoded SMPTE ST 2084 values \
         This is the SMPTE ST 2084 electro-optical transfer function (EOTF) and its inverse, \
         using PQ (Perceptual Quantizer). Absolute / display-referred (fixed luminance up to 10000 cd/m^2).
@@ -23,11 +24,11 @@ def PQ(
             where 1.0 is 10000 cd/m^2.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
-        `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
-            The curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
+            The curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
 
     ### Raises:
         TypeError: If `negatives` isn't a Negatives member, or encoding and `output` is not an RGBOut member
@@ -60,8 +61,9 @@ def HLG(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 10,
-    negatives = Negatives.MIRROR,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    output = RGBOut.NORMALIZED,
+    *,
+    negatives = Negatives.MIRROR) -> HexOrTuple:
     """### Converts between linear and HLG-encoded values \
         This is the BT.2100 HLG (Hybrid Log-Gamma, ARIB STD-B67) opto-electronic transfer function (OETF) \
         and its inverse. Relative / scene-referred (scales to the display's brightness).
@@ -70,11 +72,11 @@ def HLG(
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
-        `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
-            The curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
+            The curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
 
     ### Raises:
         TypeError: If `negatives` isn't a Negatives member, or encoding and `output` is not an RGBOut member

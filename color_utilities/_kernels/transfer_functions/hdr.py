@@ -8,7 +8,7 @@ from ...options import Negatives
 from ...types import Triplet, TupleTriplet
 
 
-def PQ(RGB: Triplet, decode: bool = False, depth: int = 10, negatives = Negatives.MIRROR) -> TupleTriplet:
+def PQ(RGB: Triplet, decode: bool = False, depth: int = 10, *, negatives = Negatives.MIRROR) -> TupleTriplet:
     """Encodes to PQ (SMPTE ST 2084), or decodes from it, with linear 1.0 at 10000 cd/m^2"""
     # PQ constants: started with Barten's CSF which predicts the smallest luminance change a human eye
     # can detect (JND) from below 0.001 up to 10_000 cd/m^2 (BT.2390 section 5.2). Then use a modified
@@ -31,7 +31,7 @@ def PQ(RGB: Triplet, decode: bool = False, depth: int = 10, negatives = Negative
     return curves.apply_curve(RGB, lambda Y: ((c1 + c2 * Y ** m1) / (1 + c3 * Y ** m1)) ** m2, negatives, False)
 
 
-def HLG(RGB: Triplet, decode: bool = False, depth: int = 10, negatives = Negatives.MIRROR) -> TupleTriplet:
+def HLG(RGB: Triplet, decode: bool = False, depth: int = 10, *, negatives = Negatives.MIRROR) -> TupleTriplet:
     """Encodes to HLG (BT.2100), or decodes from it"""
     # HLG constants: A single curve that behaves like traditional SDR gamma in the shadows/mid-tones
     # and like a logarithmic curve in the highlights with no visible seam where the two pieces meet.

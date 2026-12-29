@@ -156,6 +156,21 @@ class TestTransferFunctions(unittest.TestCase):
                 self.assertLess(display[1], plain[1])
                 self.assertEqual(XYZ_to_RGB(display, depth=depth, color_space=space, options=options), (40, 60, 80))
 
+    def test_argument_order(self):
+        """Test that every transfer function takes the values, `decode`, `depth` and `output` in this order, and its \
+            options only by name"""
+        for name, function in getmembers(transfer_functions, isfunction):
+            parameters = list(signature(function).parameters.values())
+            with self.subTest(function=name):
+                self.assertEqual([i.name for i in parameters[1:4]], ["decode", "depth", "output"])
+                self.assertTrue(all(i.kind is i.POSITIONAL_OR_KEYWORD for i in parameters[:4]))
+                self.assertTrue(all(i.kind in (i.KEYWORD_ONLY, i.VAR_KEYWORD) for i in parameters[4:]))
+
+    def test_hex_input(self):
+        """Test that a hex string is read as its R, G, B codes, at the function's depth"""
+        self.assertEqual(sRGB("ff8040", decode=True), sRGB((255, 128, 64), decode=True))
+        self.assertEqual(SLog3("#3ff200100", decode=True), SLog3((1023, 512, 256), decode=True))
+
     def test_encoding_output(self):
         """Test the output types when encoding"""
         self.assertEqual(sRGB((0.5, 0.5, 0.5), output=RGBOut.ROUND), (188, 188, 188))

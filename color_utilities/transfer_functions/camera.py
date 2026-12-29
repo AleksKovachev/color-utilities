@@ -76,23 +76,24 @@ def DaVinciIntermediate(RGB: Triplet, decode: bool = False, depth: int = 10, out
 
 def SLog(
     RGB: Triplet,
-    reflection: bool = True,
     decode: bool = False,
     depth: int = 10,
-    norm_range: bool = True,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    output = RGBOut.NORMALIZED,
+    *,
+    reflection: bool = True,
+    norm_range: bool = True) -> HexOrTuple:
     """### Converts between Linear and log-encoded S-Log values \
         This is the Sony S-Log opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
-        `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
-        `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
+        `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -117,23 +118,24 @@ def SLog(
 
 def SLog2(
     RGB: Triplet,
-    reflection: bool = True,
     decode: bool = False,
     depth: int = 10,
-    norm_range: bool = True,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    output = RGBOut.NORMALIZED,
+    *,
+    reflection: bool = True,
+    norm_range: bool = True) -> HexOrTuple:
     """### Converts between Linear and log-encoded S-Log2 values \
         This is the Sony S-Log2 opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
-        `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
-        `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
+        `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -158,23 +160,24 @@ def SLog2(
 
 def SLog3(
     RGB: Triplet,
-    reflection: bool = True,
     decode: bool = False,
     depth: int = 10,
-    norm_range: bool = True,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    output = RGBOut.NORMALIZED,
+    *,
+    reflection: bool = True,
+    norm_range: bool = True) -> HexOrTuple:
     """### Converts between Linear and log-encoded S-Log3 values \
         This is the Sony S-Log3 opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
-        `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
-        `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
+        `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -196,23 +199,24 @@ def SLog3(
 
 def VLog(
     RGB: Triplet,
-    reflection: bool = True,
     decode: bool = False,
     depth: int = 10,
-    norm_range: bool = True,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    output = RGBOut.NORMALIZED,
+    *,
+    reflection: bool = True,
+    norm_range: bool = True) -> HexOrTuple:
     """### Converts between Linear and log-encoded V-Log values \
         This is the Panasonic V-Log opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
-        `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
-        `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
+        `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -234,23 +238,24 @@ def VLog(
 
 def FLog(
     RGB: Triplet,
-    reflection: bool = True,
     decode: bool = False,
     depth: int = 10,
-    norm_range: bool = True,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    output = RGBOut.NORMALIZED,
+    *,
+    reflection: bool = True,
+    norm_range: bool = True) -> HexOrTuple:
     """### Converts between Linear and log-encoded F-Log values \
         This is the Fujifilm F-Log opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
-        `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
-        `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
+        `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -272,23 +277,24 @@ def FLog(
 
 def NLog(
     RGB: Triplet,
-    reflection: bool = True,
     decode: bool = False,
     depth: int = 10,
-    norm_range: bool = True,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    output = RGBOut.NORMALIZED,
+    *,
+    reflection: bool = True,
+    norm_range: bool = True) -> HexOrTuple:
     """### Converts between Linear and log-encoded N-Log values \
         This is the Nikon N-Log opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
-        `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
-        `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
+        `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -340,25 +346,26 @@ def DJI_DLog(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOu
 
 def FilmLight_TLog(
     RGB: Triplet,
-    w: int = 128,
-    g: int = 16,
-    o: float = 0.075,
     decode: bool = False,
     depth: int = 10,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    output = RGBOut.NORMALIZED,
+    *,
+    w: int = 128,
+    g: int = 16,
+    o: float = 0.075) -> HexOrTuple:
     """### Converts between Linear and log-encoded FilmLight T-Log values \
         This is the FilmLight T-Log logarithmic encoding of a working color space and its inverse.
 
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
-        `w` (int, optional): x value for y = 1.0. Defaults to 128.
-        `g` (int, optional): The gradient at x = 0. Defaults to 16.
-        `o` (float, optional): y value for x = 0.0. Defaults to 0.075.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `w` (int, optional): x value for y = 1.0. Defaults to 128.
+        `g` (int, optional): The gradient at x = 0. Defaults to 16.
+        `o` (float, optional): y value for x = 0.0. Defaults to 0.075.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -390,26 +397,27 @@ def FilmLight_TLog(
 
 def ARRI_LogC3(
     RGB: Triplet,
-    firmware: int = 3,
-    linear: bool = True,
-    EI: int = 800,
     decode: bool = False,
     depth: int = 10,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    output = RGBOut.NORMALIZED,
+    *,
+    firmware: int = 3,
+    linear: bool = True,
+    EI: int = 800) -> HexOrTuple:
     """### Converts between Linear and ARRI LogC3 values \
         This is the ARRI LogC3 opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
-        `firmware` (int, optional): Alexa firmware version. Either 2 ("SUP 2.x") or 3 ("SUP 3.x"). Defaults to 3.
-        `linear` (bool, optional): Conversion method. Either True ("Linear Scene Exposure Factor") or \
-                                                False ("Normalised Sensor Signal"). Defaults to True.
-        `EI` (int, optional): Exposure index. One of (160, 200, 250, 320, 400, 500, 640, 800, 1000, 1280, 1600). Defaults to 800.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values [10 or 12]. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `firmware` (int, optional): Alexa firmware version. Either 2 ("SUP 2.x") or 3 ("SUP 3.x"). Defaults to 3.
+        `linear` (bool, optional): Conversion method. Either True ("Linear Scene Exposure Factor") or \
+                                                False ("Normalised Sensor Signal"). Defaults to True.
+        `EI` (int, optional): Exposure index. One of (160, 200, 250, 320, 400, 500, 640, 800, 1000, 1280, 1600). Defaults to 800.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -464,22 +472,23 @@ def ARRI_LogC4(RGB: Triplet, decode: bool = False, depth: int = 12, output = RGB
 
 def REDlog(
     RGB: Triplet,
-    black_offset: float = REDLOG_BLACK_OFFSET,
     decode: bool = False,
     depth: int = 10,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    output = RGBOut.NORMALIZED,
+    *,
+    black_offset: float = REDLOG_BLACK_OFFSET) -> HexOrTuple:
     """### Converts between Linear and Red Log values \
         This is the REDlog opto-electronic transfer function (OETF) and its inverse.
     #### This is an older RED curve, different from Cineon. For Cineon, use `REDlogFilm`
 
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
-        `black_offset` (float, optional): Black offset. Defaults to ~0.009955041
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `black_offset` (float, optional): Black offset. Defaults to ~0.009955041
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -512,22 +521,23 @@ def REDlog(
 
 def REDlogFilm(
     RGB: Triplet,
-    black_offset: float = REDLOGFILM_BLACK_OFFSET,
     decode: bool = False,
     depth: int = 10,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    output = RGBOut.NORMALIZED,
+    *,
+    black_offset: float = REDLOGFILM_BLACK_OFFSET) -> HexOrTuple:
     """### Converts between Linear and Red Log Film values \
         This is the REDlogFilm opto-electronic transfer function (OETF) and its inverse.
     #### This is the same curve as Cineon log
 
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
-        `black_offset` (float, optional): Black offset. Defaults to ~0.01079775
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `black_offset` (float, optional): Black offset. Defaults to ~0.01079775
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -563,18 +573,18 @@ def REDlogFilm(
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def Log3G10(RGB: Triplet, method: int = 3, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def Log3G10(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, *, method: int = 3) -> HexOrTuple:
     """### Converts between Linear and Log3G10 values \
         This is the RED Log3G10 opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
-        `method` (int, optional): Computation method. Either 1, 2 or 3 (version). Defaults to 3.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value \
             outside 0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `method` (int, optional): Computation method. Either 1, 2 or 3 (version). Defaults to 3.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member

@@ -30,6 +30,7 @@ def sRGB(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 8,
+    *,
     pure_gamma: bool = False,
     negatives = Negatives.MIRROR) -> TupleTriplet:
     """Encodes to sRGB, or decodes from it"""
@@ -52,6 +53,7 @@ def Rec709(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 8,
+    *,
     negatives = Negatives.MIRROR,
     **kwargs) -> TupleTriplet:
     """Encodes to Rec. 709 / Rec. 601, or decodes from it. `kwargs` are the options of BT.1886."""
@@ -73,6 +75,7 @@ def Rec2020(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 10,
+    *,
     negatives = Negatives.MIRROR,
     **kwargs) -> TupleTriplet:
     """Encodes to Rec. 2020 SDR, or decodes from it. `kwargs` are the options of BT.1886."""
@@ -95,7 +98,7 @@ def Rec2020(
     return curves.apply_curve(RGB, lambda E: E * 4.5 if E < beta else alpha * (E ** 0.45) - (alpha - 1), negatives)
 
 
-def SMPTE_240M(RGB: Triplet, decode: bool = False, depth: int = 8, negatives = Negatives.MIRROR) -> TupleTriplet:
+def SMPTE_240M(RGB: Triplet, decode: bool = False, depth: int = 8, *, negatives = Negatives.MIRROR) -> TupleTriplet:
     """Encodes to SMPTE 240M, or decodes from it"""
     if decode:  # Decoding: inverse OETF; 0.0913 = SMPTE_240M((0.0228, 0.0228, 0.0228))[0]
         return curves.apply_curve(
@@ -123,9 +126,10 @@ def scRGB(RGB: Triplet, decode: bool = False, depth: int = 16) -> TupleTriplet:
 
 def gamma_function(
     RGB: Triplet,
-    gamma: int | float,
     decode: bool = False,
     depth: int = 8,
+    *,
+    gamma: int | float,
     negatives = Negatives.MIRROR) -> TupleTriplet:
     """Encodes with a pure power curve, or decodes from it"""
     if decode:  # Linearize, encoded V to linear L: L = V ** gamma

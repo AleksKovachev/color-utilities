@@ -1,5 +1,7 @@
 """The transfer functions of the color spaces, one family per module: `display`, `hdr`, `photo`, \
     `aces` and `camera`. Every function can be imported from the package itself.
+
+They all take the values, `decode`, `depth` and `output` in this order, and their options by name only.
 """
 from . import aces, camera, hdr, photo
 # Another name, so pylint doesn't take a variable named display for this module after an import *

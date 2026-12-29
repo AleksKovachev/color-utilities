@@ -307,6 +307,9 @@ of them can be imported from `transfer_functions` itself:
 | `aces` | ACEScc, ACEScct, ACESproxy |
 | `camera` | SLog, SLog2, SLog3, VLog, FLog, NLog, DJI_DLog, ARRI_LogC3, ARRI_LogC4, REDlog, REDlogFilm, Log3G10, Log3G12, Protune, BlackmagicFilmGen5, DaVinciIntermediate, FilmLight_TLog |
 
+All of them take the color (a hex string, or a list/tuple of numbers), `decode`, `depth` and `output` in this order,
+and their options by name only: `sRGB("ff8040", True)` decodes, and `ARRI_LogC3(color, EI=1600)` sets an option.
+
 Some of these are used for more than one color space since the calculations are the same (`Rec709` also covers
 Rec. 601). gamma_function is used for typical gamma encoding/decoding using the gamma of a given color space and is
 being used for multiple color spaces.

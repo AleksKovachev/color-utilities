@@ -16,9 +16,10 @@ def sRGB(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 8,
+    output = RGBOut.NORMALIZED,
+    *,
     pure_gamma: bool = False,
-    negatives = Negatives.MIRROR,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    negatives = Negatives.MIRROR) -> HexOrTuple:
     """### Converts between Linear and Gamma-corrected sRGB values. \
         This is the sRGB electro-optical transfer function (EOTF) and its inverse.
 
@@ -26,15 +27,15 @@ def sRGB(
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
+            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
+            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
         `pure_gamma` (bool, optional): Use a pure 2.2 power instead of the piecewise sRGB curve. \
             IEC 61966-2-1 defines the piecewise curve, while the 1996 sRGB proposal pairs it with a reference \
             CRT of gamma 2.2, and many displays decode sRGB that way. The two differ mostly in the shadows: \
             0.02 decodes to 0.00155 (piecewise) or 0.00018 (pure 2.2). Defaults to False.
         `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
             With `pure_gamma`, the curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
-        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
-            2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If `negatives` isn't a Negatives member, or encoding and `output` is not an RGBOut member
@@ -59,8 +60,9 @@ def Rec709(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 8,
-    negatives = Negatives.MIRROR,
     output = RGBOut.NORMALIZED,
+    *,
+    negatives = Negatives.MIRROR,
     **kwargs) -> HexOrTuple:
     """### Converts between Linear and Gamma-corrected Rec. 709 / Rec. 601 values \
         This is the Rec. 709 opto-electronic transfer function (OETF) and its inverse. \
@@ -71,11 +73,11 @@ def Rec709(
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
-        `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
-            With `bt1886`, the curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
+            With `bt1886`, the curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
 
         `kwargs`: The options of the BT.1886 display curve:
             * `bt1886` (bool): Use the EOTF of ITU-R BT.1886 instead of the \
@@ -123,8 +125,9 @@ def Rec2020(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 10,
-    negatives = Negatives.MIRROR,
     output = RGBOut.NORMALIZED,
+    *,
+    negatives = Negatives.MIRROR,
     **kwargs) -> HexOrTuple:
     """### Converts between Linear and Gamma-corrected Rec.2020 SDR values \
         This is the Rec. 2020 opto-electronic transfer function (OETF) and its inverse. \
@@ -135,11 +138,11 @@ def Rec2020(
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
-        `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
-            With `bt1886`, the curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
+            With `bt1886`, the curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
 
         `kwargs`: The options of the BT.1886 display curve, as in `Rec709`:
             * `bt1886` (bool): Use the EOTF of ITU-R BT.1886 instead of the \
@@ -184,8 +187,9 @@ def SMPTE_240M(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 8,
-    negatives = Negatives.MIRROR,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    output = RGBOut.NORMALIZED,
+    *,
+    negatives = Negatives.MIRROR) -> HexOrTuple:
     """### Converts between Linear and SMPTE240M values \
         This is the SMPTE 240M opto-electronic transfer function (OETF) and its inverse.
 
@@ -193,11 +197,11 @@ def SMPTE_240M(
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
-        `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
-            Defaults to MIRROR.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
+            Defaults to MIRROR.
 
     ### Raises:
         TypeError: If `negatives` isn't a Negatives member, or encoding and `output` is not an RGBOut member
@@ -280,25 +284,26 @@ def scRGB(RGB: Triplet, decode: bool = False, depth: int = 16, output = RGBOut.N
 
 def gamma_function(
     RGB: Triplet,
-    gamma: int | float,
     decode: bool = False,
     depth: int = 8,
-    negatives = Negatives.MIRROR,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    output = RGBOut.NORMALIZED,
+    *,
+    gamma: int | float,
+    negatives = Negatives.MIRROR) -> HexOrTuple:
     """### Converts between Linear and Gamma-corrected RGB values. \
         This is a pure power-law transfer function. Decoding raises the values to the power `gamma`, which is \
         the electro-optical transfer function (EOTF) of spaces like Adobe RGB, and encoding applies its inverse.
 
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
-        `gamma` (int | float): The gamma exponent of the RGB value's color space.
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
-        `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
-            The curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `gamma` (int | float): Required, keyword only. The gamma exponent of the RGB value's color space.
+        `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
+            The curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
 
     ### Raises:
         TypeError: If `negatives` isn't a Negatives member, or encoding and `output` is not an RGBOut member

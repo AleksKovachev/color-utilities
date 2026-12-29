@@ -14,8 +14,9 @@ def ROMM(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 8,
-    negatives = Negatives.MIRROR,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    output = RGBOut.NORMALIZED,
+    *,
+    negatives = Negatives.MIRROR) -> HexOrTuple:
     """### Converts between Linear and Gamma-corrected ROMM (ProPhoto) values \
         This is the ROMM color component transfer function (CCTF).
 
@@ -23,11 +24,11 @@ def ROMM(
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
-        `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
-            Defaults to MIRROR.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
+            Defaults to MIRROR.
 
     ### Raises:
         TypeError: If `negatives` isn't a Negatives member, or encoding and `output` is not an RGBOut member
@@ -52,8 +53,9 @@ def ECI(
     RGB: Triplet,
     decode: bool = False,
     depth: int = 8,
-    negatives = Negatives.MIRROR,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    output = RGBOut.NORMALIZED,
+    *,
+    negatives = Negatives.MIRROR) -> HexOrTuple:
     """### Converts between Linear and Gamma-corrected eciRGB v2 values \
         This is the eciRGB v2 color component transfer function (CCTF): the CIE L* lightness curve, scaled to 0-1.
 
@@ -61,11 +63,11 @@ def ECI(
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
-        `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
-            Defaults to MIRROR.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
+            Defaults to MIRROR.
 
     ### Raises:
         TypeError: If `negatives` isn't a Negatives member, or encoding and `output` is not an RGBOut member
@@ -85,18 +87,18 @@ def ECI(
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def RIMM(RGB: Triplet, decode: bool = False, exposure: int = 2, depth: int = 8, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def RIMM(RGB: Triplet, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED, *, exposure: int = 2) -> HexOrTuple:
     """### Converts between Linear and Gamma-corrected RIMM values \
         This is the RIMM color component transfer function (CCTF).
 
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `exposure` (int, optional): Maximum exposure level.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `exposure` (int, optional): Maximum exposure level. Defaults to 2.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -121,22 +123,23 @@ def RIMM(RGB: Triplet, decode: bool = False, exposure: int = 2, depth: int = 8, 
 def ERIMM(
     RGB: Triplet,
     decode: bool = False,
-    exp_min: float = 0.001,
-    exp_max: float = 316.2,
     depth: int = 8,
-    output = RGBOut.NORMALIZED) -> HexOrTuple:
+    output = RGBOut.NORMALIZED,
+    *,
+    exp_min: float = 0.001,
+    exp_max: float = 316.2) -> HexOrTuple:
     """### Converts between Linear and log-encoded ERIMM values \
         This is the ERIMM color component transfer function (CCTF).
 
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `exp_min` (int, optional): Minimum exposure. Defaults to 0.001.
-        `exp_max` (int, optional): Maximum exposure. Defaults to 316.2.
         `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+        `exp_min` (float, optional): Minimum exposure. Defaults to 0.001.
+        `exp_max` (float, optional): Maximum exposure. Defaults to 316.2.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member

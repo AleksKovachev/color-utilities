@@ -39,9 +39,10 @@ def DaVinciIntermediate(RGB: Triplet, decode: bool = False, depth: int = 10) -> 
 
 def SLog(
     RGB: Triplet,
-    reflection: bool = True,
     decode: bool = False,
     depth: int = 10,
+    *,
+    reflection: bool = True,
     norm_range: bool = True) -> TupleTriplet:
     """Encodes to S-Log, or decodes from it"""
     mult = 2 ** (depth - 8)
@@ -66,9 +67,10 @@ def SLog(
 
 def SLog2(
     RGB: Triplet,
-    reflection: bool = True,
     decode: bool = False,
     depth: int = 10,
+    *,
+    reflection: bool = True,
     norm_range: bool = True) -> TupleTriplet:
     """Encodes to S-Log2, or decodes from it"""
     if decode:  # Decoding: inverse OETF
@@ -81,9 +83,10 @@ def SLog2(
 
 def SLog3(
     RGB: Triplet,
-    reflection: bool = True,
     decode: bool = False,
     depth: int = 10,
+    *,
+    reflection: bool = True,
     norm_range: bool = True) -> TupleTriplet:
     """Encodes to S-Log3, or decodes from it"""
     mult = 2 ** (depth - 8)
@@ -108,9 +111,10 @@ def SLog3(
 
 def VLog(
     RGB: Triplet,
-    reflection: bool = True,
     decode: bool = False,
     depth: int = 10,
+    *,
+    reflection: bool = True,
     norm_range: bool = True) -> TupleTriplet:
     """Encodes to V-Log, or decodes from it"""
     mult = 2 ** (depth - 8)
@@ -135,9 +139,10 @@ def VLog(
 
 def FLog(
     RGB: Triplet,
-    reflection: bool = True,
     decode: bool = False,
     depth: int = 10,
+    *,
+    reflection: bool = True,
     norm_range: bool = True) -> TupleTriplet:
     """Encodes to F-Log, or decodes from it"""
     mult = 2 ** (depth - 8)
@@ -161,9 +166,10 @@ def FLog(
 
 def NLog(
     RGB: Triplet,
-    reflection: bool = True,
     decode: bool = False,
     depth: int = 10,
+    *,
+    reflection: bool = True,
     norm_range: bool = True) -> TupleTriplet:
     """Encodes to N-Log, or decodes from it"""
     mult = 2 ** (depth - 8)
@@ -199,11 +205,12 @@ def DJI_DLog(RGB: Triplet, decode: bool = False, depth: int = 10) -> TupleTriple
 
 def FilmLight_TLog(
     RGB: Triplet,
+    decode: bool = False,
+    depth: int = 10,
+    *,
     w: int = 128,
     g: int = 16,
-    o: float = 0.075,
-    decode: bool = False,
-    depth: int = 10) -> TupleTriplet:
+    o: float = 0.075) -> TupleTriplet:
     """Encodes to FilmLight T-Log, or decodes from it"""
     b = 1 / (0.7107 + 1.2359 * log(w * g))
     gs = g / (1 - o)
@@ -223,11 +230,12 @@ def FilmLight_TLog(
 
 def ARRI_LogC3(
     RGB: Triplet,
+    decode: bool = False,
+    depth: int = 10,
+    *,
     firmware: int = 3,
     linear: bool = True,
-    EI: int = 800,
-    decode: bool = False,
-    depth: int = 10) -> TupleTriplet:
+    EI: int = 800) -> TupleTriplet:
     """Encodes to ARRI LogC3, or decodes from it"""
     method = {True: "Linear Scene Exposure Factor", False: "Normalised Sensor Signal"}
     tables = DATA_ALEXA_LOG_C_CURVE_CONVERSION
@@ -271,9 +279,10 @@ REDLOGFILM_BLACK_OFFSET: Final[float] = 10 ** ((95 - 685) / 300)
 
 def REDlog(
     RGB: Triplet,
-    black_offset: float = REDLOG_BLACK_OFFSET,
     decode: bool = False,
-    depth: int = 10) -> TupleTriplet:
+    depth: int = 10,
+    *,
+    black_offset: float = REDLOG_BLACK_OFFSET) -> TupleTriplet:
     """Encodes to REDlog, or decodes from it"""
     # The code of linear 0 and the curve's slope there, for the straight line below 0. The published
     # formula only reaches linear -black_offset / (1 - black_offset), where log10 gets 0.
@@ -292,9 +301,10 @@ def REDlog(
 
 def REDlogFilm(
     RGB: Triplet,
-    black_offset: float = REDLOGFILM_BLACK_OFFSET,
     decode: bool = False,
-    depth: int = 10) -> TupleTriplet:
+    depth: int = 10,
+    *,
+    black_offset: float = REDLOGFILM_BLACK_OFFSET) -> TupleTriplet:
     """Encodes to REDlogFilm, or decodes from it"""
     # The code of linear 0 and the curve's slope there, for the straight line below 0. The published formula
     # only reaches linear -black_offset / (1 - black_offset), where log10 gets 0.
@@ -311,7 +321,7 @@ def REDlogFilm(
                  for i in RGB)
 
 
-def Log3G10(RGB: Triplet, method: int = 3, decode: bool = False, depth: int = 10) -> TupleTriplet:
+def Log3G10(RGB: Triplet, decode: bool = False, depth: int = 10, *, method: int = 3) -> TupleTriplet:
     """Encodes to RED Log3G10, or decodes from it"""
     if decode:  # Decoding: inverse OETF
         if method == 1:  # Used in REDCINE-X PRO Beta 42 and Resolve 12.5.2.

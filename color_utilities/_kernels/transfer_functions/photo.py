@@ -13,7 +13,7 @@ from ...types import Triplet, TupleTriplet
 ROMM_LINEAR_THRESHOLD: Final[float] = 1 / 512  # KODAK_E
 
 
-def ROMM(RGB: Triplet, decode: bool = False, depth: int = 8, negatives = Negatives.MIRROR) -> TupleTriplet:
+def ROMM(RGB: Triplet, decode: bool = False, depth: int = 8, *, negatives = Negatives.MIRROR) -> TupleTriplet:
     """Encodes to ROMM (ProPhoto), or decodes from it"""
     inputs.check_depth(depth, allowed=(8, 12, 16))
     if decode:  # Linearize / Decoding CCTF
@@ -22,7 +22,7 @@ def ROMM(RGB: Triplet, decode: bool = False, depth: int = 8, negatives = Negativ
     return curves.apply_curve(RGB, lambda i: i * 16 if i < ROMM_LINEAR_THRESHOLD else i ** (1/1.8), negatives)
 
 
-def ECI(RGB: Triplet, decode: bool = False, depth: int = 8, negatives = Negatives.MIRROR) -> TupleTriplet:
+def ECI(RGB: Triplet, decode: bool = False, depth: int = 8, *, negatives = Negatives.MIRROR) -> TupleTriplet:
     """Encodes to eciRGB v2, or decodes from it"""
     inputs.check_depth(depth, allowed=(8, 16))
 
@@ -37,7 +37,7 @@ def ECI(RGB: Triplet, decode: bool = False, depth: int = 8, negatives = Negative
         RGB, lambda i: (116 * i** (1/3) - 16) / 100 if i > CIE_E else (i * CIE_K) / 100, negatives)
 
 
-def RIMM(RGB: Triplet, decode: bool = False, exposure: int = 2, depth: int = 8) -> TupleTriplet:
+def RIMM(RGB: Triplet, decode: bool = False, depth: int = 8, *, exposure: int = 2) -> TupleTriplet:
     """Encodes to RIMM, or decodes from it"""
     inputs.check_depth(depth, allowed=(8, 12, 16))
     clip = 1.099 * exposure ** 0.45 - 0.099
@@ -56,9 +56,10 @@ def RIMM(RGB: Triplet, decode: bool = False, exposure: int = 2, depth: int = 8) 
 def ERIMM(
     RGB: Triplet,
     decode: bool = False,
+    depth: int = 8,
+    *,
     exp_min: float = 0.001,
-    exp_max: float = 316.2,
-    depth: int = 8) -> TupleTriplet:
+    exp_max: float = 316.2) -> TupleTriplet:
     """Encodes to ERIMM, or decodes from it"""
     inputs.check_depth(depth, allowed=(8, 12, 16))
     clip = exp_max
