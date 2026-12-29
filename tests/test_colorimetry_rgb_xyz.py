@@ -1,5 +1,6 @@
 """Tests for the `colorimetry.rgb_xyz` module"""
 # pylint: disable=invalid-name
+import itertools
 import unittest
 
 import numpy
@@ -131,14 +132,56 @@ class TestRGBToRGB(unittest.TestCase):
                           output=RGBOut.NORMALIZED)
 
     def test_same_as_through_XYZ(self):
-        """Test that the calculated matrix gives the same result as going through XYZ"""
+        """Test that the calculated matrix gives the same result as going through XYZ. With different whites, that
+        needs the white of the illuminant table in the matrices too."""
         S = ColorSpace
-        for source, target in ((S.SRGB, S.DISPLAY_P3), (S.REC_2020, S.ADOBE_RGB), (S.PROPHOTO, S.SRGB),
-                               (S.V_GAMUT, S.ACES2065_1), (S.ACESCCT, S.REC_709)):
-            with self.subTest(source=source, target=target):
+        for source, target, matrix_source in (
+                (S.SRGB, S.DISPLAY_P3, MatrixSource.CALCULATED_XY_WHITE),
+                (S.REC_2020, S.ADOBE_RGB, MatrixSource.CALCULATED_XY_WHITE),
+                (S.PROPHOTO, S.SRGB, MatrixSource.CALCULATED_TABLE_WHITE),
+                (S.V_GAMUT, S.ACES2065_1, MatrixSource.CALCULATED_TABLE_WHITE),
+                (S.ACESCCT, S.REC_709, MatrixSource.CALCULATED_TABLE_WHITE)):
+            with self.subTest(source=source, target=target), settings(matrix_source=matrix_source):
                 color = (0.8, 0.3, 0.2)
                 result = RGB_to_RGB(color, source=source, target=target, gamut=Gamut.KEEP, output=RGBOut.NORMALIZED)
                 self.assertTrue(all_close(result, self.through_XYZ(color, source, target), 1e-12))
+
+    def test_white_and_round_trip(self):
+        """Test that for every pair of color spaces white stays white, and the matrices of the two directions are
+        inverses. The published matrices are rounded, so they only come close."""
+        for matrix_source, tolerance in ((MatrixSource.CALCULATED_XY_WHITE, 1e-13),
+                                         (MatrixSource.CALCULATED_TABLE_WHITE, 1e-13),
+                                         (MatrixSource.PUBLISHED, 6e-4)):
+            with settings(matrix_source=matrix_source):
+                for source, target in itertools.combinations(ColorSpace, 2):
+                    with self.subTest(matrix_source=matrix_source, source=source, target=target):
+                        there = numpy.array(get_conversion_matrix(source, target))
+                        back = numpy.array(get_conversion_matrix(target, source))
+                        self.assertLess(numpy.abs(there.sum(axis=1) - 1).max(), tolerance)
+                        self.assertLess(numpy.abs(back.sum(axis=1) - 1).max(), tolerance)
+                        self.assertLess(numpy.abs(back @ there - numpy.eye(3)).max(), tolerance)
+
+    def test_CSS(self):
+        """Test sRGB <-> ProPhoto RGB against the sRGB and the D65 to D50 matrices of CSS Color 4's sample code
+
+        CSS's ProPhoto RGB matrix isn't used, because its primaries aren't the standard's (ISO 22028-2, 4 decimals). \
+        Their 6 decimals match the x, y of the rounded X, Y, Z values in Adobe's ProPhoto ICC profile.
+
+        ### References:
+            - The sample code: https://github.com/w3c/csswg-drafts/blob/main/css-color-4/conversions.js
+        """
+        sRGB_to_XYZ = ((506752 / 1228815, 87881 / 245763, 12673 / 70218),
+                       (87098 / 409605, 175762 / 245763, 12673 / 175545),
+                       (7918 / 409605, 87881 / 737289, 1001167 / 1053270))
+        D65_to_D50 = ((1.0479297925449969, 0.022946870601609652, -0.05019226628920524),
+                      (0.02962780877005599, 0.9904344267538799, -0.017073799063418826),
+                      (-0.009243040646204504, 0.015055191490298152, 0.7518742814281371))
+        XYZ_to_ProPhoto = get_working_space_matrix(ColorSpace.PROPHOTO, to_xyz=False)
+        expected = numpy.array(XYZ_to_ProPhoto) @ numpy.array(D65_to_D50) @ numpy.array(sRGB_to_XYZ)
+        there = numpy.array(get_conversion_matrix(ColorSpace.SRGB, ColorSpace.PROPHOTO))
+        back = numpy.array(get_conversion_matrix(ColorSpace.PROPHOTO, ColorSpace.SRGB))
+        self.assertLess(numpy.abs(there - expected).max(), 1e-12)
+        self.assertLess(numpy.abs(back - numpy.linalg.inv(expected)).max(), 1e-12)
 
     def test_outputs(self):
         """Test the output forms, the bit depths, a gray staying gray and the same color space"""

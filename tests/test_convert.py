@@ -199,11 +199,7 @@ class TestConvert(unittest.TestCase):
                              colorimetry.RGB_to_RGB("ff8040", **pair, source_options=options))
 
     def test_round_trips(self):
-        """Test that every pair of forms round-trips
-
-        The default matrices have the xy white of each RGB color space, which is a little off its illuminant in the \
-            table. ProPhoto RGB has another illuminant (D50) than the others (D65), so with them these colors come \
-            back up to 5e-5 off."""
+        """Test that every pair of forms round-trips"""
         forms = [*FORMS.values(), ColorSpace.DISPLAY_P3, ColorSpace.REC_2020, ColorSpace.PROPHOTO]
         for matrix_source, color in product((MatrixSource.CALCULATED_XY_WHITE, MatrixSource.CALCULATED_TABLE_WHITE),
                                             ((200, 120, 90), (60, 90, 180))):
@@ -212,11 +208,9 @@ class TestConvert(unittest.TestCase):
                 for source, target in product(forms, repeat=2):
                     there = convert_unrounded(colors[source], source, target)
                     back = convert_unrounded(there, target, source)
-                    exact = matrix_source is MatrixSource.CALCULATED_TABLE_WHITE or ColorSpace.PROPHOTO not in (
-                        source, target)
                     with self.subTest(matrix_source=matrix_source, color=color, source=source, target=target):
                         for value, expected in zip(back, colors[source], strict=True):
-                            self.assertAlmostEqual(value, expected, delta=1e-9 if exact else 6e-5)
+                            self.assertAlmostEqual(value, expected, delta=1e-9)
 
     def test_chains(self):
         """Test pairs without a named function against the chain of the named functions between them"""

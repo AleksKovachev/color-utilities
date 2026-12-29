@@ -310,7 +310,11 @@ def get_conversion_matrix(
             return tuple(tuple(float(i) for i in row) for row in pinv(numpy.array(printed)))
 
     # RGB values are 2° colorimetry, so both matrices are for the 2° observer
-    white = CS[target].illuminant
-    to_xyz = get_working_space_matrix(source, white, Observer.DEG_2, adaptation, True, matrix_source)
-    from_xyz = get_working_space_matrix(target, white, Observer.DEG_2, adaptation, False, matrix_source)
-    return tuple(tuple(float(i) for i in row) for row in numpy.matmul(from_xyz, to_xyz))
+    to_xyz = _get_native_matrix(source, matrix_source)
+    native = _get_native_matrix(target, matrix_source)
+    from_xyz = _get_inverse_matrix(target, matrix_source, native, native)
+    if CS[source].whitepoint != CS[target].whitepoint:
+        # Adapt between the whites the two matrices give (RGB 1, 1, 1 = the row sums), so white stays white and
+        # a round trip is exact. The white of the illuminant table can differ slightly from both.
+        to_xyz = get_adaptation_matrix(to_xyz.sum(axis=1), native.sum(axis=1), adaptation) @ to_xyz
+    return tuple(tuple(row) for row in (from_xyz @ to_xyz).tolist())

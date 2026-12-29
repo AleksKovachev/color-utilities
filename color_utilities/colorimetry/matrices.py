@@ -131,10 +131,14 @@ def get_conversion_matrix(
         transfer functions differ, as for ACEScg and ACEScct.
     * With `settings.matrix_source` set to `PUBLISHED`, a document's printed matrix for the pair is \
         used when there is one, or the inverse of the one printed for the other direction. They're \
-        the `to_color_spaces` matrices of `COLOR_SPACES`. A printed matrix keeps the chromatic adaptation its \
-        document chose, so `adaptation` doesn't change it.
+        the `to_color_spaces` matrices of `COLOR_SPACES`. A printed matrix keeps the chromatic \
+        adaptation its document chose, so `adaptation` doesn't change it.
     * Otherwise, the source's RGB -> XYZ matrix adapted to the target's white with `adaptation`, \
-        followed by the target's XYZ -> RGB matrix, both as `get_working_space_matrix` finds them.
+        followed by the target's XYZ -> RGB matrix. Both are the matrices \
+        `get_working_space_matrix` gives for the color space's own illuminant.
+    * The whites of the adaptation are the ones of the two matrices, not of the illuminant table, so white \
+        stays white and a round trip with calculated matrices is exact. Going through X, Y, Z values \
+        in an illuminant of the table can give slightly different results when the two whites differ.
 
     ### Args:
         `source` (ColorSpace): The color space of the input values

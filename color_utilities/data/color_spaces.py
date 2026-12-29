@@ -1016,6 +1016,10 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
 
     # Source: https://registry.color.org/rgb-registry/files/ROMMRGB.pdf (ISO 22028-2)
     # Source: http://brucelindbloom.com/index.html?WorkingSpaceInfo.html
+    # The primaries are the standard's, which has 4 decimals. CSS Color 4 has 6: (0.734699, 0.265301),
+    # (0.159597, 0.840403) and (0.036598, 0.000105). They aren't more accurate: they match the x, y of the
+    # X, Y, Z values in Adobe's ProPhoto.icm, rounded to 5 decimals. The matrices differ by less than 1e-5.
+    # Source: https://www.w3.org/TR/css-color-4/#predefined-prophoto-rgb
     ColorSpace.PROPHOTO: RGBColorSpace(
         illuminant=Illuminant.D50,
         primaries=Primaries(
