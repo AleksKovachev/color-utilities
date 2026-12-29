@@ -28,13 +28,14 @@ from . import schemes
 from . import video
 from ._internal import inputs, numeric, outputs
 from ._kernels import colorimetry as colorimetry_kernels
+from ._kernels import convert as convert_kernels
 from .convert import convert
 from .data.color_spaces import COLOR_SPACES as CS
 from .options import (Adaptation, BrightnessChange, BrightnessMethod, CMYKFormula, ColorModel, ColorSpace, Gamut,
                       GamutMapping, HueOut, Illuminant, IndependentSpace, MixSpace, Observer, RGBOut, ScaleOut,
                       YCbCrStandard)
 from .settings import SettingsBlock, settings as library_settings
-from .types import HexOrTuple, HueTriplet, TupleTriplet
+from .types import HexOrTuple, HueTriplet, Triplet, TupleTriplet
 
 __all__ = ["Color"]
 
@@ -200,15 +201,7 @@ class Color:
             raise ValueError(f"{space.value} is defined for the 2° observer only!")
         illuminant = _DEFAULT_ILLUMINANTS[space] if illuminant is None else illuminant
         illuminant, observer, *_ = colorimetry_kernels.check_colorimetry(illuminant=illuminant, observer=observer)
-        if space is IndependentSpace.XYZ:
-            values = inputs.check_XYZ(color, normalized=True, big_float=False)
-        elif space is IndependentSpace.YXY:
-            values = inputs.check_Yxy(color, big_float=False)
-        else:
-            values = inputs.check_numbers(color, 3, space.value)
-            # Converting once checks the values as the space's converters do
-            convert(values, source=space, target=IndependentSpace.XYZ, source_illuminant=illuminant,
-                    target_illuminant=illuminant, observer=observer, adaptation=Adaptation.BRADFORD)
+        values = inputs.check_independent(color, space, big_float=False)
         for name, value in (("_space", space), ("_values", tuple(float(i) for i in values)),
                             ("_illuminant", illuminant), ("_observer", observer), ("_depth", None), ("_options", {}),
                             ("_alpha", alpha)):
@@ -398,8 +391,27 @@ class Color:
         own_settings = {name: value for name, value in own_settings.items() if value is not None}
         return self._copy(settings=own_settings)
 
+    def _make_color(
+        self,
+        values: Triplet,
+        space: ColorSpace | IndependentSpace,
+        illuminant: Illuminant,
+        observer: Observer,
+        depth: int | None = None,
+        options: dict | None = None,
+        alpha: float | None = None) -> "Color":
+        """Returns a new color with this color's settings, and its alpha if none is given. Nothing is checked, so \
+            it's only for values the library calculated, with arguments that are already checked."""
+        color = object.__new__(Color)
+        for name, value in (("_space", space), ("_values", tuple(float(i) for i in values)),
+                            ("_illuminant", illuminant), ("_observer", observer), ("_depth", depth),
+                            ("_options", dict(options or {})), ("_alpha", self._alpha if alpha is None else alpha),
+                            ("_settings", self._settings)):
+            object.__setattr__(color, name, value)
+        return color
+
     def _copy(self, **changes) -> "Color":
-        """Returns a new color with the stored arguments, some of them changed"""
+        """Returns a new color with the stored arguments, some of them changed, and checks them all"""
         arguments = {"space": self._space, "alpha": self._alpha, "settings": self._settings}
         if isinstance(self._space, ColorSpace):
             arguments.update(depth=self._depth, options=self._options)
@@ -418,12 +430,42 @@ class Color:
         """The bit depth for code values: the color's own, or 8"""
         return 8 if self._depth is None else self._depth
 
-    def _get_values(self, space: ColorSpace | IndependentSpace, **arguments) -> TupleTriplet:
-        """Returns the color's values in another color space, as `convert` gives them with its `arguments`"""
-        # The white of an RGB color is its color space's, which convert knows
-        source_illuminant = None if isinstance(self._space, ColorSpace) else self._illuminant
-        return convert(self._values, source=self._space, target=space, depth=self._depth,
-            source_illuminant=source_illuminant, big_float=False, source_options=self._options, **arguments)
+    def _get_values(
+        self,
+        space: ColorSpace | IndependentSpace,
+        illuminant: Illuminant | None,
+        observer: Observer,
+        adaptation: Adaptation,
+        gamut = Gamut.CLIP,
+        mapping = GamutMapping.BINARY_SEARCH,
+        depth: int | None = None,
+        options: dict | None = None) -> Triplet:
+        """Returns the color's values in another color space, as `convert` does, on the scales a color stores. \
+            `illuminant` is None for an RGB color space. The arguments are already checked."""
+        arguments = {
+            "source": self._space, "target": space, "depth": self._depth,
+            "target_depth": self._depth if depth is None else depth,
+            # The white of an RGB color is its color space's
+            "source_illuminant": None if isinstance(self._space, ColorSpace) else self._illuminant,
+            "target_illuminant": illuminant, "observer": observer, "adaptation": adaptation, "gamut": gamut,
+            "mapping": mapping, "source_options": self._options, "target_options": options or {}}
+
+        if library_settings.allow_imaginary_colors:
+            # The color's own values were checked when it was made
+            values = convert_kernels.convert_space(
+                self._values, **arguments, matrix_source=library_settings.matrix_source)
+            if isinstance(space, ColorSpace):
+                values = outputs.apply_gamut(values, gamut, RGBOut.NORMALIZED)
+            return values
+
+        # The setting refuses imaginary colors. convert checks the color's own values for them, since the setting can
+        # be newer than the color, and the XYZ values on the way. The new values are checked here.
+        if isinstance(space, ColorSpace):
+            return convert(self._values, **arguments, big_float=False, output=RGBOut.NORMALIZED)
+        # L*a*b* and the other spaces with a lightness have only one scale
+        output = ScaleOut.NORMALIZED if space in (IndependentSpace.XYZ, IndependentSpace.YXY) else None
+        values = convert(self._values, **arguments, big_float=False, output=output)
+        return inputs.check_independent(values, space, big_float=False)
 
     @_apply_own_settings
     def convert_to(
@@ -468,14 +510,19 @@ class Color:
         ### References:
             - The references of `colorimetry.RGB_to_RGB` and of the converters to and from XYZ of both spaces
         """
+        _, _, _, adaptation, _ = colorimetry_kernels.check_colorimetry(adaptation=adaptation)
+        if not isinstance(gamut, Gamut):
+            raise TypeError("gamut must be a Gamut member!")
+        if not isinstance(mapping, GamutMapping):
+            raise TypeError("mapping must be a GamutMapping member!")
+
         if isinstance(space, ColorSpace):
             if illuminant is not None or observer is not None:
                 raise TypeError("An RGB color space has its own illuminant and the 2° observer: leave them out!")
-            values = self._get_values(space, observer=self._observer, adaptation=adaptation, gamut=gamut,
-                mapping=mapping, target_depth=depth, target_options=options, output=RGBOut.NORMALIZED)
-            # Only an RGB color has a depth to keep
-            depth = self._depth if depth is None else depth
-            return Color(values, space=space, depth=depth, options=options, alpha=self._alpha, settings=self._settings)
+            # Only an RGB color has a depth to keep. The transfer function checks its options.
+            depth = self._depth if depth is None else inputs.check_depth(depth)
+            values = self._get_values(space, None, self._observer, adaptation, gamut, mapping, depth, options)
+            return self._make_color(values, space, CS[space].illuminant, Observer.DEG_2, depth, options)
 
         if not isinstance(space, IndependentSpace):
             raise TypeError(f"space must be a ColorSpace or an IndependentSpace member, got {space!r}!")
@@ -497,12 +544,8 @@ class Color:
         if observer is not self._observer and not isinstance(self._space, ColorSpace):
             raise ValueError(
                 f"{self._space.value} values can't change their observer. Only RGB colors can, as an estimate.")
-        # Color stores XYZ and the Y of Yxy on the 0-1 scale. The other spaces have only one scale without rounding.
-        output = ScaleOut.NORMALIZED if space in (IndependentSpace.XYZ, IndependentSpace.YXY) else None
-        values = self._get_values(space, target_illuminant=illuminant, observer=observer, adaptation=adaptation,
-                                  gamut=gamut, mapping=mapping, output=output)
-        return Color(values, space=space, illuminant=illuminant, observer=observer, alpha=self._alpha,
-                     settings=self._settings)
+        values = self._get_values(space, illuminant, observer, adaptation)
+        return self._make_color(values, space, illuminant, observer)
 
     #* The values of an RGB color in other forms
     def _add_alpha(self, color: HexOrTuple, depth: int, output: RGBOut) -> HexOrTuple:
@@ -638,13 +681,15 @@ class Color:
     def get_WebSafe_color(self) -> "Color":
         """### Returns the nearest web-safe color of an RGB color, as `rgb.RGB_to_WebSafe` does"""
         self._check_RGB("get_WebSafe_color")
-        return self._copy(values=rgb.RGB_to_WebSafe(self._values, output=RGBOut.NORMALIZED))
+        return self._make_RGB(rgb.RGB_to_WebSafe(self._values, output=RGBOut.NORMALIZED))
 
     #* The functions of measure, adjust, schemes and mixing, for RGB colors. They read the values as sRGB, as the
     #* functions do, and the colors they return keep this color's alpha unless the function mixes alphas.
-    def _make_RGB(self, values: TupleTriplet) -> "Color":
-        """Returns a color in this color's RGB color space, with its bit depth, options, alpha and settings"""
-        return self._copy(values=values)
+    def _make_RGB(self, values: TupleTriplet, alpha: float | None = None) -> "Color":
+        """Returns a color in this color's RGB color space, with its bit depth, options and settings, and its alpha \
+            if none is given. The values are those the library calculated, so they aren't checked again."""
+        return self._make_color(
+            values, self._space, self._illuminant, self._observer, self._depth, self._options, alpha)
 
     def _get_other_color(self, color) -> "Color":
         """Returns another color as a Color: a hex string or values are read in this color's color space, with \
@@ -790,7 +835,7 @@ class Color:
         self._check_RGB("interpolate_color")
         other = self._read_color(other)
         RGB = mixing.interpolate_color(self._values, other.values, factor=factor, space=space, output=RGBOut.NORMALIZED)
-        return self._copy(values=RGB, alpha=self._alpha + factor / 100 * (other.alpha - self._alpha))
+        return self._make_RGB(RGB, alpha=self._alpha + factor / 100 * (other.alpha - self._alpha))
 
     @_apply_own_settings
     def get_gradient(self, *colors, steps: int = 4, space = MixSpace.SRGB) -> list:
@@ -808,10 +853,10 @@ class Color:
         for index, RGB in enumerate(gradient):
             pair, step = divmod(index, parts)
             if step == 0:
-                result.append(self._copy(values=stops[pair].values, alpha=stops[pair].alpha))
+                result.append(self._make_RGB(stops[pair].values, alpha=stops[pair].alpha))
             else:
                 start, end = stops[pair].alpha, stops[pair + 1].alpha
-                result.append(self._copy(values=RGB, alpha=start + (end - start) * step / parts))
+                result.append(self._make_RGB(RGB, alpha=start + (end - start) * step / parts))
         return result
 
     @_apply_own_settings
@@ -821,7 +866,7 @@ class Color:
         self._check_RGB("get_mean_color")
         all_colors = [self, *(self._read_color(color) for color in colors)]
         RGB = mixing.get_mean_color(*(color.values for color in all_colors), space=space, output=RGBOut.NORMALIZED)
-        return self._copy(values=RGB, alpha=sum(color.alpha for color in all_colors) / len(all_colors))
+        return self._make_RGB(RGB, alpha=sum(color.alpha for color in all_colors) / len(all_colors))
 
     @_apply_own_settings
     def composite_colors(self, backdrop) -> "Color":
@@ -831,7 +876,7 @@ class Color:
         backdrop = self._read_color(backdrop)
         *RGB, alpha = mixing.composite_colors((*self._values, self._alpha), (*backdrop.values, backdrop.alpha),
                                               output=RGBOut.NORMALIZED)
-        return self._copy(values=tuple(RGB), alpha=alpha)
+        return self._make_RGB(tuple(RGB), alpha=alpha)
 
     @_apply_own_settings
     def interpolate_color_with_alpha(self, other, percent: int | float = 50) -> "Color":
@@ -841,7 +886,7 @@ class Color:
         other = self._read_color(other)
         *RGB, alpha = mixing.interpolate_color_with_alpha((*self._values, self._alpha), (*other.values, other.alpha),
                                                           percent=percent, output=RGBOut.NORMALIZED)
-        return self._copy(values=tuple(RGB), alpha=alpha)
+        return self._make_RGB(tuple(RGB), alpha=alpha)
 
     @_apply_own_settings
     def map_into_gamut(self, adaptation = Adaptation.BRADFORD, mapping = GamutMapping.BINARY_SEARCH) -> "Color":
@@ -865,8 +910,8 @@ class Color:
         # The XYZ illuminant has to give the values that convert_to gives. For an RGB color that takes one that is no
         # color space's own (Oklab's): at its own, a color space has its xy white, a little off the illuminant's.
         illuminant = Illuminant.CSS_D65 if isinstance(self._space, ColorSpace) else self._illuminant
-        XYZ = self._get_values(IndependentSpace.XYZ, target_illuminant=illuminant, observer=self._observer,
-                               adaptation=adaptation, output=ScaleOut.NORMALIZED)
+        _, _, _, adaptation, _ = colorimetry_kernels.check_colorimetry(adaptation=adaptation)
+        XYZ = self._get_values(IndependentSpace.XYZ, illuminant, self._observer, adaptation)
         return colorimetry.is_in_gamut(XYZ, big_float=False, illuminant=illuminant, observer=self._observer,
                                        adaptation=adaptation, color_space=color_space, **(options or {}))
 
@@ -904,8 +949,7 @@ class Color:
         """
         if self._observer is not Observer.DEG_2:
             raise ValueError("DCDM stores CIE 1931 XYZ, of the 2° observer!")
-        XYZ = self._get_values(IndependentSpace.XYZ, target_illuminant=self._illuminant, observer=self._observer,
-                               adaptation=Adaptation.BRADFORD, output=ScaleOut.NORMALIZED)
+        XYZ = self._get_values(IndependentSpace.XYZ, self._illuminant, self._observer, Adaptation.BRADFORD)
         return video.XYZ_to_DCDM(XYZ, big_float=False, depth=depth, output=output)
 
     #* The color differences take the other color as a Color, or as a hex string or values in this color's color

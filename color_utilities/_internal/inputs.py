@@ -3,12 +3,24 @@
 from collections.abc import Sequence
 from math import inf, isfinite, radians
 from numbers import Integral, Real
+from typing import Final
+
 from numpy import bool_, ndarray
 
 from . import numeric
-from ..options import ColorModel, HueOut
+from ..options import ColorModel, HueOut, IndependentSpace
 from ..settings import settings
 from ..types import CMYKColor, ColorSeq, HueTriplet, Triplet, TupleTriplet
+
+# The names of the values in the spaces with a lightness, for the error messages
+_LIGHTNESS_SPACES: Final[dict[IndependentSpace, tuple[str, str, str]]] = {
+    IndependentSpace.LAB:   ("L*", "a*", "b*"),
+    IndependentSpace.LCHAB: ("L*", "C*", "h"),
+    IndependentSpace.LUV:   ("L*", "u*", "v*"),
+    IndependentSpace.LCHUV: ("L*", "C*", "h"),
+    IndependentSpace.OKLAB: ("L",  "a",  "b"),
+    IndependentSpace.OKLCH: ("L",  "C",  "h")
+}
 
 
 def check_mode(mode: ColorModel) -> None:
@@ -566,6 +578,37 @@ def check_Yxy(Yxy, big_float: bool = True) -> TupleTriplet:
         raise ValueError("y can only be 0 for black (Y = 0)")
 
     return Y, x, y
+
+
+def check_independent(values, space: IndependentSpace, big_float: bool = True) -> tuple:
+    """### Checks the values of a color in any `IndependentSpace` and returns them on the scales of the kernels
+
+    ### Args:
+        `values` (tuple | list): The 3 values, or a tuple/list containing 1 tuple/list with the same
+        `space` (IndependentSpace): The color space of the values
+        `big_float` (bool, optional): Only for XYZ and Yxy: whether floats are on the 0-100 scale. Defaults to True.
+
+    ### Raises:
+        TypeError: If a value isn't a number, or ints and floats are mixed in XYZ
+        ValueError: If there aren't 3 values, a value is NaN or infinite, a chroma is below 0, or, while \
+            `settings.allow_imaginary_colors` is False, for the values that only imaginary colors have
+
+    ### Returns:
+        tuple: The 3 values, XYZ and the Y of Yxy on the 0-1 scale
+    """
+    if space is IndependentSpace.XYZ:
+        return check_XYZ(values, normalized=True, big_float=big_float)
+    if space is IndependentSpace.YXY:
+        return check_Yxy(values, big_float=big_float)
+
+    # The spaces with a lightness, which only imaginary colors have below 0
+    names = _LIGHTNESS_SPACES[space]
+    values = check_numbers(values, 3, ", ".join(names))
+    if names[2] == "h":  # The polar forms have a chroma
+        check_limits(values[1:2], ((0, inf),), names[1:2])
+    if not settings.allow_imaginary_colors:
+        check_limits(values[:1], ((0, inf),), names[:1])
+    return values
 
 
 def check_YCbCr(YCbCr, depth: int = 8, legal: bool = True) -> TupleTriplet:

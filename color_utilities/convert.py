@@ -11,20 +11,16 @@ The forms make a tree, so there is one shortest way between any two of them:
 from collections.abc import Callable
 from enum import Enum
 from math import degrees, inf, radians
-from typing import Final, NamedTuple
+from typing import Final
 
 from ._internal import inputs, numeric, outputs
-from ._kernels import cie as cie_kernels
 from ._kernels import cmyk as cmyk_kernels
 from ._kernels import colorimetry as colorimetry_kernels
+from ._kernels import convert as convert_kernels
 from ._kernels import gamut as gamut_kernels
 from ._kernels import hue_models as hue_kernels
-from ._kernels import oklab as oklab_kernels
 from ._kernels import research_models as research_kernels
-from ._kernels import rgb_xyz as rgb_xyz_kernels
 from ._kernels import ycbcr as ycbcr_kernels
-from .data.color_spaces import COLOR_SPACES as CS
-from .data.illuminants import ILLUMINANTS
 from .options import (Adaptation, CMYKFormula, ColorModel, ColorSpace, Gamut, GamutMapping, HueOut, Illuminant,
                       IndependentSpace, LStarOut, Observer, RGBOut, ScaleOut, YCbCrStandard)
 from .settings import settings
@@ -35,46 +31,6 @@ __all__ = ["convert"]
 ColorForm = ColorSpace | ColorModel | IndependentSpace
 
 
-class _Space(NamedTuple):
-    """An `IndependentSpace` and its way to the space it's calculated from, its base
-
-    Both conversions take the 3 values and the X, Y, Z of the white.
-    """
-    base: IndependentSpace | None
-    to_base: Callable | None
-    from_base: Callable | None
-    illuminant: Illuminant          # The default one, as in the functions named after the conversions
-    is_alternative: bool = False    # Another way to write the values of the base, so it keeps the white of the base
-    names: tuple[str, ...] = ()     # Of the values, for the error messages of the spaces with a lightness
-    has_hue: bool = False
-
-
-_SPACES: Final[dict[IndependentSpace, _Space]] = {
-    IndependentSpace.XYZ: _Space(None, None, None, Illuminant.D65),
-    IndependentSpace.YXY: _Space(
-        IndependentSpace.XYZ, lambda values, white: cie_kernels.Yxy_to_XYZ(*values),
-        lambda values, white: cie_kernels.XYZ_to_Yxy(*values, white), Illuminant.D65, is_alternative=True),
-    IndependentSpace.LAB: _Space(
-        IndependentSpace.XYZ, lambda values, white: cie_kernels.Lab_to_XYZ(*values, white),
-        lambda values, white: cie_kernels.XYZ_to_Lab(*values, white), Illuminant.ICC_D50, names=("L*", "a*", "b*")),
-    IndependentSpace.LCHAB: _Space(
-        IndependentSpace.LAB, lambda values, white: cie_kernels.LChab_to_Lab(*values),
-        lambda values, white: cie_kernels.Lab_to_LChab(*values), Illuminant.ICC_D50, is_alternative=True,
-        names=("L*", "C*", "h"), has_hue=True),
-    IndependentSpace.LUV: _Space(
-        IndependentSpace.XYZ, lambda values, white: cie_kernels.Luv_to_XYZ(*values, white),
-        lambda values, white: cie_kernels.XYZ_to_Luv(*values, white), Illuminant.D65, names=("L*", "u*", "v*")),
-    IndependentSpace.LCHUV: _Space(
-        IndependentSpace.LUV, lambda values, white: cie_kernels.LChuv_to_Luv(*values),
-        lambda values, white: cie_kernels.Luv_to_LChuv(*values), Illuminant.D65, is_alternative=True,
-        names=("L*", "C*", "h"), has_hue=True),
-    IndependentSpace.OKLAB: _Space(
-        IndependentSpace.XYZ, lambda values, white: oklab_kernels.Oklab_to_XYZ(*values),
-        lambda values, white: oklab_kernels.XYZ_to_Oklab(*values), Illuminant.CSS_D65, names=("L", "a", "b")),
-    IndependentSpace.OKLCH: _Space(
-        IndependentSpace.OKLAB, lambda values, white: oklab_kernels.OkLCh_to_Oklab(*values),
-        lambda values, white: oklab_kernels.Oklab_to_OkLCh(*values), Illuminant.CSS_D65, is_alternative=True,
-        names=("L", "C", "h"), has_hue=True)}
 _OKLAB_SPACES: Final = (IndependentSpace.OKLAB, IndependentSpace.OKLCH)
 
 # The conversions from and to encoded R, G, B of each color model. They take the values and the model's options.
@@ -218,16 +174,11 @@ def convert(
     # Between a color model and its own color space, R, G and B stay encoded
     stays_encoded = source_RGB is target_RGB is not None and not (source is source_RGB and target is target_RGB)
     values = _read_values(color, source, depth or 8, big_float, source_options, (0, 1) if stays_encoded else None)
-    # The transfer functions get the depth only when it's given
-    source_transfer = dict(source_options) if source is source_RGB else {}
-    target_transfer = dict(target_options) if target is target_RGB else {}
+    source_transfer = source_options if source is source_RGB else {}
+    target_transfer = target_options if target is target_RGB else {}
     # Only the mapping of a model's values uses a transfer function there
     if stays_encoded and (source_transfer or target_transfer and gamut is not Gamut.MAP):
         raise TypeError(f"{source.name} to {target.name} uses no transfer function, so it takes no options for one!")
-    if depth is not None:
-        source_transfer["depth"] = depth
-    if target_depth is not None:
-        target_transfer["depth"] = target_depth
 
     if isinstance(source, ColorModel):
         if isinstance(target, ColorModel):
@@ -236,31 +187,28 @@ def convert(
                 return _format_values(direct, target, output, target_depth or 8, target_options)
         values = _MODELS[source][1](*values, **source_options)
         if gamut is Gamut.MAP:
-            transfer_options = target_transfer if stays_encoded else source_transfer
+            transfer_options, transfer_depth = (
+                (target_transfer, target_depth) if stays_encoded else (source_transfer, depth))
+            # The transfer functions get the depth only when it's given
+            if transfer_depth is not None:
+                transfer_options = {**transfer_options, "depth": transfer_depth}
             values = gamut_kernels.map_encoded_RGB(
                 values, source_RGB, adaptation, mapping, settings.matrix_source, **transfer_options)
         # NORMALIZED, since KEEP raises only for the output of the whole conversion
         values = outputs.apply_gamut(values, gamut, RGBOut.NORMALIZED)
 
-    if source_RGB is None:
-        end = IndependentSpace.XYZ if target_RGB is not None else target
-        end_illuminant = source_illuminant if target_RGB is not None else target_illuminant
-        values = _convert_space(values, source, end, source_illuminant, end_illuminant, observer, adaptation)
-        if target_RGB is not None:
-            _check_middle_XYZ(values, source, target)
-            values = rgb_xyz_kernels.XYZ_to_RGB(values, target_RGB, source_illuminant, observer, adaptation, gamut,
-                                                mapping, settings.matrix_source, **target_transfer)
-    elif target_RGB is None:
-        values = rgb_xyz_kernels.RGB_to_XYZ(values, source_RGB, target_illuminant, observer, adaptation,
-                                            settings.matrix_source, **source_transfer)
-        _check_middle_XYZ(values, source, target)
-        values = _convert_space(values, IndependentSpace.XYZ, target, target_illuminant, target_illuminant, observer,
-                                adaptation)
-    elif not stays_encoded:
-        linear = CS[source_RGB].transfer_kernel(values, decode=True, **source_transfer)
-        matrix = colorimetry_kernels.get_conversion_matrix(source_RGB, target_RGB, adaptation, settings.matrix_source)
-        values = gamut_kernels.encode_linear_RGB(numeric.apply_matrix(matrix, linear), target_RGB, gamut, mapping,
-                                                 adaptation, settings.matrix_source, **target_transfer)
+    if not stays_encoded:
+        # A color model goes the way of its RGB color space
+        arguments = {
+            "source": source if source_RGB is None else source_RGB,
+            "target": target if target_RGB is None else target_RGB,
+            "depth": depth, "target_depth": target_depth, "source_illuminant": source_illuminant,
+            "target_illuminant": target_illuminant, "observer": observer, "adaptation": adaptation, "gamut": gamut,
+            "mapping": mapping, "source_options": source_transfer, "target_options": target_transfer,
+            "matrix_source": settings.matrix_source}
+        if not settings.allow_imaginary_colors:
+            _check_middle_XYZ(values, arguments)
+        values = convert_kernels.convert_space(values, **arguments)
 
     if isinstance(target, ColorSpace):
         values = outputs.apply_gamut(values, gamut, output, depth=target_depth or 8)
@@ -335,7 +283,7 @@ def _get_illuminant(
             raise ValueError(f"{form.value} always has the CSS_D65 white, got {illuminant}!")
         if observer is not Observer.DEG_2:
             raise ValueError(f"{form.value} is defined for the 2° observer only!")
-    illuminant = _SPACES[form].illuminant if illuminant is None else illuminant
+    illuminant = convert_kernels.SPACES[form].illuminant if illuminant is None else illuminant
     return colorimetry_kernels.check_colorimetry(illuminant=illuminant, observer=observer)[0]
 
 
@@ -343,20 +291,30 @@ def _have_one_white(source: IndependentSpace, target: ColorForm) -> bool:
     """Checks if two spaces are two ways to write the same values: XYZ and Yxy, or a space and its polar form"""
     if not isinstance(target, IndependentSpace):
         return False
-    source, target = (_SPACES[space].base if _SPACES[space].is_alternative else space for space in (source, target))
+    spaces = convert_kernels.SPACES
+    source, target = (spaces[space].base if spaces[space].is_alternative else space for space in (source, target))
     return source is target
 
 
-def _check_middle_XYZ(XYZ: Triplet, source: ColorForm, target: ColorForm) -> None:
-    """Checks XYZ values on the way between two color forms for imaginary colors, while \
-        `settings.allow_imaginary_colors` is False
+def _check_middle_XYZ(values: Triplet, arguments: dict) -> None:
+    """Checks the XYZ values on the way between two color spaces for imaginary colors. `arguments` are those of the \
+        kernel that converts the values.
 
     XYZ and Yxy input is already checked, and XYZ output isn't checked, as in the functions named after the \
-        conversions."""
-    if settings.allow_imaginary_colors or target is IndependentSpace.XYZ:
+        conversions. The kernel checks nothing, so the XYZ values are calculated here on their own."""
+    source, target = arguments["source"], arguments["target"]
+    if target is IndependentSpace.XYZ or source in (IndependentSpace.XYZ, IndependentSpace.YXY):
         return
-    if source not in (IndependentSpace.XYZ, IndependentSpace.YXY):
-        inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
+    white = arguments["source_illuminant"]
+    if isinstance(source, ColorSpace):
+        if isinstance(target, ColorSpace):
+            return
+        white = arguments["target_illuminant"]
+    elif white is arguments["target_illuminant"] and _have_one_white(source, target):
+        return
+    arguments = {**arguments, "target": IndependentSpace.XYZ, "target_illuminant": white}
+    XYZ = convert_kernels.convert_space(values, **arguments)
+    inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
 
 
 #* The values as the functions take and return them
@@ -377,19 +335,7 @@ def _read_values(
             return inputs.check_YCbCr(color, depth=depth, legal=options["legal"])
         case ColorModel():
             return inputs.check_HSW(color, output=HueOut.NORMALIZED)
-        case IndependentSpace.XYZ:
-            return inputs.check_XYZ(color, normalized=True, big_float=big_float)
-        case IndependentSpace.YXY:
-            return inputs.check_Yxy(color, big_float=big_float)
-
-    # The spaces with a lightness, which only imaginary colors have below 0
-    space = _SPACES[source]
-    values = inputs.check_numbers(color, 3, ", ".join(space.names))
-    if space.has_hue:
-        inputs.check_limits(values[1:2], ((0, inf),), space.names[1:2])
-    if not settings.allow_imaginary_colors:
-        inputs.check_limits(values[:1], ((0, inf),), space.names[:1])
-    return values
+    return inputs.check_independent(color, source, big_float=big_float)
 
 
 def _format_values(values: tuple, target: ColorForm, output: Enum | None, depth: int, options: dict) -> HexOrTuple:
@@ -414,12 +360,13 @@ def _format_values(values: tuple, target: ColorForm, output: Enum | None, depth:
         case IndependentSpace.YXY:
             return outputs.return_scale(values, output, scales=(100, 1, 1), rounded=(True, False, False))
 
-    if _SPACES[target].has_hue:
+    has_hue = convert_kernels.SPACES[target].has_hue
+    if has_hue:
         # An input hue that comes back in the same space can be any angle
         values = (*values[:2], numeric.wrap_hue(values[2]))
     if target in _OKLAB_SPACES:
         return tuple(float(i) for i in values)
-    return outputs.return_LStar(values, output, has_hue=_SPACES[target].has_hue)
+    return outputs.return_LStar(values, output, has_hue=has_hue)
 
 
 #* The parts of the way
@@ -442,35 +389,3 @@ def _fit_model(RGB: Triplet, target: ColorModel, gamut: Gamut, depth: int) -> Tu
     except ValueError:
         raise ValueError(f"{tuple(RGB)} is outside the RGB range 0-1, which {target.name} can't describe. "
                          "Use Gamut.CLIP or Gamut.MAP.") from None
-
-
-def _convert_space(
-    values: Triplet,
-    source: IndependentSpace,
-    target: IndependentSpace,
-    source_illuminant: Illuminant,
-    target_illuminant: Illuminant,
-    observer: Observer,
-    adaptation: Adaptation) -> Triplet:
-    """Converts between two spaces of `IndependentSpace`: from base to base up to the first one that both share, and \
-        from there down to the target. Two whites meet only in XYZ, where they're adapted."""
-    # The target and its bases
-    way = [target]
-    while way[-1] is not IndependentSpace.XYZ:
-        way.append(_SPACES[way[-1]].base)
-    shared = way if source_illuminant is target_illuminant else (IndependentSpace.XYZ,)
-
-    white = ILLUMINANTS[observer][source_illuminant]
-    space = source
-    while space not in shared:
-        values = _SPACES[space].to_base(values, white)
-        space = _SPACES[space].base
-    if space is IndependentSpace.XYZ and space is not target:
-        _check_middle_XYZ(values, source, target)
-    if source_illuminant is not target_illuminant:
-        values = colorimetry_kernels.adapt_XYZ(values, source_illuminant, target_illuminant, observer, adaptation)
-
-    white = ILLUMINANTS[observer][target_illuminant]
-    for step in reversed(way[:way.index(space)]):
-        values = _SPACES[step].from_base(values, white)
-    return values

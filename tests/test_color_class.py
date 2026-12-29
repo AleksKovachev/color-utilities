@@ -64,6 +64,56 @@ class TestColor(unittest.TestCase):
             lab.convert_to(I.XYZ, observer=Observer.DEG_10)
         with self.assertRaises(TypeError):
             Color("ff8040").convert_to(ColorSpace.REC_709, illuminant=Illuminant.D50)
+        # Wrong members are refused even when there's nothing to convert
+        for name in ("adaptation", "gamut", "mapping"):
+            for space in (I.LAB, I.XYZ, ColorSpace.SRGB):
+                with self.subTest(name=name, space=space), self.assertRaises(TypeError):
+                    lab.convert_to(space, **{name: "wrong"})
+        with self.assertRaises(TypeError):
+            lab.is_in_gamut(adaptation="wrong")
+        for depth in (0, 8.5, "8"):
+            with self.subTest(depth=depth), self.assertRaises((TypeError, ValueError)):
+                lab.convert_to(ColorSpace.SRGB, depth=depth)
+
+    def test_imaginary_colors(self):
+        """Test that the conversions refuse imaginary colors while they're off, also for a color made before that"""
+        I = IndependentSpace
+        # The blue of ACES2065-1 has a negative Y, and this L*a*b* color a negative Z
+        blue, lab = Color(0, 0, 255, space=ColorSpace.ACES2065_1), Color(5, 0, 100, space=I.LAB)
+        for color in (blue, lab):
+            for space in (I.XYZ, I.LUV, I.OKLCH):
+                with self.subTest(color=color, space=space):
+                    self.assertIs(color.convert_to(space).space, space)
+                    with settings(allow_imaginary_colors=False), self.assertRaises(ValueError):
+                        color.convert_to(space)
+        real = Color("ff8040")
+        with settings(allow_imaginary_colors=False):
+            results = [real.convert_to(space) for space in (*I, ColorSpace.DISPLAY_P3)]
+        self.assertEqual(results, [real.convert_to(space) for space in (*I, ColorSpace.DISPLAY_P3)])
+
+    def test_calculated_colors(self):
+        """Test that the colors the methods return, which aren't checked, are the ones the constructor makes"""
+        color, other = Color("ff8040", alpha=0.5), Color("0000ff")
+        log = Color(0.5, 0.4, 0.3, space=ColorSpace.ACESPROXY, depth=12)
+        results = [
+            *(color.convert_to(space) for space in (*IndependentSpace, ColorSpace.DISPLAY_P3)),
+            log.convert_to(IndependentSpace.LCHUV, illuminant=Illuminant.A, observer=Observer.DEG_10),
+            log.convert_to(ColorSpace.SRGB, depth=10), log.convert_to(ColorSpace.ACESPROXY),
+            color.saturate(20), color.get_complementary_color(), color.get_WebSafe_color(),
+            color.interpolate_color(other), color.get_mean_color(other), color.composite_colors(other),
+            color.interpolate_color_with_alpha(other), *color.get_gradient(other), *color.make_triadic_scheme()]
+        for result in results:
+            with self.subTest(result=result):
+                arguments = {"space": result.space, "alpha": result.alpha, "settings": result.settings}
+                if isinstance(result.space, ColorSpace):
+                    arguments.update(depth=result.depth, options=result.options)
+                else:
+                    arguments.update(illuminant=result.illuminant, observer=result.observer)
+                checked = Color(*result.values, **arguments)
+                for name in Color.__slots__:
+                    self.assertEqual(getattr(result, name), getattr(checked, name), name)
+                for value in (*result.values, result.alpha):
+                    self.assertIs(type(value), float)  # Not a numpy float
 
     def test_immutable(self):
         """Test that a color can't be changed, and equal colors hash the same"""

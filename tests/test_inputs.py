@@ -5,10 +5,10 @@ import unittest
 import numpy
 
 import color_utilities as cu
-from color_utilities import (CMYK_to_RGB, Hex_to_RGB, HSL_to_RGB, HSV_to_RGB, HueOut, RGB_to_CMYK,
-                             RGB_to_Hex, RGBOut, settings)
-from color_utilities._internal.inputs import (check_color, check_depth, check_HSW, check_Lab,
-                                              check_white, check_XYZ)
+from color_utilities import (CMYK_to_RGB, Hex_to_RGB, HSL_to_RGB, HSV_to_RGB, HueOut, IndependentSpace,
+                             RGB_to_CMYK, RGB_to_Hex, RGBOut, settings)
+from color_utilities._internal.inputs import (check_color, check_depth, check_HSW, check_independent,
+                                              check_Lab, check_white, check_XYZ)
 from color_utilities.colorimetry import Lab_to_XYZ
 from color_utilities.research_models import HCL_to_RGB, RGB_to_HCL
 from color_utilities.video import YCbCr_to_RGB
@@ -77,6 +77,24 @@ class TestInputChecks(unittest.TestCase):
                 Lab_to_XYZ(lab)
         with settings(allow_imaginary_colors=False), self.assertRaises(ValueError):
             Lab_to_XYZ(-1, 0, 0)
+
+    def test_check_independent(self):
+        """Test the check of every IndependentSpace: the scales, the chroma and the imaginary colors"""
+        self.assertEqual(check_independent((20, 30, 40), IndependentSpace.XYZ), (0.2, 0.3, 0.4))
+        self.assertEqual(check_independent((0.2, 0.3, 0.4), IndependentSpace.XYZ, big_float=False), (0.2, 0.3, 0.4))
+        self.assertEqual(check_independent((50.0, 0.3, 0.4), IndependentSpace.YXY), (0.5, 0.3, 0.4))
+        for space in IndependentSpace:
+            with self.subTest(space=space):
+                for values in ((1, 2), (0.5, float("nan"), 0.5), ("a", 1, 1)):
+                    with self.assertRaises((TypeError, ValueError)):
+                        check_independent(values, space)
+                # The first value of all of them is below 0 only for imaginary colors
+                self.assertLess(check_independent((-0.5, 0.3, 0.3), space)[0], 0)
+                with settings(allow_imaginary_colors=False), self.assertRaises(ValueError):
+                    check_independent((-0.5, 0.3, 0.3), space)
+        for space in (IndependentSpace.LCHAB, IndependentSpace.LCHUV, IndependentSpace.OKLCH):
+            with self.subTest(space=space), self.assertRaises(ValueError):
+                check_independent((0.5, -0.1, 30), space)
 
     def test_check_white(self):
         """Test that a white is scaled to Y = 1 or keeps its scale, and that it's 3 finite numbers above 0"""
