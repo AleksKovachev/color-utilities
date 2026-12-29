@@ -20,7 +20,7 @@ def RGB_to_XYZ(
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
     output = ScaleOut.DIRECT,
-    **kwargs) -> TupleTriplet:
+    options: dict | None = None) ->TupleTriplet:
     """### Takes an RGB color in any color space and returns its XYZ values (where Y is Luminance)
 
     #### `RGB_to_XYZ_custom` does the same for a white given as X, Y, Z values instead of an illuminant.
@@ -37,9 +37,9 @@ def RGB_to_XYZ(
         `color_space` (ColorSpace): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
 
-        `kwargs`: The options of the color space's transfer function, described in the \
-            `ColorSpace` docstring. An option the transfer function doesn't take raises a \
-            TypeError. Only these color spaces have options:
+        `options` (dict | None, optional): The options of the color space's transfer function, such as \
+            {"EI": 1600}, described in the `ColorSpace` docstring. An option the transfer function \
+            doesn't take raises a TypeError. Defaults to None. Only these color spaces have options:
             * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
             * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
               VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
@@ -74,16 +74,17 @@ def RGB_to_XYZ(
 
     illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
         depth = inputs.check_depth(depth)
-        kwargs["depth"] = depth
+        options["depth"] = depth
 
     # Check color integrity. Values outside 0-1 are colors outside the gamut (see Gamut.KEEP).
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     XYZ = rgb_xyz_kernels.RGB_to_XYZ(
-        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **kwargs)
+        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **options)
     return outputs.return_scale(XYZ, output)
 
 
@@ -95,7 +96,7 @@ def RGB_to_XYZ_custom(
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
     output = ScaleOut.DIRECT,
-    **kwargs) -> TupleTriplet:
+    options: dict | None = None) ->TupleTriplet:
     """### Takes an RGB color in any color space and returns its XYZ values for a white given as X, Y, Z
 
     #### For a white that isn't an Illuminant member, such as a measured one. RGB white always gives exactly \
@@ -114,9 +115,9 @@ def RGB_to_XYZ_custom(
         `color_space` (ColorSpace): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
 
-        `kwargs`: The options of the color space's transfer function, described in the \
-            `ColorSpace` docstring. An option the transfer function doesn't take raises a \
-            TypeError. Only these color spaces have options:
+        `options` (dict | None, optional): The options of the color space's transfer function, such as \
+            {"EI": 1600}, described in the `ColorSpace` docstring. An option the transfer function \
+            doesn't take raises a TypeError. Defaults to None. Only these color spaces have options:
             * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
             * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
               VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
@@ -147,10 +148,11 @@ def RGB_to_XYZ_custom(
     """
     _, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         observer=observer, color_space=color_space, adaptation=adaptation)
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
         depth = inputs.check_depth(depth)
-        kwargs["depth"] = depth
+        options["depth"] = depth
 
     # Check color integrity. Values outside 0-1 are colors outside the gamut (see Gamut.KEEP).
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
@@ -158,7 +160,7 @@ def RGB_to_XYZ_custom(
     white = inputs.check_white(white, normalize=True)
 
     # Convert to Linear RGB
-    R, G, B = CS[color_space].transfer_kernel(RGB, decode=True, **kwargs)
+    R, G, B = CS[color_space].transfer_kernel(RGB, decode=True, **options)
 
     # Matrix of the color space, adapted to the white
     matrix = colorimetry_kernels.get_working_space_matrix_custom(
@@ -179,7 +181,7 @@ def XYZ_to_RGB(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    **kwargs) -> HexOrTuple:
+    options: dict | None = None) ->HexOrTuple:
     """### Takes XYZ color and returns its RGB values in any color space
 
     #### `XYZ_to_RGB_custom` does the same for a white given as X, Y, Z values instead of an illuminant.
@@ -201,9 +203,9 @@ def XYZ_to_RGB(
             BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
-        `kwargs`: The options of the color space's transfer function, described in the \
-            `ColorSpace` docstring. An option the transfer function doesn't take raises a \
-            TypeError. Only these color spaces have options:
+        `options` (dict | None, optional): The options of the color space's transfer function, such as \
+            {"EI": 1600}, described in the `ColorSpace` docstring. An option the transfer function \
+            doesn't take raises a TypeError. Defaults to None. Only these color spaces have options:
             * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
             * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
               VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
@@ -248,16 +250,17 @@ def XYZ_to_RGB(
         raise TypeError("gamut must be a Gamut member!")
     if not isinstance(mapping, GamutMapping):
         raise TypeError("mapping must be a GamutMapping member!")
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None gives 8-bit output and leaves the transfer function its own default depth
     if depth is not None:
         depth = inputs.check_depth(depth)
-        kwargs["depth"] = depth
+        options["depth"] = depth
 
     # Check values integrity
     XYZ = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
     RGB = rgb_xyz_kernels.XYZ_to_RGB(
-        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **kwargs)
+        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -274,7 +277,7 @@ def XYZ_to_RGB_custom(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    **kwargs) -> HexOrTuple:
+    options: dict | None = None) ->HexOrTuple:
     """### Takes XYZ color for a white given as X, Y, Z values and returns its RGB values in any color space
 
     #### For a white that isn't an Illuminant member, such as a measured one. `white` always gives exactly \
@@ -299,9 +302,9 @@ def XYZ_to_RGB_custom(
             BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
-        `kwargs`: The options of the color space's transfer function, described in the \
-            `ColorSpace` docstring. An option the transfer function doesn't take raises a \
-            TypeError. Only these color spaces have options:
+        `options` (dict | None, optional): The options of the color space's transfer function, such as \
+            {"EI": 1600}, described in the `ColorSpace` docstring. An option the transfer function \
+            doesn't take raises a TypeError. Defaults to None. Only these color spaces have options:
             * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
             * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
               VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
@@ -343,10 +346,11 @@ def XYZ_to_RGB_custom(
         raise TypeError("gamut must be a Gamut member!")
     if not isinstance(mapping, GamutMapping):
         raise TypeError("mapping must be a GamutMapping member!")
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None gives 8-bit output and leaves the transfer function its own default depth
     if depth is not None:
         depth = inputs.check_depth(depth)
-        kwargs["depth"] = depth
+        options["depth"] = depth
 
     # Check values integrity
     X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
@@ -360,7 +364,7 @@ def XYZ_to_RGB_custom(
 
     # Apply gamma. CLIP and MAP change the linear values first.
     RGB = gamut_kernels.encode_linear_RGB(
-        RGB, color_space, gamut, mapping, adaptation, settings.matrix_source, **kwargs)
+        RGB, color_space, gamut, mapping, adaptation, settings.matrix_source, **options)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -402,10 +406,10 @@ def RGB_to_RGB(
         `gamut` (Gamut, optional): What a color outside the target's range gets, see `Gamut`. Defaults to CLIP.
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
             BINARY_SEARCH.
-        `source_options` (dict | None, optional): The options of the source's transfer function, as for the \
-            `kwargs` of `RGB_to_XYZ` (listed in the `ColorSpace` docstring). Defaults to None.
-        `target_options` (dict | None, optional): The options of the target's transfer function, as for the \
-            `kwargs` of `XYZ_to_RGB`. Defaults to None.
+        `source_options` (dict | None, optional): The options of the source's transfer function, as the \
+            `options` of `RGB_to_XYZ` (listed in the `ColorSpace` docstring). Defaults to None.
+        `target_options` (dict | None, optional): The options of the target's transfer function, as the \
+            `options` of `XYZ_to_RGB`. Defaults to None.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!

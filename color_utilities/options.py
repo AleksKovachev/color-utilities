@@ -145,9 +145,9 @@ class ColorSpace(Enum):
         0-65535 holding linear values from -0.5 to 7.4999. Pass `depth=16` for its codes. `Gamut.CLIP` clips \
         to that range. The float scRGB of Windows is `SRGB_LINEAR` with `Gamut.KEEP`, which has no range limit.
 
-    Transfer function options: the converters that take a `color_space` pass their extra keyword \
-        arguments (`**kwargs`) to its transfer function, in the `transfer_functions` package. These \
-        color spaces have options (the transfer function in parentheses):
+    Transfer function options: the functions that take a `color_space` pass their `options`, a \
+        dictionary such as {"EI": 1600}, to its transfer function, in the `transfer_functions` package. \
+        These color spaces have options (the transfer function in parentheses):
 
     * ARRI_WIDE_GAMUT_3 (`ARRI_LogC3`): `EI`, the exposure index, 160 to 1600 (default 800); \
         `firmware`, 2 or 3 (default 3); `linear`, True for the linear scene exposure factor (the \

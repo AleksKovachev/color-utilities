@@ -30,7 +30,7 @@ __all__ = ["COLOR_SPACES", "RGBColorSpace", "Primaries", "PublishedMatrices"]
 #! (sRGB and Rec. 709) would give different XYZ with them. Display gamma = EOTF!
 #! A printed matrix keeps the chromatic adaptation its document chose, whatever adaptation is asked for.
 #+ Some transfer functions take options (EI, reflection, ...), which the converters pass on from
-#+ their **kwargs. The ColorSpace docstring lists them for each color space.
+#+ their options dictionaries. The ColorSpace docstring lists them for each color space.
 
 # Three rows of three values
 Matrix = tuple[tuple[float, ...], ...]

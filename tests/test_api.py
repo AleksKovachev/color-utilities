@@ -1,4 +1,4 @@
-"""Tests for the names the package exports and the default outputs of its functions"""
+"""Tests for the names the package exports, and the arguments and default outputs of its functions"""
 import inspect
 import unittest
 
@@ -35,6 +35,14 @@ class TestAPI(unittest.TestCase):
         """Test that the top level's perceptual functions are the ones of colorimetry"""
         for name in cu.perceptual.__all__:
             self.assertIs(getattr(cu, name), getattr(cu.colorimetry, name))
+
+    def test_no_kwargs(self):
+        """Test that the functions of colorimetry name all their arguments, so a misspelled one raises an error \
+            that names the function"""
+        for name in cu.colorimetry.__all__:
+            kinds = {parameter.kind for parameter in inspect.signature(getattr(cu.colorimetry, name)).parameters.values()}
+            with self.subTest(function=name):
+                self.assertNotIn(inspect.Parameter.VAR_KEYWORD, kinds)
 
     def test_output_defaults(self):
         """Test that each kind of result has one default output: hex for the color tools (adjust, mixing, schemes), \

@@ -159,7 +159,7 @@ def RGB_to_Oklab(
     depth: int | None = None,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
-    **kwargs) -> TupleTriplet:
+    options: dict | None = None) ->TupleTriplet:
     """### Takes an RGB color in any color space and returns its Oklab values
 
     For two color forms without a function of their own, use `convert`.
@@ -173,22 +173,24 @@ def RGB_to_Oklab(
             (`Illuminant.CSS_D65`). For the D65 color spaces, it only bridges the rounding of D65's values. \
             Defaults to BRADFORD.
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
-        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
+            `ColorSpace` docstring. Defaults to None.
 
     ### Returns:
         TupleTriplet: L, a, b as floats: L is 0 at black and 1 at white. See `XYZ_to_Oklab`.
     """
     _, _, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=color_space, adaptation=adaptation)
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
         depth = inputs.check_depth(depth)
-        kwargs["depth"] = depth
+        options["depth"] = depth
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     # Oklab is relative to CSS_D65 and the 2° observer
     X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
-        RGB, color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, settings.matrix_source, **kwargs)
+        RGB, color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, settings.matrix_source, **options)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
@@ -203,7 +205,7 @@ def Oklab_to_RGB(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    **kwargs) -> HexOrTuple:
+    options: dict | None = None) ->HexOrTuple:
     """### Takes an Oklab color and returns its RGB values in any color space
 
     For two color forms without a function of their own, use `convert`.
@@ -222,7 +224,8 @@ def Oklab_to_RGB(
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
             BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
+            `ColorSpace` docstring. Defaults to None.
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
@@ -235,10 +238,11 @@ def Oklab_to_RGB(
         raise TypeError("gamut must be a Gamut member!")
     if not isinstance(mapping, GamutMapping):
         raise TypeError("mapping must be a GamutMapping member!")
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None gives 8-bit output and leaves the transfer function its own default depth
     if depth is not None:
         depth = inputs.check_depth(depth)
-        kwargs["depth"] = depth
+        options["depth"] = depth
 
     XYZ = oklab_kernels.Oklab_to_XYZ(L, A, B)
     # With imaginary colors off, the XYZ values in between can't be negative either
@@ -246,7 +250,7 @@ def Oklab_to_RGB(
         inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
     # Oklab is relative to CSS_D65 and the 2° observer
     RGB = rgb_xyz_kernels.XYZ_to_RGB(
-        XYZ, color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, gamut, mapping, settings.matrix_source, **kwargs)
+        XYZ, color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, gamut, mapping, settings.matrix_source, **options)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -257,7 +261,7 @@ def RGB_to_OkLCh(
     depth: int | None = None,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
-    **kwargs) -> TupleTriplet:
+    options: dict | None = None) ->TupleTriplet:
     """### Takes an RGB color in any color space and returns its OkLCh values (lightness, chroma, hue)
 
     For two color forms without a function of their own, use `convert`.
@@ -271,22 +275,24 @@ def RGB_to_OkLCh(
             (`Illuminant.CSS_D65`). For the D65 color spaces, it only bridges the rounding of D65's values. \
             Defaults to BRADFORD.
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
-        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
+            `ColorSpace` docstring. Defaults to None.
 
     ### Returns:
         TupleTriplet: L, C, h as floats: L is 0 at black and 1 at white, h in degrees. See `Oklab_to_OkLCh`.
     """
     _, _, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=color_space, adaptation=adaptation)
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
         depth = inputs.check_depth(depth)
-        kwargs["depth"] = depth
+        options["depth"] = depth
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     # Oklab is relative to CSS_D65 and the 2° observer
     X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
-        RGB, color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, settings.matrix_source, **kwargs)
+        RGB, color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, settings.matrix_source, **options)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
@@ -302,7 +308,7 @@ def OkLCh_to_RGB(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    **kwargs) -> HexOrTuple:
+    options: dict | None = None) ->HexOrTuple:
     """### Takes an OkLCh color and returns its RGB values in any color space
 
     For two color forms without a function of their own, use `convert`.
@@ -321,7 +327,8 @@ def OkLCh_to_RGB(
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
             BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
+            `ColorSpace` docstring. Defaults to None.
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
@@ -335,10 +342,11 @@ def OkLCh_to_RGB(
         raise TypeError("gamut must be a Gamut member!")
     if not isinstance(mapping, GamutMapping):
         raise TypeError("mapping must be a GamutMapping member!")
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None gives 8-bit output and leaves the transfer function its own default depth
     if depth is not None:
         depth = inputs.check_depth(depth)
-        kwargs["depth"] = depth
+        options["depth"] = depth
 
     L, A, B = oklab_kernels.OkLCh_to_Oklab(L, C, H)
     XYZ = oklab_kernels.Oklab_to_XYZ(L, A, B)
@@ -347,7 +355,7 @@ def OkLCh_to_RGB(
         inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
     # Oklab is relative to CSS_D65 and the 2° observer
     RGB = rgb_xyz_kernels.XYZ_to_RGB(
-        XYZ, color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, gamut, mapping, settings.matrix_source, **kwargs)
+        XYZ, color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, gamut, mapping, settings.matrix_source, **options)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)

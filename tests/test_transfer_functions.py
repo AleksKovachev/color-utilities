@@ -146,15 +146,15 @@ class TestTransferFunctions(unittest.TestCase):
         """Test that the converters pass pure_gamma and bt1886 to the transfer function: the shadows get darker,
         and the round trips stay exact"""
         self.assertAlmostEqual(sRGB((0.02,) * 3, decode=True, pure_gamma=True)[0], 0.02 ** 2.2, delta=1e-15)
-        for space, option in ((ColorSpace.SRGB, {"pure_gamma": True}), (ColorSpace.DISPLAY_P3, {"pure_gamma": True}),
-                              (ColorSpace.REC_709, {"bt1886": True}), (ColorSpace.REC_601_525, {"bt1886": True}),
-                              (ColorSpace.REC_2020, {"bt1886": True, "LB": 0.001})):
+        for space, options in ((ColorSpace.SRGB, {"pure_gamma": True}), (ColorSpace.DISPLAY_P3, {"pure_gamma": True}),
+                               (ColorSpace.REC_709, {"bt1886": True}), (ColorSpace.REC_601_525, {"bt1886": True}),
+                               (ColorSpace.REC_2020, {"bt1886": True, "LB": 0.001})):
             depth = 10 if space == ColorSpace.REC_2020 else 8
             with self.subTest(color_space=space.name):
                 plain = RGB_to_XYZ((40, 60, 80), depth=depth, color_space=space)
-                display = RGB_to_XYZ((40, 60, 80), depth=depth, color_space=space, **option)
+                display = RGB_to_XYZ((40, 60, 80), depth=depth, color_space=space, options=options)
                 self.assertLess(display[1], plain[1])
-                self.assertEqual(XYZ_to_RGB(display, depth=depth, color_space=space, **option), (40, 60, 80))
+                self.assertEqual(XYZ_to_RGB(display, depth=depth, color_space=space, options=options), (40, 60, 80))
 
     def test_encoding_output(self):
         """Test the output types when encoding"""
@@ -206,17 +206,17 @@ class TestTransferKernels(unittest.TestCase):
 
     def test_options_in_conversions(self):
         """Test that the conversions reject the options, depths and values that a transfer function doesn't take"""
-        for color, options, error in (
-                ((0.5, 0.5, 0.5), {"color_space": ColorSpace.SRGB, "EI": 800}, TypeError),
-                ((0.5, 0.5, 0.5), {"color_space": ColorSpace.SRGB, "negatives": "mirror"}, TypeError),
-                ((0.5, 0.5, 0.5), {"color_space": ColorSpace.REC_709, "LW": 100}, TypeError),
-                ((0.5, 0.5, 0.5), {"color_space": ColorSpace.REC_709, "bt1886": True, "LB": 2}, ValueError),
-                ((0.5, 0.5, 0.5), {"color_space": ColorSpace.ARRI_WIDE_GAMUT_3, "EI": 801}, ValueError),
-                ((0.5, 0.5, 0.5), {"color_space": ColorSpace.REC_2020, "depth": 8}, ValueError),
-                ((1.2, 0.5, 0.5), {"color_space": ColorSpace.RIMM}, ValueError),
-                ((2.0, 0.5, 0.5), {"color_space": ColorSpace.REC_2100}, ValueError)):
-            with self.subTest(color=color, options=options), self.assertRaises(error):
-                RGB_to_XYZ(color, **options)
+        for color, space, depth, options, error in (
+                ((0.5, 0.5, 0.5), ColorSpace.SRGB, None, {"EI": 800}, TypeError),
+                ((0.5, 0.5, 0.5), ColorSpace.SRGB, None, {"negatives": "mirror"}, TypeError),
+                ((0.5, 0.5, 0.5), ColorSpace.REC_709, None, {"LW": 100}, TypeError),
+                ((0.5, 0.5, 0.5), ColorSpace.REC_709, None, {"bt1886": True, "LB": 2}, ValueError),
+                ((0.5, 0.5, 0.5), ColorSpace.ARRI_WIDE_GAMUT_3, None, {"EI": 801}, ValueError),
+                ((0.5, 0.5, 0.5), ColorSpace.REC_2020, 8, None, ValueError),
+                ((1.2, 0.5, 0.5), ColorSpace.RIMM, None, None, ValueError),
+                ((2.0, 0.5, 0.5), ColorSpace.REC_2100, None, None, ValueError)):
+            with self.subTest(color=color, space=space, depth=depth, options=options), self.assertRaises(error):
+                RGB_to_XYZ(color, color_space=space, depth=depth, options=options)
 
 
 class TestScRGB(unittest.TestCase):
@@ -362,7 +362,8 @@ class TestNegatives(unittest.TestCase):
         with self.assertRaises(TypeError):
             sRGB((-0.1, 0.5, 0.5), negatives="mirror")
         with self.assertRaises(TypeError):
-            XYZ_to_RGB(50.0, 50.0, 50.0, color_space=ColorSpace.ARRI_WIDE_GAMUT_3, negatives=Negatives.LINEAR)
+            XYZ_to_RGB(50.0, 50.0, 50.0, color_space=ColorSpace.ARRI_WIDE_GAMUT_3,
+                       options={"negatives": Negatives.LINEAR})
         with self.assertRaises(ValueError):
             PQ((2.5, 0.5, 0.5), decode=True)
 
@@ -370,11 +371,12 @@ class TestNegatives(unittest.TestCase):
         """Test that the XYZ functions pass negatives on, and that it matters only with KEEP"""
         green = RGB_to_XYZ(0.0, 1.0, 0.0, color_space=ColorSpace.REC_2020, output=ScaleOut.NORMALIZED)
         normalized = {"big_float": False, "output": RGBOut.NORMALIZED}
+        options = {"negatives": Negatives.LINEAR}
         mirror = XYZ_to_RGB(green, gamut=Gamut.KEEP, **normalized)
-        linear_ = XYZ_to_RGB(green, gamut=Gamut.KEEP, negatives=Negatives.LINEAR, **normalized)
+        linear_ = XYZ_to_RGB(green, gamut=Gamut.KEEP, options=options, **normalized)
         self.assertLess(linear_[0], mirror[0])
         self.assertEqual(linear_[1], mirror[1])
-        self.assertEqual(XYZ_to_RGB(green, negatives=Negatives.LINEAR, **normalized), XYZ_to_RGB(green, **normalized))
+        self.assertEqual(XYZ_to_RGB(green, options=options, **normalized), XYZ_to_RGB(green, **normalized))
 
 
 class TestLogCurvesBelowZero(unittest.TestCase):

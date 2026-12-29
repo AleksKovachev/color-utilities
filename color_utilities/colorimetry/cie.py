@@ -440,7 +440,7 @@ def RGB_to_Lab(
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
     output = LStarOut.DIRECT,
-    **kwargs) -> TupleTriplet:
+    options: dict | None = None) ->TupleTriplet:
     """### Takes an RGB color in any color space and returns its CIE L*ab values
 
     For two color forms without a function of their own, use `convert`.
@@ -457,9 +457,9 @@ def RGB_to_Lab(
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (LStarOut, optional): The output format, see `LStarOut`.
 
-        `kwargs`: The options of the color space's transfer function, described in the \
-            `ColorSpace` docstring. An option the transfer function doesn't take raises a \
-            TypeError. Only these color spaces have options:
+        `options` (dict | None, optional): The options of the color space's transfer function, such as \
+            {"EI": 1600}, described in the `ColorSpace` docstring. An option the transfer function \
+            doesn't take raises a TypeError. Defaults to None. Only these color spaces have options:
             * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
             * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
               VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
@@ -488,15 +488,16 @@ def RGB_to_Lab(
     """
     illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
         depth = inputs.check_depth(depth)
-        kwargs["depth"] = depth
+        options["depth"] = depth
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
-        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **kwargs)
+        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **options)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
@@ -515,7 +516,7 @@ def Lab_to_RGB(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    **kwargs) -> HexOrTuple:
+    options: dict | None = None) ->HexOrTuple:
     """### Takes CIE L*ab color and returns its RGB values in any color space
 
     For two color forms without a function of their own, use `convert`.
@@ -536,9 +537,9 @@ def Lab_to_RGB(
             BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
-        `kwargs`: The options of the color space's transfer function, described in the \
-            `ColorSpace` docstring. An option the transfer function doesn't take raises a \
-            TypeError. Only these color spaces have options:
+        `options` (dict | None, optional): The options of the color space's transfer function, such as \
+            {"EI": 1600}, described in the `ColorSpace` docstring. An option the transfer function \
+            doesn't take raises a TypeError. Defaults to None. Only these color spaces have options:
             * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
             * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
               VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
@@ -572,10 +573,11 @@ def Lab_to_RGB(
         raise TypeError("gamut must be a Gamut member!")
     if not isinstance(mapping, GamutMapping):
         raise TypeError("mapping must be a GamutMapping member!")
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None gives 8-bit output and leaves the transfer function its own default depth
     if depth is not None:
         depth = inputs.check_depth(depth)
-        kwargs["depth"] = depth
+        options["depth"] = depth
 
     # The L*a*b* values are relative to the white of `illuminant`, so decode them with that white
     XYZ = cie_kernels.Lab_to_XYZ(L, A, B, ILLUMINANTS[observer][illuminant])
@@ -583,7 +585,7 @@ def Lab_to_RGB(
     if not settings.allow_imaginary_colors:
         inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
     RGB = rgb_xyz_kernels.XYZ_to_RGB(
-        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **kwargs)
+        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -597,7 +599,7 @@ def RGB_to_LChab(
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
     output = LStarOut.DIRECT,
-    **kwargs) -> TupleTriplet:
+    options: dict | None = None) ->TupleTriplet:
     """### Takes an RGB color in any color space and returns its CIE LCh(ab) values (lightness, chroma, hue)
 
     For two color forms without a function of their own, use `convert`.
@@ -613,22 +615,24 @@ def RGB_to_LChab(
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (LStarOut, optional): The output format, see `LStarOut`. `ROUND` gives the hue in range 0-359.
-        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
+            `ColorSpace` docstring. Defaults to None.
 
     ### Returns:
         TupleTriplet: L* (white=100), C*ab (0 or more) and hab in degrees (0-360, 360 excluded). See `Lab_to_LChab`.
     """
     illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
         depth = inputs.check_depth(depth)
-        kwargs["depth"] = depth
+        options["depth"] = depth
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
-        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **kwargs)
+        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **options)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
@@ -648,7 +652,7 @@ def LChab_to_RGB(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    **kwargs) -> HexOrTuple:
+    options: dict | None = None) ->HexOrTuple:
     """### Takes a CIE LCh(ab) color and returns its RGB values in any color space
 
     For two color forms without a function of their own, use `convert`.
@@ -668,7 +672,8 @@ def LChab_to_RGB(
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
             BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
+            `ColorSpace` docstring. Defaults to None.
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
@@ -683,10 +688,11 @@ def LChab_to_RGB(
         raise TypeError("gamut must be a Gamut member!")
     if not isinstance(mapping, GamutMapping):
         raise TypeError("mapping must be a GamutMapping member!")
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None gives 8-bit output and leaves the transfer function its own default depth
     if depth is not None:
         depth = inputs.check_depth(depth)
-        kwargs["depth"] = depth
+        options["depth"] = depth
 
     # The values are relative to the white of `illuminant`, so decode them with that white
     L, A, B = cie_kernels.LChab_to_Lab(L, C, H)
@@ -695,7 +701,7 @@ def LChab_to_RGB(
     if not settings.allow_imaginary_colors:
         inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
     RGB = rgb_xyz_kernels.XYZ_to_RGB(
-        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **kwargs)
+        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -709,7 +715,7 @@ def RGB_to_Luv(
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
     output = LStarOut.DIRECT,
-    **kwargs) -> TupleTriplet:
+    options: dict | None = None) ->TupleTriplet:
     """### Takes an RGB color in any color space and returns its CIE L*u*v* (CIELUV) values
 
     For two color forms without a function of their own, use `convert`.
@@ -724,22 +730,24 @@ def RGB_to_Luv(
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (LStarOut, optional): The output format, see `LStarOut`.
-        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
+            `ColorSpace` docstring. Defaults to None.
 
     ### Returns:
         TupleTriplet: L* (white=100), u* and v* with no fixed range. See `XYZ_to_Luv`.
     """
     illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
         depth = inputs.check_depth(depth)
-        kwargs["depth"] = depth
+        options["depth"] = depth
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
-        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **kwargs)
+        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **options)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
@@ -758,7 +766,7 @@ def Luv_to_RGB(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    **kwargs) -> HexOrTuple:
+    options: dict | None = None) ->HexOrTuple:
     """### Takes a CIE L*u*v* (CIELUV) color and returns its RGB values in any color space
 
     For two color forms without a function of their own, use `convert`.
@@ -777,7 +785,8 @@ def Luv_to_RGB(
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
             BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
+            `ColorSpace` docstring. Defaults to None.
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
@@ -791,10 +800,11 @@ def Luv_to_RGB(
         raise TypeError("gamut must be a Gamut member!")
     if not isinstance(mapping, GamutMapping):
         raise TypeError("mapping must be a GamutMapping member!")
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None gives 8-bit output and leaves the transfer function its own default depth
     if depth is not None:
         depth = inputs.check_depth(depth)
-        kwargs["depth"] = depth
+        options["depth"] = depth
 
     # The L*u*v* values are relative to the white of `illuminant`, so decode them with that white
     XYZ = cie_kernels.Luv_to_XYZ(L, U, V, ILLUMINANTS[observer][illuminant])
@@ -802,7 +812,7 @@ def Luv_to_RGB(
     if not settings.allow_imaginary_colors:
         inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
     RGB = rgb_xyz_kernels.XYZ_to_RGB(
-        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **kwargs)
+        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -816,7 +826,7 @@ def RGB_to_LChuv(
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
     output = LStarOut.DIRECT,
-    **kwargs) -> TupleTriplet:
+    options: dict | None = None) ->TupleTriplet:
     """### Takes an RGB color in any color space and returns its CIE LCh(uv) values (lightness, chroma, hue)
 
     For two color forms without a function of their own, use `convert`.
@@ -832,22 +842,24 @@ def RGB_to_LChuv(
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (LStarOut, optional): The output format, see `LStarOut`. `ROUND` gives the hue in range 0-359.
-        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
+            `ColorSpace` docstring. Defaults to None.
 
     ### Returns:
         TupleTriplet: L* (white=100), C*uv (0 or more) and huv in degrees (0-360, 360 excluded). See `Luv_to_LChuv`.
     """
     illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
         depth = inputs.check_depth(depth)
-        kwargs["depth"] = depth
+        options["depth"] = depth
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
-        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **kwargs)
+        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **options)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
@@ -867,7 +879,7 @@ def LChuv_to_RGB(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    **kwargs) -> HexOrTuple:
+    options: dict | None = None) ->HexOrTuple:
     """### Takes a CIE LCh(uv) color and returns its RGB values in any color space
 
     For two color forms without a function of their own, use `convert`.
@@ -887,7 +899,8 @@ def LChuv_to_RGB(
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
             BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
+            `ColorSpace` docstring. Defaults to None.
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
@@ -902,10 +915,11 @@ def LChuv_to_RGB(
         raise TypeError("gamut must be a Gamut member!")
     if not isinstance(mapping, GamutMapping):
         raise TypeError("mapping must be a GamutMapping member!")
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None gives 8-bit output and leaves the transfer function its own default depth
     if depth is not None:
         depth = inputs.check_depth(depth)
-        kwargs["depth"] = depth
+        options["depth"] = depth
 
     # The values are relative to the white of `illuminant`, so decode them with that white
     L, U, V = cie_kernels.LChuv_to_Luv(L, C, H)
@@ -914,7 +928,7 @@ def LChuv_to_RGB(
     if not settings.allow_imaginary_colors:
         inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
     RGB = rgb_xyz_kernels.XYZ_to_RGB(
-        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **kwargs)
+        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -928,7 +942,7 @@ def RGB_to_Yxy(
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
     output = ScaleOut.DIRECT,
-    **kwargs) -> YxyTriplet:
+    options: dict | None = None) ->YxyTriplet:
     """### Takes an RGB color in any color space and returns its Yxy values (where Y is Luminance)
 
     For two color forms without a function of their own, use `convert`.
@@ -945,9 +959,9 @@ def RGB_to_Yxy(
         `output` (ScaleOut, optional): The output format of Y, see `ScaleOut`. The scale is 0-100. \
             x and y are always in range 0-1, and aren't rounded.
 
-        `kwargs`: The options of the color space's transfer function, described in the \
-            `ColorSpace` docstring. An option the transfer function doesn't take raises a \
-            TypeError. Only these color spaces have options:
+        `options` (dict | None, optional): The options of the color space's transfer function, such as \
+            {"EI": 1600}, described in the `ColorSpace` docstring. An option the transfer function \
+            doesn't take raises a TypeError. Defaults to None. Only these color spaces have options:
             * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
             * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
               VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
@@ -978,15 +992,16 @@ def RGB_to_Yxy(
     """
     illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
         depth = inputs.check_depth(depth)
-        kwargs["depth"] = depth
+        options["depth"] = depth
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
-        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **kwargs)
+        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **options)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
@@ -1007,7 +1022,7 @@ def Yxy_to_RGB(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    **kwargs) -> HexOrTuple:
+    options: dict | None = None) ->HexOrTuple:
     """### Takes a Yxy color and returns its RGB values in any color space
 
     For two color forms without a function of their own, use `convert`.
@@ -1028,9 +1043,9 @@ def Yxy_to_RGB(
             BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
-        `kwargs`: The options of the color space's transfer function, described in the \
-            `ColorSpace` docstring. An option the transfer function doesn't take raises a \
-            TypeError. Only these color spaces have options:
+        `options` (dict | None, optional): The options of the color space's transfer function, such as \
+            {"EI": 1600}, described in the `ColorSpace` docstring. An option the transfer function \
+            doesn't take raises a TypeError. Defaults to None. Only these color spaces have options:
             * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
             * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
               VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
@@ -1066,14 +1081,15 @@ def Yxy_to_RGB(
         raise TypeError("gamut must be a Gamut member!")
     if not isinstance(mapping, GamutMapping):
         raise TypeError("mapping must be a GamutMapping member!")
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None gives 8-bit output and leaves the transfer function its own default depth
     if depth is not None:
         depth = inputs.check_depth(depth)
-        kwargs["depth"] = depth
+        options["depth"] = depth
 
     XYZ = cie_kernels.Yxy_to_XYZ(Y, x, y)
     RGB = rgb_xyz_kernels.XYZ_to_RGB(
-        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **kwargs)
+        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)

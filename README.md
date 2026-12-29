@@ -399,7 +399,8 @@ Many references contradict one-another and there's no really one single official
 converting an RGB color to XYZ using different converters gives various results (They mostly vary after the
 3rd / 4th digit after the decimal point).
 Some color spaces' transfer functions take options (such as `EI` for ARRI LogC3): every function with a
-`color_space` takes them as keyword arguments. The `ColorSpace` docstring lists them.
+`color_space` takes them as a dictionary, `options={"EI": 1600}`, as `Color` does. The `ColorSpace` docstring
+lists them.
 A color outside the target color space is clipped by default. `gamut=Gamut.KEEP` keeps its values outside 0-1
 instead, so float outputs stay exact and round trips through wide color spaces lose nothing. The power curves
 (sRGB, gamma, Rec. 709, PQ, ...) then encode values below 0 as their `negatives` option says (`Negatives`).

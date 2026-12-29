@@ -101,14 +101,21 @@ class TestXYZConverters(unittest.TestCase):
         """Test that an option a transfer function doesn't take raises, and the XYZ functions pass them on"""
         with self.assertRaises(TypeError):
             SLog((0.5, 0.5, 0.5), wrong_spelling=False)
-        with self.assertRaises(TypeError):
-            RGB_to_XYZ(0.5, 0.5, 0.5, EI=1600)
+        with self.assertRaisesRegex(TypeError, "EI"):
+            RGB_to_XYZ(0.5, 0.5, 0.5, options={"EI": 1600})
         for EI in (800, 1600):
             with self.subTest(EI=EI):
-                options = {"color_space": ColorSpace.ARRI_WIDE_GAMUT_3, "EI": EI}
-                XYZ = RGB_to_XYZ(0.4, 0.5, 0.3, output=ScaleOut.NORMALIZED, **options)
-                result = XYZ_to_RGB(XYZ, big_float=False, output=RGBOut.NORMALIZED, **options)
+                arguments = {"color_space": ColorSpace.ARRI_WIDE_GAMUT_3, "options": {"EI": EI}}
+                XYZ = RGB_to_XYZ(0.4, 0.5, 0.3, output=ScaleOut.NORMALIZED, **arguments)
+                result = XYZ_to_RGB(XYZ, big_float=False, output=RGBOut.NORMALIZED, **arguments)
                 self.assertTrue(all_close(result, (0.4, 0.5, 0.3), 1e-12), result)
+        # The depth goes to the transfer function, but not into the caller's dictionary
+        options = {"EI": 1600}
+        RGB_to_XYZ(0.4, 0.5, 0.3, depth=10, color_space=ColorSpace.ARRI_WIDE_GAMUT_3, options=options)
+        self.assertEqual(options, {"EI": 1600})
+        # A misspelled argument is named together with the function that was called
+        with self.assertRaisesRegex(TypeError, "RGB_to_XYZ.*iluminant"):
+            RGB_to_XYZ(0.5, 0.5, 0.5, iluminant=Illuminant.D50)  # pylint: disable=unexpected-keyword-arg
 
     def test_depth(self):
         """Test the depth of the XYZ functions: of the input, the output and the transfer function"""

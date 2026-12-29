@@ -895,7 +895,7 @@ class Color:
         self._check_RGB("map_into_gamut")
         RGB = colorimetry.map_into_gamut(self._values, depth=self._depth, adaptation=adaptation,
                                          color_space=self._space, mapping=mapping, output=RGBOut.NORMALIZED,
-                                         **self._options)
+                                         options=self._options)
         return self._make_RGB(RGB)
 
     #* For any color
@@ -913,7 +913,7 @@ class Color:
         _, _, _, adaptation, _ = colorimetry_kernels.check_colorimetry(adaptation=adaptation)
         XYZ = self._get_values(IndependentSpace.XYZ, illuminant, self._observer, adaptation)
         return colorimetry.is_in_gamut(XYZ, big_float=False, illuminant=illuminant, observer=self._observer,
-                                       adaptation=adaptation, color_space=color_space, **(options or {}))
+                                       adaptation=adaptation, color_space=color_space, options=options)
 
     @_apply_own_settings
     def get_max_chroma(
@@ -926,7 +926,7 @@ class Color:
             transfer function."""
         lightness, _, hue = self.convert_to(IndependentSpace.OKLCH, adaptation=adaptation).values
         return colorimetry.get_max_chroma(lightness, hue, adaptation=adaptation, color_space=color_space,
-                                          **(options or {}))
+                                          options=options)
 
     @_apply_own_settings
     def get_Luv_saturation(self) -> float:

@@ -20,7 +20,7 @@ def is_in_gamut(
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
-    **kwargs) -> bool:
+    options: dict | None = None) ->bool:
     """### Checks whether an XYZ color is inside the gamut of an RGB color space
 
     #### Inside means what `Gamut.CLIP` leaves unchanged: linear values from the color space's \
@@ -36,7 +36,8 @@ def is_in_gamut(
         `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The RGB color space. List available in the \
             ColorSpace enum in `options.py`. Defaults to SRGB.
-        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace`'s docstring
+        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
+            `ColorSpace` docstring. Defaults to None.
 
     ### Raises:
         TypeError: If a value isn't a number, or an argument isn't a member of its enum
@@ -57,7 +58,7 @@ def is_in_gamut(
         color_space, illuminant, observer, adaptation, False, settings.matrix_source)
     linear = numeric.apply_matrix(matrix, XYZ)
     space = gamut_kernels.get_RGB_gamut(
-        color_space, adaptation, tuple(sorted(kwargs.items())), settings.matrix_source)
+        color_space, adaptation, tuple(sorted((options or {}).items())), settings.matrix_source)
     return space.is_in_gamut(linear)
 
 
@@ -68,7 +69,7 @@ def map_into_gamut(
     color_space = ColorSpace.SRGB,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    **kwargs) -> HexOrTuple:
+    options: dict | None = None) ->HexOrTuple:
     """### Maps R, G, B values outside the gamut of their color space into it, as `Gamut.MAP` does.
 
     #### For values `Gamut.KEEP` kept outside 0-1, for example to average or mix them first: the \
@@ -86,8 +87,8 @@ def map_into_gamut(
             ColorSpace enum in `options.py`. Defaults to SRGB.
         `mapping` (GamutMapping, optional): The algorithm, see `GamutMapping`. Defaults to BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring. \
-            Use the ones the values were encoded with, `negatives` included.
+        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
+            `ColorSpace` docstring. Use the ones the values were encoded with, `negatives` included. Defaults to None.
 
     ### Raises:
         TypeError: If a value isn't a float, or an argument isn't a member of its enum
@@ -103,17 +104,18 @@ def map_into_gamut(
     _, _, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=color_space, adaptation=adaptation)
     if not isinstance(mapping, GamutMapping):
         raise TypeError("mapping must be a GamutMapping member!")
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None gives 8-bit output and leaves the transfer function its own default depth
     if depth is not None:
         depth = inputs.check_depth(depth)
-        kwargs["depth"] = depth
+        options["depth"] = depth
     RGB = inputs.check_numbers(RGB, 3, "R, G, B")
     if not all(isinstance(i, float) for i in RGB):
         raise TypeError(f"R, G and B must be floats on the 0-1 scale, got {RGB}!")
 
     # The values are mapped in linear light
-    linear = CS[color_space].transfer_kernel(RGB, decode=True, **kwargs)
-    RGB = gamut_kernels.map_gamut(linear, color_space, adaptation, mapping, settings.matrix_source, **kwargs)
+    linear = CS[color_space].transfer_kernel(RGB, decode=True, **options)
+    RGB = gamut_kernels.map_gamut(linear, color_space, adaptation, mapping, settings.matrix_source, **options)
     RGB = outputs.apply_gamut(RGB, Gamut.MAP, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -124,7 +126,7 @@ def get_max_chroma(
     h: int | float,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
-    **kwargs) -> float:
+    options: dict | None = None) ->float:
     """### Returns the largest OkLCh chroma an RGB color space can show at an OkLCh lightness and hue
 
     #### For OkLCh color pickers and palettes. The result is exact. Near a few hues (just past sRGB's blue, \
@@ -137,7 +139,8 @@ def get_max_chroma(
         `adaptation` (Adaptation): The adaptation method from the color space's white to Oklab's white \
             (`Illuminant.CSS_D65`). Defaults to BRADFORD.
         `color_space` (ColorSpace, optional): The RGB color space. Defaults to SRGB.
-        `kwargs`: The options of the color space's transfer function, listed in the `ColorSpace` docstring
+        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
+            `ColorSpace` docstring. Defaults to None.
 
     ### Raises:
         TypeError: If L or h isn't a number, or an argument isn't a member of its enum
@@ -153,7 +156,7 @@ def get_max_chroma(
     _, _, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=color_space, adaptation=adaptation)
     L, h = inputs.check_numbers((L, h), 2, "L, h")
     space = gamut_kernels.get_RGB_gamut(
-        color_space, adaptation, tuple(sorted(kwargs.items())), settings.matrix_source)
+        color_space, adaptation, tuple(sorted((options or {}).items())), settings.matrix_source)
     if not 0 < L < space.white_lightness:
         return 0.0
     return space.find_edge_chroma(L, radians(h))

@@ -65,9 +65,9 @@ class TestGamut(unittest.TestCase):
 
     def test_scene_referred(self):
         """Test that CLIP keeps the linear values above 1 of a log space, which encode inside 0-1"""
-        options = {"color_space": ColorSpace.ARRI_WIDE_GAMUT_3, "EI": 1600}
-        XYZ = RGB_to_XYZ(0.4, 0.5, 0.6, output=ScaleOut.NORMALIZED, **options)
-        result = XYZ_to_RGB(XYZ, big_float=False, output=RGBOut.NORMALIZED, **options)
+        arguments = {"color_space": ColorSpace.ARRI_WIDE_GAMUT_3, "options": {"EI": 1600}}
+        XYZ = RGB_to_XYZ(0.4, 0.5, 0.6, output=ScaleOut.NORMALIZED, **arguments)
+        result = XYZ_to_RGB(XYZ, big_float=False, output=RGBOut.NORMALIZED, **arguments)
         self.assertTrue(all_close(result, (0.4, 0.5, 0.6), 1e-12), result)
 
     def test_adobe_rgb(self):
@@ -179,9 +179,9 @@ class TestGamut(unittest.TestCase):
 
     def test_map_scene_referred(self):
         """Test MAP in a log space: linear values above 1 that encode inside 0-1 are inside its gamut"""
-        options = {"color_space": ColorSpace.ARRI_WIDE_GAMUT_3, "EI": 800}
-        XYZ = RGB_to_XYZ(0.4, 0.5, 0.6, output=ScaleOut.NORMALIZED, **options)
-        result = XYZ_to_RGB(XYZ, big_float=False, gamut=Gamut.MAP, output=RGBOut.NORMALIZED, **options)
+        arguments = {"color_space": ColorSpace.ARRI_WIDE_GAMUT_3, "options": {"EI": 800}}
+        XYZ = RGB_to_XYZ(0.4, 0.5, 0.6, output=ScaleOut.NORMALIZED, **arguments)
+        result = XYZ_to_RGB(XYZ, big_float=False, gamut=Gamut.MAP, output=RGBOut.NORMALIZED, **arguments)
         self.assertTrue(all_close(result, (0.4, 0.5, 0.6), 1e-12), result)
         # A bright color outside the gamut keeps its lightness instead of becoming white
         for mapping in (GamutMapping.BINARY_SEARCH, GamutMapping.RAY_TRACE):
@@ -250,7 +250,7 @@ class TestGamut(unittest.TestCase):
         green = RGB_to_XYZ(0.0, 1.0, 0.0, color_space=ColorSpace.DISPLAY_P3, output=ScaleOut.NORMALIZED)
         self.assertFalse(is_in_gamut(green, **normalized))
         self.assertTrue(is_in_gamut(green, color_space=ColorSpace.DISPLAY_P3, **normalized))
-        self.assertTrue(is_in_gamut(green, color_space=ColorSpace.ARRI_WIDE_GAMUT_3, EI=800, **normalized))
+        self.assertTrue(is_in_gamut(green, color_space=ColorSpace.ARRI_WIDE_GAMUT_3, options={"EI": 800}, **normalized))
 
     def test_map_into_gamut(self):
         """Test map_into_gamut: values kept outside 0-1 map as Gamut.MAP maps the XYZ color, and colors inside
