@@ -445,7 +445,7 @@ def RGB_to_Lab(
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
     output = LStarOut.DIRECT,
-    options: dict | None = None) ->TupleTriplet:
+    options: dict | None = None) -> TupleTriplet:
     """### Takes an RGB color in any color space and returns its CIE L*ab values
 
     For two color forms without a function of their own, use `convert`.
@@ -461,22 +461,9 @@ def RGB_to_Lab(
         `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (LStarOut, optional): The output format, see `LStarOut`.
-
-        `options` (dict | None, optional): The options of the color space's transfer function, such as \
-            {"EI": 1600}, described in the `ColorSpace` docstring. An option the transfer function \
-            doesn't take raises a TypeError. Defaults to None. Only these color spaces have options:
-            * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
-            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
-              VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
-            * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4: `black_offset`
-            * REDWIDEGAMUTRGB: `method`
-            * FILMLIGHT_E_GAMUT: `w`, `g`, `o`
-            * RIMM: `exposure`
-            * ERIMM: `exp_min`, `exp_max`
-            * SRGB and DISPLAY_P3: `pure_gamma`
-            * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
-              `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     The whites and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see \
@@ -521,7 +508,7 @@ def Lab_to_RGB(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    options: dict | None = None) ->HexOrTuple:
+    options: dict | None = None) -> HexOrTuple:
     """### Takes CIE L*ab color and returns its RGB values in any color space
 
     For two color forms without a function of their own, use `convert`.
@@ -541,22 +528,9 @@ def Lab_to_RGB(
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
             BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-
-        `options` (dict | None, optional): The options of the color space's transfer function, such as \
-            {"EI": 1600}, described in the `ColorSpace` docstring. An option the transfer function \
-            doesn't take raises a TypeError. Defaults to None. Only these color spaces have options:
-            * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
-            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
-              VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
-            * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4: `black_offset`
-            * REDWIDEGAMUTRGB: `method`
-            * FILMLIGHT_E_GAMUT: `w`, `g`, `o`
-            * RIMM: `exposure`
-            * ERIMM: `exp_min`, `exp_max`
-            * SRGB and DISPLAY_P3: `pure_gamma`
-            * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
-              `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     The whites and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see \
@@ -604,7 +578,7 @@ def RGB_to_LChab(
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
     output = LStarOut.DIRECT,
-    options: dict | None = None) ->TupleTriplet:
+    options: dict | None = None) -> TupleTriplet:
     """### Takes an RGB color in any color space and returns its CIE LCh(ab) values (lightness, chroma, hue)
 
     For two color forms without a function of their own, use `convert`.
@@ -620,8 +594,9 @@ def RGB_to_LChab(
         `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (LStarOut, optional): The output format, see `LStarOut`. `ROUND` gives the hue in range 0-359.
-        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
-            `ColorSpace` docstring. Defaults to None.
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     ### Returns:
         TupleTriplet: L* (white=100), C*ab (0 or more) and hab in degrees (0-360, 360 excluded). See `Lab_to_LChab`.
@@ -657,7 +632,7 @@ def LChab_to_RGB(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    options: dict | None = None) ->HexOrTuple:
+    options: dict | None = None) -> HexOrTuple:
     """### Takes a CIE LCh(ab) color and returns its RGB values in any color space
 
     For two color forms without a function of their own, use `convert`.
@@ -677,8 +652,9 @@ def LChab_to_RGB(
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
             BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
-            `ColorSpace` docstring. Defaults to None.
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
@@ -720,7 +696,7 @@ def RGB_to_Luv(
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
     output = LStarOut.DIRECT,
-    options: dict | None = None) ->TupleTriplet:
+    options: dict | None = None) -> TupleTriplet:
     """### Takes an RGB color in any color space and returns its CIE L*u*v* (CIELUV) values
 
     For two color forms without a function of their own, use `convert`.
@@ -736,8 +712,9 @@ def RGB_to_Luv(
         `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (LStarOut, optional): The output format, see `LStarOut`.
-        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
-            `ColorSpace` docstring. Defaults to None.
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     ### Returns:
         TupleTriplet: L* (white=100), u* and v* with no fixed range. See `XYZ_to_Luv`.
@@ -772,7 +749,7 @@ def Luv_to_RGB(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    options: dict | None = None) ->HexOrTuple:
+    options: dict | None = None) -> HexOrTuple:
     """### Takes a CIE L*u*v* (CIELUV) color and returns its RGB values in any color space
 
     For two color forms without a function of their own, use `convert`.
@@ -792,8 +769,9 @@ def Luv_to_RGB(
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
             BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
-            `ColorSpace` docstring. Defaults to None.
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
@@ -833,7 +811,7 @@ def RGB_to_LChuv(
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
     output = LStarOut.DIRECT,
-    options: dict | None = None) ->TupleTriplet:
+    options: dict | None = None) -> TupleTriplet:
     """### Takes an RGB color in any color space and returns its CIE LCh(uv) values (lightness, chroma, hue)
 
     For two color forms without a function of their own, use `convert`.
@@ -849,8 +827,9 @@ def RGB_to_LChuv(
         `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (LStarOut, optional): The output format, see `LStarOut`. `ROUND` gives the hue in range 0-359.
-        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
-            `ColorSpace` docstring. Defaults to None.
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     ### Returns:
         TupleTriplet: L* (white=100), C*uv (0 or more) and huv in degrees (0-360, 360 excluded). See `Luv_to_LChuv`.
@@ -886,7 +865,7 @@ def LChuv_to_RGB(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    options: dict | None = None) ->HexOrTuple:
+    options: dict | None = None) -> HexOrTuple:
     """### Takes a CIE LCh(uv) color and returns its RGB values in any color space
 
     For two color forms without a function of their own, use `convert`.
@@ -906,8 +885,9 @@ def LChuv_to_RGB(
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
             BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
-            `ColorSpace` docstring. Defaults to None.
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
@@ -949,7 +929,7 @@ def RGB_to_Yxy(
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
     output = ScaleOut.DIRECT,
-    options: dict | None = None) ->YxyTriplet:
+    options: dict | None = None) -> YxyTriplet:
     """### Takes an RGB color in any color space and returns its Yxy values (where Y is Luminance)
 
     For two color forms without a function of their own, use `convert`.
@@ -965,22 +945,9 @@ def RGB_to_Yxy(
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (ScaleOut, optional): The output format of Y, see `ScaleOut`. The scale is 0-100. \
             x and y are always in range 0-1, and aren't rounded.
-
-        `options` (dict | None, optional): The options of the color space's transfer function, such as \
-            {"EI": 1600}, described in the `ColorSpace` docstring. An option the transfer function \
-            doesn't take raises a TypeError. Defaults to None. Only these color spaces have options:
-            * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
-            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
-              VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
-            * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4: `black_offset`
-            * REDWIDEGAMUTRGB: `method`
-            * FILMLIGHT_E_GAMUT: `w`, `g`, `o`
-            * RIMM: `exposure`
-            * ERIMM: `exp_min`, `exp_max`
-            * SRGB and DISPLAY_P3: `pure_gamma`
-            * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
-              `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     The whites and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see \
@@ -1029,7 +996,7 @@ def Yxy_to_RGB(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    options: dict | None = None) ->HexOrTuple:
+    options: dict | None = None) -> HexOrTuple:
     """### Takes a Yxy color and returns its RGB values in any color space
 
     For two color forms without a function of their own, use `convert`.
@@ -1049,22 +1016,9 @@ def Yxy_to_RGB(
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
             BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-
-        `options` (dict | None, optional): The options of the color space's transfer function, such as \
-            {"EI": 1600}, described in the `ColorSpace` docstring. An option the transfer function \
-            doesn't take raises a TypeError. Defaults to None. Only these color spaces have options:
-            * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
-            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
-              VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
-            * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4: `black_offset`
-            * REDWIDEGAMUTRGB: `method`
-            * FILMLIGHT_E_GAMUT: `w`, `g`, `o`
-            * RIMM: `exposure`
-            * ERIMM: `exp_min`, `exp_max`
-            * SRGB and DISPLAY_P3: `pure_gamma`
-            * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
-              `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     The whites and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see \

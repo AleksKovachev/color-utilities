@@ -4,7 +4,6 @@
 # More information: https://ninedegreesbelow.com/photography/srgb-color-space-to-profile.html
 # More information: https://www.easyrgb.com/en/math.php
 
-from .._internal import inputs
 from .._kernels import colorimetry as colorimetry_kernels
 from ..options import Adaptation, ColorSpace, Illuminant, Observer
 from ..settings import settings

@@ -20,7 +20,7 @@ def is_in_gamut(
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
-    options: dict | None = None) ->bool:
+    options: dict | None = None) -> bool:
     """### Checks whether an XYZ color is inside the gamut of an RGB color space
 
     #### Inside means what `Gamut.CLIP` leaves unchanged: linear values from the color space's \
@@ -36,8 +36,9 @@ def is_in_gamut(
         `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The RGB color space. List available in the \
             ColorSpace enum in `options.py`. Defaults to SRGB.
-        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
-            `ColorSpace` docstring. Defaults to None.
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     ### Raises:
         TypeError: If a value isn't a number, or an argument isn't a member of its enum
@@ -69,7 +70,7 @@ def map_into_gamut(
     color_space = ColorSpace.SRGB,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    options: dict | None = None) ->HexOrTuple:
+    options: dict | None = None) -> HexOrTuple:
     """### Maps R, G, B values outside the gamut of their color space into it, as `Gamut.MAP` does.
 
     #### For values `Gamut.KEEP` kept outside 0-1, for example to average or mix them first: the \
@@ -87,8 +88,9 @@ def map_into_gamut(
             ColorSpace enum in `options.py`. Defaults to SRGB.
         `mapping` (GamutMapping, optional): The algorithm, see `GamutMapping`. Defaults to BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
-            `ColorSpace` docstring. Use the ones the values were encoded with, `negatives` included. Defaults to None.
+        `options` (dict | None, optional): The options of the color space's transfer function, such as \
+            {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, and any other \
+            raises a TypeError. Use the ones the values were encoded with, `negatives` included. Defaults to None.
 
     ### Raises:
         TypeError: If a value isn't a float, or an argument isn't a member of its enum
@@ -126,7 +128,7 @@ def get_max_chroma(
     h: int | float,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
-    options: dict | None = None) ->float:
+    options: dict | None = None) -> float:
     """### Returns the largest OkLCh chroma an RGB color space can show at an OkLCh lightness and hue
 
     #### For OkLCh color pickers and palettes. The result is exact. Near a few hues (just past sRGB's blue, \
@@ -139,8 +141,9 @@ def get_max_chroma(
         `adaptation` (Adaptation): The adaptation method from the color space's white to Oklab's white \
             (`Illuminant.CSS_D65`). Defaults to BRADFORD.
         `color_space` (ColorSpace, optional): The RGB color space. Defaults to SRGB.
-        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
-            `ColorSpace` docstring. Defaults to None.
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     ### Raises:
         TypeError: If L or h isn't a number, or an argument isn't a member of its enum

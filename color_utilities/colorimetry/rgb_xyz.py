@@ -20,7 +20,7 @@ def RGB_to_XYZ(
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
     output = ScaleOut.DIRECT,
-    options: dict | None = None) ->TupleTriplet:
+    options: dict | None = None) -> TupleTriplet:
     """### Takes an RGB color in any color space and returns its XYZ values (where Y is Luminance)
 
     #### `white` can also be the X, Y, Z values of a white that isn't an `Illuminant` member, such as a measured \
@@ -37,22 +37,9 @@ def RGB_to_XYZ(
         `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
-
-        `options` (dict | None, optional): The options of the color space's transfer function, such as \
-            {"EI": 1600}, described in the `ColorSpace` docstring. An option the transfer function \
-            doesn't take raises a TypeError. Defaults to None. Only these color spaces have options:
-            * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
-            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
-              VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
-            * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4: `black_offset`
-            * REDWIDEGAMUTRGB: `method`
-            * FILMLIGHT_E_GAMUT: `w`, `g`, `o`
-            * RIMM: `exposure`
-            * ERIMM: `exp_min`, `exp_max`
-            * SRGB and DISPLAY_P3: `pure_gamma`
-            * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
-              `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     The whites and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see \
@@ -100,7 +87,7 @@ def XYZ_to_RGB(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    options: dict | None = None) ->HexOrTuple:
+    options: dict | None = None) -> HexOrTuple:
     """### Takes XYZ color and returns its RGB values in any color space
 
     #### `white` can also be the X, Y, Z values of a white that isn't an `Illuminant` member, such as a measured \
@@ -122,22 +109,9 @@ def XYZ_to_RGB(
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
             BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-
-        `options` (dict | None, optional): The options of the color space's transfer function, such as \
-            {"EI": 1600}, described in the `ColorSpace` docstring. An option the transfer function \
-            doesn't take raises a TypeError. Defaults to None. Only these color spaces have options:
-            * ARRI_WIDE_GAMUT_3: `EI`, `firmware`, `linear`
-            * F_GAMUT, N_GAMUT, S_GAMUT, S_GAMUT3, S_GAMUT3_CINE, VENICE_S_GAMUT3, \
-              VENICE_S_GAMUT3_CINE and V_GAMUT: `reflection`, `norm_range`
-            * DRAGONCOLOR, DRAGONCOLOR2 and REDCOLOR to REDCOLOR4: `black_offset`
-            * REDWIDEGAMUTRGB: `method`
-            * FILMLIGHT_E_GAMUT: `w`, `g`, `o`
-            * RIMM: `exposure`
-            * ERIMM: `exp_min`, `exp_max`
-            * SRGB and DISPLAY_P3: `pure_gamma`
-            * REC_601_525, REC_709 and REC_2020: `bt1886`, `LW`, `LB`
-            * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
-              `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     The whites and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see \

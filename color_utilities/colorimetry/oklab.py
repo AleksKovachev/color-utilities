@@ -161,7 +161,7 @@ def RGB_to_Oklab(
     depth: int | None = None,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
-    options: dict | None = None) ->TupleTriplet:
+    options: dict | None = None) -> TupleTriplet:
     """### Takes an RGB color in any color space and returns its Oklab values
 
     For two color forms without a function of their own, use `convert`.
@@ -175,8 +175,9 @@ def RGB_to_Oklab(
             (`Illuminant.CSS_D65`). For the D65 color spaces, it only bridges the rounding of D65's values. \
             Defaults to BRADFORD.
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
-        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
-            `ColorSpace` docstring. Defaults to None.
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     ### Returns:
         TupleTriplet: L, a, b as floats: L is 0 at black and 1 at white. See `XYZ_to_Oklab`.
@@ -207,7 +208,7 @@ def Oklab_to_RGB(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    options: dict | None = None) ->HexOrTuple:
+    options: dict | None = None) -> HexOrTuple:
     """### Takes an Oklab color and returns its RGB values in any color space
 
     For two color forms without a function of their own, use `convert`.
@@ -226,8 +227,9 @@ def Oklab_to_RGB(
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
             BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
-            `ColorSpace` docstring. Defaults to None.
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
@@ -263,7 +265,7 @@ def RGB_to_OkLCh(
     depth: int | None = None,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
-    options: dict | None = None) ->TupleTriplet:
+    options: dict | None = None) -> TupleTriplet:
     """### Takes an RGB color in any color space and returns its OkLCh values (lightness, chroma, hue)
 
     For two color forms without a function of their own, use `convert`.
@@ -277,8 +279,9 @@ def RGB_to_OkLCh(
             (`Illuminant.CSS_D65`). For the D65 color spaces, it only bridges the rounding of D65's values. \
             Defaults to BRADFORD.
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
-        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
-            `ColorSpace` docstring. Defaults to None.
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     ### Returns:
         TupleTriplet: L, C, h as floats: L is 0 at black and 1 at white, h in degrees. See `Oklab_to_OkLCh`.
@@ -310,7 +313,7 @@ def OkLCh_to_RGB(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    options: dict | None = None) ->HexOrTuple:
+    options: dict | None = None) -> HexOrTuple:
     """### Takes an OkLCh color and returns its RGB values in any color space
 
     For two color forms without a function of their own, use `convert`.
@@ -329,8 +332,9 @@ def OkLCh_to_RGB(
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
             BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
-        `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
-            `ColorSpace` docstring. Defaults to None.
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     ### Returns:
         HexOrTuple: Red, Green, Blue

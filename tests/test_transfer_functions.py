@@ -1,6 +1,7 @@
 """Tests for the `transfer_functions` package"""
 # pylint: disable=invalid-name
 import math
+import re
 import unittest
 from functools import partial
 from inspect import getmembers, isfunction, signature
@@ -218,6 +219,22 @@ class TestTransferKernels(unittest.TestCase):
                     function, kernel = function.func, kernel.func
                 self.assertEqual(kernel.__name__, function.__name__)
                 self.assertIn("_kernels", kernel.__module__)
+
+    def test_documented_options(self):
+        """Test that the `ColorSpace` docstring, the only list of the options, has every option of every color space \
+            in an item that names its transfer function"""
+        items = re.split(r"\n\s*\* ", ColorSpace.__doc__)
+        for space, data in COLOR_SPACES.items():
+            function, fixed = data.transfer_function, {}
+            if isinstance(function, partial):
+                function, fixed = function.func, function.keywords
+            parameters = signature(function).parameters.values()
+            options = {i.name for i in parameters if i.kind is i.KEYWORD_ONLY} - fixed.keys()
+            if any(i.kind is i.VAR_KEYWORD for i in parameters):
+                options |= {"bt1886", "LW", "LB"}
+            for option in options:
+                with self.subTest(color_space=space.name, option=option):
+                    self.assertTrue(any(f"`{function.__name__}`" in item and f"`{option}`" in item for item in items))
 
     def test_options_in_conversions(self):
         """Test that the conversions reject the options, depths and values that a transfer function doesn't take"""
