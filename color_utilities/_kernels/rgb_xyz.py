@@ -60,7 +60,7 @@ def XYZ_to_RGB(
         `gamut` (Gamut): What a color outside the gamut gets. The caller applies the rest of it to the encoded \
             values, with `apply_gamut`.
         `mapping` (GamutMapping): The algorithm of `Gamut.MAP`
-        `matrix_source` (MatrixSource): Where the matrix of the color space comes from
+        `matrix_source` (MatrixSource): Where the matrices of the color space come from
         `kwargs`: The options of the color space's transfer function
 
     ### Returns:
@@ -72,4 +72,4 @@ def XYZ_to_RGB(
     RGB = numeric.apply_matrix(matrix, XYZ)
 
     # Apply gamma. CLIP and MAP change the linear values first.
-    return gamut_kernels.encode_linear_RGB(RGB, color_space, gamut, mapping, adaptation, **kwargs)
+    return gamut_kernels.encode_linear_RGB(RGB, color_space, gamut, mapping, adaptation, matrix_source, **kwargs)

@@ -7,15 +7,16 @@ import unittest
 import numpy
 
 import color_utilities as cu
-from color_utilities import (Adaptation, ColorSpace, Illuminant, MatrixSource, Observer, ScaleOut,
-                             settings)
+from color_utilities import (Adaptation, ColorSpace, Gamut, HSI_to_RGB, Illuminant, MatrixSource, Observer,
+                             Oklab_to_RGB, RGBOut, ScaleOut, settings)
 from color_utilities._kernels.gamut import get_RGB_gamut
-from color_utilities.colorimetry import (get_working_space_matrix, is_in_gamut, Lab_to_XYZ,
-                                         Luv_to_XYZ, Oklab_to_XYZ, RGB_to_XYZ, XYZ_to_Lab,
-                                         XYZ_to_Luv, XYZ_to_Oklab, XYZ_to_RGB, XYZ_to_Yxy,
+from color_utilities.colorimetry import (get_max_chroma, get_working_space_matrix, is_in_gamut, Lab_to_XYZ,
+                                         Luv_to_XYZ, map_into_gamut, Oklab_to_XYZ, RGB_to_RGB, RGB_to_XYZ,
+                                         XYZ_to_Lab, XYZ_to_Luv, XYZ_to_Oklab, XYZ_to_RGB, XYZ_to_Yxy,
                                          Yxy_to_XYZ)
 from color_utilities.data.color_spaces import COLOR_SPACES
 from color_utilities.data.illuminants import ILLUMINANTS
+from color_utilities.research_models import IHLS_to_RGB
 from color_utilities.settings import Settings, SettingsBlock
 
 from .helpers import all_close
@@ -110,13 +111,27 @@ class TestSettings(unittest.TestCase):
 
     def test_gamut_follows_the_matrix(self):
         """Test that the gamut mapping builds its gamut from the matrices of the setting in effect"""
-        default = get_RGB_gamut(ColorSpace.SRGB, Adaptation.BRADFORD)
-        with settings(matrix_source=MatrixSource.CALCULATED_TABLE_WHITE):
-            table = get_RGB_gamut(ColorSpace.SRGB, Adaptation.BRADFORD)
-            self.assertEqual(table.to_xyz, get_working_space_matrix(
-                ColorSpace.SRGB, Illuminant.CSS_D65, Observer.DEG_2, Adaptation.BRADFORD))
-        self.assertIsNot(default, table)
-        self.assertIs(get_RGB_gamut(ColorSpace.SRGB, Adaptation.BRADFORD), default)
+        gamuts = [get_RGB_gamut(ColorSpace.SRGB, Adaptation.BRADFORD, (), source) for source in MatrixSource]
+        for source, gamut in zip(MatrixSource, gamuts):
+            with self.subTest(source=source), settings(matrix_source=source):
+                self.assertEqual(gamut.to_xyz, get_working_space_matrix(
+                    ColorSpace.SRGB, Illuminant.CSS_D65, Observer.DEG_2, Adaptation.BRADFORD))
+                # Built once for each source
+                self.assertIs(get_RGB_gamut(ColorSpace.SRGB, Adaptation.BRADFORD, (), source), gamut)
+        # The public functions pass the setting on
+        calls = (lambda: get_max_chroma(0.5, 30), lambda: map_into_gamut(1.2, 0.5, -0.1, output=RGBOut.NORMALIZED),
+                 lambda: XYZ_to_RGB(60, 40, 5, gamut=Gamut.MAP, output=RGBOut.NORMALIZED),
+                 lambda: Oklab_to_RGB(0.6, 0.3, 0.1, gamut=Gamut.MAP, output=RGBOut.NORMALIZED),
+                 lambda: RGB_to_RGB(0.0, 1.0, 0.0, source=ColorSpace.DISPLAY_P3, target=ColorSpace.SRGB,
+                                    gamut=Gamut.MAP, output=RGBOut.NORMALIZED),
+                 lambda: HSI_to_RGB(0.6, 0.8, 0.6, gamut=Gamut.MAP, output=RGBOut.NORMALIZED),
+                 lambda: IHLS_to_RGB(0.3, 0.4, 0.9, gamut=Gamut.MAP, output=RGBOut.NORMALIZED))
+        for index, call in enumerate(calls):
+            with self.subTest(call=index):
+                default = call()
+                with settings(matrix_source=MatrixSource.CALCULATED_TABLE_WHITE):
+                    self.assertNotEqual(call(), default)
+                self.assertEqual(call(), default)
 
     def test_imaginary_colors(self):
         """Test that ACES2065-1 blue, an imaginary color, goes to L*a*b*, L*u*v*, Oklab and Yxy and back, and

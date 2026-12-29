@@ -3,8 +3,8 @@
 import unittest
 
 from color_utilities import (Adaptation, ColorSpace, Gamut, GamutMapping, get_DeltaE_OK, HSI_to_RGB,
-                             Illuminant, Lab_to_RGB, Oklab_to_RGB, OkLCh_to_RGB, RGB_to_Oklab,
-                             RGB_to_OkLCh, RGBOut, ScaleOut)
+                             Illuminant, Lab_to_RGB, MatrixSource, Oklab_to_RGB, OkLCh_to_RGB,
+                             RGB_to_Oklab, RGB_to_OkLCh, RGBOut, ScaleOut)
 from color_utilities._kernels.gamut import map_gamut
 from color_utilities.colorimetry import (get_max_chroma, is_in_gamut, map_into_gamut, Oklab_to_XYZ,
                                          OkLCh_to_Oklab, RGB_to_RGB, RGB_to_XYZ, XYZ_to_RGB,
@@ -156,10 +156,9 @@ class TestGamut(unittest.TestCase):
                          (1.0, 1.0, 1.0))
         for mapping in GamutMapping:
             with self.subTest(mapping=mapping):
-                self.assertEqual(map_gamut((2.0, 1.5, 1.5), ColorSpace.SRGB, Adaptation.BRADFORD, mapping),
-                                 (1.0, 1.0, 1.0))
-                self.assertEqual(map_gamut((-0.1, -0.1, -0.1), ColorSpace.SRGB, Adaptation.BRADFORD, mapping),
-                                 (0.0, 0.0, 0.0))
+                arguments = (ColorSpace.SRGB, Adaptation.BRADFORD, mapping, MatrixSource.CALCULATED_XY_WHITE)
+                self.assertEqual(map_gamut((2.0, 1.5, 1.5), *arguments), (1.0, 1.0, 1.0))
+                self.assertEqual(map_gamut((-0.1, -0.1, -0.1), *arguments), (0.0, 0.0, 0.0))
 
     def test_map_hsi_and_ihls(self):
         """Test MAP in HSI_to_RGB and IHLS_to_RGB, which take their R, G, B as sRGB, against Color.js. Colors
@@ -187,7 +186,8 @@ class TestGamut(unittest.TestCase):
         # A bright color outside the gamut keeps its lightness instead of becoming white
         for mapping in (GamutMapping.BINARY_SEARCH, GamutMapping.RAY_TRACE):
             with self.subTest(mapping=mapping):
-                result = map_gamut((4.0, -0.3, 4.0), ColorSpace.ARRI_WIDE_GAMUT_3, Adaptation.BRADFORD, mapping, EI=800)
+                result = map_gamut((4.0, -0.3, 4.0), ColorSpace.ARRI_WIDE_GAMUT_3, Adaptation.BRADFORD, mapping,
+                                   MatrixSource.CALCULATED_XY_WHITE, EI=800)
                 self.assertTrue(all(0 <= i <= 1 for i in result) and result != (1.0, 1.0, 1.0), result)
 
     def test_map_ray_trace_color_js(self):

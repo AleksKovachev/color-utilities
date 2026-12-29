@@ -2,18 +2,18 @@
 # pylint: disable=invalid-name
 from bisect import bisect_left
 from functools import cache, cached_property
-from math import atan2, copysign, cos, dist, inf, isfinite, pi, sin, sqrt
+from math import atan2, cos, dist, inf, isfinite, pi, sin, sqrt
 
 from numpy import array, matmul, roots
 
 from . import colorimetry as colorimetry_kernels
 from . import hue_models as hue_kernels
+from . import oklab as oklab_kernels
 from .. import transfer_functions as tf
 from .._internal import numeric
 from ..data.color_spaces import COLOR_SPACES as CS
 from ..data.oklab import OKLAB_MATRICES
 from ..options import Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, MatrixSource, Negatives, Observer, RGBOut
-from ..settings import settings
 from ..types import Triplet, TupleTriplet
 
 
@@ -63,11 +63,8 @@ class RGBGamut:
 
     def to_Oklab(self, linear: Triplet) -> TupleTriplet:
         """Converts linear values to Oklab L, a, b"""
-        XYZ = numeric.apply_matrix(self.to_xyz, linear)
-        # The cube roots keep the sign, as in XYZ_to_Oklab
-        LMS = numeric.apply_matrix(OKLAB_MATRICES["XYZ to LMS"], XYZ)
-        LMS = [copysign(abs(i) ** (1 / 3), i) for i in LMS]
-        return tuple(float(i) for i in numeric.apply_matrix(OKLAB_MATRICES["LMS to Lab"], LMS))
+        X, Y, Z = numeric.apply_matrix(self.to_xyz, linear)
+        return oklab_kernels.XYZ_to_Oklab(X, Y, Z)
 
     def to_OkLCh(self, linear: Triplet) -> TupleTriplet:
         """Converts linear values to OkLCh L, C, h, with the hue in radians"""
@@ -78,10 +75,8 @@ class RGBGamut:
         """Converts OkLCh L, C, h, with the hue in radians, to linear values"""
         # a = C * cos(h) and b = C * sin(h), then the inverse of to_Oklab
         L, C, H = oklch
-        LMS = numeric.apply_matrix(OKLAB_MATRICES["Lab to LMS"], (L, C * cos(H), C * sin(H)))
-        LMS = [i ** 3 for i in LMS]
-        XYZ = numeric.apply_matrix(OKLAB_MATRICES["LMS to XYZ"], LMS)
-        return tuple(float(i) for i in numeric.apply_matrix(self.from_xyz, XYZ))
+        XYZ = oklab_kernels.Oklab_to_XYZ(L, C * cos(H), C * sin(H))
+        return numeric.apply_matrix(self.from_xyz, XYZ)
 
     def is_in_gamut(self, linear: Triplet) -> bool:
         """Whether linear values are inside the gamut"""
@@ -182,30 +177,26 @@ class RGBGamut:
         return tuple(lut), tuple(cusp[2] for cusp in lut)
 
 
-def get_RGB_gamut(color_space: ColorSpace, adaptation: Adaptation, options: tuple = ()) -> RGBGamut:
-    """### Returns the `RGBGamut` of a color space. Each one is built on first use and kept, once for each \
-        `settings.matrix_source`, since the gamut is built from the matrices.
+@cache
+def get_RGB_gamut(
+    color_space: ColorSpace,
+    adaptation: Adaptation,
+    options: tuple,
+    matrix_source: MatrixSource) -> RGBGamut:
+    """### Returns the `RGBGamut` of a color space. Each one is built on first use and kept.
 
     ### Args:
         `color_space` (ColorSpace): The color space
         `adaptation` (Adaptation): The adaptation method from the white of `color_space` to Oklab's white
         `options` (tuple): The options of the color space's transfer function, as sorted (name, value) pairs
+        `matrix_source` (MatrixSource): Picks the matrices the gamut is built from. It's an argument, not read \
+            from the settings here, so that it's part of the cache key and the cache stores one gamut for each \
+            matrix source.
 
     ### Returns:
         RGBGamut: The gamut
     """
-    return _get_RGB_gamut(color_space, adaptation, options, settings.matrix_source)
-
-
-@cache
-def _get_RGB_gamut(
-    color_space: ColorSpace,
-    adaptation: Adaptation,
-    options: tuple,
-    matrix_source: MatrixSource) -> RGBGamut:
-    """Builds the gamut for `get_RGB_gamut`. `matrix_source` picks the matrices the gamut is built \
-        from. It's an argument, not read from the settings here, so that it's part of the cache \
-        key and the cache stores one gamut for each matrix source."""
+    # Called with the arguments by position: named ones would make a separate cache entry
     return RGBGamut(color_space, adaptation, options, matrix_source)
 
 
@@ -537,6 +528,7 @@ def map_gamut(
     color_space: ColorSpace,
     adaptation: Adaptation,
     mapping: GamutMapping,
+    matrix_source: MatrixSource,
     **kwargs) -> TupleTriplet:
     """### Maps linear R, G, B into the gamut of their color space, as `Gamut.MAP` describes, and encodes them
 
@@ -549,6 +541,7 @@ def map_gamut(
         `color_space` (ColorSpace): The color space of the values
         `adaptation` (Adaptation): The adaptation method from the white of `color_space` to Oklab's white
         `mapping` (GamutMapping): The algorithm, see `GamutMapping`
+        `matrix_source` (MatrixSource): Where the matrices of the color space come from
         `kwargs`: The options of the color space's transfer function
 
     ### Raises:
@@ -560,7 +553,7 @@ def map_gamut(
     ### References:
         - CSS Color 4, 14.2: https://www.w3.org/TR/css-color-4/#css-gamut-mapping
     """
-    space = get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items())))
+    space = get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items())), matrix_source)
     # EdgeSeeker's table is found or built first, so a color space it can't map into raises for every color
     lut = space.get_edge_seeker_lut if mapping == GamutMapping.EDGE_SEEKER else None
 
@@ -588,6 +581,7 @@ def encode_linear_RGB(
     gamut: Gamut,
     mapping: GamutMapping,
     adaptation: Adaptation,
+    matrix_source: MatrixSource,
     **kwargs) -> TupleTriplet:
     """### Encodes linear R, G, B with the transfer function of their color space. `Gamut.CLIP` raises them to its \
         lowest linear value first, and `Gamut.MAP` maps them into its gamut (see `map_gamut`).
@@ -599,13 +593,14 @@ def encode_linear_RGB(
             values, with `apply_gamut`.
         `mapping` (GamutMapping): The algorithm of `MAP`
         `adaptation` (Adaptation): The adaptation method from the white of `color_space` to Oklab's white, for `MAP`
+        `matrix_source` (MatrixSource): Where the matrices of the color space come from, for `MAP`
         `kwargs`: The options of the color space's transfer function
 
     ### Returns:
         TupleTriplet: The encoded R, G, B on the 0-1 scale
     """
     if gamut == Gamut.MAP:
-        return map_gamut(RGB, color_space, adaptation, mapping, **kwargs)
+        return map_gamut(RGB, color_space, adaptation, mapping, matrix_source, **kwargs)
     # CLIP: out-of-gamut values below the color space's lowest linear value (0 for most) are raised
     # to it here, and the encoded values are clipped to 0-1 by apply_gamut, so linear values above 1
     # (the highlights of scene-referred spaces) are still encoded
@@ -615,7 +610,7 @@ def encode_linear_RGB(
     return tuple(CS[color_space].transfer_function(RGB, output=RGBOut.NORMALIZED, **kwargs))
 
 
-def map_encoded_sRGB(RGB: Triplet, mapping: GamutMapping) -> TupleTriplet:
+def map_encoded_sRGB(RGB: Triplet, mapping: GamutMapping, matrix_source: MatrixSource) -> TupleTriplet:
     """### Maps encoded sRGB values outside 0-1 into the sRGB gamut, as `Gamut.MAP` describes
 
     The values are decoded and mapped in linear light. Values inside 0-1 come back as they are, so they stay exact.
@@ -623,6 +618,7 @@ def map_encoded_sRGB(RGB: Triplet, mapping: GamutMapping) -> TupleTriplet:
     ### Args:
         `RGB` (Triplet): Encoded R, G, B on the 0-1 scale, possibly outside it
         `mapping` (GamutMapping): The algorithm, see `GamutMapping`
+        `matrix_source` (MatrixSource): Where the matrices of sRGB come from
 
     ### Returns:
         TupleTriplet: R, G, B on the 0-1 scale
@@ -631,4 +627,4 @@ def map_encoded_sRGB(RGB: Triplet, mapping: GamutMapping) -> TupleTriplet:
     if all(0 <= i <= 1 for i in RGB):
         return RGB
     linear = tf.sRGB(RGB, decode=True, negatives=Negatives.MIRROR)
-    return map_gamut(linear, ColorSpace.SRGB, Adaptation.BRADFORD, mapping, negatives=Negatives.MIRROR)
+    return map_gamut(linear, ColorSpace.SRGB, Adaptation.BRADFORD, mapping, matrix_source, negatives=Negatives.MIRROR)

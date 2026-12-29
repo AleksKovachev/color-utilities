@@ -142,6 +142,12 @@ class TestLayers(unittest.TestCase):
                     found.add((f"{module}.{function}", called))
         self.assertEqual(found, CHECKS_OUTSIDE_PUBLIC_FUNCTIONS)
 
+    def test_kernels_and_settings(self):
+        """Test that no kernel reads the settings: a kernel takes them as arguments"""
+        readers = {module for module, imports in self.imports.items()
+                   if get_layer(module) == get_layer("_kernels") and "settings" in imports}
+        self.assertEqual(readers, set())
+
     def test_data(self):
         """Test that the modules of `data` hold only tables and the named tuples they're made of"""
         for module, tree in self.trees.items():

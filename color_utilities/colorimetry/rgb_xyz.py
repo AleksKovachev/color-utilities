@@ -360,7 +360,8 @@ def XYZ_to_RGB_custom(
     RGB = numeric.apply_matrix(matrix, (X, Y, Z))
 
     # Apply gamma. CLIP and MAP change the linear values first.
-    RGB = gamut_kernels.encode_linear_RGB(RGB, color_space, gamut, mapping, adaptation, **kwargs)
+    RGB = gamut_kernels.encode_linear_RGB(
+        RGB, color_space, gamut, mapping, adaptation, settings.matrix_source, **kwargs)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -445,7 +446,8 @@ def RGB_to_RGB(
     RGB = numeric.apply_matrix(matrix, linear)
 
     # Apply gamma. CLIP and MAP change the linear values first.
-    RGB = gamut_kernels.encode_linear_RGB(RGB, target, gamut, mapping, adaptation, **target_options)
+    RGB = gamut_kernels.encode_linear_RGB(
+        RGB, target, gamut, mapping, adaptation, settings.matrix_source, **target_options)
     out_depth = 8 if target_depth is None else target_depth
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=out_depth)
     return outputs.return_RGB(RGB, depth=out_depth, normalized_input=True, clamp=False, output=output)

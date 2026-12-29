@@ -8,6 +8,7 @@ from .._kernels import colorimetry as colorimetry_kernels
 from .._kernels import gamut as gamut_kernels
 from ..data.color_spaces import COLOR_SPACES as CS
 from ..options import Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, Observer, RGBOut
+from ..settings import settings
 from ..types import HexOrTuple, NumericColor
 
 __all__ = ["is_in_gamut", "map_into_gamut", "get_max_chroma"]
@@ -55,7 +56,9 @@ def is_in_gamut(
     # The linear values, as XYZ_to_RGB computes them
     matrix = get_working_space_matrix(color_space, illuminant, observer, adaptation, to_xyz=False)
     linear = numeric.apply_matrix(matrix, XYZ)
-    return gamut_kernels.get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items()))).is_in_gamut(linear)
+    space = gamut_kernels.get_RGB_gamut(
+        color_space, adaptation, tuple(sorted(kwargs.items())), settings.matrix_source)
+    return space.is_in_gamut(linear)
 
 
 def map_into_gamut(
@@ -110,7 +113,7 @@ def map_into_gamut(
 
     # The values are mapped in linear light
     linear = CS[color_space].transfer_function(RGB, decode=True, **kwargs)
-    RGB = gamut_kernels.map_gamut(linear, color_space, adaptation, mapping, **kwargs)
+    RGB = gamut_kernels.map_gamut(linear, color_space, adaptation, mapping, settings.matrix_source, **kwargs)
     RGB = outputs.apply_gamut(RGB, Gamut.MAP, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -149,7 +152,8 @@ def get_max_chroma(
     """
     _, _, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=color_space, adaptation=adaptation)
     L, h = inputs.check_numbers((L, h), 2, "L, h")
-    space = gamut_kernels.get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items())))
+    space = gamut_kernels.get_RGB_gamut(
+        color_space, adaptation, tuple(sorted(kwargs.items())), settings.matrix_source)
     if not 0 < L < space.white_lightness:
         return 0.0
     return space.find_edge_chroma(L, radians(h))

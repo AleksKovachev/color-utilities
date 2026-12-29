@@ -5,7 +5,8 @@ import unittest
 from color_utilities import (ColorSpace, Illuminant, LStarOut, Observer, Oklab_to_RGB, OkLCh_to_RGB,
                              RGB_to_Oklab, RGB_to_OkLCh, RGBOut, ScaleOut, settings)
 from color_utilities.colorimetry import (Lab_to_LChab, LChab_to_Lab, LChab_to_RGB, Oklab_to_OkLCh,
-                                         Oklab_to_XYZ, OkLCh_to_Oklab, RGB_to_LChab, XYZ_to_Oklab)
+                                         Oklab_to_XYZ, OkLCh_to_Oklab, RGB_to_LChab, RGB_to_XYZ,
+                                         XYZ_to_Oklab)
 from color_utilities.data.illuminants import ILLUMINANTS
 
 from .helpers import all_close
@@ -78,6 +79,32 @@ class TestOklabAndLCh(unittest.TestCase):
             for call in (lambda: LChab_to_Lab(-1, 1, 0), lambda: Oklab_to_OkLCh(-0.1, 0, 0),
                          lambda: OkLCh_to_Oklab(-0.1, 0, 0)):
                 with self.subTest(call=call), self.assertRaises(ValueError):
+                    call()
+
+    def test_same_as_through_xyz(self):
+        """Test that the RGB shortcuts give what the separate conversions through XYZ give, for a color space with
+        another white"""
+        RGB, space, white = (0.2, 0.5, 0.8), {"color_space": ColorSpace.PROPHOTO}, Illuminant.CSS_D65
+        XYZ = RGB_to_XYZ(RGB, illuminant=white, **space)
+        oklab = RGB_to_Oklab(RGB, **space)
+        self.assertTrue(all_close(oklab, XYZ_to_Oklab(XYZ, xyz_illuminant=white), 1e-12), oklab)
+        self.assertTrue(all_close(Oklab_to_XYZ(oklab, xyz_illuminant=white), XYZ, 1e-12), oklab)
+        self.assertEqual(RGB_to_OkLCh(RGB, **space), Oklab_to_OkLCh(oklab))
+        for back in (Oklab_to_RGB(oklab, output=RGBOut.NORMALIZED, **space),
+                     OkLCh_to_RGB(Oklab_to_OkLCh(oklab), output=RGBOut.NORMALIZED, **space)):
+            self.assertTrue(all_close(back, RGB, 1e-12), back)
+
+    def test_imaginary_colors(self):
+        """Test that the RGB shortcuts refuse negative XYZ values in between, only with imaginary colors off"""
+        # ACES2065-1 blue has Y < 0, and Oklab (0.1, 0, 0.3) has X < 0
+        blue, space = (0.0, 0.0, 1.0), {"color_space": ColorSpace.ACES2065_1}
+        self.assertLess(Oklab_to_XYZ(0.1, 0, 0.3)[0], 0)
+        calls = (lambda: RGB_to_Oklab(blue, **space), lambda: RGB_to_OkLCh(blue, **space),
+                 lambda: Oklab_to_RGB(0.1, 0, 0.3), lambda: OkLCh_to_RGB(0.1, 0.3, 90))
+        for index, call in enumerate(calls):
+            with self.subTest(call=index):
+                call()
+                with settings(allow_imaginary_colors=False), self.assertRaises(ValueError):
                     call()
 
     def test_round_trips(self):

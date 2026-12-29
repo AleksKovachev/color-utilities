@@ -1,12 +1,11 @@
 """Conversions between RGB, XYZ, Oklab and OkLCh"""
 # pylint: disable=invalid-name, unpacking-non-sequence
-from math import copysign, inf
+from math import inf
 
-from .adaptation import apply_chromatic_adaptation
-from .rgb_xyz import RGB_to_XYZ, XYZ_to_RGB
-from .._internal import inputs, numeric, outputs
+from .._internal import inputs, outputs
 from .._kernels import colorimetry as colorimetry_kernels
-from ..data.oklab import OKLAB_MATRICES
+from .._kernels import oklab as oklab_kernels
+from .._kernels import rgb_xyz as rgb_xyz_kernels
 from ..options import RGBOut, ScaleOut, Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, Observer
 from ..settings import settings
 from ..types import AnyColor, HexOrTuple, NumericColor, TupleTriplet
@@ -48,18 +47,10 @@ def XYZ_to_Oklab(
     """
     xyz_illuminant, _, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
         illuminant=xyz_illuminant, observer=Observer.DEG_2, adaptation=adaptation)
-    X, Y, Z = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
+    XYZ = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
-    if xyz_illuminant != Illuminant.CSS_D65:
-        X, Y, Z = apply_chromatic_adaptation(
-            (X, Y, Z), xyz_illuminant, Illuminant.CSS_D65, Observer.DEG_2, adaptation)
-
-    # The cone responses (LMS) and their cube roots. The roots keep the sign, as CSS's Math.cbrt does:
-    # XYZ values outside the spectral locus can give a negative response.
-    LMS = numeric.apply_matrix(OKLAB_MATRICES["XYZ to LMS"], (X, Y, Z))
-    LMS = [copysign(abs(i) ** (1 / 3), i) for i in LMS]
-    L, A, B = numeric.apply_matrix(OKLAB_MATRICES["LMS to Lab"], LMS)
-    return float(L), float(A), float(B)
+    X, Y, Z = colorimetry_kernels.adapt_XYZ(XYZ, xyz_illuminant, Illuminant.CSS_D65, Observer.DEG_2, adaptation)
+    return oklab_kernels.XYZ_to_Oklab(X, Y, Z)
 
 
 def Oklab_to_XYZ(
@@ -97,15 +88,10 @@ def Oklab_to_XYZ(
     xyz_illuminant, _, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
         illuminant=xyz_illuminant, observer=Observer.DEG_2, adaptation=adaptation)
 
-    # The cube roots of the cone responses (LMS), then the responses
-    LMS = numeric.apply_matrix(OKLAB_MATRICES["Lab to LMS"], (L, A, B))
-    LMS = [i ** 3 for i in LMS]
-    X, Y, Z = numeric.apply_matrix(OKLAB_MATRICES["LMS to XYZ"], LMS)
+    XYZ = oklab_kernels.Oklab_to_XYZ(L, A, B)
+    XYZ = colorimetry_kernels.adapt_XYZ(XYZ, Illuminant.CSS_D65, xyz_illuminant, Observer.DEG_2, adaptation)
 
-    if xyz_illuminant != Illuminant.CSS_D65:
-        X, Y, Z = apply_chromatic_adaptation(
-            (X, Y, Z), Illuminant.CSS_D65, xyz_illuminant, Observer.DEG_2, adaptation)
-    return outputs.return_scale((X, Y, Z), output)
+    return outputs.return_scale(XYZ, output)
 
 
 def Oklab_to_OkLCh(*OKLAB: NumericColor) -> TupleTriplet:
@@ -136,8 +122,7 @@ def Oklab_to_OkLCh(*OKLAB: NumericColor) -> TupleTriplet:
     if not settings.allow_imaginary_colors:
         inputs.check_limits((L,), ((0, inf),), ("L",))
 
-    # C = (a^2 + b^2)^(1/2) and h = arctan(b/a), as for CIE LCh(ab)
-    C, H = numeric.rectangular_to_polar(A, B, powerless_chroma=0.000004)
+    L, C, H = oklab_kernels.Oklab_to_OkLCh(L, A, B)
     return float(L), C, H
 
 
@@ -165,8 +150,7 @@ def OkLCh_to_Oklab(*OKLCH: NumericColor) -> TupleTriplet:
     if not settings.allow_imaginary_colors:
         inputs.check_limits((L,), ((0, inf),), ("L",))
 
-    # a = C * cos(h) and b = C * sin(h), as for CIE LCh(ab)
-    A, B = numeric.polar_to_rectangular(C, H)
+    L, A, B = oklab_kernels.OkLCh_to_Oklab(L, C, H)
     return float(L), A, B
 
 
@@ -192,10 +176,21 @@ def RGB_to_Oklab(
     ### Returns:
         TupleTriplet: L, a, b as floats: L is 0 at black and 1 at white. See `XYZ_to_Oklab`.
     """
+    _, _, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=color_space, adaptation=adaptation)
+    # None reads ints as 8-bit and leaves the transfer function its own default depth
+    if depth is not None:
+        depth = inputs.check_depth(depth)
+        kwargs["depth"] = depth
+    # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
+    RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
+
     # Oklab is relative to CSS_D65 and the 2° observer
-    white = {"illuminant": Illuminant.CSS_D65, "observer": Observer.DEG_2, "adaptation": adaptation}
-    xyz_val = RGB_to_XYZ(*color, depth=depth, color_space=color_space, output=ScaleOut.NORMALIZED, **white, **kwargs)
-    return XYZ_to_Oklab(xyz_val, big_float=False, xyz_illuminant=Illuminant.CSS_D65, adaptation=adaptation)
+    X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
+        RGB, color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, settings.matrix_source, **kwargs)
+    # With imaginary colors off, the XYZ values in between can't be negative either
+    if not settings.allow_imaginary_colors:
+        inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
+    return oklab_kernels.XYZ_to_Oklab(X, Y, Z)
 
 
 def Oklab_to_RGB(
@@ -228,10 +223,29 @@ def Oklab_to_RGB(
     ### Returns:
         HexOrTuple: Red, Green, Blue
     """
-    white = {"illuminant": Illuminant.CSS_D65, "observer": Observer.DEG_2, "adaptation": adaptation}
-    xyz_val = Oklab_to_XYZ(*OKLAB, xyz_illuminant=Illuminant.CSS_D65, adaptation=adaptation, output=ScaleOut.NORMALIZED)
-    return XYZ_to_RGB(xyz_val, big_float=False, depth=depth, color_space=color_space, gamut=gamut, mapping=mapping,
-                      output=output, **white, **kwargs)
+    L, A, B = inputs.check_numbers(OKLAB, 3, "L, a, b")
+    if not settings.allow_imaginary_colors:
+        inputs.check_limits((L,), ((0, inf),), ("L",))
+    _, _, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=color_space, adaptation=adaptation)
+    if not isinstance(gamut, Gamut):
+        raise TypeError("gamut must be a Gamut member!")
+    if not isinstance(mapping, GamutMapping):
+        raise TypeError("mapping must be a GamutMapping member!")
+    # None gives 8-bit output and leaves the transfer function its own default depth
+    if depth is not None:
+        depth = inputs.check_depth(depth)
+        kwargs["depth"] = depth
+
+    XYZ = oklab_kernels.Oklab_to_XYZ(L, A, B)
+    # With imaginary colors off, the XYZ values in between can't be negative either
+    if not settings.allow_imaginary_colors:
+        inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
+    # Oklab is relative to CSS_D65 and the 2° observer
+    RGB = rgb_xyz_kernels.XYZ_to_RGB(
+        XYZ, color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, gamut, mapping, settings.matrix_source, **kwargs)
+    RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
+
+    return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
 
 
 def RGB_to_OkLCh(
@@ -256,8 +270,22 @@ def RGB_to_OkLCh(
     ### Returns:
         TupleTriplet: L, C, h as floats: L is 0 at black and 1 at white, h in degrees. See `Oklab_to_OkLCh`.
     """
-    oklab = RGB_to_Oklab(*color, depth=depth, adaptation=adaptation, color_space=color_space, **kwargs)
-    return Oklab_to_OkLCh(oklab)
+    _, _, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=color_space, adaptation=adaptation)
+    # None reads ints as 8-bit and leaves the transfer function its own default depth
+    if depth is not None:
+        depth = inputs.check_depth(depth)
+        kwargs["depth"] = depth
+    # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
+    RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
+
+    # Oklab is relative to CSS_D65 and the 2° observer
+    X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
+        RGB, color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, settings.matrix_source, **kwargs)
+    # With imaginary colors off, the XYZ values in between can't be negative either
+    if not settings.allow_imaginary_colors:
+        inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
+    L, A, B = oklab_kernels.XYZ_to_Oklab(X, Y, Z)
+    return oklab_kernels.Oklab_to_OkLCh(L, A, B)
 
 
 def OkLCh_to_RGB(
@@ -290,6 +318,28 @@ def OkLCh_to_RGB(
     ### Returns:
         HexOrTuple: Red, Green, Blue
     """
-    oklab = OkLCh_to_Oklab(*OKLCH)
-    return Oklab_to_RGB(oklab, depth=depth, adaptation=adaptation, color_space=color_space, gamut=gamut,
-                        mapping=mapping, output=output, **kwargs)
+    L, C, H = inputs.check_numbers(OKLCH, 3, "L, C, h")
+    inputs.check_limits((C,), ((0, inf),), ("C",))
+    if not settings.allow_imaginary_colors:
+        inputs.check_limits((L,), ((0, inf),), ("L",))
+    _, _, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=color_space, adaptation=adaptation)
+    if not isinstance(gamut, Gamut):
+        raise TypeError("gamut must be a Gamut member!")
+    if not isinstance(mapping, GamutMapping):
+        raise TypeError("mapping must be a GamutMapping member!")
+    # None gives 8-bit output and leaves the transfer function its own default depth
+    if depth is not None:
+        depth = inputs.check_depth(depth)
+        kwargs["depth"] = depth
+
+    L, A, B = oklab_kernels.OkLCh_to_Oklab(L, C, H)
+    XYZ = oklab_kernels.Oklab_to_XYZ(L, A, B)
+    # With imaginary colors off, the XYZ values in between can't be negative either
+    if not settings.allow_imaginary_colors:
+        inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
+    # Oklab is relative to CSS_D65 and the 2° observer
+    RGB = rgb_xyz_kernels.XYZ_to_RGB(
+        XYZ, color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, gamut, mapping, settings.matrix_source, **kwargs)
+    RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
+
+    return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
