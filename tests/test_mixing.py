@@ -4,7 +4,7 @@ import unittest
 import numpy
 
 import color_utilities as cu
-from color_utilities import HueOut, Illuminant, MixSpace, Observer, RGBOut
+from color_utilities import HueOut, Illuminant, MatrixSource, MixSpace, Observer, RGBOut
 from color_utilities._internal.inputs import check_RGBA
 from color_utilities.data.illuminants import ILLUMINANTS
 from color_utilities.research_models import RGB_to_HCL
@@ -168,6 +168,22 @@ class TestMixing(unittest.TestCase):
             with self.subTest(space=space):
                 result = cu.interpolate_color(self.black, self.white, space=space, output=RGBOut.NORMALIZED)
                 self.assertTrue(all_close(result, (value,) * 3, 1e-9), result)
+
+    def test_matches_conversions(self):
+        """Test LAB and OKLAB against the public conversions, with every matrix source and with imaginary
+        colors off: L*a*b* with the CSS D50 white, and the color halfway clipped to the sRGB gamut"""
+        conversions = {
+            MixSpace.LAB: (lambda color: cu.RGB_to_Lab(color, illuminant=Illuminant.CSS_D50),
+                           lambda color: cu.Lab_to_RGB(color, illuminant=Illuminant.CSS_D50, output=RGBOut.NORMALIZED)),
+            MixSpace.OKLAB: (cu.RGB_to_Oklab, lambda color: cu.Oklab_to_RGB(color, output=RGBOut.NORMALIZED)),
+        }
+        for source in MatrixSource:
+            block = cu.settings(matrix_source=source, allow_imaginary_colors=False)
+            for space, (convert, convert_back) in conversions.items():
+                with self.subTest(source=source, space=space), block:
+                    expected = convert_back(tuple((i + j) / 2 for i, j in zip(*map(convert, self.pair))))
+                    result = cu.interpolate_color(*self.pair, space=space, output=RGBOut.NORMALIZED)
+                    self.assertTrue(all_close(result, expected, 1e-12), (result, expected))
 
     def test_gradients(self):
         """Test that the gradient gives the colors of interpolate_color at equal steps in every space, with the

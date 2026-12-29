@@ -2,11 +2,15 @@
 # pylint: disable=invalid-name, unpacking-non-sequence
 from math import inf
 
-from . import colorimetry
 from . import transfer_functions as tf
-from ._internal import inputs, outputs
-from .options import (Adaptation, ColorSpace, Gamut, Illuminant, LStarOut, MixSpace, Negatives, Observer, RGBOut,
-                      ScaleOut)
+from ._internal import inputs, numeric, outputs
+from ._kernels import cie as cie_kernels
+from ._kernels import oklab as oklab_kernels
+from ._kernels import rgb_xyz as rgb_xyz_kernels
+from .data.illuminants import ILLUMINANTS
+from .options import (Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, MixSpace, Negatives, Observer,
+                      RGBOut)
+from .settings import settings
 from .types import AnyColor, ColorSeq, HexOrTuple, Triplet, TupleTriplet
 
 __all__ = [
@@ -304,14 +308,14 @@ def sRGB_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet
     normalized = tuple(float(i / max_value) for i in RGB)
     if space == MixSpace.SRGB_LINEAR:
         return tf.sRGB(normalized, depth=depth, decode=True, negatives=Negatives.MIRROR)
-    white = {"observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
-    css_d50, css_d65, srgb, direct = Illuminant.CSS_D50, Illuminant.CSS_D65, ColorSpace.SRGB, ScaleOut.DIRECT
+
+    # The XYZ values in between have the white of the space: CSS_D65 for Oklab and CSS_D50 for L*a*b*
+    illuminant = Illuminant.CSS_D65 if space == MixSpace.OKLAB else Illuminant.CSS_D50
+    X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
+        normalized, ColorSpace.SRGB, illuminant, Observer.DEG_2, Adaptation.BRADFORD, settings.matrix_source)
     if space == MixSpace.OKLAB:
-        XYZ = colorimetry.RGB_to_XYZ(normalized, illuminant=css_d65, color_space=srgb, output=direct, **white)
-        return colorimetry.XYZ_to_Oklab(XYZ, xyz_illuminant=css_d65, adaptation=Adaptation.BRADFORD)
-    XYZ = colorimetry.RGB_to_XYZ(normalized, illuminant=css_d50, color_space=ColorSpace.SRGB, output=direct, **white)
-    LAB = colorimetry.XYZ_to_Lab(XYZ, xyz_illuminant=css_d50, lab_illuminant=css_d50, output=LStarOut.DIRECT, **white)
-    return tuple(float(i) for i in LAB)
+        return oklab_kernels.XYZ_to_Oklab(X, Y, Z)
+    return cie_kernels.XYZ_to_Lab(X, Y, Z, ILLUMINANTS[Observer.DEG_2][illuminant])
 
 
 def space_to_sRGB(values: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet:
@@ -328,27 +332,26 @@ def space_to_sRGB(values: Triplet, space: MixSpace, depth: int = 8) -> TupleTrip
     ### Returns:
         TupleTriplet: R, G, B as floats in range 0-(2^depth - 1), unrounded, the same form `sRGB_to_space` takes. \
             Encoded sRGB values come back as they are, so exact halves stay exact for `return_RGB`. \
-            Lab and Oklab values outside the sRGB gamut are clamped (`XYZ_to_RGB` clamps them).
+            Lab and Oklab values outside the sRGB gamut are clamped, as `Gamut.CLIP` does.
     """
-    match space:
-        case MixSpace.SRGB:
-            return tuple(values)
-        case MixSpace.SRGB_LINEAR:
-            RGB = tf.sRGB(tuple(values), depth=depth, negatives=Negatives.MIRROR, output=RGBOut.NORMALIZED)
-        case MixSpace.LAB:
-            white = {"observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
-            css_d50 = Illuminant.CSS_D50
-            XYZ = colorimetry.Lab_to_XYZ(tuple(values), lab_illuminant=css_d50, xyz_illuminant=css_d50, **white)
-            RGB = colorimetry.XYZ_to_RGB(XYZ, illuminant=css_d50, color_space=ColorSpace.SRGB, gamut=Gamut.CLIP,
-                                         output=RGBOut.NORMALIZED, **white)
-        case MixSpace.OKLAB:
-            white = {"observer": Observer.DEG_2, "adaptation": Adaptation.BRADFORD}
-            css_d65 = Illuminant.CSS_D65
-            XYZ = colorimetry.Oklab_to_XYZ(tuple(values), xyz_illuminant=css_d65, adaptation=Adaptation.BRADFORD)
-            RGB = colorimetry.XYZ_to_RGB(XYZ, illuminant=css_d65, color_space=ColorSpace.SRGB, gamut=Gamut.CLIP,
-                                         output=RGBOut.NORMALIZED, **white)
-        case _:
-            raise TypeError("space must be a MixSpace member!")
+    if not isinstance(space, MixSpace):
+        raise TypeError("space must be a MixSpace member!")
+    if space == MixSpace.SRGB:
+        return tuple(values)
+
     max_value = (2 ** depth) - 1
-    # float(): XYZ_to_RGB gives numpy floats
-    return tuple(float(i) * max_value for i in RGB)
+    if space == MixSpace.SRGB_LINEAR:
+        RGB = tf.sRGB(tuple(values), depth=depth, negatives=Negatives.MIRROR, output=RGBOut.NORMALIZED)
+        return tuple(i * max_value for i in RGB)
+
+    # The XYZ values in between have the white of the space: CSS_D65 for Oklab and CSS_D50 for L*a*b*
+    illuminant = Illuminant.CSS_D65 if space == MixSpace.OKLAB else Illuminant.CSS_D50
+    if space == MixSpace.OKLAB:
+        XYZ = oklab_kernels.Oklab_to_XYZ(*values)
+    else:
+        XYZ = cie_kernels.Lab_to_XYZ(*values, ILLUMINANTS[Observer.DEG_2][illuminant])
+    # The kernel raises the linear values below 0 to 0, and clip_RGB does the rest of CLIP. MAP's algorithm isn't used.
+    RGB = rgb_xyz_kernels.XYZ_to_RGB(
+        XYZ, ColorSpace.SRGB, illuminant, Observer.DEG_2, Adaptation.BRADFORD, Gamut.CLIP,
+        GamutMapping.BINARY_SEARCH, settings.matrix_source)
+    return tuple(i * max_value for i in numeric.clip_RGB(RGB))
