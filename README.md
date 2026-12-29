@@ -396,7 +396,7 @@ the matrices of the color spaces, the color differences and the gamuts. All of t
 The pairs without a function of their own, such as L*a*b* and Oklab, are for [`convert`](#convert).
 ___
 #### **`RGB_to_XYZ`** & **`XYZ_to_RGB`**
-Converts an RGB color in any color space to its XYZ representation and vice-versa, for any illuminant,
+Converts an RGB color in any color space to its XYZ representation and vice-versa, for any white,
 observer and chromatic adaptation method. Both functions are in the `rgb_xyz` module.
 Many references contradict one-another and there's no really one single official way to do it, which is why
 converting an RGB color to XYZ using different converters gives various results (They mostly vary after the
@@ -412,7 +412,7 @@ gamut mapping does. `mapping` picks its algorithm (`GamutMapping`): CSS's binary
 Ray Trace.
 | Function | Module | Description |
 | --- | --- | --- |
-| **`RGB_to_XYZ_custom`** & **`XYZ_to_RGB_custom`** | `rgb_xyz` | The same as `RGB_to_XYZ` and `XYZ_to_RGB`, with a white given as X, Y, Z values instead of an illuminant, such as a measured white. |
+| **`RGB_to_XYZ_custom`** & **`XYZ_to_RGB_custom`** | `rgb_xyz` | The same as `RGB_to_XYZ` and `XYZ_to_RGB`, with a white given as X, Y, Z values instead of an `Illuminant` member, such as a measured white. |
 | **`RGB_to_RGB`** | `rgb_xyz` | Converts an RGB color from one color space to another with one matrix, a printed one with `MatrixSource.PUBLISHED` when a document prints it. |
 | **`XYZ_to_Lab`** & **`Lab_to_XYZ`** | `cie` | Converts an XYZ color to its CIE L*ab representation and vice-versa. |
 | **`Lab_to_LChab`** & **`LChab_to_Lab`** | `cie` | Converts a CIE L*ab color to CIE LCh(ab) (lightness, chroma, hue angle) and vice-versa (CIE 015:2018). |
@@ -432,7 +432,7 @@ Ray Trace.
 | **`get_adaptation_matrix`** | `adaptation` | Takes the tristimulus values of the source and target whitepoints and the desired adaptation method and returns an adaptation matrix to be used with X, Y, Z values. |
 | **`apply_chromatic_adaptation`** | `adaptation` | Takes an X, Y, Z color and uses `get_adaptation_matrix()` to apply chromatic adaptation to it. |
 | **`estimate_10_degrees`** | `adaptation` | Turns an RGB -> XYZ matrix for the 2° observer into an estimate for the 10° observer (ICC White Paper 55). |
-| **`get_working_space_matrix`** & **`get_working_space_matrix_custom`** | `matrices` | Create a matrix for converting between R, G, B and X, Y, Z colors in various color spaces and illuminants, or, in the custom version, for a white given as X, Y, Z values. |  
+| **`get_working_space_matrix`** & **`get_working_space_matrix_custom`** | `matrices` | Create a matrix for converting between R, G, B and X, Y, Z colors in various color spaces, for the white of an illuminant or, in the custom version, a white given as X, Y, Z values. |  
 | **`get_conversion_matrix`** | `matrices` | Returns the matrix from one color space's linear R, G, B to another's, which `RGB_to_RGB` uses. |
 | **`get_DeltaE2000`** | `difference` | Returns the CIEDE2000 color difference of two CIE L*a*b* colors (CIE 015:2018). |
 | **`get_DeltaE_OK`** | `difference` | Returns the deltaEOK color difference of two Oklab colors (CSS Color 4). |
@@ -520,7 +520,7 @@ convert("ff8040", source=ColorSpace.REC_709, target=ColorModel.YCBCR,           
 ```
 * A color model describes the R, G, B values of an RGB color space: the one on the other side, or sRGB. The
   `color_space` argument chooses another one.
-* Every setting has the default of the named functions: the illuminants, the output format and the options in
+* Every setting has the default of the named functions: the whites, the output format and the options in
   `source_options` and `target_options`
 
 
@@ -531,7 +531,7 @@ set, and a `with cu.settings(...)` block keeps its values to its own thread.
 
 ### **color_class**
 Contains `Color`, for working with color objects instead of functions. A color is stored as it was given (R, G,
-B values in an RGB color space, or the values of an `IndependentSpace` with its illuminant and observer), with
+B values in an RGB color space, or the values of an `IndependentSpace` with its white and observer), with
 an alpha, and can't be changed: its methods call the library's functions and return new colors.
 ```python
 from color_utilities import Color, ColorSpace, IndependentSpace, MatrixSource

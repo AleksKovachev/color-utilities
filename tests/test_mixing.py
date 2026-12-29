@@ -175,8 +175,8 @@ class TestMixing(unittest.TestCase):
         """Test LAB and OKLAB against the public conversions, with every matrix source and with imaginary
         colors off: L*a*b* with the CSS D50 white, and the color halfway clipped to the sRGB gamut"""
         conversions = {
-            MixSpace.LAB: (lambda color: cu.RGB_to_Lab(color, illuminant=Illuminant.CSS_D50),
-                           lambda color: cu.Lab_to_RGB(color, illuminant=Illuminant.CSS_D50, output=RGBOut.NORMALIZED)),
+            MixSpace.LAB: (lambda color: cu.RGB_to_Lab(color, white=Illuminant.CSS_D50),
+                           lambda color: cu.Lab_to_RGB(color, white=Illuminant.CSS_D50, output=RGBOut.NORMALIZED)),
             MixSpace.OKLAB: (cu.RGB_to_Oklab, lambda color: cu.Oklab_to_RGB(color, output=RGBOut.NORMALIZED)),
         }
         for source in MatrixSource:

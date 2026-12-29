@@ -72,8 +72,8 @@ def convert(
     depth: int | None = None,
     target_depth: int | None = None,
     color_space: ColorSpace | None = None,
-    source_illuminant: Illuminant | None = None,
-    target_illuminant: Illuminant | None = None,
+    source_white: Illuminant | None = None,
+    target_white: Illuminant | None = None,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     gamut = Gamut.CLIP,
@@ -108,10 +108,10 @@ def convert(
         `color_space` (ColorSpace | None, optional): Only with a `ColorModel`: the RGB color space the model \
             describes. None takes it from the other side when that is a `ColorSpace`, and SRGB otherwise. \
             Defaults to None.
-        `source_illuminant` (Illuminant | None, optional): Only for an `IndependentSpace`: the white of the input. \
+        `source_white` (Illuminant | None, optional): Only for an `IndependentSpace`: the white of the input. \
             None gives D65 for XYZ, Yxy, L*u*v* and LCh(uv) and ICC_D50 for L*a*b* and LCh(ab). Oklab and OkLCh \
             always have CSS_D65. Defaults to None.
-        `target_illuminant` (Illuminant | None, optional): The same for the output. None keeps the white of the \
+        `target_white` (Illuminant | None, optional): The same for the output. None keeps the white of the \
             source between XYZ and Yxy and between a space and its polar form. Defaults to None.
         `observer` (Observer, optional): The observer of the `IndependentSpace` values. Defaults to DEG_2.
         `adaptation` (Adaptation, optional): The adaptation method between two whites. Defaults to BRADFORD.
@@ -166,10 +166,10 @@ def convert(
     source_options = _get_options(source, source_options, "source_options")
     target_options = _get_options(target, target_options, "target_options")
     source_RGB, target_RGB = _get_RGB_spaces(source, target, color_space)
-    source_illuminant = _get_illuminant(source, source_illuminant, observer, "source_illuminant")
-    if target_illuminant is None and source_illuminant is not None and _have_one_white(source, target):
-        target_illuminant = source_illuminant
-    target_illuminant = _get_illuminant(target, target_illuminant, observer, "target_illuminant")
+    source_white = _get_white(source, source_white, observer, "source_white")
+    if target_white is None and source_white is not None and _have_one_white(source, target):
+        target_white = source_white
+    target_white = _get_white(target, target_white, observer, "target_white")
 
     # Between a color model and its own color space, R, G and B stay encoded
     stays_encoded = source_RGB is target_RGB is not None and not (source is source_RGB and target is target_RGB)
@@ -202,8 +202,8 @@ def convert(
         arguments = {
             "source": source if source_RGB is None else source_RGB,
             "target": target if target_RGB is None else target_RGB,
-            "depth": depth, "target_depth": target_depth, "source_illuminant": source_illuminant,
-            "target_illuminant": target_illuminant, "observer": observer, "adaptation": adaptation, "gamut": gamut,
+            "depth": depth, "target_depth": target_depth, "source_white": source_white,
+            "target_white": target_white, "observer": observer, "adaptation": adaptation, "gamut": gamut,
             "mapping": mapping, "source_options": source_transfer, "target_options": target_transfer,
             "matrix_source": settings.matrix_source}
         if not settings.allow_imaginary_colors:
@@ -268,21 +268,21 @@ def _get_RGB_spaces(source: ColorForm, target: ColorForm, color_space: ColorSpac
             for form in (source, target)]
 
 
-def _get_illuminant(
-    form: ColorForm, illuminant: Illuminant | None, observer: Observer, name: str) -> Illuminant | None:
-    """Returns the illuminant of an `IndependentSpace`, the default one if none is given. The other color forms have \
-        no illuminant of their own, so they get None."""
+def _get_white(
+    form: ColorForm, white: Illuminant | None, observer: Observer, name: str) -> Illuminant | None:
+    """Returns the white of an `IndependentSpace`, the default one if none is given. The other color forms have \
+        no white of their own, so they get None."""
     if not isinstance(form, IndependentSpace):
-        if illuminant is not None:
+        if white is not None:
             raise TypeError(f"{name} is only for an IndependentSpace, and {form.name} has the white of its color space!")
         return None
     if form in _OKLAB_SPACES:
-        if illuminant not in (None, Illuminant.CSS_D65):
-            raise ValueError(f"{form.value} always has the CSS_D65 white, got {illuminant}!")
+        if white not in (None, Illuminant.CSS_D65):
+            raise ValueError(f"{form.value} always has the CSS_D65 white, got {white}!")
         if observer is not Observer.DEG_2:
             raise ValueError(f"{form.value} is defined for the 2° observer only!")
-    illuminant = convert_kernels.SPACES[form].illuminant if illuminant is None else illuminant
-    return colorimetry_kernels.check_colorimetry(illuminant=illuminant, observer=observer)[0]
+    white = convert_kernels.SPACES[form].white if white is None else white
+    return colorimetry_kernels.check_colorimetry(white=white, observer=observer)[0]
 
 
 def _have_one_white(source: IndependentSpace, target: ColorForm) -> bool:
@@ -303,14 +303,14 @@ def _check_middle_XYZ(values: Triplet, arguments: dict) -> None:
     source, target = arguments["source"], arguments["target"]
     if target is IndependentSpace.XYZ or source in (IndependentSpace.XYZ, IndependentSpace.YXY):
         return
-    white = arguments["source_illuminant"]
+    white = arguments["source_white"]
     if isinstance(source, ColorSpace):
         if isinstance(target, ColorSpace):
             return
-        white = arguments["target_illuminant"]
-    elif white is arguments["target_illuminant"] and _have_one_white(source, target):
+        white = arguments["target_white"]
+    elif white is arguments["target_white"] and _have_one_white(source, target):
         return
-    arguments = {**arguments, "target": IndependentSpace.XYZ, "target_illuminant": white}
+    arguments = {**arguments, "target": IndependentSpace.XYZ, "target_white": white}
     XYZ = convert_kernels.convert_space(values, **arguments)
     inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
 

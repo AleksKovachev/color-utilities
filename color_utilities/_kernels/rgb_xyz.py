@@ -11,7 +11,7 @@ from ..types import Triplet, TupleTriplet
 def RGB_to_XYZ(
     RGB: Triplet,
     color_space: ColorSpace,
-    illuminant: Illuminant,
+    white: Illuminant,
     observer: Observer,
     adaptation: Adaptation,
     matrix_source: MatrixSource,
@@ -21,9 +21,9 @@ def RGB_to_XYZ(
     ### Args:
         `RGB` (Triplet): Encoded R, G, B on the 0-1 scale, possibly outside it
         `color_space` (ColorSpace): The color space of the values
-        `illuminant` (Illuminant): The illuminant of the output XYZ, one with values for `observer`
+        `white` (Illuminant): The white of the output XYZ, one with values for `observer`
         `observer` (Observer): The observer of the output XYZ
-        `adaptation` (Adaptation): The adaptation method from the white of `color_space` to `illuminant`
+        `adaptation` (Adaptation): The adaptation method from the white of `color_space` to `white`
         `matrix_source` (MatrixSource): Where the matrix of the color space comes from
         `kwargs`: The options of the color space's transfer function
 
@@ -33,16 +33,16 @@ def RGB_to_XYZ(
     # Convert to Linear RGB
     linear = CS[color_space].transfer_kernel(RGB, decode=True, **kwargs)
 
-    # Matrix of the color space, adapted to the illuminant when needed
+    # Matrix of the color space, adapted to the white when needed
     matrix = colorimetry_kernels.get_working_space_matrix(
-        color_space, illuminant, observer, adaptation, True, matrix_source)
+        color_space, white, observer, adaptation, True, matrix_source)
     return numeric.apply_matrix(matrix, linear)
 
 
 def XYZ_to_RGB(
     XYZ: Triplet,
     color_space: ColorSpace,
-    illuminant: Illuminant,
+    white: Illuminant,
     observer: Observer,
     adaptation: Adaptation,
     gamut: Gamut,
@@ -54,9 +54,9 @@ def XYZ_to_RGB(
     ### Args:
         `XYZ` (Triplet): X, Y, Z on the 0-1 scale
         `color_space` (ColorSpace): The color space of the output values
-        `illuminant` (Illuminant): The illuminant of the input XYZ, one with values for `observer`
+        `white` (Illuminant): The white of the input XYZ, one with values for `observer`
         `observer` (Observer): The observer of the input XYZ
-        `adaptation` (Adaptation): The adaptation method from `illuminant` to the white of `color_space`
+        `adaptation` (Adaptation): The adaptation method from `white` to the white of `color_space`
         `gamut` (Gamut): What a color outside the gamut gets. The caller applies the rest of it to the encoded \
             values, with `apply_gamut`.
         `mapping` (GamutMapping): The algorithm of `Gamut.MAP`
@@ -66,9 +66,9 @@ def XYZ_to_RGB(
     ### Returns:
         TupleTriplet: Encoded R, G, B on the 0-1 scale, possibly outside it
     """
-    # Matrix of the color space, adapted to the illuminant when needed
+    # Matrix of the color space, adapted to the white when needed
     matrix = colorimetry_kernels.get_working_space_matrix(
-        color_space, illuminant, observer, adaptation, False, matrix_source)
+        color_space, white, observer, adaptation, False, matrix_source)
     RGB = numeric.apply_matrix(matrix, XYZ)
 
     # Apply gamma. CLIP and MAP change the linear values first.

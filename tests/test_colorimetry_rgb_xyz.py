@@ -28,7 +28,7 @@ class TestXYZConverters(unittest.TestCase):
 
     def test_rgb_to_xyz(self):
         """Test RGB->XYZ conversion for sRGB"""
-        res = RGB_to_XYZ('7838d5', illuminant=Illuminant.D50, color_space=ColorSpace.SRGB)
+        res = RGB_to_XYZ('7838d5', white=Illuminant.D50, color_space=ColorSpace.SRGB)
         expected = (19.233534358618137, 11.047520279601853, 48.16692125219864)
         self.assertTrue(all_close(res, expected, 1e-9), res)
 
@@ -47,7 +47,7 @@ class TestXYZConverters(unittest.TestCase):
         """Test the custom white functions against the illuminant ones and their round trip"""
         d50 = ILLUMINANTS[Observer.DEG_2][Illuminant.D50]
         res = RGB_to_XYZ_custom('7838d5', white=d50)
-        self.assertEqual(res, RGB_to_XYZ('7838d5', illuminant=Illuminant.D50))
+        self.assertEqual(res, RGB_to_XYZ('7838d5', white=Illuminant.D50))
         # Any scale of the white is the same white
         self.assertTrue(all_close(RGB_to_XYZ_custom('7838d5', white=[i * 100 for i in d50]), res, 1e-12))
         self.assertEqual(XYZ_to_RGB_custom(res, white=d50), (120, 56, 213))
@@ -55,7 +55,7 @@ class TestXYZConverters(unittest.TestCase):
         d65_10 = ILLUMINANTS[Observer.DEG_10][Illuminant.D65]
         res = RGB_to_XYZ_custom('7838d5', white=d65_10, observer=Observer.DEG_10, color_space=ColorSpace.ADOBE_RGB)
         expected = RGB_to_XYZ(
-            '7838d5', illuminant=Illuminant.D65, observer=Observer.DEG_10, color_space=ColorSpace.ADOBE_RGB)
+            '7838d5', white=Illuminant.D65, observer=Observer.DEG_10, color_space=ColorSpace.ADOBE_RGB)
         self.assertEqual(res, expected)
 
         # RGB white gives exactly the custom white
@@ -72,7 +72,7 @@ class TestXYZConverters(unittest.TestCase):
         self.assertIs(ColorSpace.BT_709, ColorSpace.REC_709)
         self.assertIs(COLOR_SPACES[ColorSpace.ROMM_RGB], COLOR_SPACES[ColorSpace.PROPHOTO])
         with self.assertRaises(TypeError):
-            RGB_to_XYZ('7838d5', illuminant="D50")
+            RGB_to_XYZ('7838d5', white="D50")
         with self.assertRaises(TypeError):
             RGB_to_XYZ('7838d5', observer=2)
         with self.assertRaises(TypeError):
@@ -87,15 +87,15 @@ class TestXYZConverters(unittest.TestCase):
     def test_10_degree_whites(self):
         """Test the 10° observer: ICC D50 and CSS D50 use the 10° D50, CSS D65 the 10° D65, the 2°-only
         whites raise"""
-        res = RGB_to_XYZ('7838d5', illuminant=Illuminant.D50, observer=Observer.DEG_10)
+        res = RGB_to_XYZ('7838d5', white=Illuminant.D50, observer=Observer.DEG_10)
         for white in (Illuminant.ICC_D50, Illuminant.CSS_D50):
             with self.subTest(illuminant=white):
-                self.assertEqual(RGB_to_XYZ('7838d5', illuminant=white, observer=Observer.DEG_10), res)
-        res = RGB_to_XYZ('7838d5', illuminant=Illuminant.D65, observer=Observer.DEG_10)
-        self.assertEqual(RGB_to_XYZ('7838d5', illuminant=Illuminant.CSS_D65, observer=Observer.DEG_10), res)
+                self.assertEqual(RGB_to_XYZ('7838d5', white=white, observer=Observer.DEG_10), res)
+        res = RGB_to_XYZ('7838d5', white=Illuminant.D65, observer=Observer.DEG_10)
+        self.assertEqual(RGB_to_XYZ('7838d5', white=Illuminant.CSS_D65, observer=Observer.DEG_10), res)
         for white in (Illuminant.ACES, Illuminant.DCI_P3, Illuminant.BLACKMAGIC_WIDE_GAMUT):
             with self.subTest(illuminant=white), self.assertRaises(ValueError):
-                RGB_to_XYZ('7838d5', illuminant=white, observer=Observer.DEG_10)
+                RGB_to_XYZ('7838d5', white=white, observer=Observer.DEG_10)
 
     def test_transfer_function_options(self):
         """Test that an option a transfer function doesn't take raises, and the XYZ functions pass them on"""
@@ -134,8 +134,8 @@ class TestRGBToRGB(unittest.TestCase):
     def through_XYZ(self, color, source, target):
         """The conversion as RGB_to_XYZ and XYZ_to_RGB do it, in the target's white, as normalized floats"""
         white = COLOR_SPACES[target].illuminant
-        XYZ = RGB_to_XYZ(color, color_space=source, illuminant=white, output=ScaleOut.NORMALIZED)
-        return XYZ_to_RGB(XYZ, big_float=False, color_space=target, illuminant=white, gamut=Gamut.KEEP,
+        XYZ = RGB_to_XYZ(color, color_space=source, white=white, output=ScaleOut.NORMALIZED)
+        return XYZ_to_RGB(XYZ, big_float=False, color_space=target, white=white, gamut=Gamut.KEEP,
                           output=RGBOut.NORMALIZED)
 
     def test_same_as_through_XYZ(self):
@@ -247,7 +247,7 @@ class TestRGBToRGB(unittest.TestCase):
                              COLOR_SPACES[S.ARRI_WIDE_GAMUT_3].published_matrices.to_color_spaces[S.ACES2065_1])
             # sRGB -> Display P3 has no printed matrix: the published matrices of both through XYZ
             from_xyz = numpy.array(get_working_space_matrix(S.DISPLAY_P3, to_xyz=False))
-            to_xyz = numpy.array(get_working_space_matrix(S.SRGB, illuminant=Illuminant.D65))
+            to_xyz = numpy.array(get_working_space_matrix(S.SRGB, white=Illuminant.D65))
             matrix = get_conversion_matrix(S.SRGB, S.DISPLAY_P3)
             self.assertLess(numpy.abs(numpy.array(matrix) - from_xyz @ to_xyz).max(), 1e-15)
             result = RGB_to_RGB(0.8, 0.3, 0.2, source=S.REC_709, target=S.REC_2020, gamut=Gamut.KEEP,

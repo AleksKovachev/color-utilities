@@ -481,7 +481,7 @@ class IndependentSpace(Enum):
     * `OKLAB`: Oklab, always with the `CSS_D65` white and the 2° observer
     * `OKLCH`: OkLCh, the polar form of Oklab
 
-    Each has an illuminant and an observer, except Oklab and OkLCh, whose white is fixed. \
+    Each has a white and an observer, except Oklab and OkLCh, whose white is fixed. \
         The RGB color spaces are the `ColorSpace` members.
     """
     XYZ = "XYZ"
@@ -512,7 +512,7 @@ class MatrixSource(Enum):
         adaptation each document chose (see `colorimetry.get_conversion_matrix`). sRGB in the `ICC_D50` \
         white uses the ICC's printed matrix for ICC profiles instead of an adaptation.
 
-    The matrices are adapted to other illuminants the same way for all three.
+    The matrices are adapted to other whites the same way for all three.
 
     ### References:
         - Bruce Lindbloom, the RGB to XYZ matrix from the primaries and the white: \

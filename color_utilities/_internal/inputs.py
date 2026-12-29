@@ -408,7 +408,7 @@ def check_XYZ(XYZ, normalized: bool = False, big_float: bool = True) -> TupleTri
     """### Checks XYZ values for errors and returns the requested type
 
     #### Y is 100 (or 1) at the white. It can go above it, for colors brighter than white \
-        (e.g. HDR). X and Z depend on the illuminant and the color space, (e.g. the white of \
+        (e.g. HDR). X and Z depend on the white and the color space, (e.g. the white of \
         illuminant A has X = 109.85 and D75 has Z = 122.61 (CIE 015:2018, Table 9.1)). \
         None of the three has a limit. Negative values are colors outside the spectral locus, which RGB \
         spaces with imaginary primaries (ACES2065-1, ProPhoto RGB, ...), Oklab and L*a*b* values can give. \

@@ -31,24 +31,24 @@ class TestColor(unittest.TestCase):
         self.assertEqual(color, Color(255, 128, 64))
         self.assertEqual(color, Color((255, 128, 64)))
         self.assertEqual(color.values, (1.0, 128 / 255, 64 / 255))
-        self.assertEqual((color.space, color.illuminant, color.observer), (ColorSpace.SRGB, Illuminant.D65,
+        self.assertEqual((color.space, color.white, color.observer), (ColorSpace.SRGB, Illuminant.D65,
                                                                             Observer.DEG_2))
         self.assertEqual(Color(1023, 0, 0, depth=10).values, (1.0, 0.0, 0.0))
-        self.assertEqual(Color(50, 10, 20, space=IndependentSpace.LAB).illuminant, Illuminant.ICC_D50)
-        self.assertEqual(Color(0.5, 0.5, 0.5, space=IndependentSpace.XYZ).illuminant, Illuminant.D65)
+        self.assertEqual(Color(50, 10, 20, space=IndependentSpace.LAB).white, Illuminant.ICC_D50)
+        self.assertEqual(Color(0.5, 0.5, 0.5, space=IndependentSpace.XYZ).white, Illuminant.D65)
         self.assertEqual(Color(50, 50, 50, space=IndependentSpace.XYZ).values, (0.5, 0.5, 0.5))
-        self.assertEqual(Color(0.5, 0.1, 30, space=IndependentSpace.OKLCH).illuminant, Illuminant.CSS_D65)
+        self.assertEqual(Color(0.5, 0.1, 30, space=IndependentSpace.OKLCH).white, Illuminant.CSS_D65)
 
     def test_wrong_arguments(self):
         """Test the arguments each kind of color refuses"""
         I = IndependentSpace
         cases = (
             (TypeError, (0.5, 0.5, 0.5), {"space": "sRGB"}),
-            (TypeError, (0.5, 0.5, 0.5), {"illuminant": Illuminant.D50}),
+            (TypeError, (0.5, 0.5, 0.5), {"white": Illuminant.D50}),
             (ValueError, (0.5, 0.5, 0.5), {"observer": Observer.DEG_10}),
             (TypeError, (0.5, 0.5, 0.5), {"options": {"EI": 800}}),
             (TypeError, (50, 0, 0), {"space": I.LAB, "depth": 10}),
-            (ValueError, (0.5, 0.1, 30), {"space": I.OKLCH, "illuminant": Illuminant.D50}),
+            (ValueError, (0.5, 0.1, 30), {"space": I.OKLCH, "white": Illuminant.D50}),
             (ValueError, (0.5, 0.1, 30), {"space": I.OKLCH, "observer": Observer.DEG_10}),
             (TypeError, (0.5, 0.5, 0.5), {"settings": {"matrix": MatrixSource.PUBLISHED}}),
             (ValueError, (-5, 0, 0), {"space": I.LAB, "settings": {"allow_imaginary_colors": False}}),
@@ -63,7 +63,7 @@ class TestColor(unittest.TestCase):
         with self.assertRaises(ValueError):
             lab.convert_to(I.XYZ, observer=Observer.DEG_10)
         with self.assertRaises(TypeError):
-            Color("ff8040").convert_to(ColorSpace.REC_709, illuminant=Illuminant.D50)
+            Color("ff8040").convert_to(ColorSpace.REC_709, white=Illuminant.D50)
         # Wrong members are refused even when there's nothing to convert
         for name in ("adaptation", "gamut", "mapping"):
             for space in (I.LAB, I.XYZ, ColorSpace.SRGB):
@@ -97,7 +97,7 @@ class TestColor(unittest.TestCase):
         log = Color(0.5, 0.4, 0.3, space=ColorSpace.ACESPROXY, depth=12)
         results = [
             *(color.convert_to(space) for space in (*IndependentSpace, ColorSpace.DISPLAY_P3)),
-            log.convert_to(IndependentSpace.LCHUV, illuminant=Illuminant.A, observer=Observer.DEG_10),
+            log.convert_to(IndependentSpace.LCHUV, white=Illuminant.A, observer=Observer.DEG_10),
             log.convert_to(ColorSpace.SRGB, depth=10), log.convert_to(ColorSpace.ACESPROXY),
             color.saturate(20), color.get_complementary_color(), color.get_WebSafe_color(),
             color.interpolate_color(other), color.get_mean_color(other), color.composite_colors(other),
@@ -108,7 +108,7 @@ class TestColor(unittest.TestCase):
                 if isinstance(result.space, ColorSpace):
                     arguments.update(depth=result.depth, options=result.options)
                 else:
-                    arguments.update(illuminant=result.illuminant, observer=result.observer)
+                    arguments.update(white=result.white, observer=result.observer)
                 checked = Color(*result.values, **arguments)
                 for name in Color.__slots__:
                     self.assertEqual(getattr(result, name), getattr(checked, name), name)
@@ -133,9 +133,9 @@ class TestColor(unittest.TestCase):
         expected = RGB_to_RGB("ff8040", source=S.SRGB, target=S.DISPLAY_P3, output=RGBOut.NORMALIZED)
         self.assertEqual(color.convert_to(S.DISPLAY_P3).values, expected)
         # L*a*b* keeps sRGB's D65 white unless asked otherwise
-        self.assertTrue(all_close(color.convert_to(I.LAB).values, RGB_to_Lab("ff8040", illuminant=Illuminant.D65),
+        self.assertTrue(all_close(color.convert_to(I.LAB).values, RGB_to_Lab("ff8040", white=Illuminant.D65),
                                   1e-12))
-        self.assertTrue(all_close(color.convert_to(I.LAB, illuminant=Illuminant.ICC_D50).values,
+        self.assertTrue(all_close(color.convert_to(I.LAB, white=Illuminant.ICC_D50).values,
                                   RGB_to_Lab("ff8040"), 1e-12))
         self.assertTrue(all_close(color.convert_to(I.OKLCH).values, RGB_to_OkLCh("ff8040"), 1e-12))
         self.assertTrue(all_close(color.convert_to(I.YXY).values, RGB_to_Yxy("ff8040", output=ScaleOut.NORMALIZED),
@@ -162,12 +162,12 @@ class TestColor(unittest.TestCase):
         for space in (S.SRGB, S.PROPHOTO, S.ACESCG, S.NTSC_1953):
             for observer in Observer:
                 with self.subTest(space=space, observer=observer):
-                    white = Color(100, 0, 0, space=I.LAB, illuminant=D55, observer=observer)
+                    white = Color(100, 0, 0, space=I.LAB, white=D55, observer=observer)
                     values = white.convert_to(space, gamut=Gamut.KEEP).values
                     self.assertTrue(all_close(values, (1, 1, 1), 1e-12))
                     self.assertTrue(white.is_in_gamut(space))
                     color = Color("ff8040", space=space)
-                    back = color.convert_to(I.LAB, illuminant=D55, observer=observer).convert_to(space)
+                    back = color.convert_to(I.LAB, white=D55, observer=observer).convert_to(space)
                     self.assertTrue(all_close(back.values, color.values, 1e-12))
                     # The white of an RGB color space is in the gamut of the others too
                     self.assertTrue(Color("ffffff", space=space).is_in_gamut(S.DISPLAY_P3))
@@ -293,7 +293,7 @@ class TestColor(unittest.TestCase):
         self.assertEqual(ten_bit.depth, 10)
         # DCDM
         color = Color("ff8040")
-        XYZ = RGB_to_XYZ("ff8040", illuminant=Illuminant.D65, output=ScaleOut.NORMALIZED)
+        XYZ = RGB_to_XYZ("ff8040", white=Illuminant.D65, output=ScaleOut.NORMALIZED)
         self.assertEqual(color.get_DCDM(), XYZ_to_DCDM(XYZ, big_float=False))
         self.assertEqual(Color.from_DCDM(3031, 2704, 1594).values,
                          DCDM_to_XYZ(3031, 2704, 1594, output=ScaleOut.NORMALIZED))
@@ -302,7 +302,7 @@ class TestColor(unittest.TestCase):
     def test_differences_and_gamut(self):
         """Test the color differences and the gamut methods"""
         color, other = Color("ff8040"), Color("ff8a40")
-        lab1, lab2 = RGB_to_Lab("ff8040", illuminant=Illuminant.D65), RGB_to_Lab("ff8a40", illuminant=Illuminant.D65)
+        lab1, lab2 = RGB_to_Lab("ff8040", white=Illuminant.D65), RGB_to_Lab("ff8a40", white=Illuminant.D65)
         self.assertAlmostEqual(color.get_DeltaE2000(other), get_DeltaE2000(lab1, lab2), places=12)
         self.assertAlmostEqual(color.get_DeltaE_OK(other), get_DeltaE_OK(RGB_to_Oklab("ff8040"),
                                                                           RGB_to_Oklab("ff8a40")), places=12)
@@ -315,7 +315,7 @@ class TestColor(unittest.TestCase):
         L, _, h = color.convert_to(IndependentSpace.OKLCH).values
         self.assertEqual(color.get_max_chroma(ColorSpace.DISPLAY_P3),
                          get_max_chroma(L, h, color_space=ColorSpace.DISPLAY_P3))
-        luv = RGB_to_Luv("ff8040", illuminant=Illuminant.D65)
+        luv = RGB_to_Luv("ff8040", white=Illuminant.D65)
         self.assertAlmostEqual(color.get_Luv_saturation(), get_Luv_saturation(luv), places=12)
 
     def test_settings(self):

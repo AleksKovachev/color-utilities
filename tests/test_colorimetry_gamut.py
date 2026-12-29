@@ -96,7 +96,7 @@ class TestGamut(unittest.TestCase):
         """Test MAP against Color.js 0.7.1's toGamut with the "css" method (CSS Color 4, 14.2.2), to sRGB and
         Display P3. The colors are Display P3 and Rec. 2020 primaries and OkLCh colors."""
         css_d65 = Illuminant.CSS_D65
-        options = {"big_float": False, "illuminant": css_d65, "gamut": Gamut.MAP, "output": RGBOut.NORMALIZED}
+        options = {"big_float": False, "white": css_d65, "gamut": Gamut.MAP, "output": RGBOut.NORMALIZED}
         for space, color, in_srgb, in_p3 in (
                 (ColorSpace.DISPLAY_P3, (0.0, 1.0, 0.0), (0.0, 0.9857637107710325, 0.1597424439734371), None),
                 (ColorSpace.DISPLAY_P3, (0.0, 0.0, 1.0), (0.0, 0.0, 1.0), None),
@@ -113,9 +113,9 @@ class TestGamut(unittest.TestCase):
                 ("oklch", (0.8, 0.15, 180), (0.0, 0.864120378540414, 0.758197679044292),
                  (0.3722703573672423, 0.8509916579939606, 0.7606098186189265))):
             if space == "oklch":
-                XYZ = Oklab_to_XYZ(OkLCh_to_Oklab(color), xyz_illuminant=css_d65, output=ScaleOut.NORMALIZED)
+                XYZ = Oklab_to_XYZ(OkLCh_to_Oklab(color), xyz_white=css_d65, output=ScaleOut.NORMALIZED)
             else:
-                XYZ = RGB_to_XYZ(color, color_space=space, illuminant=css_d65, output=ScaleOut.NORMALIZED)
+                XYZ = RGB_to_XYZ(color, color_space=space, white=css_d65, output=ScaleOut.NORMALIZED)
             with self.subTest(space=space, color=color):
                 result = XYZ_to_RGB(XYZ, color_space=ColorSpace.SRGB, **options)
                 self.assertTrue(all_close(result, in_srgb, 1e-12), result)
@@ -127,9 +127,9 @@ class TestGamut(unittest.TestCase):
         """Test MAP for colors whose XYZ is negative, against Color.js: Display P3 red (Z = -3e-17) and
         OkLCh (0.7, 0.4, 30) (Z = -0.058)"""
         normalized = RGBOut.NORMALIZED
-        XYZ = RGB_to_XYZ(1.0, 0.0, 0.0, color_space=ColorSpace.DISPLAY_P3, illuminant=Illuminant.CSS_D65,
+        XYZ = RGB_to_XYZ(1.0, 0.0, 0.0, color_space=ColorSpace.DISPLAY_P3, white=Illuminant.CSS_D65,
                          output=ScaleOut.NORMALIZED)
-        result = XYZ_to_RGB(XYZ, big_float=False, illuminant=Illuminant.CSS_D65, gamut=Gamut.MAP, output=normalized)
+        result = XYZ_to_RGB(XYZ, big_float=False, white=Illuminant.CSS_D65, gamut=Gamut.MAP, output=normalized)
         self.assertTrue(all_close(result, (1.0, 0.04456951620418833, 0.04593161114017428), 1e-12), result)
         result = Oklab_to_RGB(OkLCh_to_Oklab(0.7, 0.4, 30), gamut=Gamut.MAP, output=normalized)
         self.assertTrue(all_close(result, (1.0, 0.345135078748321, 0.26457511225176483), 1e-12), result)
@@ -147,7 +147,7 @@ class TestGamut(unittest.TestCase):
         # CLIP. DCI-P3-P yellow is lighter in Oklab than its white, and stays yellow.
         white = RGB_to_XYZ(1.0, 1.0, 1.0, output=ScaleOut.NORMALIZED)
         self.assertEqual(XYZ_to_RGB(white, gamut=Gamut.MAP, **options), XYZ_to_RGB(white, **options))
-        p3_p = {"color_space": ColorSpace.DCI_P3_P, "illuminant": Illuminant.CSS_D65}
+        p3_p = {"color_space": ColorSpace.DCI_P3_P, "white": Illuminant.CSS_D65}
         yellow = RGB_to_XYZ(1.0, 1.0, 0.0, output=ScaleOut.NORMALIZED, **p3_p)
         self.assertEqual(XYZ_to_RGB(yellow, gamut=Gamut.MAP, output=RGBOut.ROUND, big_float=False, **p3_p),
                          (255, 255, 0))
@@ -290,9 +290,9 @@ class TestGamut(unittest.TestCase):
                 if expected is not None:
                     self.assertAlmostEqual(chroma, expected, delta=1e-12)
                 for factor, inside in ((1.0, True), (1.000001, False)):
-                    XYZ = Oklab_to_XYZ(OkLCh_to_Oklab(L, chroma * factor, H), xyz_illuminant=Illuminant.CSS_D65,
+                    XYZ = Oklab_to_XYZ(OkLCh_to_Oklab(L, chroma * factor, H), xyz_white=Illuminant.CSS_D65,
                                        output=ScaleOut.NORMALIZED)
-                    self.assertEqual(is_in_gamut(XYZ, big_float=False, illuminant=Illuminant.CSS_D65,
+                    self.assertEqual(is_in_gamut(XYZ, big_float=False, white=Illuminant.CSS_D65,
                                                  color_space=space), inside)
         for L in (0.0, 1.0, -0.1, 1.5):
             with self.subTest(L=L):

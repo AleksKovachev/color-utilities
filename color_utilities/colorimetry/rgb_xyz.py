@@ -15,7 +15,7 @@ __all__ = ["RGB_to_XYZ", "RGB_to_XYZ_custom", "XYZ_to_RGB", "XYZ_to_RGB_custom",
 def RGB_to_XYZ(
     *color: AnyColor,
     depth: int | None = None,
-    illuminant = Illuminant.D65,
+    white = Illuminant.D65,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
@@ -23,7 +23,7 @@ def RGB_to_XYZ(
     options: dict | None = None) ->TupleTriplet:
     """### Takes an RGB color in any color space and returns its XYZ values (where Y is Luminance)
 
-    #### `RGB_to_XYZ_custom` does the same for a white given as X, Y, Z values instead of an illuminant.
+    #### `RGB_to_XYZ_custom` does the same for a white given as X, Y, Z values instead of an `Illuminant` member.
 
     ### Args:
         `color` (AnyColor): String "decade", "#facade", consecutive values either \
@@ -31,9 +31,9 @@ def RGB_to_XYZ(
         `depth` (int | None, optional): The bit depth of the input RGB values, also passed to the transfer \
             function. None reads ints as 8-bit and leaves the transfer function its own default depth. \
             Defaults to None.
-        `illuminant` (Illuminant): The illuminant for the output XYZ values. Defaults to D65.
+        `white` (Illuminant): The white of the output XYZ values. Defaults to D65.
         `observer` (Observer): The observer of the output XYZ values. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
 
@@ -53,7 +53,7 @@ def RGB_to_XYZ(
             * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
               `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
-    The illuminants and observers are described in the Illuminant and Observer enums.
+    The whites and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see \
         `colorimetry.estimate_10_degrees`).
 
@@ -72,8 +72,8 @@ def RGB_to_XYZ(
         - The references of the color space's transfer function, in the `transfer_functions` package
     """
 
-    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
@@ -84,7 +84,7 @@ def RGB_to_XYZ(
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     XYZ = rgb_xyz_kernels.RGB_to_XYZ(
-        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **options)
+        RGB, color_space, white, observer, adaptation, settings.matrix_source, **options)
     return outputs.return_scale(XYZ, output)
 
 
@@ -111,7 +111,7 @@ def RGB_to_XYZ_custom(
             function. None reads ints as 8-bit and leaves the transfer function its own default depth. \
             Defaults to None.
         `observer` (Observer): The observer of `white`. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
 
@@ -174,7 +174,7 @@ def XYZ_to_RGB(
     *XYZ: NumericColor,
     big_float: bool = True,
     depth: int | None = None,
-    illuminant = Illuminant.D65,
+    white = Illuminant.D65,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
@@ -184,7 +184,7 @@ def XYZ_to_RGB(
     options: dict | None = None) ->HexOrTuple:
     """### Takes XYZ color and returns its RGB values in any color space
 
-    #### `XYZ_to_RGB_custom` does the same for a white given as X, Y, Z values instead of an illuminant.
+    #### `XYZ_to_RGB_custom` does the same for a white given as X, Y, Z values instead of an `Illuminant` member.
 
     ### Args:
         `XYZ` (NumericColor): XYZ value in 3 consecutive int(0, 100), float(0, 100) or float(0, 1)  \
@@ -193,9 +193,9 @@ def XYZ_to_RGB(
         `depth` (int | None, optional): The bit depth of the output RGB values, also passed to the transfer \
             function. None gives 8-bit output and leaves the transfer function its own default depth. \
             Defaults to None.
-        `illuminant` (Illuminant, optional): The illuminant of the input XYZ color. Defaults to D65.
+        `white` (Illuminant, optional): The white of the input XYZ color. Defaults to D65.
         `observer` (Observer, optional): The observer of the input XYZ color. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
         `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
             Defaults to CLIP.
@@ -219,7 +219,7 @@ def XYZ_to_RGB(
             * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
               `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
-    The illuminants and observers are described in the Illuminant and Observer enums.
+    The whites and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° XYZ values are an estimate (ICC White Paper 55, see \
         `colorimetry.estimate_10_degrees`).
 
@@ -244,8 +244,8 @@ def XYZ_to_RGB(
         - The references of `GamutMapping`, for `Gamut.MAP`
     """
     # Refine arguments to be the correct type and form
-    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
         raise TypeError("gamut must be a Gamut member!")
     if not isinstance(mapping, GamutMapping):
@@ -260,7 +260,7 @@ def XYZ_to_RGB(
     XYZ = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
     RGB = rgb_xyz_kernels.XYZ_to_RGB(
-        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
+        XYZ, color_space, white, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -294,7 +294,7 @@ def XYZ_to_RGB_custom(
             function. None gives 8-bit output and leaves the transfer function its own default depth. \
             Defaults to None.
         `observer` (Observer, optional): The observer of `white`. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
         `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
             Defaults to CLIP.

@@ -24,7 +24,7 @@ class Space(NamedTuple):
     base: IndependentSpace | None
     to_base: Callable | None
     from_base: Callable | None
-    illuminant: Illuminant          # The default one, as in the functions named after the conversions
+    white: Illuminant               # The default one, as in the functions named after the conversions
     is_alternative: bool = False    # Another way to write the values of the base, so it keeps the white of the base
     has_hue: bool = False
 
@@ -63,8 +63,8 @@ def convert_space(
     target: ColorSpace | IndependentSpace,
     depth: int | None,
     target_depth: int | None,
-    source_illuminant: Illuminant | None,
-    target_illuminant: Illuminant | None,
+    source_white: Illuminant | None,
+    target_white: Illuminant | None,
     observer: Observer,
     adaptation: Adaptation,
     gamut: Gamut,
@@ -82,9 +82,9 @@ def convert_space(
         `target` (ColorSpace | IndependentSpace): The color space of the output values
         `depth` (int | None): The bit depth for the transfer function of an RGB source. None leaves it its default.
         `target_depth` (int | None): The same for an RGB target
-        `source_illuminant` (Illuminant | None): The white of the values, one with values for `observer`. None for \
+        `source_white` (Illuminant | None): The white of the values, one with values for `observer`. None for \
             an RGB source.
-        `target_illuminant` (Illuminant | None): The same for the output values
+        `target_white` (Illuminant | None): The same for the output values
         `observer` (Observer): The observer of the values that aren't RGB
         `adaptation` (Adaptation): The adaptation method between two whites
         `gamut` (Gamut): What a color outside the gamut of an RGB target gets. The caller applies the rest of it to \
@@ -110,24 +110,24 @@ def convert_space(
             return gamut_kernels.encode_linear_RGB(numeric.apply_matrix(matrix, linear), target, gamut, mapping,
                                                    adaptation, matrix_source, **target_options)
         XYZ = rgb_xyz_kernels.RGB_to_XYZ(
-            values, source, target_illuminant, observer, adaptation, matrix_source, **source_options)
+            values, source, target_white, observer, adaptation, matrix_source, **source_options)
         return _convert_independent(
-            XYZ, IndependentSpace.XYZ, target, target_illuminant, target_illuminant, observer, adaptation)
+            XYZ, IndependentSpace.XYZ, target, target_white, target_white, observer, adaptation)
 
     if isinstance(target, ColorSpace):
         XYZ = _convert_independent(
-            values, source, IndependentSpace.XYZ, source_illuminant, source_illuminant, observer, adaptation)
+            values, source, IndependentSpace.XYZ, source_white, source_white, observer, adaptation)
         return rgb_xyz_kernels.XYZ_to_RGB(
-            XYZ, target, source_illuminant, observer, adaptation, gamut, mapping, matrix_source, **target_options)
-    return _convert_independent(values, source, target, source_illuminant, target_illuminant, observer, adaptation)
+            XYZ, target, source_white, observer, adaptation, gamut, mapping, matrix_source, **target_options)
+    return _convert_independent(values, source, target, source_white, target_white, observer, adaptation)
 
 
 def _convert_independent(
     values: Triplet,
     source: IndependentSpace,
     target: IndependentSpace,
-    source_illuminant: Illuminant,
-    target_illuminant: Illuminant,
+    source_white: Illuminant,
+    target_white: Illuminant,
     observer: Observer,
     adaptation: Adaptation) -> Triplet:
     """Converts between two spaces of `IndependentSpace`: from base to base up to the first one that both share, and \
@@ -136,17 +136,17 @@ def _convert_independent(
     way = [target]
     while way[-1] is not IndependentSpace.XYZ:
         way.append(SPACES[way[-1]].base)
-    shared = way if source_illuminant is target_illuminant else (IndependentSpace.XYZ,)
+    shared = way if source_white is target_white else (IndependentSpace.XYZ,)
 
-    white = ILLUMINANTS[observer][source_illuminant]
+    white = ILLUMINANTS[observer][source_white]
     space = source
     while space not in shared:
         values = SPACES[space].to_base(values, white)
         space = SPACES[space].base
-    if source_illuminant is not target_illuminant:
-        values = colorimetry_kernels.adapt_XYZ(values, source_illuminant, target_illuminant, observer, adaptation)
+    if source_white is not target_white:
+        values = colorimetry_kernels.adapt_XYZ(values, source_white, target_white, observer, adaptation)
 
-    white = ILLUMINANTS[observer][target_illuminant]
+    white = ILLUMINANTS[observer][target_white]
     for step in reversed(way[:way.index(space)]):
         values = SPACES[step].from_base(values, white)
     return values

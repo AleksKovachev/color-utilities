@@ -21,10 +21,10 @@ class TestLabAndYxy(unittest.TestCase):
     def test_xyz_to_lab(self):
         """Test XYZ->L*ab conversion"""
         xyz_ = (71.57919445658126, 74.30465989427253, 37.35442174882148)
-        res = XYZ_to_Lab(*xyz_, xyz_illuminant=Illuminant.D65, lab_illuminant=Illuminant.D65)
+        res = XYZ_to_Lab(*xyz_, xyz_white=Illuminant.D65, lab_white=Illuminant.D65)
         expected = (89.06627604445214, 2.031819905858656, 41.13931492256056)
         self.assertTrue(all_close(res, expected, 1e-9), res)
-        res = XYZ_to_Lab(*xyz_, xyz_illuminant=Illuminant.D65, lab_illuminant=Illuminant.D65, output=LStarOut.ROUND)
+        res = XYZ_to_Lab(*xyz_, xyz_white=Illuminant.D65, lab_white=Illuminant.D65, output=LStarOut.ROUND)
         self.assertEqual(res, (89, 2, 41))
         with self.assertRaises(TypeError):
             XYZ_to_Lab(*xyz_, output=ScaleOut.ROUND)
@@ -32,8 +32,8 @@ class TestLabAndYxy(unittest.TestCase):
     def test_color_space_argument(self):
         """Test the color_space argument of the Lab and Yxy shortcuts against RGB_to_XYZ"""
         adobe = ColorSpace.ADOBE_RGB
-        XYZ = RGB_to_XYZ('7838d5', illuminant=Illuminant.ICC_D50, color_space=adobe)
-        lab = XYZ_to_Lab(XYZ, xyz_illuminant=Illuminant.ICC_D50, lab_illuminant=Illuminant.ICC_D50)
+        XYZ = RGB_to_XYZ('7838d5', white=Illuminant.ICC_D50, color_space=adobe)
+        lab = XYZ_to_Lab(XYZ, xyz_white=Illuminant.ICC_D50, lab_white=Illuminant.ICC_D50)
         self.assertTrue(all_close(RGB_to_Lab('7838d5', color_space=adobe), lab, 1e-12))
         self.assertEqual(Lab_to_RGB(lab, color_space=adobe), (120, 56, 213))
         self.assertEqual(Yxy_to_RGB(RGB_to_Yxy('7838d5', color_space=adobe), color_space=adobe), (120, 56, 213))
@@ -46,7 +46,7 @@ class TestCIELUV(unittest.TestCase):
         """Test the XYZ_to_Luv and Luv_to_XYZ examples of colour-science's documentation, to their printed digits:
         https://colour.readthedocs.io/en/latest/generated/colour.XYZ_to_Luv.html (D65 at xy 0.3127, 0.3290,
         here CSS_D65)"""
-        css_d65 = {"xyz_illuminant": Illuminant.CSS_D65, "luv_illuminant": Illuminant.CSS_D65}
+        css_d65 = {"xyz_white": Illuminant.CSS_D65, "luv_white": Illuminant.CSS_D65}
         luv = XYZ_to_Luv(0.20654008, 0.12197225, 0.05136952, big_float=False, **css_d65)
         self.assertTrue(all_close(luv, (41.5278752, 96.8362605, 17.7521014), 1e-7), luv)
         xyz = Luv_to_XYZ(41.52787529, 96.83626054, 17.75210149, output=ScaleOut.NORMALIZED, **css_d65)
@@ -57,13 +57,13 @@ class TestCIELUV(unittest.TestCase):
         for illuminant in (Illuminant.D65, Illuminant.ICC_D50, Illuminant.A):
             with self.subTest(illuminant=illuminant):
                 white = ILLUMINANTS[Observer.DEG_2][illuminant]
-                luv = XYZ_to_Luv(white, big_float=False, xyz_illuminant=illuminant, luv_illuminant=illuminant)
+                luv = XYZ_to_Luv(white, big_float=False, xyz_white=illuminant, luv_white=illuminant)
                 self.assertTrue(all_close(luv, (100.0, 0.0, 0.0), 1e-12), luv)
         self.assertEqual(XYZ_to_Luv(0, 0, 0), (0.0, 0.0, 0.0))
         self.assertEqual(Luv_to_XYZ(0, 10, -10), (0.0, 0.0, 0.0))
         for gray in ((0, 0, 0), (128, 128, 128), (255, 255, 255)):
             with self.subTest(gray=gray):
-                _, C, h = RGB_to_LChuv(gray, illuminant=Illuminant.CSS_D65)
+                _, C, h = RGB_to_LChuv(gray, white=Illuminant.CSS_D65)
                 self.assertLess(C, 1e-12)
                 self.assertEqual(h, 0.0)
 
@@ -99,7 +99,7 @@ class TestCIELUV(unittest.TestCase):
     def test_round_trips(self):
         """Test RGB -> L*u*v* and LCh(uv) -> RGB, and XYZ -> L*u*v* -> XYZ across illuminants"""
         cases = (('7838d5', {}, RGBOut.HEX),
-                 ((0.2, 0.7, 0.4), {"color_space": ColorSpace.DISPLAY_P3, "illuminant": Illuminant.ICC_D50},
+                 ((0.2, 0.7, 0.4), {"color_space": ColorSpace.DISPLAY_P3, "white": Illuminant.ICC_D50},
                   RGBOut.NORMALIZED),
                  ((100, 600, 900), {"color_space": ColorSpace.REC_2020, "depth": 10}, RGBOut.ROUND))
         for color, options, output in cases:
@@ -113,8 +113,8 @@ class TestCIELUV(unittest.TestCase):
         # L* below 8 uses the linear part of the lightness
         for xyz in ((20.5, 10.25, 60.0), (0.5, 0.4, 0.3), (95.0, 120.0, 90.0)):
             with self.subTest(xyz=xyz):
-                luv = XYZ_to_Luv(xyz, xyz_illuminant=Illuminant.D65, luv_illuminant=Illuminant.ICC_D50)
-                back = Luv_to_XYZ(luv, luv_illuminant=Illuminant.ICC_D50, xyz_illuminant=Illuminant.D65)
+                luv = XYZ_to_Luv(xyz, xyz_white=Illuminant.D65, luv_white=Illuminant.ICC_D50)
+                back = Luv_to_XYZ(luv, luv_white=Illuminant.ICC_D50, xyz_white=Illuminant.D65)
                 self.assertTrue(all_close(back, xyz, 1e-9), back)
 
     def test_errors(self):
@@ -144,13 +144,13 @@ class TestRGBShortcuts(unittest.TestCase):
     def test_same_as_through_xyz(self):
         """Test that the shortcuts give what the separate conversions through XYZ give, for an illuminant and an
         observer that aren't the ones of the color space"""
-        white = {"illuminant": Illuminant.A, "observer": Observer.DEG_10}
+        white = {"white": Illuminant.A, "observer": Observer.DEG_10}
         RGB, space = (0.2, 0.5, 0.8), {"color_space": ColorSpace.DISPLAY_P3}
         XYZ = RGB_to_XYZ(RGB, **white, **space)
         for from_RGB, from_XYZ, to_RGB, to_XYZ in self.PAIRS:
             with self.subTest(function=from_RGB.__name__):
-                name = from_RGB.__name__[-3:].lower() + "_illuminant"
-                illuminants = {"xyz_illuminant": Illuminant.A, name: Illuminant.A, "observer": Observer.DEG_10}
+                name = from_RGB.__name__[-3:].lower() + "_white"
+                illuminants = {"xyz_white": Illuminant.A, name: Illuminant.A, "observer": Observer.DEG_10}
                 values = from_RGB(RGB, **white, **space)
                 self.assertTrue(all_close(values, from_XYZ(XYZ, **illuminants), 1e-12), values)
                 self.assertTrue(all_close(to_XYZ(values, **illuminants), XYZ, 1e-12), values)

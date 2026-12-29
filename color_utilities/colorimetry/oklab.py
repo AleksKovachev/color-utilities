@@ -18,7 +18,7 @@ __all__ = [
 def XYZ_to_Oklab(
     *XYZ: NumericColor,
     big_float: bool = True,
-    xyz_illuminant = Illuminant.D65,
+    xyz_white = Illuminant.D65,
     adaptation = Adaptation.BRADFORD) -> TupleTriplet:
     """### Takes an XYZ color and returns its Oklab values (Ottosson 2020), as CSS Color 4 computes them
 
@@ -29,12 +29,12 @@ def XYZ_to_Oklab(
         `XYZ` (NumericColor): XYZ color in 3 consecutive int(0, 100), float(0, 100) or float(0, 1) or \
             list/tuple containing the same
         `big_float` (bool, optional): Whether the input XYZ values are floats in range 0-100. Defaults to True.
-        `xyz_illuminant` (Illuminant, optional): The illuminant of the input XYZ color. Defaults to D65.
-        `adaptation` (Adaptation, optional): The adaptation method from `xyz_illuminant` to Oklab's white. \
+        `xyz_white` (Illuminant, optional): The white of the input XYZ color. Defaults to D65.
+        `adaptation` (Adaptation, optional): The adaptation method from `xyz_white` to Oklab's white. \
             Defaults to BRADFORD.
 
     ### Raises:
-        TypeError: If a value isn't a number, or `xyz_illuminant` or `adaptation` isn't a member of its enum
+        TypeError: If a value isn't a number, or `xyz_white` or `adaptation` isn't a member of its enum
         ValueError: If there aren't 3 values, or a value is NaN or infinite
 
     ### Returns:
@@ -45,17 +45,17 @@ def XYZ_to_Oklab(
         - Ottosson, "A perceptual color space for image processing", 2020: https://bottosson.github.io/posts/oklab/
         - CSS Color 4, 9.2 and the sample code of section 19: https://www.w3.org/TR/css-color-4/#ok-lab
     """
-    xyz_illuminant, _, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=xyz_illuminant, observer=Observer.DEG_2, adaptation=adaptation)
+    xyz_white, _, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=xyz_white, observer=Observer.DEG_2, adaptation=adaptation)
     XYZ = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
-    X, Y, Z = colorimetry_kernels.adapt_XYZ(XYZ, xyz_illuminant, Illuminant.CSS_D65, Observer.DEG_2, adaptation)
+    X, Y, Z = colorimetry_kernels.adapt_XYZ(XYZ, xyz_white, Illuminant.CSS_D65, Observer.DEG_2, adaptation)
     return oklab_kernels.XYZ_to_Oklab(X, Y, Z)
 
 
 def Oklab_to_XYZ(
     *OKLAB: NumericColor,
-    xyz_illuminant = Illuminant.D65,
+    xyz_white = Illuminant.D65,
     adaptation = Adaptation.BRADFORD,
     output = ScaleOut.DIRECT) -> TupleTriplet:
     """### Converts an Oklab color to XYZ, the inverse of `XYZ_to_Oklab`
@@ -63,13 +63,13 @@ def Oklab_to_XYZ(
     ### Args:
         `OKLAB` (NumericColor): L, a, b in 3 consecutive int or float values, or list/tuple containing the same: \
             L 0 or more (0 at black, 1 at white; below 0 only for imaginary colors), a and b with no fixed range
-        `xyz_illuminant` (Illuminant, optional): The illuminant of the output XYZ color. The values are \
+        `xyz_white` (Illuminant, optional): The white of the output XYZ color. The values are \
             adapted to it from Oklab's white, `Illuminant.CSS_D65`. Defaults to D65.
         `adaptation` (Adaptation, optional): The adaptation method. Defaults to BRADFORD.
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
 
     ### Raises:
-        TypeError: If a value isn't a number, `xyz_illuminant` or `adaptation` isn't a member of its enum, or \
+        TypeError: If a value isn't a number, `xyz_white` or `adaptation` isn't a member of its enum, or \
             `output` isn't a ScaleOut member
         ValueError: If there aren't 3 values, a value is NaN or infinite, or L is below 0 while \
             `settings.allow_imaginary_colors` is False
@@ -85,11 +85,11 @@ def Oklab_to_XYZ(
     L, A, B = inputs.check_numbers(OKLAB, 3, "L, a, b")
     if not settings.allow_imaginary_colors:
         inputs.check_limits((L,), ((0, inf),), ("L",))
-    xyz_illuminant, _, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=xyz_illuminant, observer=Observer.DEG_2, adaptation=adaptation)
+    xyz_white, _, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=xyz_white, observer=Observer.DEG_2, adaptation=adaptation)
 
     XYZ = oklab_kernels.Oklab_to_XYZ(L, A, B)
-    XYZ = colorimetry_kernels.adapt_XYZ(XYZ, Illuminant.CSS_D65, xyz_illuminant, Observer.DEG_2, adaptation)
+    XYZ = colorimetry_kernels.adapt_XYZ(XYZ, Illuminant.CSS_D65, xyz_white, Observer.DEG_2, adaptation)
 
     return outputs.return_scale(XYZ, output)
 

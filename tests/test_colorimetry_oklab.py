@@ -22,9 +22,9 @@ class TestOklabAndLCh(unittest.TestCase):
                  ((0.000, 1.000, 0.000), (0.922, -0.671, 0.263)), ((0.000, 0.000, 1.000), (0.153, -1.415, -0.449)))
         for xyz, expected in pairs:
             with self.subTest(xyz=xyz):
-                oklab = XYZ_to_Oklab(xyz, big_float=False, xyz_illuminant=Illuminant.CSS_D65)
+                oklab = XYZ_to_Oklab(xyz, big_float=False, xyz_white=Illuminant.CSS_D65)
                 self.assertTrue(all_close(oklab, expected, 5e-4), oklab)
-                back = Oklab_to_XYZ(oklab, xyz_illuminant=Illuminant.CSS_D65, output=ScaleOut.NORMALIZED)
+                back = Oklab_to_XYZ(oklab, xyz_white=Illuminant.CSS_D65, output=ScaleOut.NORMALIZED)
                 self.assertTrue(all_close(back, xyz, 1e-12), back)
 
     def test_css_primaries(self):
@@ -69,7 +69,7 @@ class TestOklabAndLCh(unittest.TestCase):
         for call, error in ((lambda: Lab_to_LChab(50, 3, 4, output="round"), TypeError),
                             (lambda: LChab_to_Lab(50, -1, 0), ValueError),
                             (lambda: OkLCh_to_Oklab(0.5, -0.1, 0), ValueError),
-                            (lambda: XYZ_to_Oklab(50, 50, 50, xyz_illuminant="D65"), TypeError)):
+                            (lambda: XYZ_to_Oklab(50, 50, 50, xyz_white="D65"), TypeError)):
             with self.subTest(call=call), self.assertRaises(error):
                 call()
         # Lightness below 0 is an imaginary color, refused only with allow_imaginary_colors off
@@ -85,10 +85,10 @@ class TestOklabAndLCh(unittest.TestCase):
         """Test that the RGB shortcuts give what the separate conversions through XYZ give, for a color space with
         another white"""
         RGB, space, white = (0.2, 0.5, 0.8), {"color_space": ColorSpace.PROPHOTO}, Illuminant.CSS_D65
-        XYZ = RGB_to_XYZ(RGB, illuminant=white, **space)
+        XYZ = RGB_to_XYZ(RGB, white=white, **space)
         oklab = RGB_to_Oklab(RGB, **space)
-        self.assertTrue(all_close(oklab, XYZ_to_Oklab(XYZ, xyz_illuminant=white), 1e-12), oklab)
-        self.assertTrue(all_close(Oklab_to_XYZ(oklab, xyz_illuminant=white), XYZ, 1e-12), oklab)
+        self.assertTrue(all_close(oklab, XYZ_to_Oklab(XYZ, xyz_white=white), 1e-12), oklab)
+        self.assertTrue(all_close(Oklab_to_XYZ(oklab, xyz_white=white), XYZ, 1e-12), oklab)
         self.assertEqual(RGB_to_OkLCh(RGB, **space), Oklab_to_OkLCh(oklab))
         for back in (Oklab_to_RGB(oklab, output=RGBOut.NORMALIZED, **space),
                      OkLCh_to_RGB(Oklab_to_OkLCh(oklab), output=RGBOut.NORMALIZED, **space)):

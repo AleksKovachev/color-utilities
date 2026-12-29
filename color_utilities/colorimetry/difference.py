@@ -19,7 +19,7 @@ def get_DeltaE2000(
 
     How different the two colors look: 0 for the same color, and more the more they differ. \
         CSS Color 4 takes 2 as a difference just big enough to see. The order of the colors doesn't \
-        matter. Both colors need the same illuminant and observer.
+        matter. Both colors need the same white and observer.
 
     ### Args:
         `LAB1` (NumericColor): The first L*a*b* color, a tuple/list of 3 int or float values: L* 0 \

@@ -301,12 +301,12 @@ def sRGB_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet
         return display_kernels.sRGB(normalized, decode=True, negatives=Negatives.MIRROR)
 
     # The XYZ values in between have the white of the space: CSS_D65 for Oklab and CSS_D50 for L*a*b*
-    illuminant = Illuminant.CSS_D65 if space == MixSpace.OKLAB else Illuminant.CSS_D50
+    white = Illuminant.CSS_D65 if space == MixSpace.OKLAB else Illuminant.CSS_D50
     X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
-        normalized, ColorSpace.SRGB, illuminant, Observer.DEG_2, Adaptation.BRADFORD, settings.matrix_source)
+        normalized, ColorSpace.SRGB, white, Observer.DEG_2, Adaptation.BRADFORD, settings.matrix_source)
     if space == MixSpace.OKLAB:
         return oklab_kernels.XYZ_to_Oklab(X, Y, Z)
-    return cie_kernels.XYZ_to_Lab(X, Y, Z, ILLUMINANTS[Observer.DEG_2][illuminant])
+    return cie_kernels.XYZ_to_Lab(X, Y, Z, ILLUMINANTS[Observer.DEG_2][white])
 
 
 def space_to_sRGB(values: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet:
@@ -336,13 +336,12 @@ def space_to_sRGB(values: Triplet, space: MixSpace, depth: int = 8) -> TupleTrip
         return tuple(i * max_value for i in RGB)
 
     # The XYZ values in between have the white of the space: CSS_D65 for Oklab and CSS_D50 for L*a*b*
-    illuminant = Illuminant.CSS_D65 if space == MixSpace.OKLAB else Illuminant.CSS_D50
+    white = Illuminant.CSS_D65 if space == MixSpace.OKLAB else Illuminant.CSS_D50
     if space == MixSpace.OKLAB:
         XYZ = oklab_kernels.Oklab_to_XYZ(*values)
     else:
-        XYZ = cie_kernels.Lab_to_XYZ(*values, ILLUMINANTS[Observer.DEG_2][illuminant])
+        XYZ = cie_kernels.Lab_to_XYZ(*values, ILLUMINANTS[Observer.DEG_2][white])
     # The kernel raises the linear values below 0 to 0, and clip_RGB does the rest of CLIP. MAP's algorithm isn't used.
-    RGB = rgb_xyz_kernels.XYZ_to_RGB(
-        XYZ, ColorSpace.SRGB, illuminant, Observer.DEG_2, Adaptation.BRADFORD, Gamut.CLIP,
-        GamutMapping.BINARY_SEARCH, settings.matrix_source)
+    RGB = rgb_xyz_kernels.XYZ_to_RGB(XYZ, ColorSpace.SRGB, white, Observer.DEG_2, Adaptation.BRADFORD,
+        Gamut.CLIP, GamutMapping.BINARY_SEARCH, settings.matrix_source)
     return tuple(i * max_value for i in numeric.clip_RGB(RGB))

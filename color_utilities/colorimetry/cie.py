@@ -22,8 +22,8 @@ __all__ = [
 def XYZ_to_Lab(
     *XYZ: NumericColor,
     big_float : bool = True,
-    xyz_illuminant = Illuminant.D65,
-    lab_illuminant = Illuminant.ICC_D50,
+    xyz_white = Illuminant.D65,
+    lab_white = Illuminant.ICC_D50,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     output = LStarOut.DIRECT) -> TupleTriplet:
@@ -33,14 +33,14 @@ def XYZ_to_Lab(
         `XYZ` (NumericColor): XYZ color in 3 consecutive int(0, 100), float(0, 100) or float(0, 1) or \
             list/tuple containing the same
         `big_float` (bool, optional): Whether the input XYZ values are floats in range 0-100. Defaults to True.
-        `xyz_illuminant` (Illuminant, optional): The illuminant of the input XYZ color. Defaults to D65.
-        `lab_illuminant` (Illuminant, optional): The illuminant of the output L*ab color. Defaults to ICC_D50, \
+        `xyz_white` (Illuminant, optional): The white of the input XYZ color. Defaults to D65.
+        `lab_white` (Illuminant, optional): The white of the output L*ab color. Defaults to ICC_D50, \
             the ICC PCS white used by Photoshop and other ICC applications.
         `observer` (Observer, optional): The observer of the XYZ and L*ab colors. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `output` (LStarOut, optional): The output format, see `LStarOut`.
 
-    The illuminants and observers are described in the Illuminant and Observer enums.
+    The whites and observers are described in the Illuminant and Observer enums.
 
     #### N/B: Don't use round if the output color is going to be used to further conversion!
 
@@ -55,23 +55,23 @@ def XYZ_to_Lab(
         - Bruce Lindbloom, XYZ to Lab: http://www.brucelindbloom.com/index.html?Eqn_XYZ_to_Lab.html
     """
     # Refine arguments to be the correct type and form
-    xyz_illuminant, observer, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=xyz_illuminant, observer=observer, adaptation=adaptation)
-    lab_illuminant = colorimetry_kernels.check_colorimetry(illuminant=lab_illuminant, observer=observer)[0]
+    xyz_white, observer, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=xyz_white, observer=observer, adaptation=adaptation)
+    lab_white = colorimetry_kernels.check_colorimetry(white=lab_white, observer=observer)[0]
 
     # Check values integrity
     XYZ = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
-    X, Y, Z = colorimetry_kernels.adapt_XYZ(XYZ, xyz_illuminant, lab_illuminant, observer, adaptation)
-    LAB = cie_kernels.XYZ_to_Lab(X, Y, Z, ILLUMINANTS[observer][lab_illuminant])
+    X, Y, Z = colorimetry_kernels.adapt_XYZ(XYZ, xyz_white, lab_white, observer, adaptation)
+    LAB = cie_kernels.XYZ_to_Lab(X, Y, Z, ILLUMINANTS[observer][lab_white])
 
     return outputs.return_LStar(LAB, output)
 
 
 def Lab_to_XYZ(
     *LAB: NumericColor,
-    lab_illuminant = Illuminant.ICC_D50,
-    xyz_illuminant = Illuminant.D65,
+    lab_white = Illuminant.ICC_D50,
+    xyz_white = Illuminant.D65,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     output = ScaleOut.DIRECT) -> TupleTriplet:
@@ -82,11 +82,11 @@ def Lab_to_XYZ(
         `LAB` (NumericColor): L*ab color in 3 consecutive int or float values, L* 0 or more \
             (white=100; below 0 only for imaginary colors), a* and b* with no fixed range, or \
             list/tuple containing the same values
-        `lab_illuminant` (Illuminant, optional): The illuminant of the input L*ab color. Defaults to ICC_D50, \
+        `lab_white` (Illuminant, optional): The white of the input L*ab color. Defaults to ICC_D50, \
             the ICC PCS white used by Photoshop and other ICC applications.
-        `xyz_illuminant` (Illuminant, optional): The illuminant of the output XYZ color. Defaults to D65.
+        `xyz_white` (Illuminant, optional): The white of the output XYZ color. Defaults to D65.
         `observer` (Observer, optional): The observer of the L*ab and XYZ colors. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
 
     ### Raises:
@@ -108,12 +108,12 @@ def Lab_to_XYZ(
     L, A, B = inputs.check_Lab(LAB)
 
     # Refine arguments to be the correct type and form
-    xyz_illuminant, observer, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=xyz_illuminant, observer=observer, adaptation=adaptation)
-    lab_illuminant = colorimetry_kernels.check_colorimetry(illuminant=lab_illuminant, observer=observer)[0]
+    xyz_white, observer, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=xyz_white, observer=observer, adaptation=adaptation)
+    lab_white = colorimetry_kernels.check_colorimetry(white=lab_white, observer=observer)[0]
 
-    XYZ = cie_kernels.Lab_to_XYZ(L, A, B, ILLUMINANTS[observer][lab_illuminant])
-    XYZ = colorimetry_kernels.adapt_XYZ(XYZ, lab_illuminant, xyz_illuminant, observer, adaptation)
+    XYZ = cie_kernels.Lab_to_XYZ(L, A, B, ILLUMINANTS[observer][lab_white])
+    XYZ = colorimetry_kernels.adapt_XYZ(XYZ, lab_white, xyz_white, observer, adaptation)
 
     return outputs.return_scale(XYZ, output)
 
@@ -121,7 +121,7 @@ def Lab_to_XYZ(
 def Lab_to_LChab(*LAB: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     """### Converts a CIE L*a*b* color to CIE LCh(ab): lightness, chroma and hue angle
 
-    The color keeps the illuminant and observer of its L*a*b* values.
+    The color keeps the white and observer of its L*a*b* values.
     A chroma of 0.0015 or less gives the hue 0. CSS Color 4 makes the hue powerless (`none`) there, with the \
         same limit in its sample code.
 
@@ -184,24 +184,24 @@ def LChab_to_Lab(*LCH: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
 def XYZ_to_Luv(
     *XYZ: NumericColor,
     big_float: bool = True,
-    xyz_illuminant = Illuminant.D65,
-    luv_illuminant = Illuminant.D65,
+    xyz_white = Illuminant.D65,
+    luv_white = Illuminant.D65,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     output = LStarOut.DIRECT) -> TupleTriplet:
     """### Takes an XYZ color and returns its CIE L*u*v* (CIELUV) values
 
     L* is the same as CIELAB's. u* and v* come from the CIE 1976 UCS chromaticity (u', v') of the color and of \
-        the white of `luv_illuminant`.
+        the white of `luv_white`.
 
     ### Args:
         `XYZ` (NumericColor): XYZ color in 3 consecutive int(0, 100), float(0, 100) or float(0, 1) or \
             list/tuple containing the same
         `big_float` (bool, optional): Whether the input XYZ values are floats in range 0-100. Defaults to True.
-        `xyz_illuminant` (Illuminant, optional): The illuminant of the input XYZ color. Defaults to D65.
-        `luv_illuminant` (Illuminant, optional): The illuminant of the output L*u*v* color. Defaults to D65.
+        `xyz_white` (Illuminant, optional): The white of the input XYZ color. Defaults to D65.
+        `luv_white` (Illuminant, optional): The white of the output L*u*v* color. Defaults to D65.
         `observer` (Observer, optional): The observer of the XYZ and L*u*v* colors. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `output` (LStarOut, optional): The output format, see `LStarOut`. Defaults to DIRECT.
 
     ### Raises:
@@ -215,21 +215,21 @@ def XYZ_to_Luv(
     ### References:
         - CIE 015:2018, 8.1 and 8.2.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
-    xyz_illuminant, observer, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=xyz_illuminant, observer=observer, adaptation=adaptation)
-    luv_illuminant = colorimetry_kernels.check_colorimetry(illuminant=luv_illuminant, observer=observer)[0]
+    xyz_white, observer, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=xyz_white, observer=observer, adaptation=adaptation)
+    luv_white = colorimetry_kernels.check_colorimetry(white=luv_white, observer=observer)[0]
     XYZ = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
-    X, Y, Z = colorimetry_kernels.adapt_XYZ(XYZ, xyz_illuminant, luv_illuminant, observer, adaptation)
-    LUV = cie_kernels.XYZ_to_Luv(X, Y, Z, ILLUMINANTS[observer][luv_illuminant])
+    X, Y, Z = colorimetry_kernels.adapt_XYZ(XYZ, xyz_white, luv_white, observer, adaptation)
+    LUV = cie_kernels.XYZ_to_Luv(X, Y, Z, ILLUMINANTS[observer][luv_white])
 
     return outputs.return_LStar(LUV, output)
 
 
 def Luv_to_XYZ(
     *LUV: NumericColor,
-    luv_illuminant = Illuminant.D65,
-    xyz_illuminant = Illuminant.D65,
+    luv_white = Illuminant.D65,
+    xyz_white = Illuminant.D65,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     output = ScaleOut.DIRECT) -> TupleTriplet:
@@ -239,10 +239,10 @@ def Luv_to_XYZ(
         `LUV` (NumericColor): L*u*v* color in 3 consecutive int or float values, L* 0 or more (white=100; \
             below 0 only for imaginary colors), u* and v* with no fixed range, or list/tuple containing the same \
             values
-        `luv_illuminant` (Illuminant, optional): The illuminant of the input L*u*v* color. Defaults to D65.
-        `xyz_illuminant` (Illuminant, optional): The illuminant of the output XYZ color. Defaults to D65.
+        `luv_white` (Illuminant, optional): The white of the input L*u*v* color. Defaults to D65.
+        `xyz_white` (Illuminant, optional): The white of the output XYZ color. Defaults to D65.
         `observer` (Observer, optional): The observer of the L*u*v* and XYZ colors. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
 
     ### Raises:
@@ -260,12 +260,12 @@ def Luv_to_XYZ(
     L, U, V = inputs.check_numbers(LUV, 3, "L*, u*, v*")
     if not settings.allow_imaginary_colors:
         inputs.check_limits((L,), ((0, inf),), ("L*",))
-    xyz_illuminant, observer, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=xyz_illuminant, observer=observer, adaptation=adaptation)
-    luv_illuminant = colorimetry_kernels.check_colorimetry(illuminant=luv_illuminant, observer=observer)[0]
+    xyz_white, observer, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=xyz_white, observer=observer, adaptation=adaptation)
+    luv_white = colorimetry_kernels.check_colorimetry(white=luv_white, observer=observer)[0]
 
-    XYZ = cie_kernels.Luv_to_XYZ(L, U, V, ILLUMINANTS[observer][luv_illuminant])
-    XYZ = colorimetry_kernels.adapt_XYZ(XYZ, luv_illuminant, xyz_illuminant, observer, adaptation)
+    XYZ = cie_kernels.Luv_to_XYZ(L, U, V, ILLUMINANTS[observer][luv_white])
+    XYZ = colorimetry_kernels.adapt_XYZ(XYZ, luv_white, xyz_white, observer, adaptation)
 
     return outputs.return_scale(XYZ, output)
 
@@ -273,7 +273,7 @@ def Luv_to_XYZ(
 def Luv_to_LChuv(*LUV: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     """### Converts a CIE L*u*v* color to CIE LCh(uv): lightness, chroma and hue angle
 
-    The color keeps the illuminant and observer of its L*u*v* values.
+    The color keeps the white and observer of its L*u*v* values.
     A chroma of 0.0015 or less gives the hue 0, the same limit as `Lab_to_LChab`: C*uv is on the scale of C*ab.
 
     ### Args:
@@ -365,7 +365,7 @@ def get_Luv_saturation(*LUV: NumericColor) -> float:
 def XYZ_to_Yxy(
     *XYZ: NumericColor,
     big_float: bool = True,
-    illuminant = Illuminant.D65,
+    white = Illuminant.D65,
     observer = Observer.DEG_2,
     output = ScaleOut.DIRECT) -> YxyTriplet:
     """### Converts XYZ color to Yxy
@@ -377,9 +377,9 @@ def XYZ_to_Yxy(
         `XYZ` (NumericColor): XYZ values in 3 consecutive int(0, 100), float(0, 100) or float(0, 1) or \
             list/tuple containing the same
         `big_float` (bool, optional): Whether the input XYZ values are floats in range 0-100. Defaults to True.
-        `illuminant` (Illuminant, optional): The illuminant of the XYZ values. Only used for black (X = Y = Z = 0), \
-            which has no chromaticity of its own and gets the x, y of this illuminant's white. Defaults to D65.
-        `observer` (Observer, optional): The observer for the illuminant's white. Defaults to DEG_2.
+        `white` (Illuminant, optional): The white of the XYZ values. Only used for black (X = Y = Z = 0), \
+            which has no chromaticity of its own and gets the x, y of this white. Defaults to D65.
+        `observer` (Observer, optional): The observer of the white. Defaults to DEG_2.
         `output` (ScaleOut, optional): The output format of Y, see `ScaleOut`. The scale is 0-100. \
             x and y aren't rounded. They are in range 0-1 for colors inside the spectral locus.
 
@@ -396,8 +396,8 @@ def XYZ_to_Yxy(
             http://www.brucelindbloom.com/index.html?Eqn_XYZ_to_xyY.html
     """
     X, Y, Z = inputs.check_XYZ(XYZ, big_float=big_float, normalized=True)
-    illuminant, observer, *_ = colorimetry_kernels.check_colorimetry(illuminant=illuminant, observer=observer)
-    Yxy = cie_kernels.XYZ_to_Yxy(X, Y, Z, ILLUMINANTS[observer][illuminant])
+    white, observer, *_ = colorimetry_kernels.check_colorimetry(white=white, observer=observer)
+    Yxy = cie_kernels.XYZ_to_Yxy(X, Y, Z, ILLUMINANTS[observer][white])
 
     # Only Y has the 0-100 scale; x and y are fractions and are never rounded
     return outputs.return_scale(Yxy, output, scales=(100, 1, 1), rounded=(True, False, False))
@@ -435,7 +435,7 @@ def Yxy_to_XYZ(*Yxy: NumericColor, big_float: bool = True, output = ScaleOut.DIR
 def RGB_to_Lab(
     *color: AnyColor,
     depth: int | None = None,
-    illuminant = Illuminant.ICC_D50,
+    white = Illuminant.ICC_D50,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
@@ -450,10 +450,10 @@ def RGB_to_Lab(
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
         `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
-        `illuminant` (Illuminant, optional): The illuminant of the output L*ab color. Defaults to ICC_D50, \
+        `white` (Illuminant, optional): The white of the output L*ab color. Defaults to ICC_D50, \
             the ICC PCS white used by Photoshop and other ICC applications.
         `observer` (Observer, optional): The observer of the output L*ab. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (LStarOut, optional): The output format, see `LStarOut`.
 
@@ -473,7 +473,7 @@ def RGB_to_Lab(
             * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
               `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
-    The illuminants and observers are described in the Illuminant and Observer enums.
+    The whites and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see \
         `colorimetry.estimate_10_degrees`).
 
@@ -486,8 +486,8 @@ def RGB_to_Lab(
         - ICC White Paper 55, the 10° estimate: \
             https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
-    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
@@ -497,11 +497,11 @@ def RGB_to_Lab(
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
-        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **options)
+        RGB, color_space, white, observer, adaptation, settings.matrix_source, **options)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
-    LAB = cie_kernels.XYZ_to_Lab(X, Y, Z, ILLUMINANTS[observer][illuminant])
+    LAB = cie_kernels.XYZ_to_Lab(X, Y, Z, ILLUMINANTS[observer][white])
 
     return outputs.return_LStar(LAB, output)
 
@@ -509,7 +509,7 @@ def RGB_to_Lab(
 def Lab_to_RGB(
     *LAB: NumericColor,
     depth: int | None = None,
-    illuminant = Illuminant.ICC_D50,
+    white = Illuminant.ICC_D50,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
@@ -526,10 +526,10 @@ def Lab_to_RGB(
             a* and b* with no fixed range, or list/tuple containing the same values
         `depth` (int | None, optional): The bit depth of the output RGB values, as in `XYZ_to_RGB`. \
             None gives 8-bit output. Defaults to None.
-        `illuminant` (Illuminant, optional): The illuminant of the input L*ab color. Defaults to ICC_D50, \
+        `white` (Illuminant, optional): The white of the input L*ab color. Defaults to ICC_D50, \
             the ICC PCS white used by Photoshop and other ICC applications.
         `observer` (Observer, optional): The observer of the input L*ab. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
         `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
             Defaults to CLIP.
@@ -553,7 +553,7 @@ def Lab_to_RGB(
             * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
               `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
-    The illuminants and observers are described in the Illuminant and Observer enums.
+    The whites and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see \
         `colorimetry.estimate_10_degrees`).
 
@@ -567,8 +567,8 @@ def Lab_to_RGB(
             https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
     L, A, B = inputs.check_Lab(LAB)
-    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
         raise TypeError("gamut must be a Gamut member!")
     if not isinstance(mapping, GamutMapping):
@@ -579,13 +579,13 @@ def Lab_to_RGB(
         depth = inputs.check_depth(depth)
         options["depth"] = depth
 
-    # The L*a*b* values are relative to the white of `illuminant`, so decode them with that white
-    XYZ = cie_kernels.Lab_to_XYZ(L, A, B, ILLUMINANTS[observer][illuminant])
+    # The L*a*b* values are relative to the white of `white`, so decode them with that white
+    XYZ = cie_kernels.Lab_to_XYZ(L, A, B, ILLUMINANTS[observer][white])
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
     RGB = rgb_xyz_kernels.XYZ_to_RGB(
-        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
+        XYZ, color_space, white, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -594,7 +594,7 @@ def Lab_to_RGB(
 def RGB_to_LChab(
     *color: AnyColor,
     depth: int | None = None,
-    illuminant = Illuminant.ICC_D50,
+    white = Illuminant.ICC_D50,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
@@ -609,10 +609,10 @@ def RGB_to_LChab(
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
         `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
-        `illuminant` (Illuminant, optional): The illuminant of the output LCh color. Defaults to ICC_D50, \
+        `white` (Illuminant, optional): The white of the output LCh color. Defaults to ICC_D50, \
             as in `RGB_to_Lab`.
         `observer` (Observer, optional): The observer of the output LCh color. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (LStarOut, optional): The output format, see `LStarOut`. `ROUND` gives the hue in range 0-359.
         `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
@@ -621,8 +621,8 @@ def RGB_to_LChab(
     ### Returns:
         TupleTriplet: L* (white=100), C*ab (0 or more) and hab in degrees (0-360, 360 excluded). See `Lab_to_LChab`.
     """
-    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
@@ -632,11 +632,11 @@ def RGB_to_LChab(
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
-        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **options)
+        RGB, color_space, white, observer, adaptation, settings.matrix_source, **options)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
-    L, A, B = cie_kernels.XYZ_to_Lab(X, Y, Z, ILLUMINANTS[observer][illuminant])
+    L, A, B = cie_kernels.XYZ_to_Lab(X, Y, Z, ILLUMINANTS[observer][white])
     LCH = cie_kernels.Lab_to_LChab(L, A, B)
 
     return outputs.return_LStar(LCH, output, has_hue=True)
@@ -645,7 +645,7 @@ def RGB_to_LChab(
 def LChab_to_RGB(
     *LCH: NumericColor,
     depth: int | None = None,
-    illuminant = Illuminant.ICC_D50,
+    white = Illuminant.ICC_D50,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
@@ -662,10 +662,10 @@ def LChab_to_RGB(
             the same: L* 0 or more (white=100), C*ab 0 or more, and hab in degrees (any angle)
         `depth` (int | None, optional): The bit depth of the output RGB values, as in `XYZ_to_RGB`. \
             None gives 8-bit output. Defaults to None.
-        `illuminant` (Illuminant, optional): The illuminant of the input LCh color. Defaults to ICC_D50, \
+        `white` (Illuminant, optional): The white of the input LCh color. Defaults to ICC_D50, \
             as in `Lab_to_RGB`.
         `observer` (Observer, optional): The observer of the input LCh color. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
         `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
             Defaults to CLIP.
@@ -682,8 +682,8 @@ def LChab_to_RGB(
     inputs.check_limits((C,), ((0, inf),), ("C*",))
     if not settings.allow_imaginary_colors:
         inputs.check_limits((L,), ((0, inf),), ("L*",))
-    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
         raise TypeError("gamut must be a Gamut member!")
     if not isinstance(mapping, GamutMapping):
@@ -694,14 +694,14 @@ def LChab_to_RGB(
         depth = inputs.check_depth(depth)
         options["depth"] = depth
 
-    # The values are relative to the white of `illuminant`, so decode them with that white
+    # The values are relative to the white of `white`, so decode them with that white
     L, A, B = cie_kernels.LChab_to_Lab(L, C, H)
-    XYZ = cie_kernels.Lab_to_XYZ(L, A, B, ILLUMINANTS[observer][illuminant])
+    XYZ = cie_kernels.Lab_to_XYZ(L, A, B, ILLUMINANTS[observer][white])
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
     RGB = rgb_xyz_kernels.XYZ_to_RGB(
-        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
+        XYZ, color_space, white, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -710,7 +710,7 @@ def LChab_to_RGB(
 def RGB_to_Luv(
     *color: AnyColor,
     depth: int | None = None,
-    illuminant = Illuminant.D65,
+    white = Illuminant.D65,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
@@ -725,9 +725,9 @@ def RGB_to_Luv(
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
         `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
-        `illuminant` (Illuminant, optional): The illuminant of the output L*u*v* color. Defaults to D65.
+        `white` (Illuminant, optional): The white of the output L*u*v* color. Defaults to D65.
         `observer` (Observer, optional): The observer of the output L*u*v* color. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (LStarOut, optional): The output format, see `LStarOut`.
         `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
@@ -736,8 +736,8 @@ def RGB_to_Luv(
     ### Returns:
         TupleTriplet: L* (white=100), u* and v* with no fixed range. See `XYZ_to_Luv`.
     """
-    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
@@ -747,11 +747,11 @@ def RGB_to_Luv(
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
-        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **options)
+        RGB, color_space, white, observer, adaptation, settings.matrix_source, **options)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
-    LUV = cie_kernels.XYZ_to_Luv(X, Y, Z, ILLUMINANTS[observer][illuminant])
+    LUV = cie_kernels.XYZ_to_Luv(X, Y, Z, ILLUMINANTS[observer][white])
 
     return outputs.return_LStar(LUV, output)
 
@@ -759,7 +759,7 @@ def RGB_to_Luv(
 def Luv_to_RGB(
     *LUV: NumericColor,
     depth: int | None = None,
-    illuminant = Illuminant.D65,
+    white = Illuminant.D65,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
@@ -776,9 +776,9 @@ def Luv_to_RGB(
             u* and v* with no fixed range, or list/tuple containing the same values
         `depth` (int | None, optional): The bit depth of the output RGB values, as in `XYZ_to_RGB`. \
             None gives 8-bit output. Defaults to None.
-        `illuminant` (Illuminant, optional): The illuminant of the input L*u*v* color. Defaults to D65.
+        `white` (Illuminant, optional): The white of the input L*u*v* color. Defaults to D65.
         `observer` (Observer, optional): The observer of the input L*u*v* color. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
         `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
             Defaults to CLIP.
@@ -794,8 +794,8 @@ def Luv_to_RGB(
     L, U, V = inputs.check_numbers(LUV, 3, "L*, u*, v*")
     if not settings.allow_imaginary_colors:
         inputs.check_limits((L,), ((0, inf),), ("L*",))
-    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
         raise TypeError("gamut must be a Gamut member!")
     if not isinstance(mapping, GamutMapping):
@@ -806,13 +806,13 @@ def Luv_to_RGB(
         depth = inputs.check_depth(depth)
         options["depth"] = depth
 
-    # The L*u*v* values are relative to the white of `illuminant`, so decode them with that white
-    XYZ = cie_kernels.Luv_to_XYZ(L, U, V, ILLUMINANTS[observer][illuminant])
+    # The L*u*v* values are relative to the white of `white`, so decode them with that white
+    XYZ = cie_kernels.Luv_to_XYZ(L, U, V, ILLUMINANTS[observer][white])
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
     RGB = rgb_xyz_kernels.XYZ_to_RGB(
-        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
+        XYZ, color_space, white, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -821,7 +821,7 @@ def Luv_to_RGB(
 def RGB_to_LChuv(
     *color: AnyColor,
     depth: int | None = None,
-    illuminant = Illuminant.D65,
+    white = Illuminant.D65,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
@@ -836,10 +836,10 @@ def RGB_to_LChuv(
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
         `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
-        `illuminant` (Illuminant, optional): The illuminant of the output LCh color. Defaults to D65, \
+        `white` (Illuminant, optional): The white of the output LCh color. Defaults to D65, \
             as in `RGB_to_Luv`.
         `observer` (Observer, optional): The observer of the output LCh color. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (LStarOut, optional): The output format, see `LStarOut`. `ROUND` gives the hue in range 0-359.
         `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
@@ -848,8 +848,8 @@ def RGB_to_LChuv(
     ### Returns:
         TupleTriplet: L* (white=100), C*uv (0 or more) and huv in degrees (0-360, 360 excluded). See `Luv_to_LChuv`.
     """
-    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
@@ -859,11 +859,11 @@ def RGB_to_LChuv(
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
-        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **options)
+        RGB, color_space, white, observer, adaptation, settings.matrix_source, **options)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
-    L, U, V = cie_kernels.XYZ_to_Luv(X, Y, Z, ILLUMINANTS[observer][illuminant])
+    L, U, V = cie_kernels.XYZ_to_Luv(X, Y, Z, ILLUMINANTS[observer][white])
     LCH = cie_kernels.Luv_to_LChuv(L, U, V)
 
     return outputs.return_LStar(LCH, output, has_hue=True)
@@ -872,7 +872,7 @@ def RGB_to_LChuv(
 def LChuv_to_RGB(
     *LCH: NumericColor,
     depth: int | None = None,
-    illuminant = Illuminant.D65,
+    white = Illuminant.D65,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
@@ -889,10 +889,10 @@ def LChuv_to_RGB(
             the same: L* 0 or more (white=100), C*uv 0 or more, and huv in degrees (any angle)
         `depth` (int | None, optional): The bit depth of the output RGB values, as in `XYZ_to_RGB`. \
             None gives 8-bit output. Defaults to None.
-        `illuminant` (Illuminant, optional): The illuminant of the input LCh color. Defaults to D65, \
+        `white` (Illuminant, optional): The white of the input LCh color. Defaults to D65, \
             as in `Luv_to_RGB`.
         `observer` (Observer, optional): The observer of the input LCh color. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
         `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
             Defaults to CLIP.
@@ -909,8 +909,8 @@ def LChuv_to_RGB(
     inputs.check_limits((C,), ((0, inf),), ("C*",))
     if not settings.allow_imaginary_colors:
         inputs.check_limits((L,), ((0, inf),), ("L*",))
-    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
         raise TypeError("gamut must be a Gamut member!")
     if not isinstance(mapping, GamutMapping):
@@ -921,14 +921,14 @@ def LChuv_to_RGB(
         depth = inputs.check_depth(depth)
         options["depth"] = depth
 
-    # The values are relative to the white of `illuminant`, so decode them with that white
+    # The values are relative to the white of `white`, so decode them with that white
     L, U, V = cie_kernels.LChuv_to_Luv(L, C, H)
-    XYZ = cie_kernels.Luv_to_XYZ(L, U, V, ILLUMINANTS[observer][illuminant])
+    XYZ = cie_kernels.Luv_to_XYZ(L, U, V, ILLUMINANTS[observer][white])
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
     RGB = rgb_xyz_kernels.XYZ_to_RGB(
-        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
+        XYZ, color_space, white, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)
@@ -937,7 +937,7 @@ def LChuv_to_RGB(
 def RGB_to_Yxy(
     *color: AnyColor,
     depth: int | None = None,
-    illuminant = Illuminant.D65,
+    white = Illuminant.D65,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
@@ -952,9 +952,9 @@ def RGB_to_Yxy(
                 in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
         `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
-        `illuminant` (Illuminant): The illuminant for the output Yxy values. Defaults to D65.
+        `white` (Illuminant): The white of the output Yxy values. Defaults to D65.
         `observer` (Observer): The observer of the output Yxy values. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD.
+        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD.
         `color_space` (ColorSpace, optional): The color space of the input R, G, B values. Defaults to SRGB.
         `output` (ScaleOut, optional): The output format of Y, see `ScaleOut`. The scale is 0-100. \
             x and y are always in range 0-1, and aren't rounded.
@@ -975,7 +975,7 @@ def RGB_to_Yxy(
             * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
               `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
-    The illuminants and observers are described in the Illuminant and Observer enums.
+    The whites and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see \
         `colorimetry.estimate_10_degrees`).
 
@@ -990,8 +990,8 @@ def RGB_to_Yxy(
         - ICC White Paper 55, the 10° estimate: \
             https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
-    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None reads ints as 8-bit and leaves the transfer function its own default depth
     if depth is not None:
@@ -1001,11 +1001,11 @@ def RGB_to_Yxy(
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
-        RGB, color_space, illuminant, observer, adaptation, settings.matrix_source, **options)
+        RGB, color_space, white, observer, adaptation, settings.matrix_source, **options)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
-    Yxy = cie_kernels.XYZ_to_Yxy(X, Y, Z, ILLUMINANTS[observer][illuminant])
+    Yxy = cie_kernels.XYZ_to_Yxy(X, Y, Z, ILLUMINANTS[observer][white])
 
     # Only Y has the 0-100 scale; x and y are fractions and are never rounded
     return outputs.return_scale(Yxy, output, scales=(100, 1, 1), rounded=(True, False, False))
@@ -1015,7 +1015,7 @@ def Yxy_to_RGB(
     *Yxy: NumericColor,
     big_float: bool = True,
     depth: int | None = None,
-    illuminant = Illuminant.D65,
+    white = Illuminant.D65,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
@@ -1033,9 +1033,9 @@ def Yxy_to_RGB(
         `big_float` (bool, optional): Whether a float Y is on the 0-100 scale (an int Y always is). Defaults to True.
         `depth` (int | None, optional): The bit depth of the output RGB values, as in `XYZ_to_RGB`. \
             None gives 8-bit output. Defaults to None.
-        `illuminant` (Illuminant, optional): The illuminant of the input Yxy color. Defaults to D65.
+        `white` (Illuminant, optional): The white of the input Yxy color. Defaults to D65.
         `observer` (Observer, optional): The observer of the input Yxy color. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
         `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
             Defaults to CLIP.
@@ -1059,7 +1059,7 @@ def Yxy_to_RGB(
             * The color spaces with a power curve (the transfer functions `sRGB`, `Rec709`, `Rec2020`, `PQ`, \
               `ROMM`, `ECI`, `SMPTE_240M` and `gamma_function`): `negatives`, for `Gamut.KEEP`
 
-    The illuminants and observers are described in the Illuminant and Observer enums.
+    The whites and observers are described in the Illuminant and Observer enums.
     RGB colors define 2° colorimetry, so 10° values are an estimate (ICC White Paper 55, see \
         `colorimetry.estimate_10_degrees`).
 
@@ -1075,8 +1075,8 @@ def Yxy_to_RGB(
             https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
     Y, x, y = inputs.check_Yxy(Yxy, big_float=big_float)
-    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
         raise TypeError("gamut must be a Gamut member!")
     if not isinstance(mapping, GamutMapping):
@@ -1089,7 +1089,7 @@ def Yxy_to_RGB(
 
     XYZ = cie_kernels.Yxy_to_XYZ(Y, x, y)
     RGB = rgb_xyz_kernels.XYZ_to_RGB(
-        XYZ, color_space, illuminant, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
+        XYZ, color_space, white, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)
 
     return outputs.return_RGB(RGB, depth=8 if depth is None else depth, normalized_input=True, clamp=False, output=output)

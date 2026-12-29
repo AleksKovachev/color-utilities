@@ -100,8 +100,8 @@ class TestSettings(unittest.TestCase):
         with settings(matrix_source=MatrixSource.PUBLISHED):
             self.assertEqual(get_working_space_matrix(ColorSpace.SRGB), printed.to_XYZ)
             self.assertEqual(get_working_space_matrix(ColorSpace.SRGB, to_xyz=False), printed.to_RGB)
-            to_xyz = numpy.array(get_working_space_matrix(ColorSpace.SRGB, illuminant=Illuminant.D50))
-            to_rgb = numpy.array(get_working_space_matrix(ColorSpace.SRGB, illuminant=Illuminant.D50, to_xyz=False))
+            to_xyz = numpy.array(get_working_space_matrix(ColorSpace.SRGB, white=Illuminant.D50))
+            to_rgb = numpy.array(get_working_space_matrix(ColorSpace.SRGB, white=Illuminant.D50, to_xyz=False))
             expected = numpy.array(printed.to_RGB) @ numpy.array(printed.to_XYZ)
             self.assertLess(numpy.abs(to_rgb @ to_xyz - expected).max(), 1e-12)
             bruce = get_working_space_matrix(ColorSpace.BRUCE_RGB)

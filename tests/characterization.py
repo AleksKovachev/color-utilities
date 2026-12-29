@@ -128,7 +128,7 @@ ALTERNATIVE_VALUES = {
     "step_variation": (0.1,), "saturation_variation": (0,), "lightness_range": ((0.2, 0.8), (20, 60)),
     "saturation_range": ((10, 50),), "seed": (1,), "target_depth": (10, 16), "alpha": (0.5, 0)}
 # Options that default to None and take enum members
-ENUM_OPTIONS = {"illuminant": Illuminant, "target": ColorSpace}
+ENUM_OPTIONS = {"white": Illuminant, "target": ColorSpace}
 # The options of each call besides the ones it varies: a seed, so the random schemes repeat
 FIXED_OPTIONS = {"seed": 7}
 
@@ -194,7 +194,7 @@ COLOR_RECEIVERS = (
     ((255, 128, 64), {}), (("4f7bb8",), {"alpha": 0.5}), ((0.2, 0.5, 0.9), {"space": ColorSpace.DISPLAY_P3}),
     ((1023, 512, 0), {"space": ColorSpace.REC_2020, "depth": 10}),
     ((50, 20, -30), {"space": IndependentSpace.LAB}), ((0.6, 0.1, -0.1), {"space": IndependentSpace.OKLAB}),
-    ((0.2, 0.3, 0.4), {"space": IndependentSpace.XYZ, "illuminant": Illuminant.D50, "observer": Observer.DEG_10}))
+    ((0.2, 0.3, 0.4), {"space": IndependentSpace.XYZ, "white": Illuminant.D50, "observer": Observer.DEG_10}))
 # The values each IndependentSpace gets in the constructor
 INDEPENDENT_VALUES = {
     IndependentSpace.XYZ: (0.2, 0.3, 0.4), IndependentSpace.YXY: (0.3, 0.3127, 0.329),
@@ -347,7 +347,7 @@ def get_variations(options: dict[str, inspect.Parameter], fixed: dict) -> list[d
     if "gamut" in options and "mapping" in options:
         variations += [{"gamut": Gamut.MAP, "mapping": mapping} for mapping in GamutMapping]
     if "observer" in options:
-        for name in ("illuminant", "xyz_illuminant", "lab_illuminant", "luv_illuminant"):
+        for name in ("white", "xyz_white", "lab_white", "luv_white"):
             if name in options:
                 variations += [{name: illuminant, "observer": Observer.DEG_10} for illuminant in Illuminant]
     return variations
@@ -431,7 +431,7 @@ def add_color_calls(call_list: CallList) -> None:
         call_list.add_constructor(ColorSpec(*args))
     for space in ColorSpace:
         call_list.add_constructor(ColorSpec(0.2, 0.5, 0.9, space=space))
-    for options in ({"alpha": 0.5}, {"alpha": 1.5}, {"depth": 10}, {"illuminant": Illuminant.D50},
+    for options in ({"alpha": 0.5}, {"alpha": 1.5}, {"depth": 10}, {"white": Illuminant.D50},
                     {"observer": Observer.DEG_10}, {"space": "sRGB"}, {"options": {"gamma": 2.2}}):
         call_list.add_constructor(ColorSpec(255, 128, 64, **options))
     receivers = [ColorSpec(*args, **options) for args, options in COLOR_RECEIVERS]
@@ -486,7 +486,7 @@ def encode(value):
     if isinstance(value, dict):
         return {"dict": [[encode(key), encode(item)] for key, item in value.items()]}
     if isinstance(value, Color):
-        names = ("space", "values", "illuminant", "observer", "depth", "options", "alpha")
+        names = ("space", "values", "white", "observer", "depth", "options", "alpha")
         return {"Color": {name: encode(getattr(value, name)) for name in names}}
     return {"repr": repr(value)}
 

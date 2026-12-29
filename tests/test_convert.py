@@ -132,13 +132,13 @@ class TestConvert(unittest.TestCase):
                     self.compare(source, target, color, options, options)
                 if "depth" in parameters and color != ("ff8040",):
                     self.compare(source, target, color, {"depth": 10}, {"depth": 10})
-                if "illuminant" in parameters:
+                if "white" in parameters:
                     side = "source" if isinstance(FORMS[source], IndependentSpace) else "target"
-                    self.compare(source, target, color, {"illuminant": Illuminant.D75},
-                                 {f"{side}_illuminant": Illuminant.D75})
-                for name in parameters.keys() & {"xyz_illuminant", "lab_illuminant", "luv_illuminant"}:
+                    self.compare(source, target, color, {"white": Illuminant.D75},
+                                 {f"{side}_white": Illuminant.D75})
+                for name in parameters.keys() & {"xyz_white", "lab_white", "luv_white"}:
                     side = "source" if source.lower() == name.partition("_")[0] else "target"
-                    self.compare(source, target, color, {name: Illuminant.A}, {f"{side}_illuminant": Illuminant.A})
+                    self.compare(source, target, color, {name: Illuminant.A}, {f"{side}_white": Illuminant.A})
 
     def test_named_model_options(self):
         """Test the results of the named functions with the options of the color models"""
@@ -158,7 +158,7 @@ class TestConvert(unittest.TestCase):
                 for color in COLORS[source]:
                     self.compare(source, target, color, {}, {})
             # The green of ACES2065-1 has a negative X and Z, which only XYZ output can have
-            green = {"source": ColorSpace.ACES2065_1, "target_illuminant": Illuminant.D65}
+            green = {"source": ColorSpace.ACES2065_1, "target_white": Illuminant.D65}
             with self.assertRaises(ValueError):
                 convert(0, 255, 0, target=IndependentSpace.LAB, **green)
             with self.assertRaises(ValueError):
@@ -221,8 +221,8 @@ class TestConvert(unittest.TestCase):
                          cu.RGB_to_CMYK(cu.Lab_to_RGB(50, 20, -30, output=N)))
         self.assert_same(convert(50, 40, 250, source=IndependentSpace.LCHAB, target=IndependentSpace.OKLCH),
                          colorimetry.Oklab_to_OkLCh(colorimetry.XYZ_to_Oklab(colorimetry.Lab_to_XYZ(
-                             colorimetry.LChab_to_Lab(50, 40, 250), xyz_illuminant=Illuminant.CSS_D65),
-                             xyz_illuminant=Illuminant.CSS_D65)))
+                             colorimetry.LChab_to_Lab(50, 40, 250), xyz_white=Illuminant.CSS_D65),
+                             xyz_white=Illuminant.CSS_D65)))
         self.assert_same(convert(0, 50, 75, 10, source=ColorModel.CMYK, target=ColorModel.HSV),
                          cu.RGB_to_HSV(cu.CMYK_to_RGB(0, 50, 75, 10, output=N)))
 
@@ -251,25 +251,25 @@ class TestConvert(unittest.TestCase):
         A = Illuminant.A
         S = IndependentSpace
         Lab = (50.0, 20.0, -30.0)
-        self.assert_same(convert(Lab, source=S.LAB, target=S.LCHAB, source_illuminant=A), colorimetry.Lab_to_LChab(Lab))
-        self.assertEqual(convert(Lab, source=S.LAB, target=S.LAB, source_illuminant=A), Lab)
-        self.assert_same(convert(20, 30, 40, source=S.XYZ, target=S.YXY, source_illuminant=A),
+        self.assert_same(convert(Lab, source=S.LAB, target=S.LCHAB, source_white=A), colorimetry.Lab_to_LChab(Lab))
+        self.assertEqual(convert(Lab, source=S.LAB, target=S.LAB, source_white=A), Lab)
+        self.assert_same(convert(20, 30, 40, source=S.XYZ, target=S.YXY, source_white=A),
                          colorimetry.XYZ_to_Yxy(20, 30, 40))
-        self.assertEqual(convert(0, 0, 0, source=S.XYZ, target=S.YXY, source_illuminant=A),
-                         colorimetry.XYZ_to_Yxy(0, 0, 0, illuminant=A))
-        self.assert_same(convert(20, 30, 40, source=S.XYZ, target=S.LAB, source_illuminant=A),
-                         colorimetry.XYZ_to_Lab(20, 30, 40, xyz_illuminant=A))
+        self.assertEqual(convert(0, 0, 0, source=S.XYZ, target=S.YXY, source_white=A),
+                         colorimetry.XYZ_to_Yxy(0, 0, 0, white=A))
+        self.assert_same(convert(20, 30, 40, source=S.XYZ, target=S.LAB, source_white=A),
+                         colorimetry.XYZ_to_Lab(20, 30, 40, xyz_white=A))
         # Another white for the same space adapts the color
-        self.assert_same(convert(20, 30, 40, source=S.XYZ, target=S.XYZ, target_illuminant=A), tuple(
+        self.assert_same(convert(20, 30, 40, source=S.XYZ, target=S.XYZ, target_white=A), tuple(
             float(i) for i in colorimetry.apply_chromatic_adaptation((20, 30, 40), Illuminant.D65, A)))
         # The white of a space stays the white
-        for i, j in zip(convert(100, 0, 0, source=S.LCHAB, target=S.LAB, target_illuminant=A), (100, 0, 0)):
+        for i, j in zip(convert(100, 0, 0, source=S.LCHAB, target=S.LAB, target_white=A), (100, 0, 0)):
             self.assertAlmostEqual(i, j, delta=1e-9)
 
-        for kwargs, error in (({"source": ColorSpace.SRGB, "target": S.LAB, "source_illuminant": A}, TypeError),
-                              ({"source": ColorSpace.SRGB, "target": S.OKLAB, "target_illuminant": A}, ValueError),
+        for kwargs, error in (({"source": ColorSpace.SRGB, "target": S.LAB, "source_white": A}, TypeError),
+                              ({"source": ColorSpace.SRGB, "target": S.OKLAB, "target_white": A}, ValueError),
                               ({"source": S.OKLCH, "target": S.OKLAB, "observer": Observer.DEG_10}, ValueError),
-                              ({"source": S.LAB, "target": ColorModel.HSL, "target_illuminant": A}, TypeError)):
+                              ({"source": S.LAB, "target": ColorModel.HSL, "target_white": A}, TypeError)):
             with self.subTest(kwargs=kwargs), self.assertRaises(error):
                 convert(0.5, 0.1, 0.1, **kwargs)
 

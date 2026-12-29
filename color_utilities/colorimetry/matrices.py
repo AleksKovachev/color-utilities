@@ -15,35 +15,35 @@ __all__ = ["get_working_space_matrix", "get_working_space_matrix_custom", "get_c
 
 def get_working_space_matrix(
     color_space: ColorSpace,
-    illuminant: Illuminant | None = None,
+    white: Illuminant | None = None,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     to_xyz: bool = True) -> tuple[tuple[float, ...], ...]:
-    """### Returns the RGB <-> XYZ matrix of a color space, adapted to the requested illuminant
+    """### Returns the RGB <-> XYZ matrix of a color space, adapted to the requested white
 
     #### How the matrix is found
     * `settings.matrix_source` picks it (see `MatrixSource`): calculated from the color space's \
         `primaries` at full precision, with the white of its illuminant in the illuminant table \
         (the default) or its own xy `whitepoint`, or one of the `published_matrices` of its standard
-    * If `illuminant` isn't the color space's own illuminant, the matrix is chromatically adapted \
+    * If `white` isn't the color space's own illuminant, the matrix is chromatically adapted \
         to it with `adaptation`
     * The XYZ -> RGB matrix is the exact inverse of that matrix. With `PUBLISHED`, it's the printed \
         `to_RGB` matrix instead, with the same adaptation undone
-    * With `PUBLISHED` and the 2° observer, a matrix a document prints for the requested illuminant is used \
+    * With `PUBLISHED` and the 2° observer, a matrix a document prints for the requested white is used \
         instead of an adaptation, and its inverse for XYZ -> RGB: the ICC's sRGB -> XYZ matrix for the \
         `ICC_D50` white of ICC profiles. It keeps the ICC's Bradford adaptation, whatever `adaptation` says.
     * For the 2° observer, the adaptation starts from the white the matrix itself gives, so RGB \
-        white becomes exactly the requested illuminant's white
+        white becomes exactly the requested white
     * For the 10° observer, the matrix is an estimate made with `estimate_10_degrees` (ICC White \
         Paper 55): RGB colors define 2° colorimetry, and exact 10° values need spectral data
 
-    #### In every matrix converting to XYZ, the sum of all values in a row equals the illuminant's corresponding value
+    #### In every matrix converting to XYZ, the sum of all values in a row equals the white's corresponding value
     * Example: ((0.4124564, 0.3575761, 0.1804375), (0.2126729, 0.7151522, 0.0721750), (0.0193339, 0.1191920, 0.9503041))
     * D65, observer2 = (0.95047, 1.00000, 1.08883)
 
     ### Args:
         `color_space` (ColorSpace): The color space that the values will be calculated for
-        `illuminant` (Illuminant, optional): The illuminant of the X, Y, Z values we want to convert to/from. \
+        `white` (Illuminant, optional): The white of the X, Y, Z values we want to convert to/from. \
                                     Defaults to the color space's own illuminant.
         `observer` (Observer, optional): The observer of the X, Y, Z values we want to convert to/from. \
                                     Defaults to DEG_2.
@@ -52,7 +52,7 @@ def get_working_space_matrix(
         `to_xyz` (bool, optional): If the generated matrix will be used for converting to XYZ values or \
                                     from XYZ values to something else. Defaults to True (Converting to XYZ).
 
-    The illuminants and observers are described in the Illuminant and Observer enums.
+    The whites and observers are described in the Illuminant and Observer enums.
 
     The adaptation methods are described in the Adaptation enum.
 
@@ -70,15 +70,15 @@ def get_working_space_matrix(
             https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
 
-    # If target illuminant isn't specified, assume it's the color space's default illuminant
-    if illuminant is None:
-        illuminant = colorimetry_kernels.check_colorimetry(color_space=color_space)[4]
+    # If the white isn't specified, assume it's the color space's own illuminant
+    if white is None:
+        white = colorimetry_kernels.check_colorimetry(color_space=color_space)[4]
 
-    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=white, observer=observer, color_space=color_space, adaptation=adaptation)
 
     return colorimetry_kernels.get_working_space_matrix(
-        color_space, illuminant, observer, adaptation, to_xyz, settings.matrix_source)
+        color_space, white, observer, adaptation, to_xyz, settings.matrix_source)
 
 
 def get_working_space_matrix_custom(

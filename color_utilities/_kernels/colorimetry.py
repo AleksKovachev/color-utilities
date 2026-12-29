@@ -1,4 +1,4 @@
-"""The matrices of the chromatic adaptation and of the RGB color spaces, and the check of the illuminants, \
+"""The matrices of the chromatic adaptation and of the RGB color spaces, and the check of the whites, \
     observers, color spaces and adaptation methods, which reads the data tables"""
 # pylint: disable=invalid-name
 from functools import lru_cache
@@ -16,15 +16,15 @@ from ..types import Triplet, TupleTriplet
 
 def check_colorimetry(
     *,
-    illuminant: Illuminant | None = None,
+    white: Illuminant | None = None,
     observer: Observer | None = None,
     color_space: ColorSpace | None = None,
     adaptation: Adaptation | None = None) -> tuple:
-    """### Checks that the arguments are members of their enums, and that the illuminant has values \
+    """### Checks that the arguments are members of their enums, and that the white has values \
         for the observer
 
     ### Args:
-        `illuminant` (Illuminant): The illuminant
+        `white` (Illuminant): The white
         `observer` (Observer): The observer
         `color_space` (ColorSpace): The color space
         `adaptation` (Adaptation): The adaptation method
@@ -33,15 +33,15 @@ def check_colorimetry(
 
     ### Raises:
         TypeError: If an argument isn't a member of its enum
-        ValueError: If the illuminant has no values for the observer
+        ValueError: If the white has no values for the observer
 
     ### Returns:
-        tuple: Always 5 values: (illuminant, observer, color_space, adaptation, rgb_illum), where rgb_illum is \
+        tuple: Always 5 values: (white, observer, color_space, adaptation, rgb_illum), where rgb_illum is \
             the illuminant of the chosen color_space. With the 10° observer, ICC_D50 and CSS_D50 become D50, \
             and CSS_D65 becomes D65. Arguments that weren't given (and rgb_illum without a color_space) are None.
     """
-    if illuminant is not None and not isinstance(illuminant, Illuminant):
-        raise TypeError(f"Illuminant must be an Illuminant member, one of: {[i.name for i in Illuminant]}")
+    if white is not None and not isinstance(white, Illuminant):
+        raise TypeError(f"White must be an Illuminant member, one of: {[i.name for i in Illuminant]}")
     if observer is not None and not isinstance(observer, Observer):
         raise TypeError(f"Observer must be an Observer member, one of: {[i.name for i in Observer]}")
     if adaptation is not None and not isinstance(adaptation, Adaptation):
@@ -49,32 +49,32 @@ def check_colorimetry(
     if color_space is not None and not isinstance(color_space, ColorSpace):
         raise TypeError("Color space must be a ColorSpace member!")
 
-    if illuminant is not None:
+    if white is not None:
         # ICC_D50, CSS_D50 and CSS_D65 are D50 and D65 rounded for the 2° observer. For 10°,
         # use the 10° values of D50 and D65.
-        if observer is Observer.DEG_10 and illuminant in (Illuminant.ICC_D50, Illuminant.CSS_D50):
-            illuminant = Illuminant.D50
-        if observer is Observer.DEG_10 and illuminant is Illuminant.CSS_D65:
-            illuminant = Illuminant.D65
+        if observer is Observer.DEG_10 and white in (Illuminant.ICC_D50, Illuminant.CSS_D50):
+            white = Illuminant.D50
+        if observer is Observer.DEG_10 and white is Illuminant.CSS_D65:
+            white = Illuminant.D65
         # Not every illuminant has values for the 10° observer. Without an observer, any illuminant
         # passes (the 2° table has them all).
-        if illuminant not in ILLUMINANTS[observer or Observer.DEG_2]:
-            raise ValueError(f"Illuminant {illuminant.name} has no {observer.value}° values! "
+        if white not in ILLUMINANTS[observer or Observer.DEG_2]:
+            raise ValueError(f"Illuminant {white.name} has no {observer.value}° values! "
                              f"Please choose from:\n{[i.name for i in ILLUMINANTS[observer]]}")
 
     rgb_illum = None if color_space is None else CS[color_space].illuminant
-    return illuminant, observer, color_space, adaptation, rgb_illum
+    return white, observer, color_space, adaptation, rgb_illum
 
 
 def get_adaptation_matrix(
-    wp_src: Triplet | numpy.ndarray,
-    wp_dst: Triplet | numpy.ndarray,
+    white_src: Triplet | numpy.ndarray,
+    white_dst: Triplet | numpy.ndarray,
     adaptation: Adaptation) -> numpy.ndarray:
     """### Returns the matrix that takes XYZ values from one white to another
 
     ### Args:
-        `wp_src` (Triplet | numpy.ndarray): The X, Y, Z of the source white
-        `wp_dst` (Triplet | numpy.ndarray): The X, Y, Z of the target white
+        `white_src` (Triplet | numpy.ndarray): The X, Y, Z of the source white
+        `white_dst` (Triplet | numpy.ndarray): The X, Y, Z of the target white
         `adaptation` (Adaptation): The adaptation method
 
     ### Returns:
@@ -87,8 +87,8 @@ def get_adaptation_matrix(
     Ma = ADAPTATION_MATRICES[adaptation]
 
     # Sharpened cone responses ~ rho gamma beta ~ sharpened r g b
-    rgb_src = Ma @ wp_src
-    rgb_dst = Ma @ wp_dst
+    rgb_src = Ma @ white_src
+    rgb_dst = Ma @ white_dst
 
     # Ratio of whitepoint sharpened responses
     m_rat = numpy.diag(rgb_dst / rgb_src)
@@ -101,37 +101,37 @@ def get_adaptation_matrix(
 # illuminants again and again. The arguments are already checked by check_colorimetry.
 @lru_cache(maxsize=256)
 def _get_illuminant_adaptation_matrix(
-    illum_src: Illuminant,
-    illum_dst: Illuminant,
+    white_src: Illuminant,
+    white_dst: Illuminant,
     observer: Observer,
     adaptation: Adaptation) -> tuple[tuple[float, ...], ...]:
     """Returns the matrix that takes XYZ values from one illuminant to another, for `adapt_XYZ`"""
     whites = ILLUMINANTS[observer]
-    matrix = get_adaptation_matrix(whites[illum_src], whites[illum_dst], adaptation)
+    matrix = get_adaptation_matrix(whites[white_src], whites[white_dst], adaptation)
     return tuple(tuple(row) for row in matrix.tolist())
 
 
 def adapt_XYZ(
     XYZ: Triplet,
-    illum_src: Illuminant,
-    illum_dst: Illuminant,
+    white_src: Illuminant,
+    white_dst: Illuminant,
     observer: Observer,
     adaptation: Adaptation) -> TupleTriplet:
-    """### Takes XYZ values from one illuminant to another
+    """### Takes XYZ values from one white to another
 
     ### Args:
         `XYZ` (Triplet): X, Y, Z in any scale
-        `illum_src` (Illuminant): The illuminant of the XYZ values, one with values for `observer`
-        `illum_dst` (Illuminant): The illuminant to adapt them to, one with values for `observer`
+        `white_src` (Illuminant): The white of the XYZ values, one with values for `observer`
+        `white_dst` (Illuminant): The white to adapt them to, one with values for `observer`
         `observer` (Observer): The observer of both
         `adaptation` (Adaptation): The adaptation method
 
     ### Returns:
-        TupleTriplet: X, Y, Z in the scale of the input. The same illuminant gives them unchanged.
+        TupleTriplet: X, Y, Z in the scale of the input. The same white gives them unchanged.
     """
-    if illum_src is illum_dst:
+    if white_src is white_dst:
         return tuple(XYZ)
-    return numeric.apply_matrix(_get_illuminant_adaptation_matrix(illum_src, illum_dst, observer, adaptation), XYZ)
+    return numeric.apply_matrix(_get_illuminant_adaptation_matrix(white_src, white_dst, observer, adaptation), XYZ)
 
 
 def estimate_10_degrees(M: numpy.ndarray, white: Triplet, adaptation: Adaptation) -> numpy.ndarray:
@@ -218,16 +218,16 @@ def _adapt_matrix(M: numpy.ndarray, white: Triplet, observer: Observer, adaptati
 @lru_cache(maxsize=256)
 def get_working_space_matrix(
     color_space: ColorSpace,
-    illuminant: Illuminant,
+    white: Illuminant,
     observer: Observer,
     adaptation: Adaptation,
     to_xyz: bool,
     matrix_source: MatrixSource) -> tuple[tuple[float, ...], ...]:
-    """### Returns the RGB <-> XYZ matrix of a color space, adapted to an illuminant
+    """### Returns the RGB <-> XYZ matrix of a color space, adapted to the white of an illuminant
 
     ### Args:
         `color_space` (ColorSpace): The color space
-        `illuminant` (Illuminant): The illuminant of the X, Y, Z values, one with values for `observer`
+        `white` (Illuminant): The white of the X, Y, Z values, one with values for `observer`
         `observer` (Observer): The observer of the X, Y, Z values
         `adaptation` (Adaptation): The adaptation method
         `to_xyz` (bool): True gives the RGB -> XYZ matrix, False the XYZ -> RGB one
@@ -238,14 +238,14 @@ def get_working_space_matrix(
     """
     # A matrix printed for this white keeps its document's adaptation
     published = CS[color_space].published_matrices
-    adapted = published.to_XYZ_adapted.get(illuminant) if published else None
+    adapted = published.to_XYZ_adapted.get(white) if published else None
     if matrix_source is MatrixSource.PUBLISHED and observer is Observer.DEG_2 and adapted:
         M = numpy.array(adapted)
         return tuple(tuple(float(i) for i in row) for row in (M if to_xyz else pinv(M)))
 
     native = M = _get_native_matrix(color_space, matrix_source)
-    if observer is Observer.DEG_10 or illuminant is not CS[color_space].illuminant:
-        M = _adapt_matrix(native, ILLUMINANTS[observer][illuminant], observer, adaptation)
+    if observer is Observer.DEG_10 or white is not CS[color_space].illuminant:
+        M = _adapt_matrix(native, ILLUMINANTS[observer][white], observer, adaptation)
 
     M = M if to_xyz else _get_inverse_matrix(color_space, matrix_source, native, M)
     return tuple(tuple(row) for row in M.tolist())

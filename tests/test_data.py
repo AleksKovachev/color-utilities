@@ -216,8 +216,8 @@ class TestDataTables(unittest.TestCase):
         for (source, target), (adaptation, tolerance) in cases.items():
             with self.subTest(source=source, target=target):
                 illuminant = COLOR_SPACES[target].illuminant
-                from_xyz = numpy.array(get_working_space_matrix(target, illuminant=illuminant, to_xyz=False))
-                to_xyz = numpy.array(get_working_space_matrix(source, illuminant=illuminant, adaptation=adaptation))
+                from_xyz = numpy.array(get_working_space_matrix(target, white=illuminant, to_xyz=False))
+                to_xyz = numpy.array(get_working_space_matrix(source, white=illuminant, adaptation=adaptation))
                 self.assertLess(numpy.abs(from_xyz @ to_xyz - printed[source, target]).max(), tolerance)
 
     def test_eci_regebe(self):

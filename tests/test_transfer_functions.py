@@ -301,9 +301,9 @@ class TestScRGB(unittest.TestCase):
         self.assertTrue(all_close(result, (2.0, 2.0, 2.0), 5e-4), result)
         # CLIP keeps the white of an encoded space
         self.assertEqual(XYZ_to_RGB(XYZ, color_space=ColorSpace.SRGB), (255, 255, 255))
-        lab = XYZ_to_Lab(XYZ, xyz_illuminant=Illuminant.D65, lab_illuminant=Illuminant.D65)
+        lab = XYZ_to_Lab(XYZ, xyz_white=Illuminant.D65, lab_white=Illuminant.D65)
         self.assertGreater(lab[0], 100)
-        result = Lab_to_XYZ(lab, lab_illuminant=Illuminant.D65, xyz_illuminant=Illuminant.D65)
+        result = Lab_to_XYZ(lab, lab_white=Illuminant.D65, xyz_white=Illuminant.D65)
         self.assertTrue(all_close(result, XYZ, 1e-9), result)
         result = Yxy_to_XYZ(XYZ_to_Yxy(XYZ))
         self.assertTrue(all_close(result, XYZ, 1e-9), result)

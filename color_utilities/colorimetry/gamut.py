@@ -16,7 +16,7 @@ __all__ = ["is_in_gamut", "map_into_gamut", "get_max_chroma"]
 def is_in_gamut(
     *XYZ: NumericColor,
     big_float: bool = True,
-    illuminant = Illuminant.D65,
+    white = Illuminant.D65,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
@@ -31,9 +31,9 @@ def is_in_gamut(
         `XYZ` (NumericColor): XYZ value in 3 consecutive int(0, 100), float(0, 100) or float(0, 1) \
             or list/tuple containing the same
         `big_float` (bool, optional): Whether the input XYZ values are floats in range 0-100. Defaults to True.
-        `illuminant` (Illuminant, optional): The illuminant of the input XYZ color. Defaults to D65.
+        `white` (Illuminant, optional): The white of the input XYZ color. Defaults to D65.
         `observer` (Observer, optional): The observer of the input XYZ color. Defaults to DEG_2.
-        `adaptation` (Adaptation): The adaptation method to be used for illuminant conversions. Defaults to BRADFORD
+        `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The RGB color space. List available in the \
             ColorSpace enum in `options.py`. Defaults to SRGB.
         `options` (dict | None, optional): The options of the color space's transfer function, listed in the \
@@ -49,13 +49,13 @@ def is_in_gamut(
     ### References:
         - CSS Color 4, 2, out of gamut: https://www.w3.org/TR/css-color-4/#out-of-gamut
     """
-    illuminant, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=illuminant, observer=observer, color_space=color_space, adaptation=adaptation)
+    white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     XYZ = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
     # The linear values, as XYZ_to_RGB computes them
     matrix = colorimetry_kernels.get_working_space_matrix(
-        color_space, illuminant, observer, adaptation, False, settings.matrix_source)
+        color_space, white, observer, adaptation, False, settings.matrix_source)
     linear = numeric.apply_matrix(matrix, XYZ)
     space = gamut_kernels.get_RGB_gamut(
         color_space, adaptation, tuple(sorted((options or {}).items())), settings.matrix_source)

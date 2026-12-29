@@ -11,15 +11,15 @@ __all__ = ["get_adaptation_matrix", "apply_chromatic_adaptation", "estimate_10_d
 
 
 def get_adaptation_matrix(
-    wp_src: Triplet | numpy.ndarray,
-    wp_dst: Triplet | numpy.ndarray,
+    white_src: Triplet | numpy.ndarray,
+    white_dst: Triplet | numpy.ndarray,
     adaptation = Adaptation.BRADFORD) -> numpy.ndarray:
     """### Calculate the correct transformation matrix based on origin and target
-    illuminants. The observer angle must be the same between illuminants.
+    whites. The observer angle must be the same between whites.
 
     ### Args:
-        `wp_src` (Triplet | numpy.ndarray): The tristimulus values for the source illuminant
-        `wp_dst` (Triplet | numpy.ndarray): The tristimulus values for the target illuminant
+        `white_src` (Triplet | numpy.ndarray): The tristimulus values of the source white
+        `white_dst` (Triplet | numpy.ndarray): The tristimulus values of the target white
         `adaptation` (Adaptation): The adaptation matrix to be used for the conversion. Defaults to BRADFORD
 
     The adaptation methods are described in the Adaptation enum.
@@ -29,46 +29,46 @@ def get_adaptation_matrix(
         ValueError: If a white doesn't have 3 values, or a value isn't a finite number greater than 0
 
     ### Returns:
-        numpy.ndarray: 3x3 matrix for calculating values between illuminants
+        numpy.ndarray: 3x3 matrix for calculating values between whites
 
     ### References:
         - Bruce Lindbloom, the chromatic adaptation equations: http://brucelindbloom.com/Eqn_ChromAdapt.html
     """
     adaptation = colorimetry_kernels.check_colorimetry(adaptation=adaptation)[3]
-    # Their scale stays: the matrix takes wp_src to wp_dst as given
-    wp_src = inputs.check_white(wp_src, normalize=False)
-    wp_dst = inputs.check_white(wp_dst, normalize=False)
+    # Their scale stays: the matrix takes white_src to white_dst as given
+    white_src = inputs.check_white(white_src, normalize=False)
+    white_dst = inputs.check_white(white_dst, normalize=False)
 
-    return colorimetry_kernels.get_adaptation_matrix(wp_src, wp_dst, adaptation)
+    return colorimetry_kernels.get_adaptation_matrix(white_src, white_dst, adaptation)
 
 
 def apply_chromatic_adaptation(
     XYZ: Triplet,
-    illum_src: Illuminant,
-    illum_dst: Illuminant,
+    white_src: Illuminant,
+    white_dst: Illuminant,
     observer = Observer.DEG_2,
     adaptation = Adaptation.BRADFORD) -> numpy.ndarray:
-    """### Applies a chromatic adaptation matrix to convert XYZ values between illuminants.
+    """### Applies a chromatic adaptation matrix to convert XYZ values between whites.
         It is important to recognize that color transformation results in color errors, \
-        determined by how far the original illuminant is from the target illuminant. \
+        determined by how far the original white is from the target white. \
         For example, D65 to A could result in very high maximum deviance.
 
     ### Args:
         `XYZ` (Triplet): The X, Y, Z values we want to apply the chromatic adaptation to
-        `illum_src` (Illuminant): The illuminant of the XYZ color
-        `illum_dst` (Illuminant): The illuminant we want to convert the XYZ values to
-        `observer` (Observer, optional): The observer of the illuminants. Defaults to DEG_2.
+        `white_src` (Illuminant): The white of the XYZ color
+        `white_dst` (Illuminant): The white we want to convert the XYZ values to
+        `observer` (Observer, optional): The observer of the whites. Defaults to DEG_2.
         `adaptation` (Adaptation, optional): The adaptation method (matrix) to be used for the conversion. \
             Defaults to BRADFORD.
 
-    The illuminants and observers are described in the Illuminant and Observer enums.
+    The whites and observers are described in the Illuminant and Observer enums.
 
     The adaptation methods are described in the Adaptation enum.
 
     ### Raises:
-        TypeError: If `XYZ` isn't 3 numbers, or an illuminant, the observer or the adaptation isn't a member \
+        TypeError: If `XYZ` isn't 3 numbers, or a white, the observer or the adaptation isn't a member \
             of its enum
-        ValueError: If `XYZ` doesn't have 3 values, a value is NaN or infinite, or an illuminant has no values \
+        ValueError: If `XYZ` doesn't have 3 values, a value is NaN or infinite, or a white has no values \
             for the observer
 
     ### Returns:
@@ -81,11 +81,11 @@ def apply_chromatic_adaptation(
     # Any scale works (0-1 or 0-100), as the adaptation is linear. Negative values are colors
     # outside the spectral locus (see check_XYZ).
     XYZ = inputs.check_numbers((XYZ,), 3, "X, Y, Z")
-    illum_src, observer, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        illuminant=illum_src, observer=observer, adaptation=adaptation)
-    illum_dst = colorimetry_kernels.check_colorimetry(illuminant=illum_dst, observer=observer)[0]
+    white_src, observer, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
+        white=white_src, observer=observer, adaptation=adaptation)
+    white_dst = colorimetry_kernels.check_colorimetry(white=white_dst, observer=observer)[0]
 
-    return numpy.array(colorimetry_kernels.adapt_XYZ(XYZ, illum_src, illum_dst, observer, adaptation), dtype=float)
+    return numpy.array(colorimetry_kernels.adapt_XYZ(XYZ, white_src, white_dst, observer, adaptation), dtype=float)
 
 
 def estimate_10_degrees(M, white: Triplet, adaptation = Adaptation.BRADFORD) -> numpy.ndarray:
