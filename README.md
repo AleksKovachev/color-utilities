@@ -89,7 +89,8 @@ for special cases when those aren't enough. The words in *italics* are explained
   chromaticity diagram (u', v'). Used in computer graphics and other work with colored lights.
 * **Oklab** and **OkLCh**: a newer color space (Ottosson, 2020) and its polar form, more even than L\*a\*b\*,
   especially in hue and in the blues. CSS mixes colors and makes gradients in it, and fits colors into a screen's
-  *gamut* with it. Here it's a `MixSpace`, and `get_DeltaE_OK`, `get_max_chroma` and the gamut mapping use it.
+  *gamut* with it. Here, colors can be converted to it (`RGB_to_Oklab`, `RGB_to_OkLCh`) and mixed in it (`MixSpace`),
+  and `get_DeltaE_OK`, `get_max_chroma` and the gamut mapping use it.
 
 #### *Vocabulary*
 * **Color space**: a way to describe colors with numbers, usually three. The same color has different numbers in
@@ -202,7 +203,13 @@ A `unittest` suite with one file per module, such as `tests/test_mixing.py`, and
 `python -m unittest tests.test_mixing`. Not every function has tests yet, it's a work-in-progress.
 
 ### **`color_utilities` directory**
+The modules of the top level come first, then the advanced ones, which are imported by name (see
+[What to import](#what-to-import)).
 ___
+
+
+### **\_\_init__**
+The `__init__` file only imports and exports: it makes the top level described in [What to import](#what-to-import).
 
 
 ### **options**
@@ -256,74 +263,9 @@ Contains the type aliases of the function signatures.
 | `HexOrTuple` | a hex string or a `TupleTriplet`, as the RGB functions and the transfer functions return them
 
 
-### **\_\_init__**
-The __init__ file only imports and exports: it makes the top level described in [What to import](#what-to-import).
-
-
-### **data**
-This package contains the data tables, with the sources in comments. Each one is imported from its module, for example
-`from color_utilities.data.illuminants import ILLUMINANTS`.
-
-| Constant | Module | Description |
-| --- | --- | --- |
-| **`COLOR_SPACES`** | `color_spaces` | A dictionary with the data of various RGB color spaces, each one an `RGBColorSpace` record. |
-| **`ILLUMINANTS`** | `illuminants` | A dictionary containing tristimulus values for various illuminants in both observer angles. |
-| **`ADAPTATION_MATRICES`** | `adaptation_matrices` | A dictionary with various CATs (Chromatic Adaptation Transforms). |
-| **`MAT_D65_10_TO_D50_2`** | `adaptation_matrices` | The ICC White Paper 55 transform from D65/10° to D50/2°, used to estimate 10° values for RGB colors. |
-| **`OKLAB_MATRICES`** | `oklab` | A dictionary with the Oklab matrices of CSS Color 4: XYZ to LMS, LMS to Lab and their inverses. |
-| **`CIE_E`** & **`CIE_K`** | `constants` | Epsilon and kappa of CIELAB (CIE 015:2018). |
-| **`YCBCR_WEIGHTS`** | `constants` | A dictionary with the luma weights (Kr, Kg, Kb) of each `YCbCrStandard` member. |
-| **`DATA_ALEXA_LOG_C_CURVE_CONVERSION`** | `arri_logc3` | The parameters of the ARRI LogC3 curve, per firmware version and exposure index. |
-
-#### *Color spaces*
-The `COLOR_SPACES` dictionary is keyed by the members of the `ColorSpace` enum. Each value is an `RGBColorSpace`
-record, whose fields have names: `illuminant`, `primaries`, `whitepoint`, `transfer_function`, `transfer_kernel`
-(internal), `published_matrices` and `linear_minimum`. For example, `COLOR_SPACES[ColorSpace.SRGB].primaries.xr` is
-0.64. The dictionary contains the following color spaces (other names in parentheses):
-ACES2065-1 (ACES), ACEScc, ACEScct, ACEScg, ACESproxy, ARRI Wide Gamut 3 (ALEXA Wide Gamut), ARRI Wide Gamut 4,
-Adobe RGB, Adobe Wide Gamut, Apple RGB, Best RGB, Beta RGB, Blackmagic Wide Gamut, Bruce RGB, CIE RGB,
-Cinema Gamut, Colormatch RGB, DaVinci Wide Gamut, DCI-P3, DCI-P3-P, DJI D-Gamut, Display P3,
-DON RGB (DON RGB 4), Dragoncolor, Dragoncolor 2, EBU TECH. 3213-E, ECI RGB (ECI RGB v2), EKTA Space PS 5, ERIMM,
-FUJI F-Gamut, Filmlight E-Gamut, ITU-T H.273 - 22 Unspecified, ITU-T H.273 - Generic Film, M.A.C (BO.650-2),
-MAX RGB, Nikon N-Gamut, NTSC 1953 (BT.470 525 lines), NTSC 1987 (SMPTE-C, BO.786, MUSE, Hi-Vision), P3-D65,
-PAL (SECAM, BT.470 625 lines, Rec. 601 625 lines), ProPhoto (ROMM RGB), Protune Native, Rec. 601 525 lines (BT.601),
-Rec. 709 (BT.709), Rec. 2020 (BT.2020), Rec. 2100 (BT.2100, with PQ), REDCOLOR, REDCOLOR2, REDCOLOR3, REDCOLOR4,
-Red Wide Gamut RGB, RIMM, Russell RGB, Sony S-Gamut, Sony S-Gamut 3, Sony S-Gamut 3 Cine, scRGB (16-bit codes),
-SHARP RGB, SMPTE 240M, sRGB, sRGB linear, Panasonic V-Gamut, Venice S-Gamut 3, Venice S-Gamut 3 Cine, XTREME RGB
-
-DCDM, which is X'Y'Z' rather than RGB, has its own functions, `XYZ_to_DCDM` and `DCDM_to_XYZ`.
-
-
-### **transfer_functions**
-This package contains transfer functions for various color spaces. Encoding/Decoding, EOTF, OETF, CCTF. All functions
-convert a color in both directions - to linear and to a given color space. They're in one module per family, and all
-of them can be imported from `transfer_functions` itself:
-
-| Module | Functions |
-| --- | --- |
-| `display` | sRGB, Rec709, Rec2020, SMPTE_240M, gamma_function, linear, scRGB |
-| `hdr` | PQ, HLG, DCDM |
-| `photo` | ROMM, RIMM, ERIMM, ECI |
-| `aces` | ACEScc, ACEScct, ACESproxy |
-| `camera` | SLog, SLog2, SLog3, VLog, FLog, NLog, DJI_DLog, ARRI_LogC3, ARRI_LogC4, REDlog, REDlogFilm, Log3G10, Log3G12, Protune, BlackmagicFilmGen5, DaVinciIntermediate, FilmLight_TLog |
-
-All of them take the color (a hex string, or a list/tuple of numbers), `decode`, `depth` and `output` in this order,
-and their options by name only: `sRGB("ff8040", True)` decodes, and `ARRI_LogC3(color, EI=1600)` sets an option.
-
-Some of these are used for more than one color space since the calculations are the same (`Rec709` also covers
-Rec. 601). gamma_function is used for typical gamma encoding/decoding using the gamma of a given color space and is
-being used for multiple color spaces.
-The power curves (sRGB, Rec709, Rec2020, PQ, HLG, ROMM, ECI, SMPTE_240M, gamma_function) take values outside 0-1
-and a `negatives` option (`Negatives`): mirrored (the default), the linear segment continued, or clamped.
-Display curves: `sRGB` can use a pure 2.2 power (`pure_gamma`), and `Rec709` and `Rec2020` the reference display
-EOTF of ITU-R BT.1886 (`bt1886`), instead of their usual curves.
-
-These modules also hold the constants of their functions:
-* `SRGB_SLOPE`, `SRGB_ENCODED_THRESHOLD` and `SRGB_LINEAR_THRESHOLD` (`display`): the linear segment of the sRGB
-  transfer function (IEC 61966-2-1)
-* `ROMM_LINEAR_THRESHOLD` (`photo`): the end of the linear segment of the ROMM RGB encoding (also known as `KODAK_E`)
-* `REDLOG_BLACK_OFFSET` and `REDLOGFILM_BLACK_OFFSET` (`camera`): the default black offsets of `REDlog` and
-  `REDlogFilm`
+### **settings**
+Contains `settings`, the library-wide settings object described at the top. Each setting is checked when it's
+set, and a `with cu.settings(...)` block keeps its values to its own thread.
 
 
 ### **rgb**
@@ -344,7 +286,7 @@ The pairs without a function of their own, such as HSV and HLS, are for [`conver
 | Function | Description |
 | --- | --- |
 | **`RGB_to_HSL`** & **`HSL_to_RGB`** | Converts an RGB color to its HSL (Hue, Saturation, Lightness) representation and vice-versa. |
-| **`RGB_to_HLS`** & **`HLS_to_RGB`** | Converts an RGB color to its HLS (Hue, Lightness, Saturation) representation and vice-versa. It's practically the same as the above but in a different order and ~1.75 times faster due to a different calculation method. |
+| **`RGB_to_HLS`** & **`HLS_to_RGB`** | Converts an RGB color to its HLS (Hue, Lightness, Saturation) representation and vice-versa. These are the values of HSL in another order. |
 | **`RGB_to_HSV`** & **`HSV_to_RGB`** | Converts an RGB color to its HSV (Hue, Saturation, Value) representation and vice-versa. |
 | **`HSV_to_HSL`** & **`HSL_to_HSV`** | Converts HSV color to HSL and vice-versa. |
 | **`RGB_to_HSI`** & **`HSI_to_RGB`** | Converts an RGB color to its HSI (Hue, Saturation, Intensity) representation and vice-versa. |
@@ -364,23 +306,6 @@ different despite sharing the name)
 | **`HSI_to_HSP`** & **`HSP_to_HSI`** | Convert HSI color to HSP and vice-versa. |
 
 
-### **research\_models**
-This module consists of the conversions between RGB and two hue models of image analysis research. They're only for
-that work: for choosing and changing colors, use the models of `hue_models` or OkLCh. The top level doesn't export
-them (`from color_utilities import research_models`).
-
-| Function | Description |
-| --- | --- |
-| **`RGB_to_HCL`** & **`HCL_to_RGB`** | Converts an RGB color to its HCL (Hue, Chroma, Luminance) representation and vice-versa, with the method of Sarifuddin and Missaoui (2005), made for searching images and videos by their colors. This isn't CIE LCh, which some libraries also call HCL. |
-| **`RGB_to_IHLS`** & **`IHLS_to_RGB`** | Converts an RGB color to its IHLS (Improved HLS: Hue, Luminance, Saturation) representation and vice-versa, with the method of Hanbury and Serra (2002), made for image processing and analysis. |
-
-
-### **perceptual**
-This module gives the top level the functions of `colorimetry` that design work needs most: `RGB_to_Lab`, `Lab_to_RGB`,
-`RGB_to_Oklab`, `Oklab_to_RGB`, `RGB_to_OkLCh`, `OkLCh_to_RGB`, `get_DeltaE2000` and `get_DeltaE_OK`. They're
-described under `colorimetry`.
-
-
 ### **cmyk**
 This module consists of the following functions:
 
@@ -390,78 +315,10 @@ multiplicative or the PostScript/PDF formula. These are device CMYK formulas wit
 the results differ from those of applications like Adobe Photoshop, which convert through an ICC profile.
 
 
-### **colorimetry**
-This package contains the conversions between RGB, XYZ, the CIE color spaces and Oklab, the chromatic adaptation,
-the matrices of the color spaces, the color differences and the gamuts. All of the functions can be imported from `colorimetry` itself.
-The pairs without a function of their own, such as L*a*b* and Oklab, are for [`convert`](#convert).
-___
-#### **`RGB_to_XYZ`** & **`XYZ_to_RGB`**
-Converts an RGB color in any color space to its XYZ representation and vice-versa, for any white,
-observer and chromatic adaptation method. Both functions are in the `rgb_xyz` module.
-Every `white` argument takes an `Illuminant` member or the X, Y, Z values of another white, such as a measured one:
-`white=Illuminant.D50` or `white=(0.9642, 1.0, 0.8249)`.
-Many references contradict one-another and there's no really one single official way to do it, which is why
-converting an RGB color to XYZ using different converters gives various results (They mostly vary after the
-3rd / 4th digit after the decimal point).
-Some color spaces' transfer functions take options (such as `EI` for ARRI LogC3): every function with a
-`color_space` takes them as a dictionary, `options={"EI": 1600}`, as `Color` does. The `ColorSpace` docstring
-lists them.
-A color outside the target color space is clipped by default. `gamut=Gamut.KEEP` keeps its values outside 0-1
-instead, so float outputs stay exact and round trips through wide color spaces lose nothing. The power curves
-(sRGB, gamma, Rec. 709, PQ, ...) then encode values below 0 as their `negatives` option says (`Negatives`).
-`gamut=Gamut.MAP` lowers the chroma in OkLCh at the same lightness and hue until the color fits, as CSS Color 4's
-gamut mapping does. `mapping` picks its algorithm (`GamutMapping`): CSS's binary search by default, EdgeSeeker or
-Ray Trace.
-| Function | Module | Description |
-| --- | --- | --- |
-| **`RGB_to_RGB`** | `rgb_xyz` | Converts an RGB color from one color space to another with one matrix, a printed one with `MatrixSource.PUBLISHED` when a document prints it. |
-| **`XYZ_to_Lab`** & **`Lab_to_XYZ`** | `cie` | Converts an XYZ color to its CIE L*ab representation and vice-versa. |
-| **`Lab_to_LChab`** & **`LChab_to_Lab`** | `cie` | Converts a CIE L*ab color to CIE LCh(ab) (lightness, chroma, hue angle) and vice-versa (CIE 015:2018). |
-| **`XYZ_to_Luv`** & **`Luv_to_XYZ`** | `cie` | Converts an XYZ color to CIE L*u*v* (CIELUV) and vice-versa (CIE 015:2018). |
-| **`Luv_to_LChuv`** & **`LChuv_to_Luv`** | `cie` | Converts a CIE L*u*v* color to CIE LCh(uv) (lightness, chroma, hue angle) and vice-versa. |
-| **`get_Luv_saturation`** | `cie` | Returns the CIE 1976 u,v saturation (s_uv) of a CIE L*u*v* color. |
-| **`XYZ_to_Yxy`** & **`Yxy_to_XYZ`** | `cie` | Converts between XYZ and Yxy colors. |
-| **`RGB_to_Lab`** & **`Lab_to_RGB`** | `cie` | Convert an RGB color in any color space to CIE L*ab and vice-versa. |
-| **`RGB_to_LChab`** & **`LChab_to_RGB`** | `cie` | Convert an RGB color in any color space to CIE LCh(ab) and vice-versa. |
-| **`RGB_to_Luv`** & **`Luv_to_RGB`** | `cie` | Convert an RGB color in any color space to CIE L*u*v* (CIELUV) and vice-versa. |
-| **`RGB_to_LChuv`** & **`LChuv_to_RGB`** | `cie` | Convert an RGB color in any color space to CIE LCh(uv) and vice-versa. |
-| **`RGB_to_Yxy`** & **`Yxy_to_RGB`** | `cie` | Converts an RGB color in any color space to Yxy and vice-versa. |
-| **`XYZ_to_Oklab`** & **`Oklab_to_XYZ`** | `oklab` | Converts an XYZ color to Oklab (Ottosson 2020, with CSS Color 4's matrices) and vice-versa. |
-| **`Oklab_to_OkLCh`** & **`OkLCh_to_Oklab`** | `oklab` | Converts an Oklab color to OkLCh (lightness, chroma, hue angle) and vice-versa. |
-| **`RGB_to_Oklab`** & **`Oklab_to_RGB`** | `oklab` | Convert an RGB color in any color space to Oklab and vice-versa. |
-| **`RGB_to_OkLCh`** & **`OkLCh_to_RGB`** | `oklab` | Convert an RGB color in any color space to OkLCh and vice-versa. |
-| **`get_adaptation_matrix`** | `adaptation` | Takes the tristimulus values of the source and target whitepoints and the desired adaptation method and returns an adaptation matrix to be used with X, Y, Z values. |
-| **`apply_chromatic_adaptation`** | `adaptation` | Takes an X, Y, Z color and uses `get_adaptation_matrix()` to apply chromatic adaptation to it. |
-| **`estimate_10_degrees`** | `adaptation` | Turns an RGB -> XYZ matrix for the 2° observer into an estimate for the 10° observer (ICC White Paper 55). |
-| **`get_working_space_matrix`** | `matrices` | Creates a matrix for converting between R, G, B and X, Y, Z colors in various color spaces and for any white. |  
-| **`get_conversion_matrix`** | `matrices` | Returns the matrix from one color space's linear R, G, B to another's, which `RGB_to_RGB` uses. |
-| **`get_DeltaE2000`** | `difference` | Returns the CIEDE2000 color difference of two CIE L*a*b* colors (CIE 015:2018). |
-| **`get_DeltaE_OK`** | `difference` | Returns the deltaEOK color difference of two Oklab colors (CSS Color 4). |
-| **`is_in_gamut`** | `gamut` | Checks whether an XYZ color is inside the gamut of an RGB color space. |
-| **`map_into_gamut`** | `gamut` | Maps R, G, B values outside the gamut (as `Gamut.KEEP` gives them) into it, as `Gamut.MAP` does. |
-| **`get_max_chroma`** | `gamut` | Returns the largest OkLCh chroma an RGB color space can show at an OkLCh lightness and hue. |
-___
-#### Common conversions between RGB color spaces
-`RGB_to_RGB` converts between any two color spaces of `ColorSpace`, for example:
-```python
-from color_utilities import ColorSpace
-from color_utilities.colorimetry import RGB_to_RGB
-
-RGB_to_RGB("ff8040", source=ColorSpace.SRGB, target=ColorSpace.ADOBE_RGB)         # sRGB to Adobe RGB
-RGB_to_RGB(255, 128, 64, source=ColorSpace.ADOBE_RGB, target=ColorSpace.SRGB)     # Adobe RGB to sRGB
-RGB_to_RGB("ff8040", source=ColorSpace.SRGB, target=ColorSpace.DISPLAY_P3)        # sRGB to Display P3
-RGB_to_RGB(0.2, 0.5, 0.9, source=ColorSpace.REC_709, target=ColorSpace.REC_2020)  # Rec. 709 to Rec. 2020
-RGB_to_RGB("ff8040", source=ColorSpace.SRGB, target=ColorSpace.PROPHOTO)          # sRGB to ProPhoto RGB
-```
-
-
-### **video**
-This package contains the conversions for video and digital cinema. All of them can be imported from `video` itself.
-
-| Function | Module | Description |
-| --- | --- | --- |
-| **`RGB_to_YCbCr`** & **`YCbCr_to_RGB`** | `ycbcr` | Converts an R'G'B' color to Y'CbCr (luma and color differences) and vice-versa, for the BT.601, BT.709, BT.2020, BT.470-6 and SMPTE 240M standards, at any bit depth (input and output depths can differ), with legal (video) or full range codes (ITU-T H.273). BT.601 with full range codes at 8 bits is JPEG's Y'CbCr. |
-| **`XYZ_to_DCDM`** & **`DCDM_to_XYZ`** | `dcdm` | Converts between XYZ and the DCDM X'Y'Z' codes of digital cinema, with XYZ relative to the 48 cd/m^2 cinema white or in cd/m^2. |
+### **perceptual**
+This module gives the top level the functions of `colorimetry` that design work needs most: `RGB_to_Lab`, `Lab_to_RGB`,
+`RGB_to_Oklab`, `Oklab_to_RGB`, `RGB_to_OkLCh`, `OkLCh_to_RGB`, `get_DeltaE2000` and `get_DeltaE_OK`. They're
+described under `colorimetry`.
 
 
 ### **measure**
@@ -470,7 +327,7 @@ This module consists of the functions that measure an RGB color:
 | Function | Description |
 | --- | --- |
 | **`get_color_brightness`** | Takes an RGB color and returns its brightness based on the chosen calculation method. There are 13 methods, CIE L* (perceived lightness) by default. |
-| **`get_hue`** | Takes an RGB color and returns its Hue. This function is used by most of the functions converting to/from representations that include Hue. This makes the other functions a bit slower but the code a lot cleaner. |
+| **`get_hue`** | Takes an RGB color and returns its Hue, the same one as in the models of `hue_models`. |
 
 
 ### **adjust**
@@ -525,11 +382,6 @@ convert("ff8040", source=ColorSpace.REC_709, target=ColorModel.YCBCR,           
   `source_options` and `target_options`
 
 
-### **settings**
-Contains `settings`, the library-wide settings object described at the top. Each setting is checked when it's
-set, and a `with cu.settings(...)` block keeps its values to its own thread.
-
-
 ### **color_class**
 Contains `Color`, for working with color objects instead of functions. A color is stored as it was given (R, G,
 B values in an RGB color space, or the values of an `IndependentSpace` with its white and observer), with
@@ -545,6 +397,7 @@ gradient = color.get_gradient("0000ff", steps=1)          # Colors "#ff8040", "#
 glass = Color.from_HSL(20, 100, 63, alpha=0.5)            # A half-transparent sRGB color from HSL
 published = Color("ff8040", settings={"matrix_source": MatrixSource.PUBLISHED})  # Settings of its own
 ```
+* `space`, `values`, `white`, `observer`, `depth` and `options`: the color as it's stored
 * `convert_to`: to any `ColorSpace` or `IndependentSpace`, as `convert` does
 * `from_HSL`, `from_HLS`, `from_HSV`, `from_HSI`, `from_HSP`, `from_HCL`, `from_IHLS`, `from_CMYK`,
   `from_YCbCr` and `from_DCDM`: new colors from the values of other color models
@@ -562,6 +415,161 @@ published = Color("ff8040", settings={"matrix_source": MatrixSource.PUBLISHED}) 
   mixing methods mix it, and `get_RGB` and `get_hex` add it on request.
 * `settings`: the color's own settings, which hold instead of the library's only inside its methods,
   and pass to the colors they return. `change_settings` returns the same color with other ones.
+
+
+### **Advanced packages and modules**
+___
+
+
+### **colorimetry**
+This package contains the conversions between RGB, XYZ, the CIE color spaces and Oklab, the chromatic adaptation,
+the matrices of the color spaces, the color differences and the gamuts. All of the functions can be imported from `colorimetry` itself.
+The pairs without a function of their own, such as L*a*b* and Oklab, are for [`convert`](#convert).
+___
+#### **`RGB_to_XYZ`** & **`XYZ_to_RGB`**
+Converts an RGB color in any color space to its XYZ representation and vice-versa, for any white,
+observer and chromatic adaptation method. Both functions are in the `rgb_xyz` module.
+Every `white` argument takes an `Illuminant` member or the X, Y, Z values of another white, such as a measured one:
+`white=Illuminant.D50` or `white=(0.9642, 1.0, 0.8249)`.
+Many references contradict one-another and there's no really one single official way to do it, which is why
+converting an RGB color to XYZ using different converters gives various results (They mostly vary after the
+3rd / 4th digit after the decimal point).
+Some color spaces' transfer functions take options (such as `EI` for ARRI LogC3): every function with a
+`color_space` takes them as a dictionary, `options={"EI": 1600}`, as `Color` does. The `ColorSpace` docstring
+lists them.
+A color outside the target color space is clipped by default. `gamut=Gamut.KEEP` keeps its values outside 0-1
+instead, so float outputs stay exact and round trips through wide color spaces lose nothing. The power curves
+(sRGB, gamma, Rec. 709, PQ, ...) then encode values below 0 as their `negatives` option says (`Negatives`).
+`gamut=Gamut.MAP` lowers the chroma in OkLCh at the same lightness and hue until the color fits, as CSS Color 4's
+gamut mapping does. `mapping` picks its algorithm (`GamutMapping`): CSS's binary search by default, EdgeSeeker or
+Ray Trace.
+| Function | Module | Description |
+| --- | --- | --- |
+| **`RGB_to_RGB`** | `rgb_xyz` | Converts an RGB color from one color space to another with one matrix, a printed one with `MatrixSource.PUBLISHED` when a document prints it. |
+| **`XYZ_to_Lab`** & **`Lab_to_XYZ`** | `cie` | Converts an XYZ color to its CIE L*ab representation and vice-versa. |
+| **`Lab_to_LChab`** & **`LChab_to_Lab`** | `cie` | Converts a CIE L*ab color to CIE LCh(ab) (lightness, chroma, hue angle) and vice-versa (CIE 015:2018). |
+| **`XYZ_to_Luv`** & **`Luv_to_XYZ`** | `cie` | Converts an XYZ color to CIE L*u*v* (CIELUV) and vice-versa (CIE 015:2018). |
+| **`Luv_to_LChuv`** & **`LChuv_to_Luv`** | `cie` | Converts a CIE L*u*v* color to CIE LCh(uv) (lightness, chroma, hue angle) and vice-versa. |
+| **`get_Luv_saturation`** | `cie` | Returns the CIE 1976 u,v saturation (s_uv) of a CIE L*u*v* color. |
+| **`XYZ_to_Yxy`** & **`Yxy_to_XYZ`** | `cie` | Converts between XYZ and Yxy colors. |
+| **`RGB_to_Lab`** & **`Lab_to_RGB`** | `cie` | Convert an RGB color in any color space to CIE L*ab and vice-versa. |
+| **`RGB_to_LChab`** & **`LChab_to_RGB`** | `cie` | Convert an RGB color in any color space to CIE LCh(ab) and vice-versa. |
+| **`RGB_to_Luv`** & **`Luv_to_RGB`** | `cie` | Convert an RGB color in any color space to CIE L*u*v* (CIELUV) and vice-versa. |
+| **`RGB_to_LChuv`** & **`LChuv_to_RGB`** | `cie` | Convert an RGB color in any color space to CIE LCh(uv) and vice-versa. |
+| **`RGB_to_Yxy`** & **`Yxy_to_RGB`** | `cie` | Converts an RGB color in any color space to Yxy and vice-versa. |
+| **`XYZ_to_Oklab`** & **`Oklab_to_XYZ`** | `oklab` | Converts an XYZ color to Oklab (Ottosson 2020, with CSS Color 4's matrices) and vice-versa. |
+| **`Oklab_to_OkLCh`** & **`OkLCh_to_Oklab`** | `oklab` | Converts an Oklab color to OkLCh (lightness, chroma, hue angle) and vice-versa. |
+| **`RGB_to_Oklab`** & **`Oklab_to_RGB`** | `oklab` | Convert an RGB color in any color space to Oklab and vice-versa. |
+| **`RGB_to_OkLCh`** & **`OkLCh_to_RGB`** | `oklab` | Convert an RGB color in any color space to OkLCh and vice-versa. |
+| **`get_adaptation_matrix`** | `adaptation` | Takes the tristimulus values of the source and target whites and the desired adaptation method and returns an adaptation matrix to be used with X, Y, Z values. |
+| **`apply_chromatic_adaptation`** | `adaptation` | Takes an X, Y, Z color and uses `get_adaptation_matrix()` to apply chromatic adaptation to it. |
+| **`estimate_10_degrees`** | `adaptation` | Turns an RGB -> XYZ matrix for the 2° observer into an estimate for the 10° observer (ICC White Paper 55). |
+| **`get_working_space_matrix`** | `matrices` | Creates a matrix for converting between R, G, B and X, Y, Z colors in various color spaces and for any white. |  
+| **`get_conversion_matrix`** | `matrices` | Returns the matrix from one color space's linear R, G, B to another's, which `RGB_to_RGB` uses. |
+| **`get_DeltaE2000`** | `difference` | Returns the CIEDE2000 color difference of two CIE L*a*b* colors (CIE 015:2018). |
+| **`get_DeltaE_OK`** | `difference` | Returns the deltaEOK color difference of two Oklab colors (CSS Color 4). |
+| **`is_in_gamut`** | `gamut` | Checks whether an XYZ color is inside the gamut of an RGB color space. |
+| **`map_into_gamut`** | `gamut` | Maps R, G, B values outside the gamut (as `Gamut.KEEP` gives them) into it, as `Gamut.MAP` does. |
+| **`get_max_chroma`** | `gamut` | Returns the largest OkLCh chroma an RGB color space can show at an OkLCh lightness and hue. |
+___
+#### Common conversions between RGB color spaces
+`RGB_to_RGB` converts between any two color spaces of `ColorSpace`, for example:
+```python
+from color_utilities import ColorSpace
+from color_utilities.colorimetry import RGB_to_RGB
+
+RGB_to_RGB("ff8040", source=ColorSpace.SRGB, target=ColorSpace.ADOBE_RGB)         # sRGB to Adobe RGB
+RGB_to_RGB(255, 128, 64, source=ColorSpace.ADOBE_RGB, target=ColorSpace.SRGB)     # Adobe RGB to sRGB
+RGB_to_RGB("ff8040", source=ColorSpace.SRGB, target=ColorSpace.DISPLAY_P3)        # sRGB to Display P3
+RGB_to_RGB(0.2, 0.5, 0.9, source=ColorSpace.REC_709, target=ColorSpace.REC_2020)  # Rec. 709 to Rec. 2020
+RGB_to_RGB("ff8040", source=ColorSpace.SRGB, target=ColorSpace.PROPHOTO)          # sRGB to ProPhoto RGB
+```
+
+
+### **video**
+This package contains the conversions for video and digital cinema. All of them can be imported from `video` itself.
+
+| Function | Module | Description |
+| --- | --- | --- |
+| **`RGB_to_YCbCr`** & **`YCbCr_to_RGB`** | `ycbcr` | Converts an R'G'B' color to Y'CbCr (luma and color differences) and vice-versa, for the BT.601, BT.709, BT.2020, BT.470-6 and SMPTE 240M standards, at any bit depth (input and output depths can differ), with legal (video) or full range codes (ITU-T H.273). BT.601 with full range codes at 8 bits is JPEG's Y'CbCr. |
+| **`XYZ_to_DCDM`** & **`DCDM_to_XYZ`** | `dcdm` | Converts between XYZ and the DCDM X'Y'Z' codes of digital cinema, with XYZ relative to the 48 cd/m^2 cinema white or in cd/m^2. |
+
+
+### **research\_models**
+This module consists of the conversions between RGB and two hue models of image analysis research. They're only for
+that work: for choosing and changing colors, use the models of `hue_models` or OkLCh. The top level doesn't export
+them (`from color_utilities import research_models`).
+
+| Function | Description |
+| --- | --- |
+| **`RGB_to_HCL`** & **`HCL_to_RGB`** | Converts an RGB color to its HCL (Hue, Chroma, Luminance) representation and vice-versa, with the method of Sarifuddin and Missaoui (2005), made for searching images and videos by their colors. This isn't CIE LCh, which some libraries also call HCL. |
+| **`RGB_to_IHLS`** & **`IHLS_to_RGB`** | Converts an RGB color to its IHLS (Improved HLS: Hue, Luminance, Saturation) representation and vice-versa, with the method of Hanbury and Serra (2002), made for image processing and analysis. |
+
+
+### **transfer_functions**
+This package contains transfer functions for various color spaces. Encoding/Decoding, EOTF, OETF, CCTF. All functions
+convert a color in both directions - to linear and to a given color space. They're in one module per family, and all
+of them can be imported from `transfer_functions` itself:
+
+| Module | Functions |
+| --- | --- |
+| `display` | sRGB, Rec709, Rec2020, SMPTE_240M, gamma_function, linear, scRGB |
+| `hdr` | PQ, HLG, DCDM |
+| `photo` | ROMM, RIMM, ERIMM, ECI |
+| `aces` | ACEScc, ACEScct, ACESproxy |
+| `camera` | SLog, SLog2, SLog3, VLog, FLog, NLog, DJI_DLog, ARRI_LogC3, ARRI_LogC4, REDlog, REDlogFilm, Log3G10, Log3G12, Protune, BlackmagicFilmGen5, DaVinciIntermediate, FilmLight_TLog |
+
+All of them take the color (a hex string, or a list/tuple of numbers), `decode`, `depth` and `output` in this order,
+and their options by name only: `sRGB("ff8040", True)` decodes, and `ARRI_LogC3(color, EI=1600)` sets an option.
+
+Some of these are used for more than one color space since the calculations are the same (`Rec709` also covers
+Rec. 601). gamma_function is used for typical gamma encoding/decoding using the gamma of a given color space and is
+being used for multiple color spaces.
+The power curves (sRGB, Rec709, Rec2020, PQ, HLG, ROMM, ECI, SMPTE_240M, gamma_function) take values outside 0-1
+and a `negatives` option (`Negatives`): mirrored (the default), the linear segment continued, or clamped.
+Display curves: `sRGB` can use a pure 2.2 power (`pure_gamma`), and `Rec709` and `Rec2020` the reference display
+EOTF of ITU-R BT.1886 (`bt1886`), instead of their usual curves.
+
+These modules also hold the constants of their functions:
+* `SRGB_SLOPE`, `SRGB_ENCODED_THRESHOLD` and `SRGB_LINEAR_THRESHOLD` (`display`): the linear segment of the sRGB
+  transfer function (IEC 61966-2-1)
+* `ROMM_LINEAR_THRESHOLD` (`photo`): the end of the linear segment of the ROMM RGB encoding (also known as `KODAK_E`)
+* `REDLOG_BLACK_OFFSET` and `REDLOGFILM_BLACK_OFFSET` (`camera`): the default black offsets of `REDlog` and
+  `REDlogFilm`
+
+
+### **data**
+This package contains the data tables, with the sources in comments. Each one is imported from its module, for example
+`from color_utilities.data.illuminants import ILLUMINANTS`.
+
+| Constant | Module | Description |
+| --- | --- | --- |
+| **`COLOR_SPACES`** | `color_spaces` | A dictionary with the data of various RGB color spaces, each one an `RGBColorSpace` record. |
+| **`ILLUMINANTS`** | `illuminants` | A dictionary containing tristimulus values for various illuminants in both observer angles. |
+| **`ADAPTATION_MATRICES`** | `adaptation_matrices` | A dictionary with various CATs (Chromatic Adaptation Transforms). |
+| **`MAT_D65_10_TO_D50_2`** | `adaptation_matrices` | The ICC White Paper 55 transform from D65/10° to D50/2°, used to estimate 10° values for RGB colors. |
+| **`OKLAB_MATRICES`** | `oklab` | A dictionary with the Oklab matrices of CSS Color 4: XYZ to LMS, LMS to Lab and their inverses. |
+| **`CIE_E`** & **`CIE_K`** | `constants` | Epsilon and kappa of CIELAB (CIE 015:2018). |
+| **`YCBCR_WEIGHTS`** | `constants` | A dictionary with the luma weights (Kr, Kg, Kb) of each `YCbCrStandard` member. |
+| **`DATA_ALEXA_LOG_C_CURVE_CONVERSION`** | `arri_logc3` | The parameters of the ARRI LogC3 curve, per firmware version and exposure index. |
+
+#### *Color spaces*
+The `COLOR_SPACES` dictionary is keyed by the members of the `ColorSpace` enum. Each value is an `RGBColorSpace`
+record, whose fields have names: `illuminant`, `primaries`, `whitepoint`, `transfer_function`, `transfer_kernel`
+(internal), `published_matrices` and `linear_minimum`. For example, `COLOR_SPACES[ColorSpace.SRGB].primaries.xr` is
+0.64. The dictionary contains the following color spaces (other names in parentheses):
+ACES2065-1 (ACES), ACEScc, ACEScct, ACEScg, ACESproxy, ARRI Wide Gamut 3 (ALEXA Wide Gamut), ARRI Wide Gamut 4,
+Adobe RGB, Adobe Wide Gamut, Apple RGB, Best RGB, Beta RGB, Blackmagic Wide Gamut, Bruce RGB, CIE RGB,
+Cinema Gamut, Colormatch RGB, DaVinci Wide Gamut, DCI-P3, DCI-P3-P, DJI D-Gamut, Display P3,
+DON RGB (DON RGB 4), Dragoncolor, Dragoncolor 2, EBU TECH. 3213-E, ECI RGB (ECI RGB v2), EKTA Space PS 5, ERIMM,
+FUJI F-Gamut, Filmlight E-Gamut, ITU-T H.273 - 22 Unspecified, ITU-T H.273 - Generic Film, M.A.C (BO.650-2),
+MAX RGB, Nikon N-Gamut, NTSC 1953 (BT.470 525 lines), NTSC 1987 (SMPTE-C, BO.786, MUSE, Hi-Vision), P3-D65,
+PAL (SECAM, BT.470 625 lines, Rec. 601 625 lines), ProPhoto (ROMM RGB), Protune Native, Rec. 601 525 lines (BT.601),
+Rec. 709 (BT.709), Rec. 2020 (BT.2020), Rec. 2100 (BT.2100, with PQ), REDCOLOR, REDCOLOR2, REDCOLOR3, REDCOLOR4,
+Red Wide Gamut RGB, RIMM, Russell RGB, Sony S-Gamut, Sony S-Gamut 3, Sony S-Gamut 3 Cine, scRGB (16-bit codes),
+SHARP RGB, SMPTE 240M, sRGB, sRGB linear, Panasonic V-Gamut, Venice S-Gamut 3, Venice S-Gamut 3 Cine, XTREME RGB
+
+DCDM, which is X'Y'Z' rather than RGB, has its own functions, `XYZ_to_DCDM` and `DCDM_to_XYZ`.
 
 
 ## **Notebooks**
