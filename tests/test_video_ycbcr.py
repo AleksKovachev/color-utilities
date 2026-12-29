@@ -98,10 +98,10 @@ class TestYCbCr(unittest.TestCase):
                             result = RGB_to_YCbCr(RGB, standard=standard, depth=depth, target_depth=target_depth,
                                                   legal=legal)
                             self.assertEqual(result, expected, RGB)
-                            # Floats can land on the other side of an x.5 tie, so they may differ by 1
+                            # Float noise can move an x.5 tie, and the margin of round_half_up covers it
                             floats = RGB_to_YCbCr(tuple(i / max_value for i in RGB), standard=standard,
                                                   depth=depth, target_depth=target_depth, legal=legal)
-                            self.assertTrue(all(abs(i - j) <= 1 for i, j in zip(floats, expected)), RGB)
+                            self.assertEqual(floats, expected, RGB)
 
     def test_target_depth_round_trip(self):
         """Test that 8-bit R'G'B' comes back from 10-bit legal range codes unchanged"""

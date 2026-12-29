@@ -9,11 +9,10 @@ from numpy import array, matmul, roots
 from . import colorimetry as colorimetry_kernels
 from . import hue_models as hue_kernels
 from . import oklab as oklab_kernels
-from .transfer_functions import display as display_kernels
 from .._internal import numeric
 from ..data.color_spaces import COLOR_SPACES as CS
 from ..data.oklab import OKLAB_MATRICES
-from ..options import Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, MatrixSource, Negatives, Observer
+from ..options import Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, MatrixSource, Observer
 from ..types import Triplet, TupleTriplet
 
 
@@ -610,15 +609,24 @@ def encode_linear_RGB(
     return CS[color_space].transfer_kernel(RGB, **kwargs)
 
 
-def map_encoded_sRGB(RGB: Triplet, mapping: GamutMapping, matrix_source: MatrixSource) -> TupleTriplet:
-    """### Maps encoded sRGB values outside 0-1 into the sRGB gamut, as `Gamut.MAP` describes
+def map_encoded_RGB(
+    RGB: Triplet,
+    color_space: ColorSpace,
+    adaptation: Adaptation,
+    mapping: GamutMapping,
+    matrix_source: MatrixSource,
+    **kwargs) -> TupleTriplet:
+    """### Maps encoded R, G, B values outside 0-1 into the gamut of their color space, as `Gamut.MAP` describes
 
     The values are decoded and mapped in linear light. Values inside 0-1 come back as they are, so they stay exact.
 
     ### Args:
         `RGB` (Triplet): Encoded R, G, B on the 0-1 scale, possibly outside it
+        `color_space` (ColorSpace): The color space of the values
+        `adaptation` (Adaptation): The adaptation method from the white of `color_space` to Oklab's white
         `mapping` (GamutMapping): The algorithm, see `GamutMapping`
-        `matrix_source` (MatrixSource): Where the matrices of sRGB come from
+        `matrix_source` (MatrixSource): Where the matrices of the color space come from
+        `kwargs`: The options of the color space's transfer function
 
     ### Returns:
         TupleTriplet: R, G, B on the 0-1 scale
@@ -626,5 +634,5 @@ def map_encoded_sRGB(RGB: Triplet, mapping: GamutMapping, matrix_source: MatrixS
     RGB = tuple(float(i) for i in RGB)
     if all(0 <= i <= 1 for i in RGB):
         return RGB
-    linear = display_kernels.sRGB(RGB, decode=True, negatives=Negatives.MIRROR)
-    return map_gamut(linear, ColorSpace.SRGB, Adaptation.BRADFORD, mapping, matrix_source, negatives=Negatives.MIRROR)
+    linear = CS[color_space].transfer_kernel(RGB, decode=True, **kwargs)
+    return map_gamut(linear, color_space, adaptation, mapping, matrix_source, **kwargs)

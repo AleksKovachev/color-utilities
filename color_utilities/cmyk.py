@@ -67,17 +67,7 @@ def CMYK_to_RGB(*CMYK: NumericColor, formula = CMYKFormula.MULTIPLICATIVE, outpu
             https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf
     """
     # Check values integrity
-    CMYK = inputs.check_numbers(CMYK, 4, "C, M, Y, K")
-
-    # Normalized values: ints are percentages (0-100), floats are already normalized (0-1)
-    if all(isinstance(i, int) for i in CMYK):
-        C, M, Y, K = (i / 100 for i in CMYK)
-    elif all(isinstance(i, float) for i in CMYK):
-        C, M, Y, K = CMYK
-    else:
-        raise TypeError("All elements should be the same type: int (0-100) or float (0-1)!")
-    if not all(0 <= i <= 1 for i in (C, M, Y, K)):
-        raise ValueError("CMYK values must be in range 0-100 (int) or 0-1 (float)!")
+    C, M, Y, K = inputs.check_CMYK(CMYK)
     if not isinstance(formula, CMYKFormula):
         raise TypeError("formula must be a CMYKFormula member!")
 

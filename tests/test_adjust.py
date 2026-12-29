@@ -9,6 +9,8 @@ from color_utilities import BrightnessChange, ColorModel, HueOut, RGB_to_HSV, RG
 from .constants import COLORS
 from .helpers import all_close
 
+# The color models that saturate, the color schemes, ... work in
+MODES = (ColorModel.RGB, ColorModel.HSL, ColorModel.HSV, ColorModel.HSP, ColorModel.HSI)
 
 class TestColorChanges(unittest.TestCase):
     """Tests for halve_color, change_color_brightness, saturate and desaturate"""
@@ -88,9 +90,17 @@ class TestColorChanges(unittest.TestCase):
         with self.assertRaises(TypeError):
             cu.saturate(*self.color, mode="hsv")
 
+    def test_unsupported_modes(self):
+        """Test that the functions that work in a color model refuse the ones that only convert takes"""
+        for function in (cu.change_color_brightness, cu.saturate, cu.desaturate, cu.make_monochrome_scheme,
+                         cu.make_analogous_scheme):
+            for mode in set(ColorModel) - set(MODES):
+                with self.subTest(function=function.__name__, mode=mode), self.assertRaisesRegex(ValueError, mode.name):
+                    function(*self.color, mode=mode)
+
     def test_saturate_negative(self):
         """Test that a negative value does the opposite, and the limits of `value`"""
-        for mode in ColorModel:
+        for mode in MODES:
             with self.subTest(mode=mode):
                 self.assertEqual(cu.saturate(*self.color, value=-30, mode=mode),
                                  cu.desaturate(*self.color, value=30, mode=mode))

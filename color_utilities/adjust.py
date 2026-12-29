@@ -46,7 +46,7 @@ def change_color_brightness(
     ### Raises:
         TypeError: If `operation` isn't a BrightnessChange member, `mode` isn't a ColorModel member \
             or `value` isn't an int or a float
-        ValueError: If `value` is below 0
+        ValueError: If `value` is below 0 or `mode` is a model that only `convert` takes
 
     ### References:
         - Sass, the lighten() and darken() functions (the HSL mode): \
@@ -56,8 +56,7 @@ def change_color_brightness(
     """
     if not isinstance(operation, BrightnessChange):
         raise TypeError("operation must be a BrightnessChange member!")
-    if not isinstance(mode, ColorModel):
-        raise TypeError("mode must be a ColorModel member!")
+    inputs.check_mode(mode)
     value, = inputs.check_numbers((value,), 1, "value")
     inputs.check_limits((value,), ((0, inf),), ("value",))
 
@@ -143,14 +142,13 @@ def saturate(
 
     ### Raises:
         TypeError: If `mode` isn't a ColorModel member or `value` isn't an int or a float
-        ValueError: If `value` is below -100
+        ValueError: If `value` is below -100 or `mode` is a model that only `convert` takes
 
     ### References:
         - Filter Effects 1, the saturate() function: https://www.w3.org/TR/filter-effects-1/#funcdef-filter-saturate
         - Sass, the saturate() function (the HSL mode): https://sass-lang.com/documentation/modules/color/#saturate
     """
-    if not isinstance(mode, ColorModel):
-        raise TypeError("mode must be a ColorModel member!")
+    inputs.check_mode(mode)
     value, = inputs.check_numbers((value,), 1, "value")
     # The filter's amount (100 + value percent) can't be negative
     inputs.check_limits((value,), ((-100, inf),), ("value",))
@@ -205,7 +203,7 @@ def desaturate(
 
     ### Raises:
         TypeError: If `mode` isn't a ColorModel member or `value` isn't an int or a float
-        ValueError: If `value` is above 100
+        ValueError: If `value` is above 100 or `mode` is a model that only `convert` takes
 
     ### References:
         - Filter Effects 1, the saturate() function: https://www.w3.org/TR/filter-effects-1/#funcdef-filter-saturate

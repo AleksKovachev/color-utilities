@@ -1,5 +1,7 @@
 """The helpers that format the results of the public functions"""
 # pylint: disable=invalid-name
+from math import degrees
+
 from . import inputs, numeric
 from ..options import Gamut, HueOut, LStarOut, RGBOut, ScaleOut
 from ..types import HexOrTuple, HueTriplet, Triplet, TupleTriplet
@@ -193,6 +195,81 @@ def return_HSW(HSW: tuple | list, output: HueOut, normalized_input: bool = False
             return H * 360, S * 100, W * 100
         case _:
             raise TypeError("Wrong output type!")
+
+
+def return_HCL(HCL: Triplet, output: HueOut) -> TupleTriplet:
+    """### Returns HCL values in the output format `output` asks for
+
+    ### Args:
+        `HCL` (Triplet): H in radians, and C and L on the scale they're returned in: only `ROUND` changes them
+        `output` (HueOut): The output format of H, see `HueOut`
+
+    ### Raises:
+        TypeError: If `output` isn't a HueOut member
+
+    ### Returns:
+        TupleTriplet: H, C, L: ints for `ROUND`, Python floats for the others
+    """
+    H, C, L = HCL
+    # 0-360 degrees like the other hue outputs: red 0, yellow 60, green 120, cyan 180, blue 240,
+    # magenta 300 (the paper's figure 3-d). A tiny negative angle gives 360.0, which is 0.
+    H = float(numeric.wrap_hue(degrees(H)))
+
+    match output:
+        case HueOut.ROUND:
+            return numeric.round_half_up(H) % 360, numeric.round_half_up(C), numeric.round_half_up(L)
+        case HueOut.NORMALIZED:
+            return H/360, C, L
+        case HueOut.HALF_NORMALIZED | HueOut.DIRECT:
+            return H, C, L
+        case _:
+            raise TypeError("Wrong output type!")
+
+
+def return_YCbCr(YCbCr: Triplet, output: ScaleOut, depth: int = 8, legal: bool = True) -> TupleTriplet:
+    """### Returns Y'CbCr signals in the output format `output` asks for
+
+    ### Args:
+        `YCbCr` (Triplet): E'Y in range 0-1 and E'CB, E'CR in range -0.5 to 0.5
+        `output` (ScaleOut): `NORMALIZED` returns the signals, `DIRECT` the code values as floats, not clipped, \
+            and `ROUND` the int code values
+        `depth` (int, optional): The bit depth of the code values, already checked. Defaults to 8.
+        `legal` (bool, optional): Legal (narrow) range codes or full range codes. Defaults to True.
+
+    ### Raises:
+        TypeError: If `output` isn't a ScaleOut member
+
+    ### Returns:
+        TupleTriplet: Y', Cb, Cr
+
+    ### References:
+        - ITU-T H.273, 8.3 (both ranges, any bit depth): https://www.itu.int/rec/T-REC-H.273
+    """
+    if not isinstance(output, ScaleOut):
+        raise TypeError("Wrong output type!")
+    Y, Cb, Cr = YCbCr
+    if output == ScaleOut.NORMALIZED:
+        return Y, Cb, Cr
+
+    # Quantization (ITU-T H.273, 8.3, eq. 30 to 32 and 36 to 38):
+    # * Legal (narrow) range: D = (219 E'Y + 16) * 2^(n - 8) and D = (224 E'C + 128) * 2^(n - 8), as in
+    #   BT.601-7 2.5.3 and BT.709-6 item 3.4
+    # * Full range: D = (2^n - 1) E'Y and D = (2^n - 1) E'C + 2^(n - 1). With the BT.601 weights at 8 bits,
+    #   this is JPEG's Y'CbCr (ITU-T T.871, 7)
+    max_value = (2 ** depth) - 1
+    if legal:
+        scale = 2 ** (depth - 8)
+        Y, Cb, Cr = (219 * Y + 16) * scale, (224 * Cb + 128) * scale, (224 * Cr + 128) * scale
+    else:
+        mid = 2 ** (depth - 1)
+        Y, Cb, Cr = max_value * Y, max_value * Cb + mid, max_value * Cr + mid
+    if output == ScaleOut.DIRECT:
+        return Y, Cb, Cr
+
+    # The standards round halves up, Round(x) = Floor(x + 0.5) (H.273 eq. 8, T.871 7, BT.601-7 2.5.3),
+    # unlike Python's round(), and clip to the code range (H.273 Clip1, T.871 7): at 8 bits the full
+    # range Cb and Cr reach 255.5. round_half_up also rounds up an exact half that float noise put a hair below .5.
+    return tuple(min(max(numeric.round_half_up(i), 0), max_value) for i in (Y, Cb, Cr))
 
 
 def return_LStar(values: Triplet, output: LStarOut, has_hue: bool = False) -> TupleTriplet:

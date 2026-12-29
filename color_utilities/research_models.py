@@ -3,12 +3,12 @@
     and changing colors, use the hue models of `hue_models` or OkLCh.
 """
 # pylint: disable=invalid-name, unpacking-non-sequence
-from math import degrees, inf, isfinite, radians
+from math import degrees, radians
 
-from ._internal import inputs, numeric, outputs
+from ._internal import inputs, outputs
 from ._kernels import gamut as gamut_kernels
 from ._kernels import research_models as research_kernels
-from .options import RGBOut, HueOut, Gamut, GamutMapping
+from .options import Adaptation, ColorSpace, Gamut, GamutMapping, HueOut, Negatives, RGBOut
 from .settings import settings
 from .types import AnyColor, HexOrTuple, HueTriplet, NumericColor, TupleTriplet
 
@@ -57,10 +57,7 @@ def RGB_to_HCL(
         - https://web.archive.org/web/20190220074017/http://pdfs.semanticscholar.org/206c/a4c4bb4a5b6c7b614b8a8f4461c0c6b87710.pdf
         - The author's code: https://www.mathworks.com/matlabcentral/fileexchange/133897-rgb2hcl
     """
-    gamma, Y0 = inputs.check_numbers((gamma, Y0), 2, "gamma and Y0")
-    inputs.check_limits((gamma,), ((0, inf),), ("gamma",))
-    if Y0 <= 0:
-        raise ValueError(f"Y0 must be above 0, got {Y0}!")
+    gamma, Y0 = inputs.check_HCL_options(gamma, Y0)
 
     # Check color integrity
     if output in {HueOut.NORMALIZED, HueOut.HALF_NORMALIZED}:
@@ -68,26 +65,7 @@ def RGB_to_HCL(
     else:
         R, G, B = inputs.check_color(color, depth=depth)
 
-    H, C, L = research_kernels.RGB_to_HCL(R, G, B, gamma, Y0)
-    # No source limits gamma, but floats do: a gray with an infinite Q gives inf * 0 = NaN for C
-    if not (isfinite(C) and isfinite(L)):
-        raise ValueError(f"gamma / Y0 = {gamma / Y0} is too large for this color: C or L overflows!")
-
-    # 0-360 degrees like the other hue outputs: red 0, yellow 60, green 120, cyan 180, blue 240,
-    # magenta 300 (the paper's figure 3-d). A tiny negative angle gives 360.0, which is 0.
-    H = float(numeric.wrap_hue(degrees(H)))
-
-    match output:
-        case HueOut.ROUND:
-            return numeric.round_half_up(H) % 360, numeric.round_half_up(C), numeric.round_half_up(L)
-        case HueOut.NORMALIZED:
-            return H/360, C, L
-        case HueOut.HALF_NORMALIZED:
-            return H, C, L
-        case HueOut.DIRECT:
-            return H, C, L
-        case _:
-            raise TypeError("Wrong output type!")
+    return outputs.return_HCL(research_kernels.RGB_to_HCL(R, G, B, gamma, Y0), output)
 
 
 def HCL_to_RGB(
@@ -134,17 +112,10 @@ def HCL_to_RGB(
         - https://web.archive.org/web/20190220074017/http://pdfs.semanticscholar.org/206c/a4c4bb4a5b6c7b614b8a8f4461c0c6b87710.pdf
         - The author's code: https://www.mathworks.com/matlabcentral/fileexchange/133902-hcl2rgb
     """
-    gamma, Y0 = inputs.check_numbers((gamma, Y0), 2, "gamma and Y0")
-    inputs.check_limits((gamma,), ((0, inf),), ("gamma",))
-    if Y0 <= 0:
-        raise ValueError(f"Y0 must be above 0, got {Y0}!")
+    gamma, Y0 = inputs.check_HCL_options(gamma, Y0)
 
     H, C, L = inputs.check_HCL(HCL, big_float=big_float, depth=depth)
-
-    try:
-        RGB = research_kernels.HCL_to_RGB(H, C, L, gamma, Y0, exact)
-    except (OverflowError, ZeroDivisionError):
-        raise ValueError(f"gamma / Y0 = {gamma / Y0} is too large for this color: Q overflows!") from None
+    RGB = research_kernels.HCL_to_RGB(H, C, L, gamma, Y0, exact)
 
     return outputs.return_RGB(RGB, normalized_input=True, depth=depth, output=output)
 
@@ -220,6 +191,7 @@ def IHLS_to_RGB(
     RGB = research_kernels.IHLS_to_RGB(radians(H), Y, S)
     # MAP takes the values as sRGB
     if gamut == Gamut.MAP:
-        RGB = gamut_kernels.map_encoded_sRGB(RGB, mapping, settings.matrix_source)
+        RGB = gamut_kernels.map_encoded_RGB(
+            RGB, ColorSpace.SRGB, Adaptation.BRADFORD, mapping, settings.matrix_source, negatives=Negatives.MIRROR)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=depth)
     return outputs.return_RGB(RGB, normalized_input=True, depth=depth, clamp=False, output=output)

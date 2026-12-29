@@ -46,14 +46,13 @@ def make_monochrome_scheme(
 
     ### Raises:
         TypeError: If `mode` isn't a ColorModel member or `new_colors` isn't an int
-        ValueError: If `new_colors` is outside the range 0-95
+        ValueError: If `new_colors` is outside the range 0-95 or `mode` is a model that only `convert` takes
 
     ### References:
         - Wikipedia, Monochrome, the monochromatic color scheme: https://en.wikipedia.org/wiki/Monochrome#Color_scheme
         - Wikipedia, Tint, shade and tone (the RGB mode): https://en.wikipedia.org/wiki/Tint,_shade_and_tone
     """
-    if not isinstance(mode, ColorModel):
-        raise TypeError("mode must be a ColorModel member!")
+    inputs.check_mode(mode)
 
     # The saturation and lightness of the new colors are picked without repeats from 5-99
     value_range = (5, 99)
@@ -219,16 +218,15 @@ def make_analogous_scheme(
 
     ### Raises:
         TypeError: If `mode` isn't a ColorModel member, a range isn't two ints or `output_colors` isn't an int
-        ValueError: If a range is outside 0-100 or reversed, or `output_colors` is below 1 or needs more \
-            values than a range has
+        ValueError: If a range is outside 0-100 or reversed, `output_colors` is below 1 or needs more \
+            values than a range has, or `mode` is a model that only `convert` takes
 
     ### References:
         - Filter Effects 1, the hue-rotate() function: \
             https://www.w3.org/TR/filter-effects-1/#funcdef-filter-hue-rotate
         - Wikipedia, Color scheme, analogous colors: https://en.wikipedia.org/wiki/Color_scheme#Analogous
     """
-    if not isinstance(mode, ColorModel):
-        raise TypeError("mode must be a ColorModel member!")
+    inputs.check_mode(mode)
 
     # The lightness and saturation for the new colors is picked without repeats from these ranges
     lightness_range  = inputs.check_percent_range(lightness_range, "lightness_range")

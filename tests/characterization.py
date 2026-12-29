@@ -32,11 +32,15 @@ from pathlib import Path
 import numpy
 
 import color_utilities as library
-from color_utilities import (Color, ColorSpace, Gamut, GamutMapping, Illuminant, IndependentSpace, MatrixSource,
-                             Observer)
+from color_utilities import (Color, ColorModel, ColorSpace, Gamut, GamutMapping, Illuminant, IndependentSpace,
+                             MatrixSource, Observer)
 
 # The packages and modules with public functions the top level doesn't export
 ADVANCED_MODULES = ("colorimetry", "video", "transfer_functions", "research_models")
+# test_convert.py compares convert with the functions named after the conversions, whose results are recorded
+NOT_RECORDED = ("convert",)
+# The color models the functions with a `mode` work in
+MODES = (ColorModel.RGB, ColorModel.HSL, ColorModel.HSV, ColorModel.HSP, ColorModel.HSI)
 
 RECORD_PATH = Path(__file__).with_name("characterization.json")
 PROJECT_PATH = Path(__file__).resolve().parent.parent
@@ -257,11 +261,12 @@ def make_arguments(args: tuple, kwargs: dict) -> tuple[tuple, dict]:
 
 
 def get_library_functions() -> dict[str, Callable]:
-    """Returns every public function of the library, by name. Older commits export all of them at the top level."""
+    """Returns every public function of the library except `NOT_RECORDED`, by name. Older commits export all of them \
+        at the top level."""
     functions = {}
     for module in (library, *(getattr(library, name, None) for name in ADVANCED_MODULES)):
         for name in getattr(module, "__all__", ()):
-            if inspect.isfunction(getattr(module, name)):
+            if inspect.isfunction(getattr(module, name)) and name not in NOT_RECORDED:
                 functions[name] = getattr(module, name)
     return functions
 
@@ -319,6 +324,8 @@ def get_options(function: Callable) -> dict[str, inspect.Parameter]:
 def get_alternatives(parameter: inspect.Parameter) -> tuple:
     """Returns the values an option takes besides its default"""
     default = parameter.default
+    if isinstance(default, ColorModel):
+        return tuple(member for member in MODES if member is not default)
     if isinstance(default, Enum):
         return tuple(member for member in type(default) if member is not default)
     if isinstance(default, bool):

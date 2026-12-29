@@ -30,6 +30,8 @@ LAYERS = (
     # The public functions
     ("rgb", "hue_models", "cmyk", "perceptual", "measure", "adjust", "mixing", "schemes", "research_models",
      "colorimetry", "video"),
+    # The function that converts between any two color forms
+    ("convert",),
     # The Color class and the package itself
     ("color_class", ""),
 )
@@ -164,11 +166,12 @@ class TestLayers(unittest.TestCase):
     def test_checks(self):
         """Test that only public functions call the checks of the input values and the return helpers
 
-        The foundations define them, and the private methods of Color share them between its constructors. The \
-            kernels of the transfer functions call only `TRANSFER_CHECKS`."""
+        The foundations define them, the private functions of `convert` pick them for each color form, and the \
+            private methods of Color share them between its constructors. The kernels of the transfer functions \
+            call only `TRANSFER_CHECKS`."""
         found = set()
         for module, tree in self.trees.items():
-            if get_layer(module) in (get_layer("_internal"), get_layer("color_class")):
+            if get_layer(module) in map(get_layer, ("_internal", "convert", "color_class")):
                 continue
             is_private = get_layer(module) in map(get_layer, KERNELS)
             allowed = TRANSFER_CHECKS if get_layer(module) == get_layer("_kernels.transfer_functions") else ()

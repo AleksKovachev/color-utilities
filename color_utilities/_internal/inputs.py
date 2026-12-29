@@ -6,9 +6,23 @@ from numbers import Integral, Real
 from numpy import bool_, ndarray
 
 from . import numeric
-from ..options import HueOut
+from ..options import ColorModel, HueOut
 from ..settings import settings
-from ..types import ColorSeq, HueTriplet, Triplet, TupleTriplet
+from ..types import CMYKColor, ColorSeq, HueTriplet, Triplet, TupleTriplet
+
+
+def check_mode(mode: ColorModel) -> None:
+    """### Checks the color model a function works in
+
+    ### Raises:
+        TypeError: If `mode` isn't a ColorModel member
+        ValueError: If `mode` is a model that only `convert` takes
+    """
+    if not isinstance(mode, ColorModel):
+        raise TypeError("mode must be a ColorModel member!")
+    supported = (ColorModel.RGB, ColorModel.HSL, ColorModel.HSV, ColorModel.HSP, ColorModel.HSI)
+    if mode not in supported:
+        raise ValueError(f"mode must be one of {', '.join(i.name for i in supported)}, got {mode.name}!")
 
 
 def check_depth(depth: int, allowed: tuple | None = None) -> int:
@@ -276,6 +290,43 @@ def check_HSW(vals: tuple | list, output = HueOut.ROUND) -> HueTriplet:
                 return degrees_, S * 100, W * 100
 
     raise TypeError(f"H, S and W must be all ints, all floats, or an int H with float S and W, got {(H, S, W)}!")
+
+
+def check_CMYK(CMYK: tuple | list) -> CMYKColor:
+    """### Checks a CMYK color and returns C, M, Y, K as floats in range 0-1
+
+    ### Args:
+        `CMYK` (tuple | list): 4 values or a tuple/list containing 1 tuple/list with the same: all ints in range \
+            0-100 or all floats in range 0-1
+
+    ### Raises:
+        TypeError: If the values aren't all ints or all floats
+        ValueError: If there aren't 4 values or a value is out of range
+    """
+    CMYK = check_numbers(CMYK, 4, "C, M, Y, K")
+
+    # Normalized values: ints are percentages (0-100), floats are already normalized (0-1)
+    if all(isinstance(i, int) for i in CMYK):
+        CMYK = tuple(i / 100 for i in CMYK)
+    elif not all(isinstance(i, float) for i in CMYK):
+        raise TypeError("All elements should be the same type: int (0-100) or float (0-1)!")
+    if not all(0 <= i <= 1 for i in CMYK):
+        raise ValueError("CMYK values must be in range 0-100 (int) or 0-1 (float)!")
+    return CMYK
+
+
+def check_HCL_options(gamma: int | float, Y0: int | float) -> tuple[int | float, int | float]:
+    """### Checks the options of the HCL conversions and returns them
+
+    ### Raises:
+        TypeError: If `gamma` or `Y0` isn't an int or a float
+        ValueError: If `gamma` is below 0 or `Y0` isn't above 0
+    """
+    gamma, Y0 = check_numbers((gamma, Y0), 2, "gamma and Y0")
+    check_limits((gamma,), ((0, inf),), ("gamma",))
+    if Y0 <= 0:
+        raise ValueError(f"Y0 must be above 0, got {Y0}!")
+    return gamma, Y0
 
 
 def check_HCL(HCL: tuple | list, big_float: bool, depth: int) -> TupleTriplet:

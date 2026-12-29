@@ -1,7 +1,5 @@
 """Conversions between R'G'B' and Y'CbCr"""
 # pylint: disable=invalid-name, unpacking-non-sequence
-from math import floor
-
 from .._internal import inputs, outputs
 from .._kernels import ycbcr as ycbcr_kernels
 from ..data.constants import YCBCR_WEIGHTS
@@ -60,8 +58,8 @@ def RGB_to_YCbCr(
     max_value = (2 ** depth) - 1
     target_max_value = (2 ** target_depth) - 1
 
-    # Int input to ROUND codes, in integers. With floats, a code that is exactly x.5 can come out as
-    # x.4999... or x.5000...1 and round either way.
+    # Int input to ROUND codes, in integers, so they're exact at any depth. With floats, a code that is exactly x.5
+    # can come out as x.4999..., which only the margin of round_half_up rounds up, and codes above 53 bits don't fit.
     if output == ScaleOut.ROUND and isinstance(R, int):
         # The luma weights have at most 4 decimals, so as fractions of 10,000 they're whole: 0.2126 = 2126 / 10,000
         denom = 10_000
@@ -75,7 +73,7 @@ def RGB_to_YCbCr(
         db, dr = 2 * (denom - kb), 2 * (denom - kr)
         dy = denom * max_value
 
-        # Each code value as a fraction n / d of the same quantization as below (H.273, 8.3)
+        # Each code value as a fraction n / d of the same quantization as in return_YCbCr (H.273, 8.3)
         if legal:
             # The 2^(n - 8) scale of the target depth multiplies the numerator above 8 bits and divides
             # it below
@@ -99,32 +97,8 @@ def RGB_to_YCbCr(
 
     if isinstance(R, int):
         R, G, B = R / max_value, G / max_value, B / max_value
-    Y, Cb, Cr = ycbcr_kernels.RGB_to_YCbCr(R, G, B, standard)
-    if output == ScaleOut.NORMALIZED:
-        return Y, Cb, Cr
-
-    # Quantization (ITU-T H.273, 8.3, eq. 30 to 32 and 36 to 38):
-    # * Legal (narrow) range: D = (219 E'Y + 16) * 2^(n - 8) and D = (224 E'C + 128) * 2^(n - 8), as in
-    #   BT.601-7 2.5.3 and BT.709-6 item 3.4
-    # * Full range: D = (2^n - 1) E'Y and D = (2^n - 1) E'C + 2^(n - 1). With the BT.601 weights at 8 bits,
-    #   this is JPEG's Y'CbCr (ITU-T T.871, 7)
-    if legal:
-        scale = 2 ** (target_depth - 8)
-        Y, Cb, Cr = (219 * Y + 16) * scale, (224 * Cb + 128) * scale, (224 * Cr + 128) * scale
-    else:
-        mid = 2 ** (target_depth - 1)
-        Y, Cb, Cr = target_max_value * Y, target_max_value * Cb + mid, target_max_value * Cr + mid
-
-    match output:
-        case ScaleOut.ROUND:
-            # The standards round halves up, Round(x) = Floor(x + 0.5) (H.273 eq. 8, T.871 7, BT.601-7 2.5.3),
-            # unlike Python's round(), and clip to the code range (H.273 Clip1, T.871 7): at 8 bits the full
-            # range Cb and Cr reach 255.5
-            return tuple(min(max(floor(i + 0.5), 0), target_max_value) for i in (Y, Cb, Cr))
-        case ScaleOut.DIRECT:
-            return Y, Cb, Cr
-        case _:
-            raise TypeError("Wrong output type!")
+    YCbCr = ycbcr_kernels.RGB_to_YCbCr(R, G, B, standard)
+    return outputs.return_YCbCr(YCbCr, output, depth=target_depth, legal=legal)
 
 
 def YCbCr_to_RGB(

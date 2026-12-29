@@ -137,7 +137,7 @@ for special cases when those aren't enough. The words in *italics* are explained
 
 ### **What to import**
 The top level has what most work needs: the functions of `rgb`, `hue_models`, `cmyk`, `perceptual`, `measure`, `adjust`,
-`mixing` and `schemes`, with the options, the types, `settings` and `Color`. The advanced functions and the data are
+`mixing` and `schemes`, with `convert`, the options, the types, `settings` and `Color`. The advanced functions and the data are
 one import away:
 ```python
 import color_utilities as cu                              # Or: from color_utilities import *
@@ -214,13 +214,13 @@ Contains the enums whose members are the options of the functions.
 | `BrightnessChange` | darken or brighten, for `halve_color` and `change_color_brightness` |
 | `BrightnessMethod` | the brightness methods of `get_color_brightness` |
 | `CMYKFormula` | the multiplicative or the PostScript/PDF formula for RGB <-> CMYK |
-| `ColorModel` | RGB, HSL, HSV, HSP or HSI, for the functions that work in a color model |
+| `ColorModel` | the ways to describe the colors of an RGB color space (HSL, HLS, HSV, HSP, HSI, IHLS, HCL, CMYK, Y'CbCr), for `convert`. The functions that work in a color model take RGB, HSL, HSV, HSP or HSI. |
 | `ColorSpace` | the RGB color spaces of `COLOR_SPACES`, with their other names as aliases |
 | `Gamut` | what a conversion does with a color outside the RGB range: clip it, keep its values or map it |
 | `GamutMapping` | the algorithms `Gamut.MAP` can use: binary search (the default), EdgeSeeker or Ray Trace, as in CSS Color 4 |
 | `HueInterpolation` | the ways from one hue to another (shorter, longer, increasing, decreasing), as in CSS Color 4 |
 | `Illuminant` | the illuminants and other reference whites |
-| `IndependentSpace` | the color spaces that don't depend on a device (XYZ, Yxy, L*a*b*, LCh(ab), L*u*v*, LCh(uv), Oklab, OkLCh), for `Color` |
+| `IndependentSpace` | the color spaces that don't depend on a device (XYZ, Yxy, L*a*b*, LCh(ab), L*u*v*, LCh(uv), Oklab, OkLCh), for `convert` and `Color` |
 | `MatrixSource` | where the RGB <-> XYZ matrices come from: calculated with the xy white (the default) or the illuminant table's white, or published |
 | `MixSpace` | the spaces colors are averaged or mixed in (encoded sRGB, linear sRGB, CIE Lab or Oklab) |
 | `Negatives` | how the power curves (sRGB, gamma, PQ, ...) encode values below 0: mirror, linear or clamp |
@@ -488,6 +488,24 @@ This module consists of the functions that make a color scheme from an RGB color
 | **`get_complementary_color`** | Takes an RGB color and returns its complementary color. |
 | **`make_triadic_scheme`** | Takes an RGB color and returns two new colors forming a triad or a split complementary with the input color. |
 | **`make_tetradic_scheme`** | Takes an RGB color and returns three new colors forming a tetrad with the input color. |
+
+
+### **convert**
+Contains `convert`, which converts a color between any two color forms: a `ColorSpace`, a `ColorModel` or an
+`IndependentSpace`. It gives the results of the functions named after the conversions, and also covers the pairs
+that have no function of their own.
+```python
+from color_utilities import ColorModel, ColorSpace, IndependentSpace, RGBOut, YCbCrStandard, convert
+
+convert((20, 100, 62), source=ColorModel.HSL, target=IndependentSpace.LAB)                     # HSL to L*a*b*
+convert("ff8040", source=ColorSpace.SRGB, target=ColorSpace.DISPLAY_P3, output=RGBOut.HEX)     # "ef8750"
+convert("ff8040", source=ColorSpace.REC_709, target=ColorModel.YCBCR,                          # (145, 87, 186)
+        target_options={"standard": YCbCrStandard.BT_709})
+```
+* A color model describes the R, G, B values of an RGB color space: the one on the other side, or sRGB. The
+  `color_space` argument chooses another one.
+* Every setting has the default of the named functions: the illuminants, the output format and the options in
+  `source_options` and `target_options`
 
 
 ### **settings**

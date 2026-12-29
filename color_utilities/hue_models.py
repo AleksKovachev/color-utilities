@@ -3,7 +3,7 @@
 from ._internal import inputs, numeric, outputs
 from ._kernels import gamut as gamut_kernels
 from ._kernels import hue_models as hue_kernels
-from .options import RGBOut, HueOut, Gamut, GamutMapping
+from .options import Adaptation, ColorSpace, Gamut, GamutMapping, HueOut, Negatives, RGBOut
 from .settings import settings
 from .types import AnyColor, HexOrTuple, HueTriplet, NumericColor
 
@@ -300,7 +300,8 @@ def HSI_to_RGB(
     RGB = hue_kernels.HSI_to_RGB(H, S, I)
     # MAP takes the values as sRGB
     if gamut == Gamut.MAP:
-        RGB = gamut_kernels.map_encoded_sRGB(RGB, mapping, settings.matrix_source)
+        RGB = gamut_kernels.map_encoded_RGB(
+            RGB, ColorSpace.SRGB, Adaptation.BRADFORD, mapping, settings.matrix_source, negatives=Negatives.MIRROR)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=depth)
 
     return outputs.return_RGB(RGB, normalized_input=True, depth=depth, clamp=False, output=output)

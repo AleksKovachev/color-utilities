@@ -99,23 +99,37 @@ class CMYKFormula(Enum):
 
 
 class ColorModel(Enum):
-    """### Color models a function can work in. Each function lists the ones it supports.
+    """### Color models: ways to describe the colors of an RGB color space with other values
 
-    * `RGB`: red, green and blue
-    * `HSL`: hue, saturation and lightness
-    * `HSV`: hue, saturation and value
-    * `HSP`: hue, saturation and perceived brightness
-    * `HSI`: hue, saturation and intensity
+    `convert` takes all of them except `RGB`, which needs a color space, so it takes a `ColorSpace` member instead. \
+        The functions that work in a model (`saturate`, the color schemes, ...) take the first five.
+
+    * `RGB`  : red, green and blue
+    * `HSL`  : hue, saturation and lightness
+    * `HSV`  : hue, saturation and value
+    * `HSP`  : hue, saturation and perceived brightness
+    * `HSI`  : hue, saturation and intensity
+    * `HLS`  : hue, lightness and saturation, the values of HSL in another order
+    * `IHLS` : hue, luminance and saturation, by Hanbury and Serra
+    * `HCL`  : hue, chroma and luminance, by Sarifuddin and Missaoui. It isn't CIE LCh.
+    * `CMYK` : cyan, magenta, yellow and key (black), without color management
+    * `YCBCR`: Y'CbCr, luma and two color differences
 
     ### References:
         - Wikipedia, HSL and HSV (HSL, HSV and HSI): https://en.wikipedia.org/wiki/HSL_and_HSV
         - HSP: http://alienryderflex.com/hsp.html
+        - The references of the functions that convert to and from each model
     """
     RGB = 0
     HSL = 1
     HSV = 2
     HSP = 3
     HSI = 4
+    HLS = 5
+    IHLS = 6
+    HCL = 7
+    CMYK = 8
+    YCBCR = 9
 
 
 class ColorSpace(Enum):
@@ -456,7 +470,7 @@ class Illuminant(Enum):
 
 
 class IndependentSpace(Enum):
-    """### The color spaces that don't depend on a device, for `color_class.Color`
+    """### The color spaces that don't depend on a device, for `convert` and `color_class.Color`
 
     * `XYZ`  : CIE 1931 XYZ, on the 0-1 scale (Y = 1 at the white)
     * `YXY`  : Yxy, the luminance Y on the 0-1 scale and the chromaticity x, y

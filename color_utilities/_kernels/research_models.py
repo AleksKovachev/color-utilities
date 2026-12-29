@@ -1,6 +1,6 @@
 """The math of the research hue models, HCL and IHLS, with no checks and no formatting"""
 # pylint: disable=invalid-name
-from math import atan, atan2, copysign, cos, exp, inf, pi, radians, sin, sqrt, tan
+from math import atan, atan2, copysign, cos, exp, inf, isfinite, pi, radians, sin, sqrt, tan
 from typing import Final
 
 from .._internal import numeric
@@ -34,7 +34,10 @@ def RGB_to_HCL(R: float, G: float, B: float, gamma: float, Y0: float) -> tuple[f
 
     ### Returns:
         tuple[float, float, float]: Hue in radians (above -pi, up to pi), Chroma and Luminance, on the scale of \
-            R, G and B. A gray gets the hue 0. C and L are infinite or NaN when gamma / Y0 is too large for them.
+            R, G and B. A gray gets the hue 0.
+
+    ### Raises:
+        ValueError: If gamma / Y0 is so large that C or L overflows
 
     ### References:
         - https://en.wikipedia.org/wiki/HCL_color_space
@@ -81,6 +84,9 @@ def RGB_to_HCL(R: float, G: float, B: float, gamma: float, Y0: float) -> tuple[f
         # elif gamma == 30:
             # 128 < L <= 216.5
 
+    # No source limits gamma, but floats do: a gray with an infinite Q gives inf * 0 = NaN for C
+    if not (isfinite(C) and isfinite(L)):
+        raise ValueError(f"gamma / Y0 = {gamma / Y0} is too large for this color: C or L overflows!")
     return H, C, L
 
 
@@ -106,7 +112,7 @@ def HCL_to_RGB(
             fit every hue, so the values can be outside the RGB range.
 
     ### Raises:
-        OverflowError, ZeroDivisionError: If gamma / Y0 is so large that Q overflows
+        ValueError: If gamma / Y0 is so large that Q overflows
 
     ### References:
         - https://en.wikipedia.org/wiki/HCL_color_space
@@ -125,14 +131,17 @@ def HCL_to_RGB(
     # With the paper's gamma and Y0 it takes at most 7 steps (12 for gamma = 30).
     # No source limits gamma, but floats do: near e^710, exp() overflows, or 4Q and 2Q become inf and
     # give 0 / 0 for Min / Max
-    Q = exp((1 - (3*C) / (4*L)) * gamma/Y0)
-    for _ in range(100 if exact else 1):
-        min_ = (4*L - 3*C) / (4*Q - 2)
-        max_ = min_ + (3*C) / (2*Q)
-        Q_next = exp(min_ / max_ * gamma/Y0)
-        if abs(Q_next - Q) <= 1e-15:
-            break
-        Q = Q_next
+    try:
+        Q = exp((1 - (3*C) / (4*L)) * gamma/Y0)
+        for _ in range(100 if exact else 1):
+            min_ = (4*L - 3*C) / (4*Q - 2)
+            max_ = min_ + (3*C) / (2*Q)
+            Q_next = exp(min_ / max_ * gamma/Y0)
+            if abs(Q_next - Q) <= 1e-15:
+                break
+            Q = Q_next
+    except (OverflowError, ZeroDivisionError):
+        raise ValueError(f"gamma / Y0 = {gamma / Y0} is too large for this color: Q overflows!") from None
 
     # Six 60 degree sectors of H
     if 0 <= H <= radians(60):
