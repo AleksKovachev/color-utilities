@@ -49,6 +49,6 @@ class TestRoundTrips(unittest.TestCase):
         """Test that HCL in code values gives the color back at any depth: C and L scale with the depth"""
         for depth, color in ((8, (200, 120, 40)), (10, (800, 480, 160)), (16, (51400, 30840, 10280))):
             with self.subTest(depth=depth):
-                HCL = RGB_to_HCL(color, depth=depth)
+                HCL = RGB_to_HCL(color, depth=depth, output=HueOut.DIRECT)
                 RGB = HCL_to_RGB(HCL, depth=depth, output=RGBOut.DIRECT)
                 self.assertLess(max(abs(i - j) for i, j in zip(RGB, color)), 1e-9)

@@ -142,15 +142,15 @@ class TestInputChecks(unittest.TestCase):
             with self.subTest(function=function.__name__, angle=angle), self.assertRaises((TypeError, ValueError)):
                 function(255, 0, 0, angle=angle)
         # gamma 0 gives Q = 1: C is (|R - G| + |G - B| + |B - R|) / 3 and L is Max / 2
-        H = RGB_to_HCL(200, 100, 50)[0]
-        self.assertEqual(RGB_to_HCL(200, 100, 50, gamma=0), (H, 100.0, 100.0))
+        H = RGB_to_HCL(200, 100, 50, output=HueOut.DIRECT)[0]
+        self.assertEqual(RGB_to_HCL(200, 100, 50, gamma=0, output=HueOut.DIRECT), (H, 100.0, 100.0))
         self.assertTrue(all_close(HCL_to_RGB(H, 100.0, 100.0, gamma=0, output=RGBOut.DIRECT), (200, 100, 50), 1e-9))
         for function, color in ((RGB_to_HCL, (200, 100, 50)), (HCL_to_RGB, (20, 100, 100))):
             for kwargs in ({"gamma": -1}, {"Y0": 0}, {"Y0": -100}, {"gamma": True}, {"Y0": float("inf")}):
                 with self.subTest(function=function.__name__, **kwargs), self.assertRaises((TypeError, ValueError)):
                     function(*color, **kwargs)
         # Only floats limit gamma / Y0: a white's L overflows from about 703 with 8 bits. Min 0 gives Q = 1.
-        self.assertEqual(RGB_to_HCL(255, 128, 0, gamma=1e6)[1:], (170.0, 127.5))
+        self.assertEqual(RGB_to_HCL(255, 128, 0, gamma=1e6, output=HueOut.DIRECT)[1:], (170.0, 127.5))
         self.assertEqual(HCL_to_RGB(0, 0, 100, gamma=70000), (0, 0, 0))
         for function, color, gamma in ((RGB_to_HCL, (255, 255, 255), 70500), (RGB_to_HCL, (255, 255, 255), 1e6),
                                        (HCL_to_RGB, (0, 0, 100), 70900), (HCL_to_RGB, (0, 0, 100), 71000)):

@@ -20,7 +20,7 @@ def RGB_to_HCL(
     gamma: int | float = 3,
     Y0: int | float = 100,
     depth: int = 8,
-    output = HueOut.DIRECT) -> TupleTriplet:
+    output = HueOut.ROUND) -> TupleTriplet:
     """### Takes an RGB color and returns its HCL (Hue, Chroma, Luminance) representation \
         according to Sarifuddin and Missaoui (2005) method.
     #### N/B: All examples below are given for 8-bit color depth that has range 0-255. \
@@ -40,6 +40,7 @@ def RGB_to_HCL(
 
     #### N/B: This is Sarifuddin & Missaoui's HCL, calculated directly from RGB. It isn't CIE LCh(uv) or \
         LCh(ab), the polar forms of CIELUV and CIELAB, which some libraries also call HCL.
+    #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
     ### Returns:
         TupleTriplet: Hue (degrees), Chroma, Luminance

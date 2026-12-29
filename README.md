@@ -229,6 +229,16 @@ Contains the enums whose members are the options of the functions.
 | `LStarOut` | the output forms of values with the CIE lightness L* (L*a*b*, LCh(ab), L*u*v*, LCh(uv)): rounded or direct |
 | `YCbCrStandard` | the Y'CbCr standards (BT.601, BT.709, BT.2020, BT.470-6, SMPTE 240M) |
 
+The default `output` depends only on the kind of result:
+
+| Result | Default |
+| --- | --- |
+| Colors made by the functions of `adjust`, `mixing` and `schemes` | `HEX` |
+| Other RGB colors, and the color models (HSL, HSV, CMYK, Y'CbCr, ...) | `ROUND` |
+| XYZ, Yxy, L*a*b*, L*u*v* and their LCh forms, and single numbers such as a brightness or a hue | `DIRECT` |
+| Encoded values of the transfer functions | `NORMALIZED` |
+| Oklab and OkLCh | no `output`, always unrounded floats |
+
 
 ### **types**
 Contains the type aliases of the function signatures.

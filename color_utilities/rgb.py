@@ -93,7 +93,7 @@ def RGB_to_Hex(*color: AnyColor, depth: int | float = 8, pound: bool = True) -> 
     return outputs.format_Hex(codes, depth=depth, pound=pound)
 
 
-def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: int | float, output = RGBOut.HEX) -> HexOrTuple:
+def convert_bit_depth(*color: AnyColor, base_depth: int | float, target_depth: int | float, output = RGBOut.ROUND) -> HexOrTuple:
     """### Converts a color to a different bit depth. Ex. 8-bit color in range 0-255 to 10-bit in range 0-1023
 
     #### N/B: To convert the result of another function, take its `RGBOut.NORMALIZED` output. A `ROUND` \

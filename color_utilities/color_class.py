@@ -644,7 +644,7 @@ class Color:
         return hue_models.RGB_to_HSP(self._values, output=output)
 
     @_apply_own_settings
-    def get_HCL(self, gamma: int | float = 3, Y0: int | float = 100, output = HueOut.DIRECT) -> TupleTriplet:
+    def get_HCL(self, gamma: int | float = 3, Y0: int | float = 100, output = HueOut.ROUND) -> TupleTriplet:
         """### Returns an RGB color's HCL values, as `research_models.RGB_to_HCL` does, with its arguments"""
         self._check_RGB("get_HCL")
         return research_models.RGB_to_HCL(self._values, gamma=gamma, Y0=Y0, output=output)

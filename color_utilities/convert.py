@@ -128,8 +128,8 @@ def convert(
         `output` (RGBOut | HueOut | ScaleOut | LStarOut | None, optional): The output format, from the enum that \
             the functions named after the target take: `RGBOut` for a `ColorSpace`, `HueOut` for the hue models, \
             `ScaleOut` for CMYK, Y'CbCr, XYZ and Yxy, `LStarOut` for the spaces with L*. Oklab and OkLCh have \
-            none. None gives the default of those functions: rounded for a `ColorSpace` and the models except \
-            HCL, unrounded floats for the rest. Defaults to None.
+            none. None gives the default of those functions: rounded for a `ColorSpace` and the models, \
+            unrounded floats for the rest. Defaults to None.
 
     #### N/B: Don't use round output if the output color is going to be used to further conversion!
 
@@ -231,10 +231,8 @@ def _get_default_output(form: ColorForm) -> Enum | None:
     """Returns the output format a color form gets when none is given, as in the functions named after it"""
     if isinstance(form, ColorSpace):
         return RGBOut.ROUND
-    if form in (ColorModel.CMYK, ColorModel.YCBCR):
-        return ScaleOut.ROUND
     if isinstance(form, ColorModel):
-        return HueOut.DIRECT if form is ColorModel.HCL else HueOut.ROUND
+        return ScaleOut.ROUND if form in (ColorModel.CMYK, ColorModel.YCBCR) else HueOut.ROUND
     if form in (IndependentSpace.XYZ, IndependentSpace.YXY):
         return ScaleOut.DIRECT
     return None if form in _OKLAB_SPACES else LStarOut.DIRECT

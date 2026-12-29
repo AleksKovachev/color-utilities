@@ -594,6 +594,8 @@ class RGBOut(Enum):
     * `DIRECT`    : a tuple (R, G, B) of floats in range 0.0-255.0
 
     `HEX`, `HEXP` and `ROUND` round the values, so don't use them for a color that will be converted further.
+    The default is `ROUND`, except in the functions of `adjust`, `mixing` and `schemes`, where it's `HEX`, as their \
+        colors are mostly used outside the library, and in the transfer functions, where it's `NORMALIZED`.
     """
     HEX = 0
     HEXP = 1
@@ -612,6 +614,7 @@ class HueOut(Enum):
     * `DIRECT`         : a tuple of floats: H in range 0-360 (360 excluded), the other two in range 0.0-100.0
 
     `ROUND` and `HALF_NORMALIZED` round the values, so don't use them for a color that will be converted further.
+    The default is `ROUND`.
     """
     ROUND = 0
     NORMALIZED = 1
@@ -628,6 +631,7 @@ class ScaleOut(Enum):
     * `DIRECT`    : floats on the scale
 
     `ROUND` rounds the values, so don't use it for values that will be converted further.
+    The default is `ROUND` for the color models CMYK and Y'CbCr, and `DIRECT` for the rest.
     """
     ROUND = 0
     NORMALIZED = 1
@@ -643,6 +647,7 @@ class LStarOut(Enum):
     * `DIRECT`: a tuple of floats
 
     `ROUND` rounds the values, so don't use it for values that will be converted further.
+    The default is `DIRECT`.
     """
     ROUND = 0
     DIRECT = 1
