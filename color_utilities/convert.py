@@ -21,6 +21,8 @@ from ._kernels import gamut as gamut_kernels
 from ._kernels import hue_models as hue_kernels
 from ._kernels import research_models as research_kernels
 from ._kernels import ycbcr as ycbcr_kernels
+from ._kernels.transfer_functions import checks
+from .data.color_spaces import COLOR_SPACES as CS
 from .options import (Adaptation, CMYKFormula, ColorModel, ColorSpace, Gamut, GamutMapping, HueOut, Illuminant,
                       IndependentSpace, LStarOut, Observer, RGBOut, ScaleOut, YCbCrStandard)
 from .settings import settings
@@ -191,12 +193,20 @@ def convert(
             # The transfer functions get the depth only when it's given
             if transfer_depth is not None:
                 transfer_options = {**transfer_options, "depth": transfer_depth}
+            if transfer_options:
+                checks.check_options(CS[source_RGB].transfer_kernel, transfer_options)
             values = gamut_kernels.map_encoded_RGB(
                 values, source_RGB, adaptation, mapping, settings.matrix_source, **transfer_options)
         # NORMALIZED, since KEEP raises only for the output of the whole conversion
         values = outputs.apply_gamut(values, gamut, RGBOut.NORMALIZED)
 
     if not stays_encoded:
+        for space, options, space_depth in ((source_RGB, source_transfer, depth),
+                                            (target_RGB, target_transfer, target_depth)):
+            if space_depth is not None:
+                options = {**options, "depth": space_depth}
+            if space is not None and options:
+                checks.check_options(CS[space].transfer_kernel, options)
         # A color model goes the way of its RGB color space
         arguments = {
             "source": source if source_RGB is None else source_RGB,
@@ -238,8 +248,8 @@ def _get_default_output(form: ColorForm) -> Enum | None:
 
 
 def _get_options(form: ColorForm, options: dict | None, name: str) -> dict:
-    """Returns the options of one side. Those of a color model are checked and get their defaults, while a \
-        transfer function checks its own."""
+    """Returns the options of one side. Those of a color model are checked and get their defaults, \
+        while those of a transfer function are checked where one is used."""
     options = dict(options or {})
     if isinstance(form, ColorSpace):
         return options

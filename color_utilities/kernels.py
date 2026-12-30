@@ -2,8 +2,8 @@
 
 The functions have the names of the public ones, but they don't check, round or clamp anything, \
     and they don't read the settings. A wrong input gives a wrong result or an error that doesn't \
-    explain it. Only the options of the transfer functions are checked, and an overflow in the HCL \
-    functions raises an error. For single colors, use the public functions.
+    explain it. The only errors of their own are for values that have no result, such as an \
+    overflow in the HCL functions. For single colors, use the public functions.
 
 ### Conventions:
     - Every color is one tuple of floats, in the order of the name: `RGB_to_HSL((R, G, B))`. The \

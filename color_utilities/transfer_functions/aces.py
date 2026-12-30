@@ -1,6 +1,7 @@
 """The logarithmic transfer functions of ACES: ACEScc, ACEScct and ACESproxy"""
 # pylint: disable=invalid-name
 from .._internal import inputs, outputs
+from .._kernels.transfer_functions import checks
 from .._kernels.transfer_functions import aces as aces_kernels
 from ..options import RGBOut
 from ..types import Triplet, HexOrTuple
@@ -93,6 +94,7 @@ def ACESproxy(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBO
         - http://j.mp/S-2013-001
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
+    inputs.check_depth(depth, allowed=checks.SUPPORTED_DEPTHS["ACESproxy"])
     RGB = aces_kernels.ACESproxy(RGB, decode=decode, depth=depth)
     if decode:
         return RGB

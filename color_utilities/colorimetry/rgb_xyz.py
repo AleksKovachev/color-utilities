@@ -4,6 +4,7 @@ from .._internal import inputs, numeric, outputs
 from .._kernels import colorimetry as colorimetry_kernels
 from .._kernels import gamut as gamut_kernels
 from .._kernels import rgb_xyz as rgb_xyz_kernels
+from .._kernels.transfer_functions import checks
 from ..data.color_spaces import COLOR_SPACES as CS
 from ..options import RGBOut, ScaleOut, Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, Observer
 from ..settings import settings
@@ -65,6 +66,8 @@ def RGB_to_XYZ(
     if depth is not None:
         depth = inputs.check_depth(depth)
         options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
 
     # Check color integrity. Values outside 0-1 are colors outside the gamut (see Gamut.KEEP).
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
@@ -145,6 +148,8 @@ def XYZ_to_RGB(
     if depth is not None:
         depth = inputs.check_depth(depth)
         options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
 
     # Check values integrity
     XYZ = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
@@ -224,6 +229,10 @@ def RGB_to_RGB(
     target_depth = depth if target_depth is None else inputs.check_depth(target_depth)
     if target_depth is not None:
         target_options["depth"] = target_depth
+    if source_options:
+        checks.check_options(CS[source].transfer_kernel, source_options)
+    if target_options:
+        checks.check_options(CS[target].transfer_kernel, target_options)
 
     # Check color integrity. Values outside 0-1 are colors outside the gamut (see Gamut.KEEP).
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)

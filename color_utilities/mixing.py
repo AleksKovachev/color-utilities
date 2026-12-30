@@ -62,8 +62,8 @@ def get_mean_color(*colors: ColorSeq, depth: int = 8, space = MixSpace.SRGB, out
 def interpolate_color(
     color1: ColorSeq,
     color2: ColorSeq,
-    depth: int = 8,
     factor: float = 0.5,
+    depth: int = 8,
     space = MixSpace.SRGB,
     output = RGBOut.HEX) -> HexOrTuple:
     """### Mixes color1 and color2
@@ -74,10 +74,10 @@ def interpolate_color(
         *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements \
                                 are either int in range 0-255 or float in range 0-1
 
-        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
-            range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `factor` (float, optional): How far the mix goes from color1 to color2, in range 0-1: 0 gives \
             color1 and 1 gives color2. Defaults to 0.5 (equal parts).
+        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+            range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `space` (MixSpace, optional): The color space the colors are mixed in, as in `get_mean_color`. \
             Defaults to SRGB, the gamma-encoded values as they are.
         `output` (RGBOut, optional): The output format, see `RGBOut`.

@@ -1,5 +1,6 @@
 """Tests for the `schemes` module"""
 # pylint: disable=invalid-name
+import math
 import random
 import unittest
 
@@ -126,8 +127,13 @@ class TestMonochromeSchemeAlt(unittest.TestCase):
         """Test the invalid options"""
         for options in ({"new_colors": 0}, {"step": -0.1}, {"growth": 0}, {"step_variation": -0.1},
                         {"saturation_variation": -0.1}, {"lightness_range": (0.9, 0.1)},
-                        {"lightness_range": (0, 1.2)}):
+                        {"lightness_range": (0, 1.2)}, {"lightness_range": (0.1, 0.5, 0.9)}, {"saturation_variation": 5},
+                        *({name: math.nan} for name in ("step", "growth", "step_variation", "saturation_variation")),
+                        {"growth": math.inf}, {"lightness_range": (math.nan, 0.9)}):
             with self.subTest(**options), self.assertRaises(ValueError):
+                cu.make_monochrome_scheme_alt(self.purple, **options)
+        for options in ({"step": "a"}, {"growth": None}, {"step_variation": True}, {"lightness_range": 0.5}):
+            with self.subTest(**options), self.assertRaises(TypeError):
                 cu.make_monochrome_scheme_alt(self.purple, **options)
 
 

@@ -1,5 +1,6 @@
 """The transfer functions of photography and printing: ROMM, RIMM, ERIMM and ECI"""
-# pylint: disable=invalid-name
+# Every kernel takes the depth, see the docstring of the package
+# pylint: disable=invalid-name, unused-argument
 from math import log, exp, e
 from typing import Final
 
@@ -15,7 +16,6 @@ ROMM_LINEAR_THRESHOLD: Final[float] = 1 / 512  # KODAK_E
 
 def ROMM(RGB: Triplet, decode: bool = False, depth: int = 8, *, negatives = Negatives.MIRROR) -> TupleTriplet:
     """Encodes to ROMM (ProPhoto), or decodes from it"""
-    inputs.check_depth(depth, allowed=(8, 12, 16))
     if decode:  # Linearize / Decoding CCTF
         return curves.apply_curve(RGB, lambda i: i / 16 if i < 16 * ROMM_LINEAR_THRESHOLD else i ** 1.8, negatives)
     # Encoding CCTF
@@ -24,8 +24,6 @@ def ROMM(RGB: Triplet, decode: bool = False, depth: int = 8, *, negatives = Nega
 
 def ECI(RGB: Triplet, decode: bool = False, depth: int = 8, *, negatives = Negatives.MIRROR) -> TupleTriplet:
     """Encodes to eciRGB v2, or decodes from it"""
-    inputs.check_depth(depth, allowed=(8, 16))
-
     if decode:  # Linearize / Decoding CCTF
         def decode_value(i: float) -> float:
             YYN = (i*100 + 16) / 116
@@ -39,7 +37,6 @@ def ECI(RGB: Triplet, decode: bool = False, depth: int = 8, *, negatives = Negat
 
 def RIMM(RGB: Triplet, decode: bool = False, depth: int = 8, *, exposure: int = 2) -> TupleTriplet:
     """Encodes to RIMM, or decodes from it"""
-    inputs.check_depth(depth, allowed=(8, 12, 16))
     clip = 1.099 * exposure ** 0.45 - 0.099
     if decode:  # Linearize / Decoding CCTF
         # Encoded values must be in range 0-1, linear values can go up to `exposure`. The conversions don't
@@ -61,7 +58,6 @@ def ERIMM(
     exp_min: float = 0.001,
     exp_max: float = 316.2) -> TupleTriplet:
     """Encodes to ERIMM, or decodes from it"""
-    inputs.check_depth(depth, allowed=(8, 12, 16))
     clip = exp_max
     euler_min = e * exp_min
     lg = log(euler_min)

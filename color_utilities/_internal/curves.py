@@ -1,8 +1,5 @@
 """The helpers that apply the curves of the transfer functions"""
 # pylint: disable=invalid-name
-from math import inf
-
-from . import inputs
 from ..options import Negatives
 from ..types import Triplet, TupleTriplet
 
@@ -18,14 +15,9 @@ def apply_curve(values: Triplet, curve, negatives: Negatives, linear_segment: bo
         `linear_segment` (bool, optional): Whether the formula has a linear segment near 0. Without one, \
             `LINEAR` mirrors. Defaults to True.
 
-    ### Raises:
-        TypeError: If `negatives` isn't a Negatives member
-
     ### Returns:
         TupleTriplet: The values the curve gives
     """
-    if not isinstance(negatives, Negatives):
-        raise TypeError("negatives must be a Negatives member!")
     mirror = negatives == Negatives.MIRROR or (negatives == Negatives.LINEAR and not linear_segment)
 
     def apply(value: float) -> float:
@@ -52,24 +44,17 @@ def apply_BT1886(
         `LW` (int | float, optional): The screen luminance for white. Defaults to 1.
         `LB` (int | float, optional): The screen luminance for black, 0 or more and below `LW`. Defaults to 0.
 
-    ### Raises:
-        TypeError: If `LW` or `LB` isn't a number, or `negatives` isn't a Negatives member
-        ValueError: If `LB` is below 0 or `LW` isn't above it
-
     ### Returns:
         TupleTriplet: L (decoding) or V (encoding) for each value
 
     ### References:
         - BT.1886, Annex 1: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.1886-0-201103-I!!PDF-E.pdf
     """
-    LW, LB = inputs.check_numbers((LW, LB), 2, "LW, LB")
-    inputs.check_limits((LB,), ((0, inf),), ("LB",))
-    if LW <= LB:
-        raise ValueError(f"LW = {LW} must be above LB = {LB}!")
     gamma = 2.4
     # L = a * max(V + b, 0) ** 2.4, with a = (LW^(1/2.4) - LB^(1/2.4)) ** 2.4 and
     # b = LB^(1/2.4) / (LW^(1/2.4) - LB^(1/2.4)), so that V = 0 gives LB and V = 1 gives LW.
     # a is the user gain (legacy "contrast") and b the black level lift (legacy "brightness")
+    LW, LB = float(LW), float(LB)   # numpy numbers would give numpy results
     a = (LW ** (1 / gamma) - LB ** (1 / gamma)) ** gamma
     b = LB ** (1 / gamma) / (LW ** (1 / gamma) - LB ** (1 / gamma))
     if decode:

@@ -6,6 +6,8 @@ from .._internal import inputs, outputs
 from .._kernels import cie as cie_kernels
 from .._kernels import colorimetry as colorimetry_kernels
 from .._kernels import rgb_xyz as rgb_xyz_kernels
+from .._kernels.transfer_functions import checks
+from ..data.color_spaces import COLOR_SPACES as CS
 from ..options import (RGBOut, ScaleOut, LStarOut, Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant,
                        Observer)
 from ..settings import settings
@@ -481,6 +483,8 @@ def RGB_to_Lab(
     if depth is not None:
         depth = inputs.check_depth(depth)
         options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
@@ -551,6 +555,8 @@ def Lab_to_RGB(
     if depth is not None:
         depth = inputs.check_depth(depth)
         options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
 
     # The L*a*b* values are relative to the white of `white`, so decode them with that white
     XYZ = cie_kernels.Lab_to_XYZ(LAB, colorimetry_kernels.get_white_values(white, observer))
@@ -602,6 +608,8 @@ def RGB_to_LChab(
     if depth is not None:
         depth = inputs.check_depth(depth)
         options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
@@ -668,6 +676,8 @@ def LChab_to_RGB(
     if depth is not None:
         depth = inputs.check_depth(depth)
         options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
 
     # The values are relative to the white of `white`, so decode them with that white
     LAB = cie_kernels.LChab_to_Lab(LCH)
@@ -720,6 +730,8 @@ def RGB_to_Luv(
     if depth is not None:
         depth = inputs.check_depth(depth)
         options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
@@ -784,6 +796,8 @@ def Luv_to_RGB(
     if depth is not None:
         depth = inputs.check_depth(depth)
         options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
 
     # The L*u*v* values are relative to the white of `white`, so decode them with that white
     XYZ = cie_kernels.Luv_to_XYZ(LUV, colorimetry_kernels.get_white_values(white, observer))
@@ -835,6 +849,8 @@ def RGB_to_LChuv(
     if depth is not None:
         depth = inputs.check_depth(depth)
         options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
@@ -901,6 +917,8 @@ def LChuv_to_RGB(
     if depth is not None:
         depth = inputs.check_depth(depth)
         options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
 
     # The values are relative to the white of `white`, so decode them with that white
     LUV = cie_kernels.LChuv_to_Luv(LCH)
@@ -963,6 +981,8 @@ def RGB_to_Yxy(
     if depth is not None:
         depth = inputs.check_depth(depth)
         options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
@@ -1037,6 +1057,8 @@ def Yxy_to_RGB(
     if depth is not None:
         depth = inputs.check_depth(depth)
         options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
 
     XYZ = cie_kernels.Yxy_to_XYZ(Yxy)
     RGB = rgb_xyz_kernels.XYZ_to_RGB(

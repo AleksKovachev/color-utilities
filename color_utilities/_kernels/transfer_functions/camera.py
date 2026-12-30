@@ -237,15 +237,8 @@ def ARRI_LogC3(
     linear: bool = True,
     EI: int = 800) -> TupleTriplet:
     """Encodes to ARRI LogC3, or decodes from it"""
-    method = {True: "Linear Scene Exposure Factor", False: "Normalised Sensor Signal"}
-    tables = DATA_ALEXA_LOG_C_CURVE_CONVERSION
-    if firmware not in tables:
-        raise ValueError(f"Firmware version can only be one of {tuple(sorted(tables))}!")
-    curve_table = tables[firmware][method[linear]]
-    if EI not in curve_table:
-        raise ValueError(f"Exposure index can only be one of {tuple(sorted(curve_table))}!")
-
-    cut, a, b, c, d, _e, f, _ = curve_table[EI]
+    method = "Linear Scene Exposure Factor" if linear else "Normalised Sensor Signal"
+    cut, a, b, c, d, _e, f, _ = DATA_ALEXA_LOG_C_CURVE_CONVERSION[firmware][method][EI]
 
     if decode:  # Decoding: inverse OETF
         return tuple((10 ** ((i - d) / c) - b) / a if i > _e * cut + f else (i - f) / _e for i in RGB)
@@ -328,19 +321,18 @@ def Log3G10(RGB: Triplet, decode: bool = False, depth: int = 10, *, method: int 
             return tuple(copysign(1, i) * (10.0 ** (abs(i) / 0.222497) - 1) / 169.379333 for i in RGB)
         if method == 2:  # The current curve in REDCINE-X PRO
             return tuple((copysign(1, i) * (10.0 ** (abs(i) / 0.224282) - 1) / 155.975327) - 0.01 for i in RGB)
-        if method == 3:  # The curve described in the RedLog3G10 whitepaper.
-            a, b, c, g = 0.224282, 155.975327, 0.01, 15.1927
-            return tuple((i / g) - c if i < 0.0 else copysign(1, i) * (10 ** (abs(i) / a) - 1.0) / b - c for i in RGB)
+        # Version 3: the curve described in the RedLog3G10 whitepaper.
+        a, b, c, g = 0.224282, 155.975327, 0.01, 15.1927
+        return tuple((i / g) - c if i < 0.0 else copysign(1, i) * (10 ** (abs(i) / a) - 1.0) / b - c for i in RGB)
 
     # Encoding: OETF
     if method == 1:  # Used in REDCINE-X PRO Beta 42 and Resolve 12.5.2.
         return tuple(copysign(1, i) * 0.222497 * log10((abs(i) * 169.379333) + 1) for i in RGB)
     if method == 2:  # The current curve in REDCINE-X PRO
         return tuple((copysign(1, i + 0.01) * 0.224282 * log10((abs(i + 0.01) * 155.975327) + 1)) for i in RGB)
-    if method == 3:  # The curve described in the RedLog3G10 whitepaper.
-        a, b, c, g = 0.224282, 155.975327, 0.01, 15.1927
-        return tuple((i + c) * g if i + c < 0.0 else copysign(1, i + c) * a * log10((abs(i + c) * b) + 1.0) for i in RGB)
-    raise ValueError("Wrong method input. The method can only be an int number 1, 2 or 3!")
+    # Version 3: the curve described in the RedLog3G10 whitepaper.
+    a, b, c, g = 0.224282, 155.975327, 0.01, 15.1927
+    return tuple((i + c) * g if i + c < 0.0 else copysign(1, i + c) * a * log10((abs(i + c) * b) + 1.0) for i in RGB)
 
 
 def Log3G12(RGB: Triplet, decode: bool = False, depth: int = 10) -> TupleTriplet:

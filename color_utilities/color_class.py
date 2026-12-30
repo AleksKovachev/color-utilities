@@ -29,6 +29,7 @@ from . import video
 from ._internal import inputs, numeric, outputs
 from ._kernels import colorimetry as colorimetry_kernels
 from ._kernels import convert as convert_kernels
+from ._kernels.transfer_functions import checks
 from .convert import convert
 from .data.color_spaces import COLOR_SPACES as CS
 from .options import (Adaptation, BrightnessChange, BrightnessMethod, CMYKFormula, ColorModel, ColorSpace, Gamut,
@@ -70,11 +71,8 @@ def _split_alpha(color: tuple, depth: int) -> tuple:
         hex_digits = values.strip().strip("#").strip()
         if len(hex_digits) != 4 * digits:
             return values, None
-        try:
-            alpha = int(hex_digits[3 * digits:], 16)
-        except ValueError as error:
-            raise ValueError(f"{values!r} isn't a valid hex color!") from error
-        return hex_digits[:3 * digits], alpha / max_value
+        *RGB, alpha = inputs.read_Hex_digits(hex_digits, digits)
+        return RGB, alpha / max_value
     if not hasattr(values, "__len__") or len(values) != 4:
         return values, None
 
@@ -100,6 +98,12 @@ class Color:
     A color is stored as it was given: R, G, B values in an RGB color space (a `ColorSpace` member), or the values \
         of a color space that doesn't depend on a device (an `IndependentSpace` member) with its white and \
         observer. Colors can't be changed: every method that makes a color returns a new one.
+
+    An RGB color can be outside the gamut, with values outside 0-1. The methods that read its values as an sRGB color \
+        (its hue models, CMYK and Y'CbCr, and the ones that change, mix or make schemes of colors) take only values \
+        in range 0-1, as the functions they call, and raise a ValueError for the others, even for 1.00001. Bring \
+        the color into the gamut first, with `map_into_gamut`, or with `convert_to` and its own color space, which \
+        clips. `get_RGB` and `get_hex` take any value that rounds to a code of their bit depth.
 
     Each color can have its own settings, which hold instead of `color_utilities.settings` only inside its \
         methods, for this thread. The colors a method returns keep them.
@@ -138,7 +142,7 @@ class Color:
         - Color.js, the Color object (a similar class): https://colorjs.io/docs/the-color-object
     """
     __slots__ = ("_space", "_values", "_white", "_observer", "_depth", "_options", "_alpha", "_settings")
-    # Set once, in __init__, through object.__setattr__
+    # Set once, through object.__setattr__
     _space: ColorSpace | IndependentSpace
     _values: TupleTriplet
     _white: Illuminant | TupleTriplet
@@ -182,8 +186,10 @@ class Color:
         alpha = given_alpha if given_alpha is not None else 1.0 if alpha is None else _check_alpha(alpha)
         RGB = inputs.check_color(values, depth=8 if depth is None else depth, normalized=True, limits=None)
         options = dict(options or {})
-        # Decoding once checks the transfer function's options
         transfer_options = options if depth is None else {**options, "depth": depth}
+        if transfer_options:
+            checks.check_options(CS[space].transfer_kernel, transfer_options)
+        # Decoding once finds the options that the transfer function doesn't take, and the values it can't decode
         CS[space].transfer_kernel(RGB, decode=True, **transfer_options)
         for name, value in (("_space", space), ("_values", tuple(float(i) for i in RGB)),
                             ("_white", CS[space].illuminant), ("_observer", Observer.DEG_2),
@@ -298,6 +304,13 @@ class Color:
         with library_settings(**(settings or {})):
             XYZ = video.DCDM_to_XYZ(*encoded, depth=depth, output=ScaleOut.NORMALIZED)
         return cls(XYZ, space=IndependentSpace.XYZ, white=white, alpha=alpha, settings=settings)
+
+    def __setstate__(self, state: tuple) -> None:
+        """Restores the stored values of a copied or unpickled color. Python would set them with `__setattr__`, which \
+            a color blocks."""
+        _, slots = state
+        for name, value in slots.items():
+            object.__setattr__(self, name, value)
 
     def __setattr__(self, name: str, value) -> None:
         raise AttributeError("A Color can't be changed: its methods return new colors!")
@@ -519,8 +532,11 @@ class Color:
         if isinstance(space, ColorSpace):
             if white is not None or observer is not None:
                 raise TypeError("An RGB color space has its own white and the 2° observer: leave them out!")
-            # Only an RGB color has a depth to keep. The transfer function checks its options.
+            # Only an RGB color has a depth to keep
             depth = self._depth if depth is None else inputs.check_depth(depth)
+            transfer_options = options if depth is None else {**(options or {}), "depth": depth}
+            if transfer_options:
+                checks.check_options(CS[space].transfer_kernel, transfer_options)
             values = self._get_values(space, None, self._observer, adaptation, gamut, mapping, depth, options)
             return self._make_color(values, space, CS[space].illuminant, Observer.DEG_2, depth, options)
 
@@ -569,14 +585,14 @@ class Color:
         ### Args:
             `depth` (int | None, optional): The bit depth of the output. None uses the color's, or 8. \
                 Defaults to None.
-            `output` (RGBOut, optional): The output format, see `RGBOut`. Values outside the range raise with \
-                `HEX`, `HEXP` and `ROUND`.
+            `output` (RGBOut, optional): The output format, see `RGBOut`. Values that round to a code outside \
+                the range raise with `HEX`, `HEXP` and `ROUND`.
             `alpha` (bool, optional): Whether the alpha follows R, G and B, in the same form as each of them: \
                 one more group of hex digits, or a 4th value. Defaults to False.
 
         ### Raises:
             TypeError: If the color isn't RGB, or `output` isn't an RGBOut member
-            ValueError: With `HEX`, `HEXP` or `ROUND`, for a value outside the range
+            ValueError: With `HEX`, `HEXP` or `ROUND`, for a value that rounds to a code outside the range
 
         ### Returns:
             HexOrTuple: Red, Green, Blue, and the alpha with `alpha`
@@ -589,7 +605,7 @@ class Color:
 
     @_apply_own_settings
     def get_hex(self, depth: int | None = None, pound: bool = True, alpha: bool = False) -> str:
-        """### Returns an RGB color as a hex string, as `rgb.RGB_to_Hex` does
+        """### Returns an RGB color as a hex string, as `get_RGB` does with the `HEX` and `HEXP` outputs
 
         ### Args:
             `depth` (int | None, optional): The bit depth of the output. None uses the color's, or 8. \
@@ -600,7 +616,7 @@ class Color:
 
         ### Raises:
             TypeError: If the color isn't RGB
-            ValueError: For a value outside 0-1
+            ValueError: For a value that rounds to a code outside the range
 
         ### Returns:
             str: The hex string, "#c0ffee" or "c0ffee"
@@ -609,9 +625,7 @@ class Color:
             - CSS Color 4, 5.2, the alpha in hex: https://www.w3.org/TR/css-color-4/#hex-notation
         """
         self._check_RGB("get_hex")
-        depth = self._code_depth() if depth is None else inputs.check_depth(depth)
-        color = rgb.RGB_to_Hex(self._values, depth=depth, pound=pound)
-        return self._add_alpha(color, depth, RGBOut.HEX) if alpha else color
+        return self.get_RGB(depth=depth, output=RGBOut.HEXP if pound else RGBOut.HEX, alpha=alpha)
 
     @_apply_own_settings
     def get_HSL(self, output = HueOut.ROUND) -> HueTriplet:

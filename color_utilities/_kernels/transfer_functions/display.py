@@ -3,7 +3,7 @@
 # pylint: disable=invalid-name, unused-argument
 from typing import Final
 
-from ..._internal import curves, inputs
+from ..._internal import curves
 from ...options import Negatives
 from ...types import Triplet, TupleTriplet
 
@@ -57,10 +57,7 @@ def Rec709(
     negatives = Negatives.MIRROR,
     **kwargs) -> TupleTriplet:
     """Encodes to Rec. 709 / Rec. 601, or decodes from it. `kwargs` are the options of BT.1886."""
-    bt1886 = kwargs.pop("bt1886", False)
-    if kwargs and not bt1886:
-        raise TypeError(f"Unexpected options {list(kwargs)}: Rec709 takes bt1886, and LW and LB with bt1886=True!")
-    if bt1886: # EOTF, or its inverse
+    if kwargs.pop("bt1886", False): # EOTF, or its inverse
         return curves.apply_BT1886(RGB, negatives, decode=decode, **kwargs)
     if decode: # Inverse OETF
         # 0.08124794403514046 = Rec709((0.018, 0.018, 0.018))[0], the encoded breakpoint
@@ -79,11 +76,7 @@ def Rec2020(
     negatives = Negatives.MIRROR,
     **kwargs) -> TupleTriplet:
     """Encodes to Rec. 2020 SDR, or decodes from it. `kwargs` are the options of BT.1886."""
-    inputs.check_depth(depth, allowed=(10, 12))
-    bt1886 = kwargs.pop("bt1886", False)
-    if kwargs and not bt1886:
-        raise TypeError(f"Unexpected options {list(kwargs)}: Rec2020 takes bt1886, and LW and LB with bt1886=True!")
-    if bt1886: # EOTF, or its inverse
+    if kwargs.pop("bt1886", False): # EOTF, or its inverse
         return curves.apply_BT1886(RGB, negatives, decode=decode, **kwargs)
 
     # BT.2020-2 defines alpha and beta for 12-bit precision as follows
@@ -115,7 +108,6 @@ def linear(RGB: Triplet, decode: bool = False, depth: int = 8) -> TupleTriplet:
 
 def scRGB(RGB: Triplet, decode: bool = False, depth: int = 16) -> TupleTriplet:
     """Encodes to 16-bit scRGB, or decodes from it"""
-    depth = inputs.check_depth(depth, allowed=(16,))
     max_value = (2 ** depth) - 1
 
     # The standard's codes are 8192 x + 4096; the values here are those codes divided by 65535

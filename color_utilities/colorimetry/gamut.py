@@ -5,6 +5,7 @@ from math import radians
 from .._internal import inputs, numeric, outputs
 from .._kernels import colorimetry as colorimetry_kernels
 from .._kernels import gamut as gamut_kernels
+from .._kernels.transfer_functions import checks
 from ..data.color_spaces import COLOR_SPACES as CS
 from ..options import Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, Observer, RGBOut
 from ..settings import settings
@@ -53,13 +54,16 @@ def is_in_gamut(
     white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     XYZ = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
+    options = options or {}
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
 
     # The linear values, as XYZ_to_RGB computes them
     matrix = colorimetry_kernels.get_working_space_matrix(
         color_space, white, observer, adaptation, False, settings.matrix_source)
     linear = numeric.apply_matrix(matrix, XYZ)
     space = gamut_kernels.get_RGB_gamut(
-        color_space, adaptation, tuple(sorted((options or {}).items())), settings.matrix_source)
+        color_space, adaptation, tuple(sorted(options.items())), settings.matrix_source)
     return space.is_in_gamut(linear)
 
 
@@ -111,6 +115,8 @@ def map_into_gamut(
     if depth is not None:
         depth = inputs.check_depth(depth)
         options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
     RGB = inputs.check_numbers(RGB, 3, "R, G, B")
     if not all(isinstance(i, float) for i in RGB):
         raise TypeError(f"R, G and B must be floats on the 0-1 scale, got {RGB}!")
@@ -158,8 +164,11 @@ def get_max_chroma(
     """
     _, _, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=color_space, adaptation=adaptation)
     L, h = inputs.check_numbers((L, h), 2, "L, h")
+    options = options or {}
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
     space = gamut_kernels.get_RGB_gamut(
-        color_space, adaptation, tuple(sorted((options or {}).items())), settings.matrix_source)
+        color_space, adaptation, tuple(sorted(options.items())), settings.matrix_source)
     if not 0 < L < space.white_lightness:
         return 0.0
     return space.find_edge_chroma(L, radians(h))

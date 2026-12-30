@@ -5,10 +5,10 @@ import unittest
 import numpy
 
 import color_utilities as cu
-from color_utilities import (CMYK_to_RGB, Hex_to_RGB, HSL_to_RGB, HSV_to_RGB, HueOut, IndependentSpace,
+from color_utilities import (CMYK_to_RGB, Color, Hex_to_RGB, HSL_to_RGB, HSV_to_RGB, HueOut, IndependentSpace,
                              RGB_to_CMYK, RGB_to_Hex, RGBOut, settings)
 from color_utilities._internal.inputs import (check_color, check_depth, check_HSW, check_independent,
-                                              check_Lab, check_white, check_XYZ)
+                                              check_Lab, check_RGBA, check_white, check_XYZ)
 from color_utilities.colorimetry import Lab_to_XYZ
 from color_utilities.research_models import HCL_to_RGB, RGB_to_HCL
 from color_utilities.video import YCbCr_to_RGB
@@ -40,6 +40,21 @@ class TestInputChecks(unittest.TestCase):
                       numpy.zeros((3, 3))):
             with self.subTest(color=color), self.assertRaises((TypeError, ValueError)):
                 check_color(color)
+
+    def test_hex_digits(self):
+        """Test that only the 22 characters of hex numbers pass, not everything that int() takes: signs, underscores, \
+            spaces and the digits of other scripts"""
+        self.assertEqual(check_color("#dEcAdE"), (222, 202, 222))
+        for color in ("+1+2+3", "-1-2-3", "1_1_1_", "f f f ", "\u0661\u0662\u0663\u0661\u0662\u0663", "0x1122", "zzzzzz"):
+            with self.subTest(color=color):
+                for call in (check_color, check_RGBA, Color):
+                    with self.assertRaises(ValueError):
+                        call(color)
+        # The digits of the alpha too
+        for color in ("ff8040+1", "ff80401_"):
+            for call in (check_RGBA, Color):
+                with self.subTest(color=color, call=call.__name__), self.assertRaises(ValueError):
+                    call(color)
 
     def test_limits(self):
         """Test that limits sets the allowed range, and None turns the check off. Nothing is rounded."""

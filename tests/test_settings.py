@@ -46,6 +46,37 @@ class TestSettings(unittest.TestCase):
             _ = 1 / 0
         self.assertIs(settings.allow_imaginary_colors, True)
 
+    def test_same_block_twice(self):
+        """Test a block kept in a variable: inside itself, in a row, after an error and in two threads at once"""
+        block = settings(allow_imaginary_colors=False)
+        for _ in range(2):
+            with block, settings(matrix_source=MatrixSource.PUBLISHED):
+                with block:
+                    self.assertIs(settings.allow_imaginary_colors, False)
+                self.assertIs(settings.allow_imaginary_colors, False)
+                self.assertIs(settings.matrix_source, MatrixSource.PUBLISHED)
+            self.assertIs(settings.allow_imaginary_colors, True)
+        with self.assertRaises(ZeroDivisionError), block, block:
+            _ = 1 / 0
+        self.assertIs(settings.allow_imaginary_colors, True)
+
+        # Both threads are inside the block before one of them leaves it
+        seen, inside = [], threading.Barrier(2, timeout=10)
+
+        def use_block():
+            with block:
+                inside.wait()
+                seen.append(settings.allow_imaginary_colors)
+                inside.wait()
+            seen.append(settings.allow_imaginary_colors)
+
+        threads = [threading.Thread(target=use_block) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(sorted(seen), [False, False, True, True])
+
     def test_program_value(self):
         """Test that a value set with = holds in every thread, while a block's value stays in its thread"""
         seen = {}

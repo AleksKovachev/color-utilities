@@ -3,7 +3,6 @@
 # pylint: disable=invalid-name, unused-argument
 from math import log2
 
-from ..._internal import inputs
 from ...types import Triplet, TupleTriplet
 
 
@@ -32,7 +31,6 @@ def ACEScct(RGB: Triplet, decode: bool = False, depth: int = 10) -> TupleTriplet
 
 def ACESproxy(RGB: Triplet, decode: bool = False, depth: int = 10) -> TupleTriplet:
     """Encodes to ACESproxy, or decodes from it"""
-    depth = inputs.check_depth(depth, allowed=(10, 12))
     max_value = (2 ** depth) - 1
     multiplier = 1 if depth == 10 else 4
     CV_min = 64 * multiplier

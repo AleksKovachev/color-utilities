@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from math import inf, isfinite, radians
 from numbers import Integral, Real
+from string import hexdigits
 from typing import Final
 
 from numpy import bool_, ndarray
@@ -11,6 +12,8 @@ from . import numeric
 from ..options import ColorModel, HueOut, IndependentSpace
 from ..settings import settings
 from ..types import CMYKColor, ColorSeq, HueTriplet, Triplet, TupleTriplet
+
+_HEX_DIGITS: Final[frozenset[str]] = frozenset(hexdigits)
 
 # The names of the values in the spaces with a lightness, for the error messages
 _LIGHTNESS_SPACES: Final[dict[IndependentSpace, tuple[str, str, str]]] = {
@@ -113,6 +116,22 @@ def check_limits(values: tuple, limits: tuple, names: tuple) -> None:
             raise ValueError(f"{name} = {value} is outside {lowest}-{highest}!")
 
 
+def read_Hex_digits(hex_digits: str, digits: int) -> list[int]:
+    """### Returns the numbers that hex digits hold, without a pound sign or spaces around them
+
+    ### Args:
+        `hex_digits` (str): The hex digits of all the numbers, "dec0de"
+        `digits` (int): How many of them each number has
+
+    ### Raises:
+        ValueError: If a character isn't a hex digit: 0-9, a-f or A-F
+    """
+    # int() alone also takes signs, underscores, spaces and the digits of other scripts: int("+1", 16) is 1
+    if not _HEX_DIGITS.issuperset(hex_digits):
+        raise ValueError(f"{hex_digits!r} isn't a valid hex color!")
+    return [int(hex_digits[i:i + digits], 16) for i in range(0, len(hex_digits), digits)]
+
+
 def parse_Hex(color: str, depth: int = 8) -> list[int]:
     """### Reads a hex color and returns its R, G, B code values
 
@@ -135,10 +154,7 @@ def parse_Hex(color: str, depth: int = 8) -> list[int]:
     if len(color) != digits * 3:    # 3 channels (R, G, B)
         raise ValueError(f"Input color should be of length {digits * 3} for {depth}-bit color")
 
-    try:
-        return [int(color[i:i+digits], 16) for i in range(0, digits * 3, digits)]
-    except ValueError as error:
-        raise ValueError(f"{color!r} isn't a valid hex color!") from error
+    return read_Hex_digits(color, digits)
 
 
 def check_color(
@@ -230,10 +246,7 @@ def check_RGBA(color: ColorSeq, depth: int = 8) -> tuple[float, float, float, fl
         digits = len(f"{max_value:x}")
         hex_digits = color.strip().strip("#").strip()
         if len(hex_digits) == 4 * digits:
-            try:
-                color = tuple(int(hex_digits[i:i + digits], 16) for i in range(0, 4 * digits, digits))
-            except ValueError as error:
-                raise ValueError(f"{color!r} isn't a valid hex color!") from error
+            color = read_Hex_digits(hex_digits, digits)
 
     if not isinstance(color, (Sequence, ndarray)) or isinstance(color, str) or len(color) != 4:
         return (*check_color(color, depth=depth, normalized=True), 1.0)

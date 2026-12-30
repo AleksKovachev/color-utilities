@@ -34,7 +34,8 @@ class Settings:
 
     Set a setting with `=` for the whole program, in every thread. Call the object with settings as keyword \
         arguments for a `with` block: the values hold only inside the block, in the thread (or async task) \
-        that entered it, and the previous ones come back when it ends, also after an error. Blocks can nest. \
+        that entered it, and the previous ones come back when it ends, also after an error. Blocks can nest, \
+        and one kept in a variable can be used again, also in several threads at once. \
         A value set with `=` inside a block applies to that thread only after the block ends.
 
     * `matrix_source` (MatrixSource): where the RGB <-> XYZ matrices come from, see `MatrixSource`. \
@@ -59,12 +60,15 @@ class Settings:
             raise TypeError("There's only one Settings object: use color_utilities.settings!")
         Settings._created = True
         self._program = dict(_DEFAULTS)
-        # The values of the with blocks, kept only in the thread (or async task) that entered them
-        self._block: ContextVar[dict] = ContextVar("settings_block", default={})
+        # The values of the with blocks, kept only in the thread (or async task) that entered them. There's one
+        # dictionary for each open block, with the values of the blocks around it too. The blocks themselves keep
+        # nothing, so the same one can be used in several threads, or inside itself.
+        self._blocks: ContextVar[tuple[dict, ...]] = ContextVar("settings_blocks", default=())
 
     def _get(self, name: str):
         # The value of the innermost with block, or the program's
-        return self._block.get().get(name, self._program[name])
+        blocks = self._blocks.get()
+        return blocks[-1].get(name, self._program[name]) if blocks else self._program[name]
 
     def _set(self, name: str, value) -> None:
         _check(name, value)
@@ -111,16 +115,18 @@ class SettingsBlock:
     def __init__(self, values: dict) -> None:
         for name, value in values.items():
             _check(name, value)
-        self._values, self._token = values, None
+        self._values = values
 
     def __enter__(self) -> Settings:
         # pylint: disable=protected-access
-        self._token = settings._block.set({**settings._block.get(), **self._values})
+        blocks = settings._blocks.get()
+        outer = blocks[-1] if blocks else {}
+        settings._blocks.set((*blocks, {**outer, **self._values}))
         return settings
 
     def __exit__(self, *exc_info) -> None:
         # pylint: disable=protected-access
-        settings._block.reset(self._token)
+        settings._blocks.set(settings._blocks.get()[:-1])
 
 
 settings = Settings()

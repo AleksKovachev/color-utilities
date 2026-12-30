@@ -6,6 +6,8 @@ from .._internal import inputs, outputs
 from .._kernels import colorimetry as colorimetry_kernels
 from .._kernels import oklab as oklab_kernels
 from .._kernels import rgb_xyz as rgb_xyz_kernels
+from .._kernels.transfer_functions import checks
+from ..data.color_spaces import COLOR_SPACES as CS
 from ..options import RGBOut, ScaleOut, Adaptation, ColorSpace, Gamut, GamutMapping, Illuminant, Observer
 from ..settings import settings
 from ..types import AnyColor, HexOrTuple, NumericColor, Triplet, TupleTriplet
@@ -188,6 +190,8 @@ def RGB_to_Oklab(
     if depth is not None:
         depth = inputs.check_depth(depth)
         options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
@@ -247,6 +251,8 @@ def Oklab_to_RGB(
     if depth is not None:
         depth = inputs.check_depth(depth)
         options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
 
     XYZ = oklab_kernels.Oklab_to_XYZ(OKLAB)
     # With imaginary colors off, the XYZ values in between can't be negative either
@@ -292,6 +298,8 @@ def RGB_to_OkLCh(
     if depth is not None:
         depth = inputs.check_depth(depth)
         options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
@@ -353,6 +361,8 @@ def OkLCh_to_RGB(
     if depth is not None:
         depth = inputs.check_depth(depth)
         options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
 
     OKLAB = oklab_kernels.OkLCh_to_Oklab(OKLCH)
     XYZ = oklab_kernels.Oklab_to_XYZ(OKLAB)

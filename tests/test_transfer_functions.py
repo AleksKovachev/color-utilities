@@ -3,20 +3,23 @@
 import math
 import re
 import unittest
+from collections import Counter
 from functools import partial
 from inspect import getmembers, isfunction, signature
+from unittest.mock import patch
 
-from color_utilities import ColorSpace, Gamut, Illuminant, Negatives, RGBOut, ScaleOut, transfer_functions
+from color_utilities import (Color, ColorModel, colorimetry, ColorSpace, convert, Gamut, Illuminant, IndependentSpace,
+                             Negatives, RGBOut, ScaleOut, transfer_functions)
 from color_utilities._internal.inputs import check_XYZ
 from color_utilities._kernels.transfer_functions import (aces as aces_kernels, camera as camera_kernels,
-                                                         display as display_kernels, hdr as hdr_kernels,
+                                                         checks, display as display_kernels, hdr as hdr_kernels,
                                                          photo as photo_kernels)
 from color_utilities.colorimetry import (Lab_to_XYZ, RGB_to_XYZ, XYZ_to_Lab, XYZ_to_RGB, XYZ_to_Yxy,
                                          Yxy_to_XYZ)
 from color_utilities.data.color_spaces import COLOR_SPACES
 from color_utilities.transfer_functions import (ACEScc, ACESproxy, ARRI_LogC3, ARRI_LogC4,
                                                 BlackmagicFilmGen5, DaVinciIntermediate, DCDM,
-                                                DJI_DLog, ECI, ERIMM, FLog, gamma_function, HLG,
+                                                DJI_DLog, ECI, ERIMM, FilmLight_TLog, FLog, gamma_function, HLG,
                                                 Log3G10, NLog, PQ, Protune, Rec2020, Rec709, REDlog,
                                                 REDlogFilm, RIMM, ROMM, scRGB, SLog, SLog2, SLog3,
                                                 SMPTE_240M, sRGB, VLog)
@@ -236,6 +239,108 @@ class TestTransferKernels(unittest.TestCase):
                 with self.subTest(color_space=space.name, option=option):
                     self.assertTrue(any(f"`{function.__name__}`" in item and f"`{option}`" in item for item in items))
 
+    def test_option_limits(self):
+        """Test that both directions refuse option values the formulas can't use, and take the ones at the limits"""
+        nan, inf = math.nan, math.inf
+        for function, option, wrong, right in (
+                (gamma_function, "gamma", (0, -1, nan, inf), (0.1, 1, 5)),
+                (RIMM, "exposure", (-1, 0, 0.01, nan, inf), (0.018, 1, 16)),
+                (ERIMM, "exp_min", (0, -1, 200, nan), (1e-9, 100)),
+                (ERIMM, "exp_max", (0, 0.002, nan, inf), (0.003, 1e6)),
+                (REDlog, "black_offset", (0, -0.1, 1, nan), (1e-9, 0.9)),
+                (REDlogFilm, "black_offset", (0, -0.1, 1, nan), (1e-9, 0.9)),
+                (FilmLight_TLog, "w", (0, -1, 0.03, nan, inf), (0.04, 1000)),
+                (FilmLight_TLog, "g", (0, -1, 0.004, nan, inf), (0.005, 1000)),
+                (FilmLight_TLog, "o", (-0.1, 1, 2, nan), (0, 0.5))):
+            for decode in (False, True):
+                for value in wrong:
+                    with self.subTest(function=function.__name__, option=option, value=value, decode=decode):
+                        with self.assertRaises(ValueError):
+                            function((0.2, 0.5, 0.8), decode, **{option: value})
+            for value in right:
+                with self.subTest(function=function.__name__, option=option, value=value):
+                    # Inside the range of linear values that every option allows
+                    linear = (0.0, 0.0005, 0.0025)
+                    encoded = function(linear, **{option: value})
+                    self.assertEqual(sorted(encoded), list(encoded))
+                    self.assertTrue(all_close(function(encoded, True, **{option: value}), linear, 1e-9))
+        for linear in ("x", None, 2):
+            with self.subTest(linear=linear), self.assertRaises(TypeError):
+                ARRI_LogC3((0.2, 0.5, 0.8), linear=linear)
+
+    def test_every_option_has_a_check(self):
+        """Test that every option of every curve has a check, except the ones that are only on or off"""
+        for name, function in getmembers(transfer_functions, isfunction):
+            options = {i.name: i.default for i in signature(function).parameters.values() if i.kind is i.KEYWORD_ONLY}
+            for option, default in options.items():
+                with self.subTest(function=name, option=option):
+                    self.assertTrue(isinstance(default, bool) or option in checks.OPTION_CHECKS)
+        for option, (_, names) in checks.OPTION_CHECKS.items():
+            self.assertIn(option, names)
+
+    def test_conversions_check_options(self):
+        """Test that every conversion refuses wrong options and unsupported depths, whichever function takes them"""
+        color, LCH = (0.2, 0.5, 0.8), (0.5, 0.1, 30.0)
+        spaces = ("XYZ", "Lab", "LChab", "Luv", "LChuv", "Yxy", "Oklab", "OkLCh")
+        calls = {f"RGB_to_{name}": partial(getattr(colorimetry, f"RGB_to_{name}"), color) for name in spaces}
+        calls |= {f"{name}_to_RGB": partial(getattr(colorimetry, f"{name}_to_RGB"), LCH) for name in spaces}
+        calls |= {"map_into_gamut": partial(colorimetry.map_into_gamut, color),
+                  "is_in_gamut": partial(colorimetry.is_in_gamut, color, big_float=False),
+                  "get_max_chroma": partial(colorimetry.get_max_chroma, 0.5, 30)}
+
+        def call_RGB_to_RGB(color_space, options=None, reverse=False, **depths):
+            source, target = (color_space, ColorSpace.SRGB) if not reverse else (ColorSpace.SRGB, color_space)
+            return colorimetry.RGB_to_RGB(color, source=source, target=target, **depths,
+                                          **{"target_options" if reverse else "source_options": options})
+
+        def call_convert(color_space, options=None, reverse=False, other=IndependentSpace.LAB, **depths):
+            source, target = (color_space, other) if not reverse else (other, color_space)
+            return convert(color, source=source, target=target, **depths,
+                           **{"target_options" if reverse else "source_options": options})
+
+        for name, function in (("RGB_to_RGB", call_RGB_to_RGB), ("convert", call_convert)):
+            calls |= {name: function, f"{name} back": partial(function, reverse=True)}
+        calls["convert with MAP"] = partial(call_convert, other=ColorModel.HSI, reverse=True)
+        calls |= {"Color": lambda color_space, options=None, depth=None: Color(
+                      color, space=color_space, options=options, depth=depth),
+                  "convert_to": lambda color_space, options=None, depth=None: Color(color).convert_to(
+                      color_space, options=options, depth=depth)}
+        for name, call in calls.items():
+            gamut = {"gamut": Gamut.MAP} if name == "convert with MAP" else {}
+            for space, options in ((ColorSpace.ARRI_WIDE_GAMUT_3, {"EI": 801}), (ColorSpace.REDCOLOR, {"black_offset": 0}),
+                                   (ColorSpace.FILMLIGHT_E_GAMUT, {"o": 1}), (ColorSpace.ERIMM, {"exp_max": 0}),
+                                   (ColorSpace.REC_709, {"bt1886": True, "LB": 2})):
+                with self.subTest(call=name, space=space, options=options), self.assertRaises(ValueError):
+                    call(color_space=space, options=options, **gamut)
+            if name not in ("is_in_gamut", "get_max_chroma"):   # They take no depth
+                with self.subTest(call=name), self.assertRaises(ValueError):
+                    call(color_space=ColorSpace.REC_2020, depth=8, **gamut)
+            with self.subTest(call=name), self.assertRaises(TypeError):
+                call(color_space=ColorSpace.SRGB, options={"negatives": "mirror"}, **gamut)
+
+    def test_options_are_checked_once(self):
+        """Test that a conversion checks the options once, also when the gamut mapping runs the curve many times"""
+        counts: Counter = Counter()
+        check = checks.check_options
+
+        def count_check(*args):
+            counts["check"] += 1
+            return check(*args)
+
+        with patch.object(checks, "check_options", count_check):
+            XYZ_to_RGB((10, 90, 10), color_space=ColorSpace.REC_709, gamut=Gamut.MAP, options={"bt1886": True, "LW": 1})
+            self.assertEqual(counts["check"], 1)
+            XYZ_to_RGB((10, 90, 10), color_space=ColorSpace.REC_709, gamut=Gamut.MAP)
+            self.assertEqual(counts["check"], 1)
+
+    def test_negative_dcdm(self):
+        """Test that DCDM, which has no codes for values below 0, refuses them in both directions"""
+        for decode in (False, True):
+            for XYZ in ((-0.1, 0.2, 0.3), (0.1, 0.2, -1e-9)):
+                with self.subTest(XYZ=XYZ, decode=decode), self.assertRaises(ValueError):
+                    DCDM(XYZ, decode)
+            self.assertEqual(DCDM((0.0, 0.0, 0.0), decode), (0.0, 0.0, 0.0))
+
     def test_options_in_conversions(self):
         """Test that the conversions reject the options, depths and values that a transfer function doesn't take"""
         for color, space, depth, options, error in (
@@ -246,7 +351,8 @@ class TestTransferKernels(unittest.TestCase):
                 ((0.5, 0.5, 0.5), ColorSpace.ARRI_WIDE_GAMUT_3, None, {"EI": 801}, ValueError),
                 ((0.5, 0.5, 0.5), ColorSpace.REC_2020, 8, None, ValueError),
                 ((1.2, 0.5, 0.5), ColorSpace.RIMM, None, None, ValueError),
-                ((2.0, 0.5, 0.5), ColorSpace.REC_2100, None, None, ValueError)):
+                ((2.0, 0.5, 0.5), ColorSpace.REC_2100, None, None, ValueError),
+                ((0.5, 0.5, 0.5), ColorSpace.REDCOLOR, None, {"black_offset": 0}, ValueError)):
             with self.subTest(color=color, space=space, depth=depth, options=options), self.assertRaises(error):
                 RGB_to_XYZ(color, color_space=space, depth=depth, options=options)
 

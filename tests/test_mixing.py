@@ -187,6 +187,13 @@ class TestMixing(unittest.TestCase):
                     result = cu.interpolate_color(*self.pair, space=space, output=RGBOut.NORMALIZED)
                     self.assertTrue(all_close(result, expected, 1e-12), (result, expected))
 
+    def test_argument_order(self):
+        """Test that the factor comes right after the colors in both interpolations, and then the depth"""
+        for function in (cu.interpolate_color, cu.interpolate_color_with_alpha):
+            with self.subTest(function=function.__name__):
+                self.assertEqual(function((1.0, 1.0, 1.0), (0.0, 0.0, 0.0), 1)[:6], "000000")
+                self.assertEqual(function((1023, 0, 0), (0, 0, 1023), 0.25, 10, output=RGBOut.ROUND)[:3], (767, 0, 256))
+
     def test_gradients(self):
         """Test that the gradient gives the colors of interpolate_color at equal steps in every space, with the
         inputs as they are"""

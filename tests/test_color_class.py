@@ -1,5 +1,7 @@
 """Tests for the `color_class` module"""
 # pylint: disable=invalid-name
+import copy
+import pickle
 import unittest
 
 from color_utilities import (change_color_brightness, CMYK_to_RGB, Color, ColorSpace,
@@ -126,6 +128,22 @@ class TestColor(unittest.TestCase):
         self.assertEqual(len({color, Color(255, 128, 64), published}), 1)
         self.assertNotEqual(color, Color("ff8041"))
 
+    def test_copies(self):
+        """Test that a color can be copied and pickled, alone or inside a list, with everything it stores"""
+        colors = (Color("ff8040"), Color(0.2, 0.5, 0.9, space=ColorSpace.ARRI_WIDE_GAMUT_3, depth=10, options={"EI": 1600},
+                                         alpha=0.5, settings={"matrix_source": MatrixSource.PUBLISHED}),
+                  Color(50, 10, 20, space=IndependentSpace.LAB, white=(0.95, 1.0, 0.9), observer=Observer.DEG_10))
+        for name, make_copy in (("copy", copy.copy), ("deepcopy", copy.deepcopy),
+                                ("pickle", lambda value: pickle.loads(pickle.dumps(value)))):
+            for color in colors:
+                with self.subTest(way=name, color=color):
+                    result = make_copy([color])[0]
+                    self.assertEqual(result, color)
+                    self.assertEqual(repr(result), repr(color))
+                    self.assertEqual(result.convert_to(IndependentSpace.XYZ), color.convert_to(IndependentSpace.XYZ))
+                    with self.assertRaises(AttributeError):
+                        result.values = (0.0, 0.0, 0.0)
+
     def test_conversions(self):
         """Test convert_to against the converters"""
         S, I = ColorSpace, IndependentSpace
@@ -187,6 +205,17 @@ class TestColor(unittest.TestCase):
         outside = Color(1.2, 0.5, 0.0)
         with self.assertRaises(ValueError):
             outside.get_hex()
+        # A white that is outside the range only by float noise rounds to a code, but the hue models refuse it
+        white = Color(0.95047, 1.0, 1.08883, space=IndependentSpace.XYZ).convert_to(ColorSpace.SRGB, gamut=Gamut.KEEP)
+        self.assertGreater(white.values[0], 1)
+        self.assertEqual((white.get_hex(), white.get_hex(pound=False, alpha=True)), ("#ffffff", "ffffffff"))
+        self.assertEqual(white.get_hex(pound=False), white.get_RGB(output=RGBOut.HEX))
+        with self.assertRaises(ValueError):
+            white.get_hex(depth=16)
+        with self.assertRaises(ValueError):
+            white.get_HSL()
+        for inside in (white.map_into_gamut(), white.convert_to(ColorSpace.SRGB)):
+            self.assertEqual(inside.get_HSL()[2], 100)
 
     def test_color_functions(self):
         """Test the methods of the measure, adjust, mixing and schemes functions against the functions"""

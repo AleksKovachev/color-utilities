@@ -1,6 +1,7 @@
 """The transfer functions of photography and printing: ROMM, RIMM, ERIMM and ECI"""
 # pylint: disable=invalid-name
 from .._internal import inputs, outputs
+from .._kernels.transfer_functions import checks
 from .._kernels.transfer_functions import photo as photo_kernels
 # The kernels hold the constant, next to the formula that uses it
 from .._kernels.transfer_functions.photo import ROMM_LINEAR_THRESHOLD
@@ -43,6 +44,8 @@ def ROMM(
         - http://www.photo-lovers.org/pdf/color/romm.pdf
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
+    inputs.check_depth(depth, allowed=checks.SUPPORTED_DEPTHS["ROMM"])
+    checks.check_negatives(negatives)
     RGB = photo_kernels.ROMM(RGB, decode=decode, depth=depth, negatives=negatives)
     if decode:
         return RGB
@@ -81,6 +84,8 @@ def ECI(
         - http://www.eci.org/_media/downloads/icc_profiles_from_eci/ecirgbv20.zip
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
+    inputs.check_depth(depth, allowed=checks.SUPPORTED_DEPTHS["ECI"])
+    checks.check_negatives(negatives)
     RGB = photo_kernels.ECI(RGB, decode=decode, depth=depth, negatives=negatives)
     if decode:
         return RGB
@@ -98,11 +103,12 @@ def RIMM(RGB: Triplet, decode: bool = False, depth: int = 8, output = RGBOut.NOR
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
-        `exposure` (int, optional): Maximum exposure level. Defaults to 2.
+        `exposure` (int, optional): Maximum exposure level, 0.018 or more. Defaults to 2.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
-        ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
+        ValueError: If `exposure` is below 0.018 or infinite, or encoding to hex/hexp and an encoded value is \
+            outside 0-(2^depth - 1)
 
     ### Returns:
         HexOrTuple: When decoding, linear values as floats. They are scene-referred, so they can \
@@ -114,6 +120,8 @@ def RIMM(RGB: Triplet, decode: bool = False, depth: int = 8, output = RGBOut.NOR
     """
     # Encoded values must be in range 0-1, linear values can go up to `exposure`
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=(0, 1) if decode else None)
+    inputs.check_depth(depth, allowed=checks.SUPPORTED_DEPTHS["RIMM"])
+    checks.check_exposure(exposure)
     RGB = photo_kernels.RIMM(RGB, decode=decode, exposure=exposure, depth=depth)
     if decode:
         return RGB
@@ -138,12 +146,13 @@ def ERIMM(
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
-        `exp_min` (float, optional): Minimum exposure. Defaults to 0.001.
-        `exp_max` (float, optional): Maximum exposure. Defaults to 316.2.
+        `exp_min` (float, optional): Minimum exposure, above 0. Defaults to 0.001.
+        `exp_max` (float, optional): Maximum exposure, at least e (2.71828...) times `exp_min`. Defaults to 316.2.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
-        ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
+        ValueError: If `exp_min` isn't above 0 or `exp_max` isn't at least e times as large and finite, or encoding \
+            to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     ```
     Relative exposure to Relative Log exposure
@@ -167,6 +176,8 @@ def ERIMM(
         - https://registry.color.org/rgb-registry/erimmrgb
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
+    inputs.check_depth(depth, allowed=checks.SUPPORTED_DEPTHS["ERIMM"])
+    checks.check_exposure_range(exp_min, exp_max)
     RGB = photo_kernels.ERIMM(RGB, decode=decode, exp_min=exp_min, exp_max=exp_max, depth=depth)
     if decode:
         return RGB

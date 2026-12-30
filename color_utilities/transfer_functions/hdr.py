@@ -1,6 +1,9 @@
 """The transfer functions of HDR video (PQ and HLG) and digital cinema (DCDM)"""
 # pylint: disable=invalid-name
+from math import inf
+
 from .._internal import inputs, outputs
+from .._kernels.transfer_functions import checks
 from .._kernels.transfer_functions import hdr as hdr_kernels
 from ..options import RGBOut, Negatives
 from ..types import Triplet, HexOrTuple
@@ -51,6 +54,7 @@ def PQ(
             https://pdfs.semanticscholar.org/e946/68cd54571e419a4440b85bc6e3f23ab99cb3.pdf
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
+    checks.check_negatives(negatives)
     RGB = hdr_kernels.PQ(RGB, decode=decode, depth=depth, negatives=negatives)
     if decode:
         return RGB
@@ -96,6 +100,7 @@ def HLG(
         - https://www.itu.int/dms_pub/itu-r/opb/rep/R-REP-BT.2390-10-2021-PDF-E.pdf
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
+    checks.check_negatives(negatives)
     RGB = hdr_kernels.HLG(RGB, decode=decode, depth=depth, negatives=negatives)
     if decode:
         return RGB
@@ -116,7 +121,8 @@ def DCDM(XYZ: Triplet, decode: bool = False, depth: int = 12, output = RGBOut.NO
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
-        ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
+        ValueError: If a value is below 0, which DCDM has no codes for, or encoding to hex/hexp and an encoded \
+            value is outside 0-(2^depth - 1)
 
     ### Returns:
         HexOrTuple: When decoding, linear values as floats in range 0-52.37. \
@@ -129,6 +135,8 @@ def DCDM(XYZ: Triplet, decode: bool = False, depth: int = 12, output = RGBOut.NO
             https://www.filmlight.ltd.uk/pdf/whitepapers/FL-TL-TN-0417-StdColourSpaces.pdf
     """
     XYZ = inputs.check_color(XYZ, depth=depth, normalized=True, limits=None)
+    # The curve is a power without a mirrored part, and a negative base would give a complex number
+    inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
     XYZ = hdr_kernels.DCDM(XYZ, decode=decode, depth=depth)
     if decode:
         return XYZ

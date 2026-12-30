@@ -1,6 +1,7 @@
 """The transfer functions of displays, SDR video and computer graphics, the power curve and the linear one"""
 # pylint: disable=invalid-name
 from .._internal import inputs, outputs
+from .._kernels.transfer_functions import checks
 from .._kernels.transfer_functions import display as display_kernels
 # The kernels hold the constants, next to the formulas that use them
 from .._kernels.transfer_functions.display import SRGB_ENCODED_THRESHOLD, SRGB_LINEAR_THRESHOLD, SRGB_SLOPE
@@ -50,6 +51,7 @@ def sRGB(
         - The 1996 sRGB proposal, Stokes et al.: https://www.w3.org/Graphics/Color/sRGB.html
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
+    checks.check_negatives(negatives)
     RGB = display_kernels.sRGB(RGB, decode=decode, depth=depth, pure_gamma=pure_gamma, negatives=negatives)
     if decode:
         return RGB
@@ -115,6 +117,8 @@ def Rec709(
             https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
+    checks.check_BT1886("Rec709", kwargs)
+    checks.check_negatives(negatives)
     RGB = display_kernels.Rec709(RGB, decode=decode, depth=depth, negatives=negatives, **kwargs)
     if decode:
         return RGB
@@ -177,6 +181,9 @@ def Rec2020(
         - BT.2087: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2087-0-201510-I!!PDF-E.pdf
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
+    inputs.check_depth(depth, allowed=checks.SUPPORTED_DEPTHS["Rec2020"])
+    checks.check_BT1886("Rec2020", kwargs)
+    checks.check_negatives(negatives)
     RGB = display_kernels.Rec2020(RGB, decode=decode, depth=depth, negatives=negatives, **kwargs)
     if decode:
         return RGB
@@ -215,6 +222,7 @@ def SMPTE_240M(
         - http://car.france3.mars.free.fr/HD/INA-%2026%20jan%2006/SMPTE%20normes%20et%20confs/s240m.pdf
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
+    checks.check_negatives(negatives)
     RGB = display_kernels.SMPTE_240M(RGB, decode=decode, depth=depth, negatives=negatives)
     if decode:
         return RGB
@@ -276,6 +284,7 @@ def scRGB(RGB: Triplet, decode: bool = False, depth: int = 16, output = RGBOut.N
             https://cdn.standards.iteh.ai/samples/35876/24e0310d04e54233abf5d067e49a8eb7/IEC-61966-2-2-2003.pdf
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
+    inputs.check_depth(depth, allowed=checks.SUPPORTED_DEPTHS["scRGB"])
     RGB = display_kernels.scRGB(RGB, decode=decode, depth=depth)
     if decode:
         return RGB
@@ -301,13 +310,14 @@ def gamma_function(
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
-        `gamma` (int | float): Required, keyword only. The gamma exponent of the RGB value's color space.
+        `gamma` (int | float): Required, keyword only. The gamma exponent of the RGB value's color space, above 0.
         `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
             The curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
 
     ### Raises:
         TypeError: If `negatives` isn't a Negatives member, or encoding and `output` is not an RGBOut member
-        ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
+        ValueError: If `gamma` isn't a finite number above 0, or encoding to hex/hexp and an encoded value is \
+            outside 0-(2^depth - 1)
 
     ### Returns:
         HexOrTuple: When decoding, linear values as floats, in range 0-1 for encoded values in range 0-1. \
@@ -318,6 +328,8 @@ def gamma_function(
             https://www.adobe.com/digitalimag/pdfs/AdobeRGB1998.pdf
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
+    checks.check_gamma(gamma)
+    checks.check_negatives(negatives)
     RGB = display_kernels.gamma_function(RGB, gamma=gamma, decode=decode, depth=depth, negatives=negatives)
     if decode:
         return RGB

@@ -1,6 +1,7 @@
 """The logarithmic transfer functions of cameras and grading systems"""
 # pylint: disable=invalid-name
 from .._internal import inputs, outputs
+from .._kernels.transfer_functions import checks
 from .._kernels.transfer_functions import camera as camera_kernels
 # The kernels hold the constants, next to the formulas that use them
 from .._kernels.transfer_functions.camera import REDLOG_BLACK_OFFSET, REDLOGFILM_BLACK_OFFSET
@@ -363,13 +364,15 @@ def FilmLight_TLog(
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
-        `w` (int, optional): x value for y = 1.0. Defaults to 128.
-        `g` (int, optional): The gradient at x = 0. Defaults to 16.
-        `o` (float, optional): y value for x = 0.0. Defaults to 0.075.
+        `w` (int, optional): x value for y = 1.0, above 0. `w` x `g` must be above 0.5627, where the formula of the \
+            curve stops working. Defaults to 128.
+        `g` (int, optional): The gradient at x = 0, above 0. Defaults to 16.
+        `o` (float, optional): y value for x = 0.0, 0 or more and below 1. Defaults to 0.075.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
-        ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
+        ValueError: If `w`, `g` or `o` is outside its range, or encoding to hex/hexp and an encoded value is \
+            outside 0-(2^depth - 1)
 
     T-Log, a cineon driven log tone-curve developed by FilmLight.
     The colour space is designed to be used as Working Colour Space.
@@ -389,6 +392,7 @@ def FilmLight_TLog(
             https://github.com/colour-science/colour/blob/v0.4.7/colour/models/rgb/transfer_functions/filmlight_t_log.py
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
+    checks.check_TLog(w, g, o)
     RGB = camera_kernels.FilmLight_TLog(RGB, w=w, g=g, o=o, decode=decode, depth=depth)
     if decode:
         return RGB
@@ -420,8 +424,9 @@ def ARRI_LogC3(
         `EI` (int, optional): Exposure index. One of (160, 200, 250, 320, 400, 500, 640, 800, 1000, 1280, 1600). Defaults to 800.
 
     ### Raises:
-        TypeError: If encoding and `output` is not an RGBOut member
-        ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
+        TypeError: If `linear` isn't True or False, or encoding and `output` is not an RGBOut member
+        ValueError: If `firmware` or `EI` isn't one of the above, or encoding to hex/hexp and an encoded value is \
+            outside 0-(2^depth - 1)
 
     ### Returns:
         HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
@@ -434,6 +439,7 @@ def ARRI_LogC3(
             https://drive.google.com/open?id=1t73fAG_QpV7hJxoQPYZDWvOojYkYDgvn
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
+    checks.check_LogC3(firmware, linear, EI)
     RGB = camera_kernels.ARRI_LogC3(RGB, firmware=firmware, linear=linear, EI=EI, decode=decode, depth=depth)
     if decode:
         return RGB
@@ -488,11 +494,12 @@ def REDlog(
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
-        `black_offset` (float, optional): Black offset. Defaults to ~0.009955041
+        `black_offset` (float, optional): Black offset, above 0 and below 1. Defaults to ~0.009955041
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
-        ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
+        ValueError: If `black_offset` isn't above 0 and below 1, or encoding to hex/hexp and an encoded value is \
+            outside 0-(2^depth - 1)
 
     No RED document with the formula was found. The values match colour-science 0.4.7, which cites the OCIO \
         nuke-default config (Sony Imageworks, 2012).
@@ -513,6 +520,7 @@ def REDlog(
             https://github.com/colour-science/colour/blob/v0.4.7/colour/models/rgb/transfer_functions/red.py
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
+    checks.check_black_offset(black_offset)
     RGB = camera_kernels.REDlog(RGB, black_offset=black_offset, decode=decode, depth=depth)
     if decode:
         return RGB
@@ -537,11 +545,12 @@ def REDlogFilm(
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
-        `black_offset` (float, optional): Black offset. Defaults to ~0.01079775
+        `black_offset` (float, optional): Black offset, above 0 and below 1. Defaults to ~0.01079775
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
-        ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
+        ValueError: If `black_offset` isn't above 0 and below 1, or encoding to hex/hexp and an encoded value is \
+            outside 0-(2^depth - 1)
 
     No RED document with the formula was found. The values match colour-science 0.4.7, which cites the OCIO \
         nuke-default config (Sony Imageworks, 2012).
@@ -567,6 +576,7 @@ def REDlogFilm(
             https://github.com/colour-science/colour/blob/v0.4.7/colour/models/rgb/transfer_functions/red.py
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
+    checks.check_black_offset(black_offset)
     RGB = camera_kernels.REDlogFilm(RGB, black_offset=black_offset, decode=decode, depth=depth)
     if decode:
         return RGB
@@ -614,6 +624,7 @@ def Log3G10(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut
         - https://www.red.com/download/white-paper-on-redwidegamutrgb-and-log3g10
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
+    checks.check_method(method)
     RGB = camera_kernels.Log3G10(RGB, method=method, decode=decode, depth=depth)
     if decode:
         return RGB

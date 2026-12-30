@@ -125,25 +125,29 @@ def make_monochrome_scheme_alt(
         >>>   "decade" | "#facade" | (222, 202, 222) | (0.9803921, 0.7921568, 0.8705882)
 
     ### Raises:
-        TypeError: If `new_colors` isn't an int
-        ValueError: If `new_colors` is below 1, `step`, `step_variation` or `saturation_variation` is below 0, \
-            `growth` isn't above 0, or `lightness_range` isn't (low, high) with 0 <= low <= high <= 1
+        TypeError: If `new_colors` isn't an int, or another number option isn't a number
+        ValueError: If `new_colors` is below 1, `step` or `step_variation` is below 0, `saturation_variation` is \
+            outside 0-1, `growth` isn't above 0, `lightness_range` isn't (low, high) with \
+            0 <= low <= high <= 1, or an option is NaN or infinite
 
     ### References:
         - Wikipedia, Monochrome, the monochromatic color scheme: https://en.wikipedia.org/wiki/Monochrome#Color_scheme
         - Wikipedia, HSL and HSV, chroma (`keep_chroma`): https://en.wikipedia.org/wiki/HSL_and_HSV#Hue_and_chroma
     """
-    low, high = lightness_range
+    low, high = inputs.check_numbers(lightness_range, 2, "lightness_range")
     new_colors, = inputs.check_numbers((new_colors,), 1, "new_colors")
     if not isinstance(new_colors, int):
         raise TypeError(f"new_colors must be an int, got {new_colors}!")
     inputs.check_limits((new_colors,), ((1, inf),), ("new_colors",))
-    if step is not None and step < 0:
-        raise ValueError(f"step must be 0 or more, got {step}!")
+    if step is not None:
+        step, = inputs.check_numbers((step,), 1, "step")
+        inputs.check_limits((step,), ((0, inf),), ("step",))
+    growth, step_variation, saturation_variation = inputs.check_numbers(
+        (growth, step_variation, saturation_variation), 3, "growth, step_variation and saturation_variation")
     if growth <= 0:
         raise ValueError(f"growth must be above 0, got {growth}!")
-    if step_variation < 0 or saturation_variation < 0:
-        raise ValueError("step_variation and saturation_variation must be 0 or more!")
+    inputs.check_limits((step_variation, saturation_variation), ((0, inf), (0, 1)),
+                        ("step_variation", "saturation_variation"))
     if not 0 <= low <= high <= 1:
         raise ValueError(f"lightness_range must be (low, high) with 0 <= low <= high <= 1, got {lightness_range}!")
 

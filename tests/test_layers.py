@@ -20,7 +20,7 @@ LAYERS = (
     ("options", "types", "settings", "_internal"),
     # The data tables. The kernels of the transfer functions read two of them.
     ("data",),
-    # The math of the transfer functions, which checks only their options
+    # The math of the transfer functions, and the checks of their options, which the kernels don't call
     ("_kernels.transfer_functions",),
     ("transfer_functions",),
     # The color space table, which holds the transfer functions and their kernels
@@ -37,9 +37,9 @@ LAYERS = (
 )
 # The layers of the kernels
 KERNELS = ("_kernels", "_kernels.transfer_functions")
-# The checks that the kernels of the transfer functions call. The conversions pass on the options and the depth
-# without knowing the transfer function, so only its kernel can check them.
-TRANSFER_CHECKS = ("check_depth", "check_limits")
+# The checks that the kernels of the transfer functions call: RIMM's encoded values have limits that the conversions
+# don't know
+TRANSFER_CHECKS = ("check_limits",)
 
 
 def get_layer(module: str) -> int:
