@@ -31,7 +31,7 @@ def RGB_to_HCL(
             of white grows, 0 or more. Defaults to 3, the paper's value.
         `Y0` (int | float, optional): Divides `gamma`, above 0: only gamma / Y0 matters. Defaults to 100, \
             the paper's value.
-        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+        `depth` (int): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
             Defaults to 8-bit (range 0-255)
         `output` (HueOut, optional): The output format of H, see `HueOut`. C and L aren't scaled: their \
             range depends on `gamma` and `Y0`, and only `ROUND` rounds them. With the defaults and 8 bits, \
@@ -39,13 +39,13 @@ def RGB_to_HCL(
 
     #### N/B: This is Sarifuddin & Missaoui's HCL, calculated directly from RGB. It isn't CIE LCh(uv) or \
         LCh(ab), the polar forms of CIELUV and CIELAB, which some libraries also call HCL.
-    ### Returns:
-        TupleTriplet: Hue (degrees), Chroma, Luminance
-
     ### Raises:
         TypeError: If `gamma` or `Y0` isn't an int or a float
         ValueError: If `gamma` is below 0, `Y0` isn't above 0, or gamma / Y0 is so large that C or L \
             overflows (from about 700 with 8 bits, a little less at higher depths)
+
+    ### Returns:
+        TupleTriplet: Hue (degrees), Chroma, Luminance
 
     #### N/B : Don't compare the results with the colour science library! While the formula is the same, their return \
         value for Hue is in radians ~[-pi, pi] while this one is in degrees [0, 359]
@@ -88,7 +88,7 @@ def HCL_to_RGB(
         `exact` (bool, optional): Whether to find Q exactly (RGB -> HCL -> RGB returns the same color to \
             within 1e-12). False uses the author's one-step estimate, which takes about 40% less time but is \
             off by up to 0.055 of an 8-bit code. Defaults to True.
-        `depth` (int | float): The bit depth of the output RGB values, which also sets the scale of int (and \
+        `depth` (int): The bit depth of the output RGB values, which also sets the scale of int (and \
             big float) C and L, as `RGB_to_HCL` gives them for the same depth. Defaults to 8-bit (range 0-255)
         `big_float` (bool, optional): Whether float C and L are in range 0-255 (and a float H in degrees) \
             rather than in range 0-1 (H too, when it's a float). Defaults to True.
@@ -101,15 +101,15 @@ def HCL_to_RGB(
     #### N/B: This is Sarifuddin & Missaoui's HCL, calculated directly from RGB. It isn't CIE LCh(uv) or \
         LCh(ab), the polar forms of CIELUV and CIELAB, which some libraries also call HCL.
 
-    ### Returns:
-        HexOrTuple: Red, Green, Blue
-
     ### Raises:
         TypeError: If `gamma` or `Y0` isn't an int or a float, `gamut` isn't a Gamut member or `mapping` isn't a \
             GamutMapping member
         ValueError: If `gamma` is below 0, `Y0` isn't above 0, or gamma / Y0 is so large that Q overflows \
             (from about 700). With `Gamut.KEEP`, for a color outside the RGB range \
             and a `HEX`, `HEXP` or `ROUND` output.
+
+    ### Returns:
+        HexOrTuple: Red, Green, Blue
 
     ### References:
         - https://en.wikipedia.org/wiki/HCL_color_space
@@ -137,7 +137,7 @@ def RGB_to_IHLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueT
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range 0-255 or \
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+        `depth` (int): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
             Defaults to 8-bit (range 0-255)
         `output` (HueOut, optional): The output format, see `HueOut`.
 

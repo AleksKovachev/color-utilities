@@ -3,6 +3,9 @@
 `from color_utilities import *` gives the functions most work needs, the options, the types, the \
     settings and the `Color` class. The rest is in `colorimetry`, `video`, `transfer_functions`, \
     `research_models`, `kernels` and `data`.
+
+A wrong color or argument raises a TypeError when its type is wrong, and a ValueError when its value \
+    is. The docstrings list the errors that are special to a function. `kernels` checks nothing.
 """
 # Reached by name, not exported. `data` needs no import here, since colorimetry loads it.
 from color_utilities import colorimetry, kernels, research_models, transfer_functions, video

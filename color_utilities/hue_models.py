@@ -21,7 +21,7 @@ def RGB_to_HSL(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values \
                 either int in range 0-255 or float in range 0-1 or an \
                 RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+        `depth` (int): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
             Defaults to 8-bit (range 0-255)
         `output` (HueOut, optional): The output format, see `HueOut`.
 
@@ -46,7 +46,7 @@ def RGB_to_HLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values \
                 either int in range 0-255 or float in range 0-1 or an \
                 RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+        `depth` (int): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
             Defaults to 8-bit (range 0-255)
         `output` (HueOut, optional): The output format, see `HueOut`.
 
@@ -69,7 +69,7 @@ def HLS_to_RGB(*HLS: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
     ### Args:
         `HLS` (NumericColor): Hue, Lightness, Saturation in either int range H 0-360, LS range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
-        `depth` (int | float): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
@@ -94,7 +94,7 @@ def HSL_to_RGB(*HSL: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
     ### Args:
         `HSL` (NumericColor): hue, saturation, lightness either in int H range 0-359, SL range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
-        `depth` (int | float): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
@@ -118,7 +118,7 @@ def RGB_to_HSV(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
     ### Args:
         `color` (AnyColor): String "add1c7", "#effec7", consecutive values either \
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+        `depth` (int): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
             Defaults to 8-bit (range 0-255)
         `output` (HueOut, optional): The output format, see `HueOut`.
 
@@ -142,7 +142,7 @@ def HSV_to_RGB(*HSV: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
     ### Args:
         `HSV` (NumericColor): Hue, Saturation, Value either H in int range 0-360, SV range 0-100, \
             float range 0-1 or H in int range 0-359, SV in float range 0-1 or a tuple/list with the same values
-        `depth` (int | float): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
@@ -210,7 +210,7 @@ def RGB_to_HSI(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+        `depth` (int): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
             Defaults to 8-bit (range 0-255)
         `output` (HueOut, optional): The output format, see `HueOut`.
 
@@ -239,7 +239,7 @@ def HSI_to_RGB(
     ### Args:
         `HSI` (NumericColor): Hue, Saturation, Intensity either H in int range 0-359, SI range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
-        `depth` (int | float): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
         `gamut` (Gamut, optional): What to do with a color brighter than R, G and B allow, see `Gamut`. \
             Not every intensity fits every hue and saturation: (0, 1.0, 0.9) needs R = 2.7. Defaults to CLIP.
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
@@ -280,7 +280,7 @@ def RGB_to_HSP(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
     ### Args:
         `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either \
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+        `depth` (int): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
             Defaults to 8-bit (range 0-255)
         `output` (HueOut, optional): The output format, see `HueOut`.
 
@@ -308,7 +308,7 @@ def HSP_to_RGB(
     ### Args:
         `HSP` (NumericColor): Hue, Saturation, Perceived brightness either H in int range 0-359, SP range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
-        `depth` (int | float): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
         `gamut` (Gamut, optional): What to do with a color brighter than R, G and B allow, see `Gamut`. Not every \
             perceived brightness fits every hue and saturation: (240, 100, 90) needs B = 2.7. Defaults to CLIP.
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \

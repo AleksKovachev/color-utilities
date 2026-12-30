@@ -20,7 +20,7 @@ from color_utilities.data.color_spaces import COLOR_SPACES
 from color_utilities.transfer_functions import (ACEScc, ACESproxy, ARRI_LogC3, ARRI_LogC4,
                                                 BlackmagicFilmGen5, DaVinciIntermediate, DCDM,
                                                 DJI_DLog, ECI, ERIMM, FilmLight_TLog, FLog, gamma_function, HLG,
-                                                Log3G10, NLog, PQ, Protune, Rec2020, Rec709, REDlog,
+                                                Log3G10, Log3G12, NLog, PQ, Protune, Rec2020, Rec709, REDlog,
                                                 REDlogFilm, RIMM, ROMM, scRGB, SLog, SLog2, SLog3,
                                                 SMPTE_240M, sRGB, VLog)
 
@@ -55,6 +55,7 @@ class TestTransferFunctions(unittest.TestCase):
         (ACEScc, 0.18, 0.41358840249244227, {}),
         (ACESproxy, 0.17924440600197842, 426 / 1023, {}),   # Code values are integers
         (Log3G10, 0.18, 0.33333291202599184, {}),          # 18% grey is about 1/3
+        (Log3G12, 0.18, 0.33333266201592343, {}),          # No public specification: checks the formula alone
         (DCDM, 48., 0.96704267531793354, {}),               # 48 cd/m^2 is code value 3960
         (gamma_function, 0.18, 0.18 ** (1 / 2.2), {'gamma': 2.2}),
         (sRGB, 0.18, 0.18 ** (1 / 2.2), {'pure_gamma': True}),

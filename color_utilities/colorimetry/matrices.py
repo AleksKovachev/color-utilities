@@ -22,8 +22,8 @@ def get_working_space_matrix(
 
     #### How the matrix is found
     * `settings.matrix_source` picks it (see `MatrixSource`): calculated from the color space's \
-        `primaries` at full precision, with the white of its illuminant in the illuminant table \
-        (the default) or its own xy `whitepoint`, or one of the `published_matrices` of its standard
+        `primaries` at full precision, with its own xy `whitepoint` (the default) or the white of its \
+        illuminant in the illuminant table, or one of the `published_matrices` of its standard
     * If `white` isn't the color space's own illuminant, the matrix is chromatically adapted \
         to it with `adaptation`
     * If `white` is given as X, Y, Z values, the matrix is always adapted, so RGB white gives exactly \

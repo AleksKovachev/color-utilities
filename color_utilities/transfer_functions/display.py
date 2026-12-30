@@ -27,7 +27,7 @@ def sRGB(
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
@@ -74,7 +74,7 @@ def Rec709(
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
@@ -141,7 +141,7 @@ def Rec2020(
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
+        `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
@@ -203,7 +203,7 @@ def SMPTE_240M(
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
@@ -235,7 +235,7 @@ def linear(RGB: Triplet, decode: bool = False, depth: int = 8, output = RGBOut.N
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
@@ -264,7 +264,7 @@ def scRGB(RGB: Triplet, decode: bool = False, depth: int = 16, output = RGBOut.N
         `RGB` (Triplet): The R, G, B values to be converted: encoded values as 16-bit codes or floats in range \
             0-1 (the codes divided by 65535), linear values as floats
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the encoded values. Only 16 is allowed, the only depth the \
+        `depth` (int): The bit depth of the encoded values. Only 16 is allowed, the only depth the \
             standard defines. Defaults to 16.
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with 65535 as \
             the largest value. `ROUND` and `DIRECT` aren't clamped: a linear value outside -0.5 to 7.4999 gives \
@@ -306,7 +306,7 @@ def gamma_function(
     ### Args:
         `RGB` (Triplet): The R, G, B values to be converted
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int | float): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.

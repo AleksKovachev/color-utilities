@@ -26,7 +26,7 @@ def make_monochrome_scheme(
     ### Args:
         `color` (AnyColor): String "decade", "#facade", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+        `depth` (int): The bit depth of the input and the output RGB values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `new_colors` (int, optional): How many new colors to be generated, at most 95. Defaults to 4.
         `seed` (int, optional): Use if you want to get the same colors every time. Defaults to None (different).
@@ -39,13 +39,13 @@ def make_monochrome_scheme(
         *     A gray has no hue, so in every mode a gray input returns a gray scheme.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
-    ### Returns:
-        list: Returns a list containing colors in one of the following formats:
-        >>>   "add1c7" | "#AABBCC" | (173, 209, 199) | (0.9372549, 0.9960784, 0.7803921)
-
     ### Raises:
         TypeError: If `mode` isn't a ColorModel member or `new_colors` isn't an int
         ValueError: If `new_colors` is outside the range 0-95 or `mode` is a model that only `convert` takes
+
+    ### Returns:
+        list: Returns a list containing colors in one of the following formats:
+        >>>   "add1c7" | "#AABBCC" | (173, 209, 199) | (0.9372549, 0.9960784, 0.7803921)
 
     ### References:
         - Wikipedia, Monochrome, the monochromatic color scheme: https://en.wikipedia.org/wiki/Monochrome#Color_scheme
@@ -98,7 +98,7 @@ def make_monochrome_scheme_alt(
     ### Args:
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range 0-255 or \
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+        `depth` (int): The bit depth of the input and the output RGB values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255).
         `new_colors` (int, optional): The number of colors for the scheme to produce. Defaults to 4.
         `step` (float | None, optional): The HSL lightness gap between the input and its nearest colors. \
@@ -120,15 +120,15 @@ def make_monochrome_scheme_alt(
                 (colorfulness) as far as each lightness allows it. Defaults to `False`.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
-    ### Returns:
-        list: Returns a list containing colors in one of the following formats:
-        >>>   "decade" | "#facade" | (222, 202, 222) | (0.9803921, 0.7921568, 0.8705882)
-
     ### Raises:
         TypeError: If `new_colors` isn't an int, or another number option isn't a number
         ValueError: If `new_colors` is below 1, `step` or `step_variation` is below 0, `saturation_variation` is \
             outside 0-1, `growth` isn't above 0, `lightness_range` isn't (low, high) with \
             0 <= low <= high <= 1, or an option is NaN or infinite
+
+    ### Returns:
+        list: Returns a list containing colors in one of the following formats:
+        >>>   "decade" | "#facade" | (222, 202, 222) | (0.9803921, 0.7921568, 0.8705882)
 
     ### References:
         - Wikipedia, Monochrome, the monochromatic color scheme: https://en.wikipedia.org/wiki/Monochrome#Color_scheme
@@ -191,7 +191,7 @@ def make_analogous_scheme(
     ### Args:
         `color` (AnyColor): String "decade", "#facade", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+        `depth` (int): The bit depth of the input and the output RGB values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `output_colors` (int, optional): How many colors to return, the input one included. Defaults to 3.
         `seed` (int, optional): Use if you want to get the same colors every time. Defaults to None (different).
@@ -211,14 +211,14 @@ def make_analogous_scheme(
         *     A gray has no hue, so in every mode a gray gives grays.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
-    ### Returns:
-        list: Returns list of colors in one of the following formats:
-        >>>   "add1c7" | "#AABBCC" | (173, 209, 199) | (0.9372549, 0.9960784, 0.7803921)
-
     ### Raises:
         TypeError: If `mode` isn't a ColorModel member, a range isn't two numbers or `output_colors` isn't an int
         ValueError: If a range is outside 0-1 or reversed, `output_colors` is below 1 or needs more \
             hundredths than a range has, or `mode` is a model that only `convert` takes
+
+    ### Returns:
+        list: Returns list of colors in one of the following formats:
+        >>>   "add1c7" | "#AABBCC" | (173, 209, 199) | (0.9372549, 0.9960784, 0.7803921)
 
     ### References:
         - Filter Effects 1, the hue-rotate() function: \
@@ -278,7 +278,7 @@ def get_complementary_color(*color: AnyColor, depth: int = 8, output = RGBOut.HE
     ### Args:
         `color` (AnyColor): String "add1c7", "#effec7", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+        `depth` (int): The bit depth of the input and the output RGB values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
@@ -302,7 +302,7 @@ def get_complementary_color(*color: AnyColor, depth: int = 8, output = RGBOut.HE
 def make_triadic_scheme(
     *color: AnyColor,
     depth: int = 8,
-    angle: int = 120,
+    angle: int | float = 120,
     complementary: bool = True,
     output = RGBOut.HEX) -> list[HexOrTuple]:
     """### Return two colors forming a triad or a split complementary with the input color.
@@ -310,7 +310,7 @@ def make_triadic_scheme(
     ### Args:
         `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+        `depth` (int): The bit depth of the input and the output RGB values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `angle` (int | float, optional): The angle in degrees, in range 0-120. If no angle is specified, \
             120 degree angle will be used which will generate the triadic scheme. If angle != 120, \
@@ -319,13 +319,13 @@ def make_triadic_scheme(
             side of the color wheel) of the input color. Otherwise, the new colors will be analogous. Defaults to True.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
-    ### Returns:
-        list: A list containing the 2 new colors in one of the following formats:
-        >>>   "c0ffee" | "#decaff" | (192, 255, 238) | (0.8705882, 0.7921568, 1.0)
-
     ### Raises:
         TypeError: If `angle` isn't an int or a float
         ValueError: If `angle` is outside 0-120
+
+    ### Returns:
+        list: A list containing the 2 new colors in one of the following formats:
+        >>>   "c0ffee" | "#decaff" | (192, 255, 238) | (0.8705882, 0.7921568, 1.0)
 
     ### References:
         - Wikipedia, Color scheme, the triadic scheme: https://en.wikipedia.org/wiki/Color_scheme#Evenly_spaced_hues
@@ -350,26 +350,26 @@ def make_triadic_scheme(
     return [outputs.return_RGB(i, normalized_input=True, depth=depth, output=output) for i in new_rgb]
 
 
-def make_tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, output = RGBOut.HEX) -> list[HexOrTuple]:
+def make_tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int | float = 30, output = RGBOut.HEX) -> list[HexOrTuple]:
     """### Return three colors forming a tetrad with the input color. \
         Tetradic scheme is basically a double split complementary color scheme.
 
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+        `depth` (int): The bit depth of the input and the output RGB values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `angle` (int | float, optional): The angle to subtract from the adjacent colors hues [-90...90]. \
             You can use an angle of zero to generate a square tetrad.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
-    ### Returns:
-        list: A list containing the 3 new colors in one of the following formats:
-        >>>   "decade" | "#facade" | (222, 202, 222) | (0.9803921, 0.7921568, 0.8705882)
-
     ### Raises:
         TypeError: If `angle` isn't an int or a float
         ValueError: If `angle` is outside -90 to 90
+
+    ### Returns:
+        list: A list containing the 3 new colors in one of the following formats:
+        >>>   "decade" | "#facade" | (222, 202, 222) | (0.9803921, 0.7921568, 0.8705882)
 
     ### References:
         - Wikipedia, Color scheme, the tetradic scheme: https://en.wikipedia.org/wiki/Color_scheme#Evenly_spaced_hues

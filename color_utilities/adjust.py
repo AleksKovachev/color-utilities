@@ -23,7 +23,7 @@ def change_color_brightness(
     ### Args:
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+        `depth` (int): The bit depth of the input and the output RGB values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `value` (int | float, optional): How much to brighten/darken the color, 0 or more. Defaults to 5. \
             The value is in code values (0-255) for RGB and in percent (0-100) for the others. \
@@ -38,14 +38,14 @@ def change_color_brightness(
                 brightness and I is the mean. Brightening stops when the largest of R, G and B reaches the max.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
-    ### Returns:
-        HexOrTuple: The color in one of the following formats:
-        >>>   "decade" | "#facade" | (222, 202, 222) | (0.9803921, 0.7921568, 0.8705882)
-
     ### Raises:
         TypeError: If `operation` isn't a BrightnessChange member, `mode` isn't a ColorModel member \
             or `value` isn't an int or a float
         ValueError: If `value` is below 0 or `mode` is a model that only `convert` takes
+
+    ### Returns:
+        HexOrTuple: The color in one of the following formats:
+        >>>   "decade" | "#facade" | (222, 202, 222) | (0.9803921, 0.7921568, 0.8705882)
 
     ### References:
         - Sass, the lighten() and darken() functions (the HSL mode): \
@@ -86,17 +86,17 @@ def halve_color(*color: AnyColor, depth: int = 8, operation = BrightnessChange.D
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+        `depth` (int): The bit depth of the input and the output RGB values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `operation` (BrightnessChange, optional): DARKEN or BRIGHTEN. Defaults to DARKEN.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
+    ### Raises:
+        TypeError: If `operation` isn't a BrightnessChange member
+
     ### Returns:
         HexOrTuple: The color in one of the following formats:
         >>>   "c0ffed" | "#dec1de" | (192, 255, 237) | (0.8705882, 0.7568627, 0.8705882)
-
-    ### Raises:
-        TypeError: If `operation` isn't a BrightnessChange member
     """
     if not isinstance(operation, BrightnessChange):
         raise TypeError("operation must be a BrightnessChange member!")
@@ -120,7 +120,7 @@ def saturate(
     ### Args:
         `color` (AnyColor): String "c0ffed", "#dec1de", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in range 0-(2^depth - 1). \
+        `depth` (int): The bit depth of the input and the output RGB values, with ints in range 0-(2^depth - 1). \
             Defaults to 8-bit (range 0-255)
         `value` (int | float, optional): How much to saturate the color, in percent: -100 or more. \
                 A negative value desaturates, as `desaturate` does. Defaults to 5.
@@ -133,13 +133,13 @@ def saturate(
                 -100 gives the gray of the same luminance.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
-    ### Returns:
-        HexOrTuple: The color in one of the following formats:
-        >>>   "c0ffee" | "#decaff" | (192, 255, 238) | (0.8705882, 0.7921568, 1.0)
-
     ### Raises:
         TypeError: If `mode` isn't a ColorModel member or `value` isn't an int or a float
         ValueError: If `value` is below -100 or `mode` is a model that only `convert` takes
+
+    ### Returns:
+        HexOrTuple: The color in one of the following formats:
+        >>>   "c0ffee" | "#decaff" | (192, 255, 238) | (0.8705882, 0.7921568, 1.0)
 
     ### References:
         - Filter Effects 1, the saturate() function: https://www.w3.org/TR/filter-effects-1/#funcdef-filter-saturate
@@ -182,7 +182,7 @@ def desaturate(
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+        `depth` (int): The bit depth of the input and the output RGB values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `value` (int | float, optional): How much to desaturate the color, in percent: 100 or less. \
                 A negative value saturates, as `saturate` does. Defaults to 5.
@@ -193,13 +193,13 @@ def desaturate(
                 it keeps the luminance and pulls R, G and B toward it. 100 gives the gray of the same luminance.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
-    ### Returns:
-        HexOrTuple: The color in one of the following formats:
-        >>>   "c0ffed" | "#dec1de" | (192, 255, 237) | (0.8705882, 0.7568627, 0.8705882)
-
     ### Raises:
         TypeError: If `mode` isn't a ColorModel member or `value` isn't an int or a float
         ValueError: If `value` is above 100 or `mode` is a model that only `convert` takes
+
+    ### Returns:
+        HexOrTuple: The color in one of the following formats:
+        >>>   "c0ffed" | "#dec1de" | (192, 255, 237) | (0.8705882, 0.7568627, 0.8705882)
 
     ### References:
         - Filter Effects 1, the saturate() function: https://www.w3.org/TR/filter-effects-1/#funcdef-filter-saturate

@@ -23,7 +23,7 @@ def RGB_to_CMYK(*color: AnyColor, depth: int = 8, formula = CMYKFormula.MULTIPLI
     ### Args:
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either \
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
         `formula` (CMYKFormula, optional): MULTIPLICATIVE or POSTSCRIPT (see CMYKFormula). Defaults to MULTIPLICATIVE.
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
 
@@ -55,7 +55,7 @@ def CMYK_to_RGB(*CMYK: NumericColor, depth: int = 8, formula = CMYKFormula.MULTI
     ### Args:
         `CMYK` (NumericColor): Consecutive values either int in range 0-100 or float in range 0-1 \
             or a CMYK list/tuple(C, M, Y, K) with the same values.
-        `depth` (int | float): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
         `formula` (CMYKFormula, optional): MULTIPLICATIVE or POSTSCRIPT (see CMYKFormula). Defaults to MULTIPLICATIVE.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 

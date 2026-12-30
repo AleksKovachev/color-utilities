@@ -27,7 +27,7 @@ def get_mean_color(*colors: ColorSeq, depth: int = 8, space = MixSpace.SRGB, out
         *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements \
                                 are either int in range 0-255 or float in range 0-1
 
-        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+        `depth` (int): The bit depth of the input and the output RGB values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `space` (MixSpace, optional): The color space the mean is taken in. Defaults to SRGB.
         *     SRGB averages the gamma-encoded values as they are: black and white give (128, 128, 128)
@@ -36,13 +36,13 @@ def get_mean_color(*colors: ColorSeq, depth: int = 8, space = MixSpace.SRGB, out
         *     A Lab mean outside the RGB range is clamped
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
-    ### Returns:
-        HexOrTuple: The color in one of the following formats:
-        >>>   "c0ffee" | "#dec1de" | (192, 255, 237) | (0.8705882, 0.7568627, 0.8705882)
-
     ### Raises:
         TypeError: If `space` isn't a MixSpace member, or an argument isn't a whole color, such as a single number
         ValueError: If there are no colors
+
+    ### Returns:
+        HexOrTuple: The color in one of the following formats:
+        >>>   "c0ffee" | "#dec1de" | (192, 255, 237) | (0.8705882, 0.7568627, 0.8705882)
 
     ### References:
         - CSS Color 4, 13.3, the color spaces of `space`: https://www.w3.org/TR/css-color-4/#interpolation-space
@@ -76,19 +76,19 @@ def interpolate_color(
 
         `factor` (float, optional): How far the mix goes from color1 to color2, in range 0-1: 0 gives \
             color1 and 1 gives color2. Defaults to 0.5 (equal parts).
-        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+        `depth` (int): The bit depth of the input and the output RGB values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `space` (MixSpace, optional): The color space the colors are mixed in, as in `get_mean_color`. \
             Defaults to SRGB, the gamma-encoded values as they are.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
-    ### Returns:
-        HexOrTuple: The mixed color in one of the following formats:
-        >>>   "dec0de" | "#0ff1ce" | (222, 192, 222) | (0.0705882, 0.94509803, 0.8078431)
-
     ### Raises:
         TypeError: If `space` isn't a MixSpace member or `factor` isn't a number
         ValueError: If `factor` is outside 0-1
+
+    ### Returns:
+        HexOrTuple: The mixed color in one of the following formats:
+        >>>   "dec0de" | "#0ff1ce" | (222, 192, 222) | (0.0705882, 0.94509803, 0.8078431)
 
     ### References:
         - CSS Color 4, 13 and 13.3: https://www.w3.org/TR/css-color-4/#interpolation
@@ -120,7 +120,7 @@ def get_gradient(
         *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements \
                                 are either int in range 0-255 or float in range 0-1
 
-        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+        `depth` (int): The bit depth of the input and the output RGB values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `steps` (int, optional): The number of new colors between each pair of neighboring colors, 1 or more. \
             Defaults to 4
@@ -129,16 +129,16 @@ def get_gradient(
 
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
+    ### Raises:
+        TypeError: If `space` isn't a MixSpace member or `steps` isn't an int
+        ValueError: If there are fewer than 2 colors or `steps` is below 1
+
     ### Returns:
         list: The input colors with the new colors between them, (number of colors - 1) * (steps + 1) + 1 colors \
             in one of the following formats:
         >>>   "decade" | "#facade" | (222, 202, 222) | (0.9803921, 0.7921568, 0.8705882)
         >>> get_gradient("000000", "ffffff", "ff0000", steps=1)
         ['000000', '808080', 'ffffff', 'ff8080', 'ff0000']
-
-    ### Raises:
-        TypeError: If `space` isn't a MixSpace member or `steps` isn't an int
-        ValueError: If there are fewer than 2 colors or `steps` is below 1
 
     ### References:
         - CSS Color 4, 13 and 13.3: https://www.w3.org/TR/css-color-4/#interpolation
@@ -180,7 +180,7 @@ def composite_colors(color1: ColorSeq, color2: ColorSeq, depth: int = 8, output 
         *       `tuple | list`: These should be passed ordered as (R, G, B, A) or (R, G, B) where all elements \
                                 are either int in range 0-255 or float in range 0-1
 
-        `depth` (int | float): The bit depth of the input and the output values, with ints in \
+        `depth` (int): The bit depth of the input and the output values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`. The alpha is the 4th component, \
             in the same form as R, G and B: `HEX` and `HEXP` add its hex digits at the end, "ffe1c2d6".
@@ -234,20 +234,20 @@ def interpolate_color_with_alpha(
 
         `factor` (float, optional): How far the mix goes from color1 to color2, in range 0-1: 0 gives \
             color1 and 1 gives color2. Defaults to 0.5 (equal parts).
-        `depth` (int | float): The bit depth of the input and the output values, with ints in \
+        `depth` (int): The bit depth of the input and the output values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`. The alpha is the 4th component, in the \
             same form as R, G and B: `HEX` and `HEXP` add its hex digits at the end, "bf8066ff".
+
+    ### Raises:
+        TypeError: If `factor` isn't a number
+        ValueError: If `factor` is outside 0-1
 
     ### Returns:
         HexOrTuple: The resulting color with its alpha. If the mixed alpha is 0, nothing is visible: the color \
             is black and the alpha is 0.
         >>> interpolate_color_with_alpha((0.5, 0.0, 0.2), (1.0, 1.0, 0.6), output=RGBOut.NORMALIZED)
         (0.75, 0.5, 0.4, 1.0)
-
-    ### Raises:
-        TypeError: If `factor` isn't a number
-        ValueError: If `factor` is outside 0-1
 
     ### References:
         - CSS Color 4, 13.5: https://www.w3.org/TR/css-color-4/#interpolation-alpha
@@ -274,7 +274,7 @@ def sRGB_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet
         `space` (MixSpace): SRGB keeps the values, SRGB_LINEAR decodes them to linear light (range 0-1), LAB \
             converts them to CIE L*a*b* with the CSS D50 white, adapted from sRGB's D65 with Bradford as CSS \
             Color 4 does, and OKLAB to Oklab
-        `depth` (int | float): The bit depth of the R, G, B values. Defaults to 8-bit (range 0-255).
+        `depth` (int): The bit depth of the R, G, B values. Defaults to 8-bit (range 0-255).
 
     ### Raises:
         TypeError: If `space` isn't a MixSpace member
@@ -310,7 +310,7 @@ def space_to_sRGB(values: Triplet, space: MixSpace, depth: int = 8) -> TupleTrip
     ### Args:
         `values` (Triplet): The 3 values in `space`
         `space` (MixSpace): The space of the values
-        `depth` (int | float): The bit depth of the result. Defaults to 8-bit (range 0-255).
+        `depth` (int): The bit depth of the result. Defaults to 8-bit (range 0-255).
 
     ### Raises:
         TypeError: If `space` isn't a MixSpace member

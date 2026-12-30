@@ -35,7 +35,7 @@ def return_RGB(
     ### Args:
         `RGB` (Triplet): The input color
         `output` (RGBOut): The output format, see `RGBOut`
-        `depth` (int | float): The bit depth of the input and the output RGB values, with ints in \
+        `depth` (int): The bit depth of the input and the output RGB values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `clamp` (bool, optional): Clamps the values in valid range. Ex. -1 to 0, 262 to 255 for range 0-255. Defaults to True.
         `normalized_input` (bool): Whether the R, G, B values are in range 0-1 or the default range 0-255
@@ -92,7 +92,7 @@ def apply_gamut(RGB: Triplet, gamut: Gamut, output: RGBOut, depth: int = 8) -> T
         `gamut` (Gamut): `CLIP` clips each value to 0-1, `KEEP` keeps them. `MAP` clips like \
             `CLIP`, for values `map_gamut` has mapped.
         `output` (RGBOut): The output format the values go to
-        `depth` (int | float): The bit depth of the output. Defaults to 8-bit (range 0-255).
+        `depth` (int): The bit depth of the output. Defaults to 8-bit (range 0-255).
 
     With `KEEP` and a `HEX`, `HEXP` or `ROUND` output, a value that rounds to a code inside the range is \
         clipped instead of raising: a D65 white comes out of the sRGB matrix with G = 1.0000097, which is \
@@ -131,7 +131,7 @@ def return_RGBA(RGBA: tuple | list, output: RGBOut, depth: int = 8) -> HexOrTupl
         `output` (RGBOut): The output format, see `RGBOut`. `HEX` and `HEXP` add the alpha's hex digits at \
             the end, "ff800080". The others give a tuple of 4 values, the alpha in range 0-255 for `ROUND` \
             and `DIRECT` and 0-1 for `NORMALIZED`.
-        `depth` (int | float): The bit depth of the output. Defaults to 8-bit (range 0-255)
+        `depth` (int): The bit depth of the output. Defaults to 8-bit (range 0-255)
 
     ### Raises:
         TypeError: If `output` is not an RGBOut member

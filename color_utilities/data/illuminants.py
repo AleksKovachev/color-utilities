@@ -32,7 +32,7 @@ __all__ = ["ILLUMINANTS"]
 #   It's the white of Oklab: CSS's Oklab matrices give it exactly L = 1, a = b = 0.
 # ACES, DCI_P3 and BLACKMAGIC_WIDE_GAMUT: from the xy their standards define (2° only):
 #   ACES (0.32168, 0.33767), SMPTE ST 2065-1; DCI-P3 (0.314, 0.351), SMPTE RP 431-2, both as used in
-#   https://github.com/ampas/aces-dev/blob/master/transforms/ctl/lib/ACESlib.Utilities_Color.ctl
+#   https://github.com/ampas/aces-dev/blob/v1.3.1/transforms/ctl/lib/ACESlib.Utilities_Color.ctl
 #   Blackmagic Wide Gamut (0.312717, 0.3290312): Blackmagic Design, "Blackmagic Generation 5 Color Science",
 #   Technical Reference, May 2021: https://drive.google.com/file/d/1FF5WO2nvI9GEWb4_EntrBoV9ZIuFToZd/view
 ILLUMINANTS: Final[dict[Observer, dict[Illuminant, tuple[float, float, float]]]] = {

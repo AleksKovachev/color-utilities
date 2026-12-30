@@ -44,7 +44,7 @@ def check_depth(depth: int, allowed: tuple | None = None) -> int:
     """### Checks a bit depth and returns it as an int (10.0 gives 10)
 
     ### Args:
-        `depth` (int | float): The bit depth: a whole number, 1 or more. There is no highest depth.
+        `depth` (int): The bit depth: a whole number, 1 or more. There is no highest depth.
         `allowed` (tuple | None, optional): The only depths a function supports, or None for any. Defaults to None.
 
     ### Raises:
@@ -170,7 +170,7 @@ def check_color(
     ### Args:
         `color` (ColorSeq): String "c0ffee", "#decaff", or a tuple/list/1-D numpy array (R, G, B) \
             where the values should be either int in range 0-255 or float in range 0-1.
-        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+        `depth` (int): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
             Defaults to 8-bit (range 0-255).
         `normalized` (bool | None, optional): True returns R, G, B as floats in range 0-1. False returns them \
             in range 0-255: ints for int and hex input, unrounded floats for float input. None returns them \
@@ -225,7 +225,7 @@ def check_RGBA(color: ColorSeq, depth: int = 8) -> tuple[float, float, float, fl
     ### Args:
         `color` (ColorSeq): String "c0ffee", "#decaff80", or a tuple/list/1-D numpy array (R, G, B) or \
             (R, G, B, A), as `check_color` takes it
-        `depth` (int | float): The bit depth of the input values, with ints in range 0-(2^depth - 1). \
+        `depth` (int): The bit depth of the input values, with ints in range 0-(2^depth - 1). \
             Defaults to 8-bit (range 0-255).
 
     ### Raises:

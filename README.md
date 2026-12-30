@@ -5,7 +5,7 @@ is why I took the procedural approach with it. Everything inside is over-comment
 docstring. Don't worry, though, I haven't forgotten about you! Yes, you! The one that likes OOP! I added a `Color`
 class inside a new `color_class.py` module just for you!
 
-### The package is still in development! There are things that are not yet tested or documented.
+### The package is still in development!
 If you spot any issues, please don't hesitate to contact me.
 
 ### **Python version: 3.10 or above**
@@ -200,7 +200,7 @@ adaptation its document chose.
 ### **tests**
 A `unittest` suite with one file per module, such as `tests/test_mixing.py`, and the test data in
 `tests/constants.py`. Run it from the project folder with `python -m unittest`, or only one file with
-`python -m unittest tests.test_mixing`. Not every function has tests yet, it's a work-in-progress.
+`python -m unittest tests.test_mixing`. Every public function has tests.
 
 ### **`color_utilities` directory**
 The modules of the top level come first, then the advanced ones, which are imported by name (see
@@ -261,6 +261,16 @@ Contains the type aliases of the function signatures.
 | `NumericColor` | a color without a hex form (HSL, HSV, XYZ, L*ab, CMYK, ...): separate values or a `Triplet`
 | `ColorSeq` | an RGB color as one argument: a hex string or a `Triplet`
 | `HexOrTuple` | a hex string or a `TupleTriplet`, as the RGB functions and the transfer functions return them
+
+#### *Errors*
+Every function that takes a color raises the same errors for a wrong one, so not every docstring repeats them:
+* `TypeError`: it isn't a hex string or numbers, or it mixes ints and floats where they mean different ranges
+* `ValueError`: the number of values is wrong, a value is NaN, infinite or outside its range, or the hex string isn't valid
+
+The other arguments follow the same rule: a wrong type, such as a string instead of an enum member, raises a
+`TypeError`, and a value outside its range a `ValueError`. True/False arguments aren't checked: any value counts as
+one of the two. The docstrings list the errors that are special to a function. Only the functions of
+[`kernels`](#kernels) don't check anything.
 
 
 ### **settings**

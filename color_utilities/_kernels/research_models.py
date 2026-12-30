@@ -31,12 +31,12 @@ def RGB_to_HCL(RGB: Triplet, gamma: float, Y0: float) -> tuple[float, float, flo
         `gamma` (float): The paper's correction factor, 0 or more
         `Y0` (float): Divides `gamma`, above 0
 
+    ### Raises:
+        ValueError: If gamma / Y0 is so large that C or L overflows
+
     ### Returns:
         tuple[float, float, float]: Hue in radians (above -pi, up to pi), Chroma and Luminance, on the scale of \
             R, G and B. A gray gets the hue 0.
-
-    ### Raises:
-        ValueError: If gamma / Y0 is so large that C or L overflows
 
     ### References:
         - https://en.wikipedia.org/wiki/HCL_color_space
@@ -103,12 +103,12 @@ def HCL_to_RGB(
         `Y0` (float): Divides `gamma`, above 0
         `exact` (bool): Whether to find Q exactly instead of using the author's one-step estimate
 
+    ### Raises:
+        ValueError: If gamma / Y0 is so large that Q overflows
+
     ### Returns:
         tuple[float, float, float]: Red, Green, Blue, on the scale of C and L. Not every chroma and luminance \
             fit every hue, so the values can be outside the RGB range.
-
-    ### Raises:
-        ValueError: If gamma / Y0 is so large that Q overflows
 
     ### References:
         - https://en.wikipedia.org/wiki/HCL_color_space

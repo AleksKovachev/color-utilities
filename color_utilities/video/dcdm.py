@@ -25,7 +25,7 @@ def XYZ_to_DCDM(
         `big_float` (bool, optional): Whether relative float XYZ values are in range 0-100. Defaults to True.
         `absolute` (bool, optional): False reads the values as relative, with Y = 100 (or 1) at the reference \
             white of cinema, 48 cd/m^2. True reads them in cd/m^2. Defaults to False.
-        `depth` (int | float): The bit depth of the output codes. Defaults to 12-bit (range 0-4095), the depth \
+        `depth` (int): The bit depth of the output codes. Defaults to 12-bit (range 0-4095), the depth \
             DCI requires.
         `output` (RGBOut, optional): The output format, see `RGBOut`, for X', Y', Z' instead of R, G, B. \
             Defaults to RGBOut.ROUND.
@@ -72,7 +72,7 @@ def DCDM_to_XYZ(*encoded: AnyColor, absolute: bool = False, depth: int = 12, out
             codes in range 0-4095 (at 12 bits), floats are in range 0-1
         `absolute` (bool, optional): False gives relative values, with Y = 100 (or 1) at the reference white of \
             cinema, 48 cd/m^2. True gives them in cd/m^2. Defaults to False.
-        `depth` (int | float): The bit depth of the input codes. Defaults to 12-bit (range 0-4095), the depth \
+        `depth` (int): The bit depth of the input codes. Defaults to 12-bit (range 0-4095), the depth \
             DCI requires.
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. Relative values have the scale 0-100. \
             Absolute values are in cd/m^2 for every output: `ROUND` rounds them, `NORMALIZED` and `DIRECT` \

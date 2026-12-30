@@ -20,7 +20,7 @@ def get_color_brightness(
     ### Args:
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range \
                 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+        `depth` (int): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
             Defaults to 8-bit (range 0-255)
         `method` (BrightnessMethod, optional): How to measure the brightness. Defaults to CIE_LIGHTNESS (L*).
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
@@ -127,7 +127,7 @@ def get_hue(*color: AnyColor, depth: int = 8, output = ScaleOut.DIRECT) -> int |
     ### Args:
         `color` (AnyColor): String "add1c7", "#effec7", consecutive values either int in range 0-255 or \
                 float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `depth` (int | float): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
+        `depth` (int): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
             Defaults to 8-bit (range 0-255)
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-360 degrees: \
             `ROUND` gives 0-359 and `DIRECT` 0-360 (360 excluded).
