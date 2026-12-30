@@ -132,6 +132,25 @@ class TestWhites(unittest.TestCase):
         with self.assertRaises(ValueError):
             Color(0.6, 0.1, -0.1, space=S.OKLAB, white=numpy.array(A))
 
+    def test_none(self):
+        """Test that None for a white, an observer, a color space or an adaptation raises a TypeError"""
+        for name in colorimetry.__all__:
+            function, values = getattr(colorimetry, name), self.VALUES.get(name.partition("_")[0])
+            if values is None or not callable(function):
+                continue
+            parameters = signature(function).parameters
+            # RGB_to_RGB needs both of its color spaces
+            arguments = {i: ColorSpace.SRGB for i in ("source", "target") if i in parameters}
+            function(values, **arguments)
+            options = [i for i, parameter in parameters.items()
+                       if isinstance(parameter.default, (Adaptation, ColorSpace, Illuminant, Observer))]
+            for option in (*options, *arguments):
+                with self.subTest(function=name, option=option), self.assertRaises(TypeError):
+                    function(values, **{**arguments, option: None})
+        for option in ("observer", "adaptation"):
+            with self.subTest(function="convert", option=option), self.assertRaises(TypeError):
+                convert(30, 40, 20, source=IndependentSpace.XYZ, target=IndependentSpace.LAB, **{option: None})
+
     def test_errors(self):
         """Test the whites that are neither Illuminant members nor 3 finite numbers above 0"""
         for white in self.WRONG_WHITES:

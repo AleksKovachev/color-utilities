@@ -3,14 +3,16 @@
 # pylint: disable=invalid-name, unused-argument
 from math import log2
 
+from ..._internal import curves
 from ...types import Triplet, TupleTriplet
 
 
 def ACEScc(RGB: Triplet, decode: bool = False, depth: int = 10) -> TupleTriplet:
     """Encodes to ACEScc, or decodes from it"""
     if decode:  # Decoding: log to linear
-        res = [(2 ** (i * 17.52 - 9.72) - 2** - 16) * 2 if i < (9.72 - 15) / 17.52 else 2 ** (i * 17.52 - 9.72) for i in RGB]
-        return tuple(res[i] if k < (log2(65504) + 9.72) / 17.52 else 65504.0 for i, k in enumerate(RGB))
+        return tuple(65504.0 if i >= (log2(65504) + 9.72) / 17.52 else
+                     2 ** (i * 17.52 - 9.72) if i >= (9.72 - 15) / 17.52 else
+                     (2 ** (i * 17.52 - 9.72) - 2** - 16) * 2 for i in RGB)
 
     # Encoding: linear to log
     res = [(log2(2** - 16) + 9.72) / 17.52 if i < 0 else (log2(2** - 16 + i * 0.5) + 9.72) / 17.52 for i in RGB]
@@ -23,7 +25,10 @@ def ACEScct(RGB: Triplet, decode: bool = False, depth: int = 10) -> TupleTriplet
     B = 0.0729055341958355
 
     if decode:  # Decoding: log to linear
-        return tuple(2 ** (i * 17.52 - 9.72) if i > 0.155251141552511 else (i - B) / A for i in RGB)
+        try:
+            return tuple(2 ** (i * 17.52 - 9.72) if i > 0.155251141552511 else (i - B) / A for i in RGB)
+        except OverflowError:
+            raise ValueError(curves.TOO_LARGE) from None
 
     # Encoding: linear to log
     return tuple((log2(i) + 9.72) / 17.52 if i > 0.0078125 else A * i + B for i in RGB)
@@ -40,7 +45,10 @@ def ACESproxy(RGB: Triplet, decode: bool = False, depth: int = 10) -> TupleTripl
 
     if decode:  # Decoding: log to linear
         RGB = (i * max_value for i in RGB)
-        return tuple(2 ** ((i - mid_CV_offset) / steps_per_stop - 2.5) for i in RGB)
+        try:
+            return tuple(2 ** ((i - mid_CV_offset) / steps_per_stop - 2.5) for i in RGB)
+        except OverflowError:
+            raise ValueError(curves.TOO_LARGE) from None
 
     # Encoding: linear to log
     # ACESproxy is an integer encoding, so the code values are rounded like in the reference CTL

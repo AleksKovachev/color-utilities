@@ -66,8 +66,11 @@ def ERIMM(
 
     if decode:  # Decoding CCTF
         check = (lg - exp_min) / (exp_max - exp_min)
-        return tuple(exp(i * (exp_max - exp_min) + exp_min) if i > check else
-                     ((exp_max - exp_min) / (lg - exp_min)) * (i * euler_min) for i in RGB)
+        try:
+            return tuple(exp(i * (exp_max - exp_min) + exp_min) if i > check else
+                         ((exp_max - exp_min) / (lg - exp_min)) * (i * euler_min) for i in RGB)
+        except OverflowError:
+            raise ValueError(curves.TOO_LARGE) from None
 
     # Encoding CCTF. Linear values are clipped to range 0-exp_max, which encodes to 0-1
     RGB = (max(0., min(i, clip)) for i in RGB)

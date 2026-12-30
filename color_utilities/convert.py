@@ -157,8 +157,9 @@ def convert(
         raise TypeError("gamut must be a Gamut member!")
     if not isinstance(mapping, GamutMapping):
         raise TypeError("mapping must be a GamutMapping member!")
-    _, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
-        observer=observer, color_space=color_space, adaptation=adaptation)
+    _, observer, _, adaptation, _ = colorimetry_kernels.check_colorimetry(observer=observer, adaptation=adaptation)
+    if color_space is not None:
+        colorimetry_kernels.check_colorimetry(color_space=color_space)
     depth = None if depth is None else inputs.check_depth(depth)
     target_depth = depth if target_depth is None else inputs.check_depth(target_depth)
 

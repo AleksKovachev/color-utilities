@@ -124,6 +124,28 @@ class TestTransferFunctions(unittest.TestCase):
                     res = func(func((lin, lin, lin)), decode=True)
                     self.assertTrue(all_close(res, (lin, lin, lin), tol), res)
 
+    def test_too_large_values(self):
+        """Test that encoded values with linear values above the largest float raise a ValueError, not Python's
+        OverflowError, except in ACEScc, which decodes everything above its range to its highest value"""
+        for curve in (ACESproxy, ARRI_LogC3, ARRI_LogC4, BlackmagicFilmGen5, DaVinciIntermediate, DJI_DLog, ERIMM,
+                      FilmLight_TLog, FLog, HLG, Log3G10, Log3G12, NLog, PQ, Protune, REDlog, REDlogFilm, SLog, SLog2,
+                      SLog3, transfer_functions.ACEScct, VLog):
+            with self.subTest(curve=curve.__name__), self.assertRaises(ValueError):
+                curve((0.5, 200.0, 0.5), decode=True)
+        for method in (1, 2, 3):
+            with self.subTest(method=method), self.assertRaises(ValueError):
+                Log3G10((0.5, 200.0, 0.5), decode=True, method=method)
+        for curve in (ECI, Rec709, Rec2020, ROMM, SMPTE_240M, sRGB, partial(gamma_function, gamma=2.2)):
+            with self.subTest(curve=curve), self.assertRaises(ValueError):
+                curve((0.5, 1e200, 0.5), decode=True)
+        self.assertEqual(ACEScc((200.0, 1.5, 1e200), decode=True), (65504.0,) * 3)
+
+        for call in (lambda: RGB_to_XYZ(0.5, 200.0, 0.5, color_space=ColorSpace.ARRI_WIDE_GAMUT_3),
+                     lambda: convert(0.5, 200.0, 0.5, source=ColorSpace.ARRI_WIDE_GAMUT_3, target=ColorSpace.SRGB),
+                     lambda: Color(0.5, 200.0, 0.5, space=ColorSpace.ARRI_WIDE_GAMUT_3)):
+            with self.assertRaisesRegex(ValueError, "too large"):
+                call()
+
     def test_bt1886(self):
         """Test the BT.1886 EOTF (Annex 1) with a black level: V = 0 gives LB, V = 1 gives LW, and a mid
         value matches the formula, computed with mpmath for LW = 100 and LB = 0.1 cd/m^2"""

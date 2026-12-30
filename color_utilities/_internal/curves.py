@@ -1,7 +1,14 @@
 """The helpers that apply the curves of the transfer functions"""
 # pylint: disable=invalid-name
+from typing import Final
+
 from ..options import Negatives
 from ..types import Triplet, TupleTriplet
+
+# The error for encoded values whose linear values are above the largest float. The curves catch the
+# overflow instead of checking the values first, which would slow every conversion down.
+TOO_LARGE: Final[str] = ("The encoded values are too large to decode! Floats should be on the 0-1 scale, "
+                         "and only ints are code values.")
 
 
 def apply_curve(values: Triplet, curve, negatives: Negatives, linear_segment: bool = True) -> TupleTriplet:
@@ -15,6 +22,9 @@ def apply_curve(values: Triplet, curve, negatives: Negatives, linear_segment: bo
         `linear_segment` (bool, optional): Whether the formula has a linear segment near 0. Without one, \
             `LINEAR` mirrors. Defaults to True.
 
+    ### Raises:
+        ValueError: If a value is too large for the curve
+
     ### Returns:
         TupleTriplet: The values the curve gives
     """
@@ -27,7 +37,10 @@ def apply_curve(values: Triplet, curve, negatives: Negatives, linear_segment: bo
             return curve(0.0)
         return -curve(-value) if mirror else curve(value)
 
-    return tuple(apply(value) for value in values)
+    try:
+        return tuple(apply(value) for value in values)
+    except OverflowError:
+        raise ValueError(TOO_LARGE) from None
 
 
 def apply_BT1886(

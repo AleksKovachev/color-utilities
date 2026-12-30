@@ -2,6 +2,7 @@
     observers, color spaces and adaptation methods, which reads the data tables"""
 # pylint: disable=invalid-name
 from functools import lru_cache
+from typing import Any, Final
 
 import numpy
 from numpy.linalg import pinv
@@ -13,13 +14,16 @@ from ..data.illuminants import ILLUMINANTS
 from ..options import Adaptation, ColorSpace, Illuminant, MatrixSource, Observer
 from ..types import Triplet, TupleTriplet
 
+# The default of check_colorimetry's arguments. It isn't None, so that a None from the user raises an error.
+_NOT_GIVEN: Final[Any] = object()
+
 
 def check_colorimetry(
     *,
-    white: Illuminant | Triplet | numpy.ndarray | None = None,
-    observer: Observer | None = None,
-    color_space: ColorSpace | None = None,
-    adaptation: Adaptation | None = None) -> tuple:
+    white: Illuminant | Triplet | numpy.ndarray = _NOT_GIVEN,
+    observer: Observer = _NOT_GIVEN,
+    color_space: ColorSpace = _NOT_GIVEN,
+    adaptation: Adaptation = _NOT_GIVEN) -> tuple:
     """### Checks that the arguments are members of their enums, and that the white is one with \
         values for the observer, or X, Y, Z values
 
@@ -29,7 +33,7 @@ def check_colorimetry(
         `color_space` (ColorSpace): The color space
         `adaptation` (Adaptation): The adaptation method
 
-    ### All arguments default to None so the function can be used for any combination of them
+    ### All arguments are optional, so the function can be used for any combination of them
 
     ### Raises:
         TypeError: If an argument isn't a member of its enum, or the white isn't one and isn't 3 numbers either
@@ -41,15 +45,23 @@ def check_colorimetry(
             and CSS_D50 become D50, and CSS_D65 becomes D65. A white given as X, Y, Z becomes a tuple \
             with Y = 1. Arguments that weren't given (and rgb_illum without a color_space) are None.
     """
-    if white is not None and not isinstance(white, Illuminant):
+    if white is _NOT_GIVEN:
+        white = None
+    elif not isinstance(white, Illuminant):
         if not isinstance(white, (tuple, list, numpy.ndarray)):
             raise TypeError(f"White must be X, Y, Z values or an Illuminant member, one of: {[i.name for i in Illuminant]}")
         white = inputs.check_white(white, normalize=True)
-    if observer is not None and not isinstance(observer, Observer):
+    if observer is _NOT_GIVEN:
+        observer = None
+    elif not isinstance(observer, Observer):
         raise TypeError(f"Observer must be an Observer member, one of: {[i.name for i in Observer]}")
-    if adaptation is not None and not isinstance(adaptation, Adaptation):
+    if adaptation is _NOT_GIVEN:
+        adaptation = None
+    elif not isinstance(adaptation, Adaptation):
         raise TypeError(f"Adaptation must be an Adaptation member, one of: {[i.name for i in Adaptation]}")
-    if color_space is not None and not isinstance(color_space, ColorSpace):
+    if color_space is _NOT_GIVEN:
+        color_space = None
+    elif not isinstance(color_space, ColorSpace):
         raise TypeError("Color space must be a ColorSpace member!")
 
     if isinstance(white, Illuminant):
