@@ -1,10 +1,11 @@
 """This is a collection of useful functions for working with colors
 
-`from color_utilities import *` gives the functions most work needs, the options, the types, the settings and the \
-    `Color` class. The rest is in `colorimetry`, `video`, `transfer_functions`, `research_models` and `data`.
+`from color_utilities import *` gives the functions most work needs, the options, the types, the \
+    settings and the `Color` class. The rest is in `colorimetry`, `video`, `transfer_functions`, \
+    `research_models`, `kernels` and `data`.
 """
 # Reached by name, not exported. `data` needs no import here, since colorimetry loads it.
-from color_utilities import colorimetry, research_models, transfer_functions, video
+from color_utilities import colorimetry, kernels, research_models, transfer_functions, video
 from color_utilities import (rgb, hue_models, cmyk, perceptual, measure, adjust, mixing, schemes, types,
                              color_class)
 # Another name, so pylint doesn't take a variable named options for this module after an import *

@@ -6,6 +6,7 @@ from typing import Final
 from .._internal import numeric
 from ..data.constants import YCBCR_WEIGHTS
 from ..options import YCbCrStandard
+from ..types import Triplet
 
 
 WEIGHT_R: Final[float] = YCBCR_WEIGHTS[YCbCrStandard.BT_709][0]
@@ -22,13 +23,11 @@ MATRIX_YC1C2_TO_RGB: Final[tuple] = (
     (1.0, -WEIGHT_R, (WEIGHT_G - WEIGHT_B + 1) / sqrt(3)))
 
 
-def RGB_to_HCL(R: float, G: float, B: float, gamma: float, Y0: float) -> tuple[float, float, float]:
+def RGB_to_HCL(RGB: Triplet, gamma: float, Y0: float) -> tuple[float, float, float]:
     """### Returns the HCL values of an RGB color, by the method of Sarifuddin and Missaoui (2005)
 
     ### Args:
-        `R` (float): Red, 0 or more
-        `G` (float): Green, on the scale of red
-        `B` (float): Blue, on the scale of red
+        `RGB` (Triplet): Red, Green, Blue, 0 or more and on one scale
         `gamma` (float): The paper's correction factor, 0 or more
         `Y0` (float): Divides `gamma`, above 0
 
@@ -44,6 +43,7 @@ def RGB_to_HCL(R: float, G: float, B: float, gamma: float, Y0: float) -> tuple[f
         - https://web.archive.org/web/20190220074017/http://pdfs.semanticscholar.org/206c/a4c4bb4a5b6c7b614b8a8f4461c0c6b87710.pdf
         - The author's code: https://www.mathworks.com/matlabcentral/fileexchange/133897-rgb2hcl
     """
+    R, G, B = RGB
     # Equation numbers are from Sarifuddin & Missaoui (2005), linked in the docstring
     min_ = min(R, G, B)
     max_ = max(R, G, B)
@@ -91,18 +91,14 @@ def RGB_to_HCL(R: float, G: float, B: float, gamma: float, Y0: float) -> tuple[f
 
 
 def HCL_to_RGB(
-    H: float,
-    C: float,
-    L: float,
+    HCL: Triplet,
     gamma: float,
     Y0: float,
     exact: bool) -> tuple[float, float, float]:
     """### Returns the R, G, B values of an HCL color, by the method of Sarifuddin and Missaoui (2005)
 
     ### Args:
-        `H` (float): Hue in radians, above -pi, up to pi
-        `C` (float): Chroma, 0 or more
-        `L` (float): Luminance, 0 or more, on the scale of the chroma
+        `HCL` (Triplet): Hue in radians (above -pi, up to pi), Chroma and Luminance, 0 or more and on one scale
         `gamma` (float): The paper's correction factor, 0 or more
         `Y0` (float): Divides `gamma`, above 0
         `exact` (bool): Whether to find Q exactly instead of using the author's one-step estimate
@@ -119,6 +115,7 @@ def HCL_to_RGB(
         - https://web.archive.org/web/20190220074017/http://pdfs.semanticscholar.org/206c/a4c4bb4a5b6c7b614b8a8f4461c0c6b87710.pdf
         - The author's code: https://www.mathworks.com/matlabcentral/fileexchange/133902-hcl2rgb
     """
+    H, C, L = HCL
     # Black: 3C / 4L would be 0 / 0
     if L == 0:
         return 0.0, 0.0, 0.0
@@ -172,13 +169,11 @@ def HCL_to_RGB(
     return R, G, B
 
 
-def RGB_to_IHLS(R: float, G: float, B: float) -> tuple[float, float, float]:
+def RGB_to_IHLS(RGB: Triplet) -> tuple[float, float, float]:
     """### Returns the IHLS values of an RGB color
 
     ### Args:
-        `R` (float): Red in range 0-1
-        `G` (float): Green in range 0-1
-        `B` (float): Blue in range 0-1
+        `RGB` (Triplet): Red, Green, Blue in range 0-1
 
     ### Returns:
         tuple[float, float, float]: Hue in radians (0 to 2 pi, 2 pi excluded), Luminance and Saturation, in \
@@ -188,7 +183,8 @@ def RGB_to_IHLS(R: float, G: float, B: float) -> tuple[float, float, float]:
         - https://sites.google.com/site/mcvibot2011sep/Modules/IHLSNHS
         - https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
     """
-    Y, C1, C2 = numeric.apply_matrix(MATRIX_RGB_TO_YC1C2, (R, G, B))
+    R, G, B = RGB
+    Y, C1, C2 = numeric.apply_matrix(MATRIX_RGB_TO_YC1C2, RGB)
     # The same angle as the paper's arccos(C1 / C), or 2 pi minus it for C2 > 0, but arccos loses precision
     # next to the hues 0 and pi. Grays (C1 = C2 = 0) have no hue and get 0.
     H = numeric.wrap_hue(atan2(-C2, C1), 2 * pi)
@@ -196,13 +192,11 @@ def RGB_to_IHLS(R: float, G: float, B: float) -> tuple[float, float, float]:
     return H, Y, S
 
 
-def IHLS_to_RGB(H: float, Y: float, S: float) -> tuple[float, float, float]:
+def IHLS_to_RGB(HYS: Triplet) -> tuple[float, float, float]:
     """### Returns the R, G, B values of an IHLS color
 
     ### Args:
-        `H` (float): Hue in radians, 0 to 2 pi
-        `Y` (float): Luminance in range 0-1
-        `S` (float): Saturation in range 0-1
+        `HYS` (Triplet): Hue in radians (0 to 2 pi), Luminance and Saturation, in range 0-1
 
     ### Returns:
         tuple[float, float, float]: Red, Green, Blue. Not every luminance and saturation fit every hue, so the \
@@ -212,6 +206,7 @@ def IHLS_to_RGB(H: float, Y: float, S: float) -> tuple[float, float, float]:
         - https://sites.google.com/site/mcvibot2011sep/Modules/IHLSNHS
         - https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
     """
+    H, Y, S = HYS
     k = H // (pi/3)
     Hs = H - k * (pi/3)
     C = sqrt(3) * S / (2 * sin(2 * (pi/3) - Hs))

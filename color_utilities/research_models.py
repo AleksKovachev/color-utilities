@@ -59,11 +59,11 @@ def RGB_to_HCL(
 
     # Check color integrity
     if output in {HueOut.NORMALIZED, HueOut.HALF_NORMALIZED}:
-        R, G, B = inputs.check_color(color, depth=depth, normalized=True)
+        RGB = inputs.check_color(color, depth=depth, normalized=True)
     else:
-        R, G, B = inputs.check_color(color, depth=depth)
+        RGB = inputs.check_color(color, depth=depth)
 
-    return outputs.return_HCL(research_kernels.RGB_to_HCL(R, G, B, gamma, Y0), output)
+    return outputs.return_HCL(research_kernels.RGB_to_HCL(RGB, gamma, Y0), output)
 
 
 def HCL_to_RGB(
@@ -110,8 +110,8 @@ def HCL_to_RGB(
     """
     gamma, Y0 = inputs.check_HCL_options(gamma, Y0)
 
-    H, C, L = inputs.check_HCL(HCL, big_float=big_float, depth=depth)
-    RGB = research_kernels.HCL_to_RGB(H, C, L, gamma, Y0, exact)
+    HCL = inputs.check_HCL(HCL, big_float=big_float, depth=depth)
+    RGB = research_kernels.HCL_to_RGB(HCL, gamma, Y0, exact)
 
     return outputs.return_RGB(RGB, normalized_input=True, depth=depth, output=output)
 
@@ -137,8 +137,8 @@ def RGB_to_IHLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueT
         - https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
     """
     # Check color integrity
-    R, G, B = inputs.check_color(color, normalized=True, depth=depth)
-    H, Y, S = research_kernels.RGB_to_IHLS(R, G, B)
+    RGB = inputs.check_color(color, normalized=True, depth=depth)
+    H, Y, S = research_kernels.RGB_to_IHLS(RGB)
 
     return outputs.return_HSW((degrees(H), Y*100, S*100), output=output)
 
@@ -177,7 +177,7 @@ def IHLS_to_RGB(
         raise TypeError("mapping must be a GamutMapping member!")
     # Check values integrity
     H, Y, S = inputs.check_HSW(HYS, output=HueOut.HALF_NORMALIZED)
-    RGB = research_kernels.IHLS_to_RGB(radians(H), Y, S)
+    RGB = research_kernels.IHLS_to_RGB((radians(H), Y, S))
     # MAP takes the values as sRGB
     if gamut == Gamut.MAP:
         RGB = gamut_kernels.map_encoded_RGB(

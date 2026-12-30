@@ -38,11 +38,11 @@ _MODELS: Final[dict[ColorModel, tuple[Callable, Callable]]] = {
     **hue_kernels.MODEL_CONVERTERS,
     ColorModel.HLS: (hue_kernels.RGB_to_HLS, hue_kernels.HLS_to_RGB),
     ColorModel.IHLS: (research_kernels.RGB_to_IHLS, research_kernels.IHLS_to_RGB),
-    ColorModel.HCL: (lambda R, G, B, gamma, Y0, exact: research_kernels.RGB_to_HCL(R, G, B, gamma, Y0),
+    ColorModel.HCL: (lambda RGB, gamma, Y0, exact: research_kernels.RGB_to_HCL(RGB, gamma, Y0),
                      research_kernels.HCL_to_RGB),
     ColorModel.CMYK: (cmyk_kernels.RGB_to_CMYK, cmyk_kernels.CMYK_to_RGB),
-    ColorModel.YCBCR: (lambda R, G, B, standard, legal: ycbcr_kernels.RGB_to_YCbCr(R, G, B, standard),
-                       lambda Y, Cb, Cr, standard, legal: ycbcr_kernels.YCbCr_to_RGB(Y, Cb, Cr, standard))}
+    ColorModel.YCBCR: (lambda RGB, standard, legal: ycbcr_kernels.RGB_to_YCbCr(RGB, standard),
+                       lambda YCbCr, standard, legal: ycbcr_kernels.YCbCr_to_RGB(YCbCr, standard))}
 # The options of the color models that have some, with their defaults
 _MODEL_OPTIONS: Final[dict[ColorModel, dict]] = {
     ColorModel.HCL: {"gamma": 3, "Y0": 100, "exact": True},
@@ -50,8 +50,9 @@ _MODEL_OPTIONS: Final[dict[ColorModel, dict]] = {
     ColorModel.YCBCR: {"standard": YCbCrStandard.BT_601, "legal": True}}
 
 
-def _swap_SL(H: float, second: float, third: float) -> tuple[float, float, float]:
+def _swap_SL(values: Triplet) -> tuple[float, float, float]:
     """Turns HSL into HLS and back"""
+    H, second, third = values
     return H, third, second
 
 
@@ -61,8 +62,8 @@ _DIRECT_CONVERTERS: Final[dict[tuple[ColorModel, ColorModel], Callable]] = {
     (ColorModel.HSL, ColorModel.HSV): hue_kernels.HSL_to_HSV,
     (ColorModel.HSL, ColorModel.HLS): _swap_SL,
     (ColorModel.HLS, ColorModel.HSL): _swap_SL,
-    (ColorModel.HSV, ColorModel.HLS): lambda H, S, V: _swap_SL(*hue_kernels.HSV_to_HSL(H, S, V)),
-    (ColorModel.HLS, ColorModel.HSV): lambda H, L, S: hue_kernels.HSL_to_HSV(H, S, L)}
+    (ColorModel.HSV, ColorModel.HLS): lambda HSV: _swap_SL(hue_kernels.HSV_to_HSL(HSV)),
+    (ColorModel.HLS, ColorModel.HSV): lambda HLS: hue_kernels.HSL_to_HSV(_swap_SL(HLS))}
 
 
 def convert(
@@ -183,7 +184,7 @@ def convert(
             direct = _convert_model(values, source, target, source_options, target_options)
             if direct is not None:
                 return _format_values(direct, target, output, target_depth or 8, target_options)
-        values = _MODELS[source][1](*values, **source_options)
+        values = _MODELS[source][1](values, **source_options)
         if gamut is Gamut.MAP:
             transfer_options, transfer_depth = (
                 (target_transfer, target_depth) if stays_encoded else (source_transfer, depth))
@@ -212,7 +213,7 @@ def convert(
         values = outputs.apply_gamut(values, gamut, output, depth=target_depth or 8)
     elif isinstance(target, ColorModel):
         values = _fit_model(values, target, gamut, target_depth or 8)
-        values = _MODELS[target][0](*values, **target_options)
+        values = _MODELS[target][0](values, **target_options)
     return _format_values(values, target, output, target_depth or 8, target_options)
 
 
@@ -375,7 +376,7 @@ def _convert_model(
         same = all(source_options[option] == target_options[option] for option in source_options if option != "legal")
         return values if same else None
     converter = _DIRECT_CONVERTERS.get((source, target))
-    return None if converter is None else converter(*values)
+    return None if converter is None else converter(values)
 
 
 def _fit_model(RGB: Triplet, target: ColorModel, gamut: Gamut, depth: int) -> TupleTriplet:

@@ -25,6 +25,7 @@ class TestAPI(unittest.TestCase):
         for module, names in ((cu.colorimetry, ("RGB_to_XYZ", "XYZ_to_Oklab", "is_in_gamut")),
                               (cu.video, ("RGB_to_YCbCr", "XYZ_to_DCDM")), (cu.transfer_functions, ("sRGB", "SLog3")),
                               (cu.research_models, ("RGB_to_HCL", "IHLS_to_RGB")),
+                              (cu.kernels, ("RGB_to_HSL", "XYZ_to_Lab", "apply_matrix")),
                               (cu.data.color_spaces, ("COLOR_SPACES",)), (cu.data.illuminants, ("ILLUMINANTS",))):
             for name in names:
                 with self.subTest(module=module.__name__, name=name):

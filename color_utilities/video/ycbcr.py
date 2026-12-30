@@ -96,7 +96,7 @@ def RGB_to_YCbCr(
 
     if isinstance(R, int):
         R, G, B = R / max_value, G / max_value, B / max_value
-    YCbCr = ycbcr_kernels.RGB_to_YCbCr(R, G, B, standard)
+    YCbCr = ycbcr_kernels.RGB_to_YCbCr((R, G, B), standard)
     return outputs.return_YCbCr(YCbCr, output, depth=target_depth, legal=legal)
 
 
@@ -134,9 +134,9 @@ def YCbCr_to_RGB(
     """
     depth = inputs.check_depth(depth)
     target_depth = depth if target_depth is None else inputs.check_depth(target_depth)
-    Y, Cb, Cr = inputs.check_YCbCr(YCbCr, depth=depth, legal=legal)
+    YCbCr = inputs.check_YCbCr(YCbCr, depth=depth, legal=legal)
     if not isinstance(standard, YCbCrStandard):
         raise TypeError(f"Standard must be a YCbCrStandard member, one of: {[i.name for i in YCbCrStandard]}")
 
-    RGB = ycbcr_kernels.YCbCr_to_RGB(Y, Cb, Cr, standard)
+    RGB = ycbcr_kernels.YCbCr_to_RGB(YCbCr, standard)
     return outputs.return_RGB(RGB, normalized_input=True, depth=target_depth, output=output)

@@ -29,7 +29,7 @@ LAYERS = (
     ("_kernels",),
     # The public functions
     ("rgb", "hue_models", "cmyk", "perceptual", "measure", "adjust", "mixing", "schemes", "research_models",
-     "colorimetry", "video"),
+     "colorimetry", "video", "kernels"),
     # The function that converts between any two color forms
     ("convert",),
     # The Color class and the package itself
@@ -120,8 +120,9 @@ class TestLayers(unittest.TestCase):
 
     @classmethod
     def only_exports(cls, module: str) -> bool:
-        """Checks if a module is there only to export the functions of other modules: a package or `perceptual`"""
-        return cls.paths[module].name == "__init__.py" or module == "perceptual"
+        """Checks if a module is there only to export the functions of other modules: a package, `perceptual` or \
+            `kernels`"""
+        return cls.paths[module].name == "__init__.py" or module in ("perceptual", "kernels")
 
     def test_import_loops(self):
         """Test that the modules of the package don't import each other in a loop"""
@@ -204,8 +205,8 @@ class TestLayers(unittest.TestCase):
                                         or get_assigned_names(node), ast.unparse(node)[:80])
 
     def test_exporting_modules(self):
-        """Test that the `__init__.py` files and `perceptual` hold only imports, `__all__` and the removal of \
-            helper names"""
+        """Test that the `__init__.py` files, `perceptual` and `kernels` hold only imports, `__all__` and the \
+            removal of helper names"""
         for module, tree in self.trees.items():
             if not self.only_exports(module):
                 continue

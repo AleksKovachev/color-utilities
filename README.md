@@ -538,6 +538,30 @@ These modules also hold the constants of their functions:
   `REDlogFilm`
 
 
+### **kernels**
+The math of the conversions alone, for loops over many colors that are already checked, such as the pixels of an
+image. These functions don't check, round or clamp anything, so they're about 4 to 30 times faster than the public
+functions of the same names, but a wrong input gives a wrong result instead of a clear error. For single colors, use
+the public functions. The top level doesn't export them (`from color_utilities import kernels`).
+```python
+from color_utilities import kernels
+
+kernels.RGB_to_HSL((1.0, 0.5, 0.25))  # (0.0555..., 1.0, 0.625), with the hue in turns
+```
+Every color is one tuple, and so are the results, so the result of one function can go straight into the next. The
+docstring of the module describes the ranges of the values and how to make a loop between RGB and XYZ even faster.
+
+| Functions | Description |
+| --- | --- |
+| **`RGB_to_HSL`**, **`HLS`**, **`HSV`**, **`HSI`**, **`HSP`**, their inverses, **`HSV_to_HSL`**, **`HSL_to_HSV`** & **`get_hue`** | The hue models |
+| **`RGB_to_HCL`**, **`RGB_to_IHLS`** & their inverses | The research models |
+| **`RGB_to_CMYK`**, **`RGB_to_YCbCr`** & their inverses | CMYK and Y'CbCr |
+| **`RGB_to_XYZ`** & **`XYZ_to_RGB`** | RGB of any color space and XYZ |
+| **`XYZ_to_Lab`**, **`XYZ_to_Luv`**, **`XYZ_to_Yxy`**, **`Lab_to_LChab`**, **`Luv_to_LChuv`** & their inverses | The CIE color spaces |
+| **`XYZ_to_Oklab`**, **`Oklab_to_OkLCh`** & their inverses | Oklab |
+| **`apply_matrix`** & **`clip_RGB`** | The product of a 3x3 matrix and 3 values, and the clipping to the RGB range |
+
+
 ### **data**
 This package contains the data tables, with the sources in comments. Each one is imported from its module, for example
 `from color_utilities.data.illuminants import ILLUMINANTS`.
@@ -556,7 +580,7 @@ This package contains the data tables, with the sources in comments. Each one is
 #### *Color spaces*
 The `COLOR_SPACES` dictionary is keyed by the members of the `ColorSpace` enum. Each value is an `RGBColorSpace`
 record, whose fields have names: `illuminant`, `primaries`, `whitepoint`, `transfer_function`, `transfer_kernel`
-(internal), `published_matrices` and `linear_minimum`. For example, `COLOR_SPACES[ColorSpace.SRGB].primaries.xr` is
+(its math alone, see [`kernels`](#kernels)), `published_matrices` and `linear_minimum`. For example, `COLOR_SPACES[ColorSpace.SRGB].primaries.xr` is
 0.64. The dictionary contains the following color spaces (other names in parentheses):
 ACES2065-1 (ACES), ACEScc, ACEScct, ACEScg, ACESproxy, ARRI Wide Gamut 3 (ALEXA Wide Gamut), ARRI Wide Gamut 4,
 Adobe RGB, Adobe Wide Gamut, Apple RGB, Best RGB, Beta RGB, Blackmagic Wide Gamut, Bruce RGB, CIE RGB,

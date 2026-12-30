@@ -70,10 +70,10 @@ def change_color_brightness(
         return outputs.return_RGB(new_color, normalized_input=True, depth=depth, output=output)
 
     to_model, from_model = hue_kernels.MODEL_CONVERTERS[mode]
-    H, S, W = to_model(*RGB)
+    H, S, W = to_model(RGB)
     # In HSP and HSI the brightest a hue and saturation allow is below 1 (see hue_kernels.get_max_brightness)
     W = max(W - value / 100, 0.0) if darken else min(W + value / 100, hue_kernels.get_max_brightness(H, S, mode))
-    return outputs.return_RGB(from_model(H, S, W), normalized_input=True, depth=depth, output=output)
+    return outputs.return_RGB(from_model((H, S, W)), normalized_input=True, depth=depth, output=output)
 
 
 def halve_color(*color: AnyColor, depth: int = 8, operation = BrightnessChange.DARKEN, output = RGBOut.HEX) -> HexOrTuple:
@@ -165,10 +165,10 @@ def saturate(
         return outputs.return_RGB(RGB, normalized_input=True, depth=depth, output=output)
 
     to_model, from_model = hue_kernels.MODEL_CONVERTERS[mode]
-    H, S, W = to_model(*RGB)
+    H, S, W = to_model(RGB)
     # In HSP and HSI the most saturation a hue and brightness allow is below 1 (see hue_kernels.get_max_saturation)
     S = max(min(S + change, hue_kernels.get_max_saturation(H, W, mode)), 0.0)
-    return outputs.return_RGB(from_model(H, S, W), normalized_input=True, depth=depth, output=output)
+    return outputs.return_RGB(from_model((H, S, W)), normalized_input=True, depth=depth, output=output)
 
 
 def desaturate(

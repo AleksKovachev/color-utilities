@@ -37,11 +37,11 @@ def RGB_to_CMYK(*color: AnyColor, depth: int = 8, formula = CMYKFormula.MULTIPLI
             https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf
     """
     # Check color integrity
-    R, G, B = inputs.check_color(color, normalized=True, depth=depth)
+    RGB = inputs.check_color(color, normalized=True, depth=depth)
     if not isinstance(formula, CMYKFormula):
         raise TypeError("formula must be a CMYKFormula member!")
 
-    return outputs.return_scale(cmyk_kernels.RGB_to_CMYK(R, G, B, formula), output)
+    return outputs.return_scale(cmyk_kernels.RGB_to_CMYK(RGB, formula), output)
 
 
 def CMYK_to_RGB(*CMYK: NumericColor, formula = CMYKFormula.MULTIPLICATIVE, output = RGBOut.ROUND) -> HexOrTuple:
@@ -67,8 +67,8 @@ def CMYK_to_RGB(*CMYK: NumericColor, formula = CMYKFormula.MULTIPLICATIVE, outpu
             https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf
     """
     # Check values integrity
-    C, M, Y, K = inputs.check_CMYK(CMYK)
+    CMYK = inputs.check_CMYK(CMYK)
     if not isinstance(formula, CMYKFormula):
         raise TypeError("formula must be a CMYKFormula member!")
 
-    return outputs.return_RGB(cmyk_kernels.CMYK_to_RGB(C, M, Y, K, formula), normalized_input=True, output=output)
+    return outputs.return_RGB(cmyk_kernels.CMYK_to_RGB(CMYK, formula), normalized_input=True, output=output)

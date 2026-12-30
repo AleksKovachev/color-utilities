@@ -60,8 +60,8 @@ def XYZ_to_Lab(
     # Check values integrity
     XYZ = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
-    X, Y, Z = colorimetry_kernels.adapt_XYZ(XYZ, xyz_white, lab_white, observer, adaptation)
-    LAB = cie_kernels.XYZ_to_Lab(X, Y, Z, colorimetry_kernels.get_white_values(lab_white, observer))
+    XYZ = colorimetry_kernels.adapt_XYZ(XYZ, xyz_white, lab_white, observer, adaptation)
+    LAB = cie_kernels.XYZ_to_Lab(XYZ, colorimetry_kernels.get_white_values(lab_white, observer))
 
     return outputs.return_LStar(LAB, output)
 
@@ -104,14 +104,14 @@ def Lab_to_XYZ(
             https://en.wikipedia.org/wiki/CIELAB_color_space#From_CIELAB_to_CIEXYZ
     """
     # Check values integrity. a* and b* have no fixed range in CIELAB (CIE 015:2018, 8.2.1).
-    L, A, B = inputs.check_Lab(LAB)
+    LAB = inputs.check_Lab(LAB)
 
     # Refine arguments to be the correct type and form
     xyz_white, observer, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
         white=xyz_white, observer=observer, adaptation=adaptation)
     lab_white = colorimetry_kernels.check_colorimetry(white=lab_white, observer=observer)[0]
 
-    XYZ = cie_kernels.Lab_to_XYZ(L, A, B, colorimetry_kernels.get_white_values(lab_white, observer))
+    XYZ = cie_kernels.Lab_to_XYZ(LAB, colorimetry_kernels.get_white_values(lab_white, observer))
     XYZ = colorimetry_kernels.adapt_XYZ(XYZ, lab_white, xyz_white, observer, adaptation)
 
     return outputs.return_scale(XYZ, output)
@@ -145,8 +145,8 @@ def Lab_to_LChab(*LAB: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
         - CSS Color 4, the chroma limit in the sample code, section 19: \
             https://www.w3.org/TR/css-color-4/#color-conversion-code
     """
-    L, A, B = inputs.check_Lab(LAB)
-    LCH = cie_kernels.Lab_to_LChab(L, A, B)
+    LAB = inputs.check_Lab(LAB)
+    LCH = cie_kernels.Lab_to_LChab(LAB)
 
     return outputs.return_LStar(LCH, output, has_hue=True)
 
@@ -171,11 +171,11 @@ def LChab_to_Lab(*LCH: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     ### References:
         - CIE 015:2018, 8.2.1.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
-    L, C, H = inputs.check_numbers(LCH, 3, "L*, C*, h")
-    inputs.check_limits((C,), ((0, inf),), ("C*",))
+    LCH = inputs.check_numbers(LCH, 3, "L*, C*, h")
+    inputs.check_limits((LCH[1],), ((0, inf),), ("C*",))
     if not settings.allow_imaginary_colors:
-        inputs.check_limits((L,), ((0, inf),), ("L*",))
-    LAB = cie_kernels.LChab_to_Lab(L, C, H)
+        inputs.check_limits((LCH[0],), ((0, inf),), ("L*",))
+    LAB = cie_kernels.LChab_to_Lab(LCH)
 
     return outputs.return_LStar(LAB, output)
 
@@ -221,8 +221,8 @@ def XYZ_to_Luv(
     luv_white = colorimetry_kernels.check_colorimetry(white=luv_white, observer=observer)[0]
     XYZ = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
-    X, Y, Z = colorimetry_kernels.adapt_XYZ(XYZ, xyz_white, luv_white, observer, adaptation)
-    LUV = cie_kernels.XYZ_to_Luv(X, Y, Z, colorimetry_kernels.get_white_values(luv_white, observer))
+    XYZ = colorimetry_kernels.adapt_XYZ(XYZ, xyz_white, luv_white, observer, adaptation)
+    LUV = cie_kernels.XYZ_to_Luv(XYZ, colorimetry_kernels.get_white_values(luv_white, observer))
 
     return outputs.return_LStar(LUV, output)
 
@@ -260,14 +260,14 @@ def Luv_to_XYZ(
     ### References:
         - CIE 015:2018, 8.1 and 8.2.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
-    L, U, V = inputs.check_numbers(LUV, 3, "L*, u*, v*")
+    LUV = inputs.check_numbers(LUV, 3, "L*, u*, v*")
     if not settings.allow_imaginary_colors:
-        inputs.check_limits((L,), ((0, inf),), ("L*",))
+        inputs.check_limits((LUV[0],), ((0, inf),), ("L*",))
     xyz_white, observer, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
         white=xyz_white, observer=observer, adaptation=adaptation)
     luv_white = colorimetry_kernels.check_colorimetry(white=luv_white, observer=observer)[0]
 
-    XYZ = cie_kernels.Luv_to_XYZ(L, U, V, colorimetry_kernels.get_white_values(luv_white, observer))
+    XYZ = cie_kernels.Luv_to_XYZ(LUV, colorimetry_kernels.get_white_values(luv_white, observer))
     XYZ = colorimetry_kernels.adapt_XYZ(XYZ, luv_white, xyz_white, observer, adaptation)
 
     return outputs.return_scale(XYZ, output)
@@ -297,10 +297,10 @@ def Luv_to_LChuv(*LUV: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     ### References:
         - CIE 015:2018, 8.2.2.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
-    L, U, V = inputs.check_numbers(LUV, 3, "L*, u*, v*")
+    LUV = inputs.check_numbers(LUV, 3, "L*, u*, v*")
     if not settings.allow_imaginary_colors:
-        inputs.check_limits((L,), ((0, inf),), ("L*",))
-    LCH = cie_kernels.Luv_to_LChuv(L, U, V)
+        inputs.check_limits((LUV[0],), ((0, inf),), ("L*",))
+    LCH = cie_kernels.Luv_to_LChuv(LUV)
 
     return outputs.return_LStar(LCH, output, has_hue=True)
 
@@ -325,11 +325,11 @@ def LChuv_to_Luv(*LCH: NumericColor, output = LStarOut.DIRECT) -> TupleTriplet:
     ### References:
         - CIE 015:2018, 8.2.2.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
-    L, C, H = inputs.check_numbers(LCH, 3, "L*, C*, h")
-    inputs.check_limits((C,), ((0, inf),), ("C*",))
+    LCH = inputs.check_numbers(LCH, 3, "L*, C*, h")
+    inputs.check_limits((LCH[1],), ((0, inf),), ("C*",))
     if not settings.allow_imaginary_colors:
-        inputs.check_limits((L,), ((0, inf),), ("L*",))
-    LUV = cie_kernels.LChuv_to_Luv(L, C, H)
+        inputs.check_limits((LCH[0],), ((0, inf),), ("L*",))
+    LUV = cie_kernels.LChuv_to_Luv(LCH)
 
     return outputs.return_LStar(LUV, output)
 
@@ -398,9 +398,9 @@ def XYZ_to_Yxy(
         - Bruce Lindbloom, XYZ to xyY, with the white's chromaticity for black: \
             http://www.brucelindbloom.com/index.html?Eqn_XYZ_to_xyY.html
     """
-    X, Y, Z = inputs.check_XYZ(XYZ, big_float=big_float, normalized=True)
+    XYZ = inputs.check_XYZ(XYZ, big_float=big_float, normalized=True)
     white, observer, *_ = colorimetry_kernels.check_colorimetry(white=white, observer=observer)
-    Yxy = cie_kernels.XYZ_to_Yxy(X, Y, Z, colorimetry_kernels.get_white_values(white, observer))
+    Yxy = cie_kernels.XYZ_to_Yxy(XYZ, colorimetry_kernels.get_white_values(white, observer))
 
     # Only Y has the 0-100 scale; x and y are fractions and are never rounded
     return outputs.return_scale(Yxy, output, scales=(100, 1, 1), rounded=(True, False, False))
@@ -429,8 +429,8 @@ def Yxy_to_XYZ(*Yxy: NumericColor, big_float: bool = True, output = ScaleOut.DIR
         - CIE 015:2018, 7.3: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
         - Bruce Lindbloom, xyY to XYZ: http://www.brucelindbloom.com/index.html?Eqn_xyY_to_XYZ.html
     """
-    Y, x, y = inputs.check_Yxy(Yxy, big_float=big_float)
-    XYZ = cie_kernels.Yxy_to_XYZ(Y, x, y)
+    Yxy = inputs.check_Yxy(Yxy, big_float=big_float)
+    XYZ = cie_kernels.Yxy_to_XYZ(Yxy)
 
     return outputs.return_scale(XYZ, output)
 
@@ -484,12 +484,12 @@ def RGB_to_Lab(
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
-    X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
+    XYZ = rgb_xyz_kernels.RGB_to_XYZ(
         RGB, color_space, white, observer, adaptation, settings.matrix_source, **options)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
-        inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
-    LAB = cie_kernels.XYZ_to_Lab(X, Y, Z, colorimetry_kernels.get_white_values(white, observer))
+        inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
+    LAB = cie_kernels.XYZ_to_Lab(XYZ, colorimetry_kernels.get_white_values(white, observer))
 
     return outputs.return_LStar(LAB, output)
 
@@ -539,7 +539,7 @@ def Lab_to_RGB(
         - ICC White Paper 55, the 10° estimate: \
             https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
-    L, A, B = inputs.check_Lab(LAB)
+    LAB = inputs.check_Lab(LAB)
     white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
@@ -553,7 +553,7 @@ def Lab_to_RGB(
         options["depth"] = depth
 
     # The L*a*b* values are relative to the white of `white`, so decode them with that white
-    XYZ = cie_kernels.Lab_to_XYZ(L, A, B, colorimetry_kernels.get_white_values(white, observer))
+    XYZ = cie_kernels.Lab_to_XYZ(LAB, colorimetry_kernels.get_white_values(white, observer))
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
@@ -605,13 +605,13 @@ def RGB_to_LChab(
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
-    X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
+    XYZ = rgb_xyz_kernels.RGB_to_XYZ(
         RGB, color_space, white, observer, adaptation, settings.matrix_source, **options)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
-        inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
-    L, A, B = cie_kernels.XYZ_to_Lab(X, Y, Z, colorimetry_kernels.get_white_values(white, observer))
-    LCH = cie_kernels.Lab_to_LChab(L, A, B)
+        inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
+    LAB = cie_kernels.XYZ_to_Lab(XYZ, colorimetry_kernels.get_white_values(white, observer))
+    LCH = cie_kernels.Lab_to_LChab(LAB)
 
     return outputs.return_LStar(LCH, output, has_hue=True)
 
@@ -653,10 +653,10 @@ def LChab_to_RGB(
     ### Returns:
         HexOrTuple: Red, Green, Blue
     """
-    L, C, H = inputs.check_numbers(LCH, 3, "L*, C*, h")
-    inputs.check_limits((C,), ((0, inf),), ("C*",))
+    LCH = inputs.check_numbers(LCH, 3, "L*, C*, h")
+    inputs.check_limits((LCH[1],), ((0, inf),), ("C*",))
     if not settings.allow_imaginary_colors:
-        inputs.check_limits((L,), ((0, inf),), ("L*",))
+        inputs.check_limits((LCH[0],), ((0, inf),), ("L*",))
     white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
@@ -670,8 +670,8 @@ def LChab_to_RGB(
         options["depth"] = depth
 
     # The values are relative to the white of `white`, so decode them with that white
-    L, A, B = cie_kernels.LChab_to_Lab(L, C, H)
-    XYZ = cie_kernels.Lab_to_XYZ(L, A, B, colorimetry_kernels.get_white_values(white, observer))
+    LAB = cie_kernels.LChab_to_Lab(LCH)
+    XYZ = cie_kernels.Lab_to_XYZ(LAB, colorimetry_kernels.get_white_values(white, observer))
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
@@ -723,12 +723,12 @@ def RGB_to_Luv(
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
-    X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
+    XYZ = rgb_xyz_kernels.RGB_to_XYZ(
         RGB, color_space, white, observer, adaptation, settings.matrix_source, **options)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
-        inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
-    LUV = cie_kernels.XYZ_to_Luv(X, Y, Z, colorimetry_kernels.get_white_values(white, observer))
+        inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
+    LUV = cie_kernels.XYZ_to_Luv(XYZ, colorimetry_kernels.get_white_values(white, observer))
 
     return outputs.return_LStar(LUV, output)
 
@@ -770,9 +770,9 @@ def Luv_to_RGB(
     ### Returns:
         HexOrTuple: Red, Green, Blue
     """
-    L, U, V = inputs.check_numbers(LUV, 3, "L*, u*, v*")
+    LUV = inputs.check_numbers(LUV, 3, "L*, u*, v*")
     if not settings.allow_imaginary_colors:
-        inputs.check_limits((L,), ((0, inf),), ("L*",))
+        inputs.check_limits((LUV[0],), ((0, inf),), ("L*",))
     white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
@@ -786,7 +786,7 @@ def Luv_to_RGB(
         options["depth"] = depth
 
     # The L*u*v* values are relative to the white of `white`, so decode them with that white
-    XYZ = cie_kernels.Luv_to_XYZ(L, U, V, colorimetry_kernels.get_white_values(white, observer))
+    XYZ = cie_kernels.Luv_to_XYZ(LUV, colorimetry_kernels.get_white_values(white, observer))
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
@@ -838,13 +838,13 @@ def RGB_to_LChuv(
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
-    X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
+    XYZ = rgb_xyz_kernels.RGB_to_XYZ(
         RGB, color_space, white, observer, adaptation, settings.matrix_source, **options)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
-        inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
-    L, U, V = cie_kernels.XYZ_to_Luv(X, Y, Z, colorimetry_kernels.get_white_values(white, observer))
-    LCH = cie_kernels.Luv_to_LChuv(L, U, V)
+        inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
+    LUV = cie_kernels.XYZ_to_Luv(XYZ, colorimetry_kernels.get_white_values(white, observer))
+    LCH = cie_kernels.Luv_to_LChuv(LUV)
 
     return outputs.return_LStar(LCH, output, has_hue=True)
 
@@ -886,10 +886,10 @@ def LChuv_to_RGB(
     ### Returns:
         HexOrTuple: Red, Green, Blue
     """
-    L, C, H = inputs.check_numbers(LCH, 3, "L*, C*, h")
-    inputs.check_limits((C,), ((0, inf),), ("C*",))
+    LCH = inputs.check_numbers(LCH, 3, "L*, C*, h")
+    inputs.check_limits((LCH[1],), ((0, inf),), ("C*",))
     if not settings.allow_imaginary_colors:
-        inputs.check_limits((L,), ((0, inf),), ("L*",))
+        inputs.check_limits((LCH[0],), ((0, inf),), ("L*",))
     white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
@@ -903,8 +903,8 @@ def LChuv_to_RGB(
         options["depth"] = depth
 
     # The values are relative to the white of `white`, so decode them with that white
-    L, U, V = cie_kernels.LChuv_to_Luv(L, C, H)
-    XYZ = cie_kernels.Luv_to_XYZ(L, U, V, colorimetry_kernels.get_white_values(white, observer))
+    LUV = cie_kernels.LChuv_to_Luv(LCH)
+    XYZ = cie_kernels.Luv_to_XYZ(LUV, colorimetry_kernels.get_white_values(white, observer))
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
@@ -966,12 +966,12 @@ def RGB_to_Yxy(
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
-    X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
+    XYZ = rgb_xyz_kernels.RGB_to_XYZ(
         RGB, color_space, white, observer, adaptation, settings.matrix_source, **options)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
-        inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
-    Yxy = cie_kernels.XYZ_to_Yxy(X, Y, Z, colorimetry_kernels.get_white_values(white, observer))
+        inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
+    Yxy = cie_kernels.XYZ_to_Yxy(XYZ, colorimetry_kernels.get_white_values(white, observer))
 
     # Only Y has the 0-100 scale; x and y are fractions and are never rounded
     return outputs.return_scale(Yxy, output, scales=(100, 1, 1), rounded=(True, False, False))
@@ -1025,7 +1025,7 @@ def Yxy_to_RGB(
         - ICC White Paper 55, the 10° estimate: \
             https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
     """
-    Y, x, y = inputs.check_Yxy(Yxy, big_float=big_float)
+    Yxy = inputs.check_Yxy(Yxy, big_float=big_float)
     white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
@@ -1038,7 +1038,7 @@ def Yxy_to_RGB(
         depth = inputs.check_depth(depth)
         options["depth"] = depth
 
-    XYZ = cie_kernels.Yxy_to_XYZ(Y, x, y)
+    XYZ = cie_kernels.Yxy_to_XYZ(Yxy)
     RGB = rgb_xyz_kernels.XYZ_to_RGB(
         XYZ, color_space, white, observer, adaptation, gamut, mapping, settings.matrix_source, **options)
     RGB = outputs.apply_gamut(RGB, gamut, output, depth=8 if depth is None else depth)

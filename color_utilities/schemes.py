@@ -61,7 +61,7 @@ def make_monochrome_scheme(
     inputs.check_limits((new_colors,), ((0, value_range[1] - value_range[0] + 1),), ("new_colors",))
 
     RGB = inputs.check_color(color, normalized=True, depth=depth)
-    H = hue_kernels.get_hue(*RGB)
+    H = hue_kernels.get_hue(RGB)
 
     # A generator of its own, so the seed doesn't change the caller's random numbers.
     # Random(seed) gives the same numbers as random.seed(seed), so a seed still gives the same colors.
@@ -148,7 +148,7 @@ def make_monochrome_scheme_alt(
         raise ValueError(f"lightness_range must be (low, high) with 0 <= low <= high <= 1, got {lightness_range}!")
 
     RGB = inputs.check_color(color, normalized=True, depth=depth)
-    H, S, L = hue_kernels.RGB_to_HSL(*RGB)
+    H, S, L = hue_kernels.RGB_to_HSL(RGB)
     step = (high - low) / (new_colors + 1) if step is None else step
     start = min(max(L, low), high)
 
@@ -170,7 +170,7 @@ def make_monochrome_scheme_alt(
 
     # A lightness can be up to 1e-9 outside `lightness_range` (the tolerance of pick_scheme_lightness),
     # so below 0 or above 1 when the range ends there. return_RGB clamps the color to black or white.
-    new_rgb = [hue_kernels.HSL_to_RGB(H, sat, light) for sat, light in zip(saturations, lightness)]
+    new_rgb = [hue_kernels.HSL_to_RGB((H, sat, light)) for sat, light in zip(saturations, lightness)]
     return [outputs.return_RGB(i, normalized_input=True, depth=depth, output=output) for i in new_rgb]
 
 
@@ -236,7 +236,7 @@ def make_analogous_scheme(
     inputs.check_limits((output_colors,), ((1, max_colors),), ("output_colors",))
 
     RGB = inputs.check_color(color, normalized=True, depth=depth)
-    H = hue_kernels.get_hue(*RGB)
+    H = hue_kernels.get_hue(RGB)
 
     # A generator of its own, so the seed doesn't change the caller's random numbers.
     # Random(seed) gives the same numbers as random.seed(seed), so a seed still gives the same colors.
@@ -289,8 +289,8 @@ def get_complementary_color(*color: AnyColor, depth: int = 8, output = RGBOut.HE
     RGB = inputs.check_color(color, normalized=True, depth=depth)
 
     # Get the color at the opposite side of the color wheel
-    H, S, L = hue_kernels.RGB_to_HSL(*RGB)
-    new_color = hue_kernels.HSL_to_RGB(numeric.wrap_hue(H + 0.5, 1), S, L)
+    H, S, L = hue_kernels.RGB_to_HSL(RGB)
+    new_color = hue_kernels.HSL_to_RGB((numeric.wrap_hue(H + 0.5, 1), S, L))
 
     return outputs.return_RGB(new_color, normalized_input=True, depth=depth, output=output)
 
@@ -333,7 +333,7 @@ def make_triadic_scheme(
 
     # Convert color to HSL
     RGB = inputs.check_color(color, normalized=True, depth=depth)
-    H, S, L = hue_kernels.RGB_to_HSL(*RGB)
+    H, S, L = hue_kernels.RGB_to_HSL(RGB)
     angle /= 360    # The angle in turns
 
     if complementary:
@@ -342,7 +342,7 @@ def make_triadic_scheme(
 
     # Calculate Hues with equal distance from H in opposite directions
     hues = (H - angle, H + angle)
-    new_rgb = [hue_kernels.HSL_to_RGB(numeric.wrap_hue(hue, 1), S, L) for hue in hues]
+    new_rgb = [hue_kernels.HSL_to_RGB((numeric.wrap_hue(hue, 1), S, L)) for hue in hues]
     return [outputs.return_RGB(i, normalized_input=True, depth=depth, output=output) for i in new_rgb]
 
 
@@ -375,11 +375,11 @@ def make_tetradic_scheme(*color: AnyColor, depth: int = 8, angle: int = 30, outp
 
     # Convert color to HSL
     RGB = inputs.check_color(color, normalized=True, depth=depth)
-    H, S, L = hue_kernels.RGB_to_HSL(*RGB)
+    H, S, L = hue_kernels.RGB_to_HSL(RGB)
 
     # Calculate the 3 new Hues, in turns
     hues = (H + (90 - angle) / 360, H + 0.5, H + (270 - angle) / 360)
-    new_rgb = [hue_kernels.HSL_to_RGB(numeric.wrap_hue(hue, 1), S, L) for hue in hues]
+    new_rgb = [hue_kernels.HSL_to_RGB((numeric.wrap_hue(hue, 1), S, L)) for hue in hues]
     return [outputs.return_RGB(i, normalized_input=True, depth=depth, output=output) for i in new_rgb]
 
 
@@ -409,7 +409,7 @@ def make_scheme_color(RGB: Triplet, H: float, saturation: float, lightness: floa
     # change the hue, so the brightness is lowered to the most the hue and saturation allow.
     lightness = min(lightness, hue_kernels.get_max_brightness(H, saturation, model))
     _, from_model = hue_kernels.MODEL_CONVERTERS[model]
-    return from_model(H, saturation, lightness)
+    return from_model((H, saturation, lightness))
 
 
 def pick_random_values(rng, value_range: tuple[int, int], count: int, threshold: int) -> list[int]:

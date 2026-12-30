@@ -3,5 +3,5 @@
     the transfer functions also check their options, see the docstring of their package.
 
 Internal: the public functions check their input, call these and format the result. The names and \
-    signatures here can change in any version.
+    signatures here can change in any version, except the ones that the public module `kernels` exports.
 """

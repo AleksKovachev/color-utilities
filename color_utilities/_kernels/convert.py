@@ -31,27 +31,23 @@ class Space(NamedTuple):
 SPACES: Final[dict[IndependentSpace, Space]] = {
     IndependentSpace.XYZ: Space(None, None, None, Illuminant.D65),
     IndependentSpace.YXY: Space(
-        IndependentSpace.XYZ, lambda values, white: cie_kernels.Yxy_to_XYZ(*values),
-        lambda values, white: cie_kernels.XYZ_to_Yxy(*values, white), Illuminant.D65, is_alternative=True),
-    IndependentSpace.LAB: Space(
-        IndependentSpace.XYZ, lambda values, white: cie_kernels.Lab_to_XYZ(*values, white),
-        lambda values, white: cie_kernels.XYZ_to_Lab(*values, white), Illuminant.ICC_D50),
+        IndependentSpace.XYZ, lambda values, white: cie_kernels.Yxy_to_XYZ(values),
+        cie_kernels.XYZ_to_Yxy, Illuminant.D65, is_alternative=True),
+    IndependentSpace.LAB: Space(IndependentSpace.XYZ, cie_kernels.Lab_to_XYZ, cie_kernels.XYZ_to_Lab, Illuminant.ICC_D50),
     IndependentSpace.LCHAB: Space(
-        IndependentSpace.LAB, lambda values, white: cie_kernels.LChab_to_Lab(*values),
-        lambda values, white: cie_kernels.Lab_to_LChab(*values), Illuminant.ICC_D50, is_alternative=True,
+        IndependentSpace.LAB, lambda values, white: cie_kernels.LChab_to_Lab(values),
+        lambda values, white: cie_kernels.Lab_to_LChab(values), Illuminant.ICC_D50, is_alternative=True,
         has_hue=True),
-    IndependentSpace.LUV: Space(
-        IndependentSpace.XYZ, lambda values, white: cie_kernels.Luv_to_XYZ(*values, white),
-        lambda values, white: cie_kernels.XYZ_to_Luv(*values, white), Illuminant.D65),
+    IndependentSpace.LUV: Space(IndependentSpace.XYZ, cie_kernels.Luv_to_XYZ, cie_kernels.XYZ_to_Luv, Illuminant.D65),
     IndependentSpace.LCHUV: Space(
-        IndependentSpace.LUV, lambda values, white: cie_kernels.LChuv_to_Luv(*values),
-        lambda values, white: cie_kernels.Luv_to_LChuv(*values), Illuminant.D65, is_alternative=True, has_hue=True),
+        IndependentSpace.LUV, lambda values, white: cie_kernels.LChuv_to_Luv(values),
+        lambda values, white: cie_kernels.Luv_to_LChuv(values), Illuminant.D65, is_alternative=True, has_hue=True),
     IndependentSpace.OKLAB: Space(
-        IndependentSpace.XYZ, lambda values, white: oklab_kernels.Oklab_to_XYZ(*values),
-        lambda values, white: oklab_kernels.XYZ_to_Oklab(*values), Illuminant.CSS_D65),
+        IndependentSpace.XYZ, lambda values, white: oklab_kernels.Oklab_to_XYZ(values),
+        lambda values, white: oklab_kernels.XYZ_to_Oklab(values), Illuminant.CSS_D65),
     IndependentSpace.OKLCH: Space(
-        IndependentSpace.OKLAB, lambda values, white: oklab_kernels.OkLCh_to_Oklab(*values),
-        lambda values, white: oklab_kernels.Oklab_to_OkLCh(*values), Illuminant.CSS_D65, is_alternative=True,
+        IndependentSpace.OKLAB, lambda values, white: oklab_kernels.OkLCh_to_Oklab(values),
+        lambda values, white: oklab_kernels.Oklab_to_OkLCh(values), Illuminant.CSS_D65, is_alternative=True,
         has_hue=True)}
 
 

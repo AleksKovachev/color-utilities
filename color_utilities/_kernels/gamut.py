@@ -62,8 +62,8 @@ class RGBGamut:
 
     def to_Oklab(self, linear: Triplet) -> TupleTriplet:
         """Converts linear values to Oklab L, a, b"""
-        X, Y, Z = numeric.apply_matrix(self.to_xyz, linear)
-        return oklab_kernels.XYZ_to_Oklab(X, Y, Z)
+        XYZ = numeric.apply_matrix(self.to_xyz, linear)
+        return oklab_kernels.XYZ_to_Oklab(XYZ)
 
     def to_OkLCh(self, linear: Triplet) -> TupleTriplet:
         """Converts linear values to OkLCh L, C, h, with the hue in radians"""
@@ -74,7 +74,7 @@ class RGBGamut:
         """Converts OkLCh L, C, h, with the hue in radians, to linear values"""
         # a = C * cos(h) and b = C * sin(h), then the inverse of to_Oklab
         L, C, H = oklch
-        XYZ = oklab_kernels.Oklab_to_XYZ(L, C * cos(H), C * sin(H))
+        XYZ = oklab_kernels.Oklab_to_XYZ((L, C * cos(H), C * sin(H)))
         return numeric.apply_matrix(self.from_xyz, XYZ)
 
     def is_in_gamut(self, linear: Triplet) -> bool:
@@ -148,7 +148,7 @@ class RGBGamut:
                 for step in range(400):
                     hue = region * 60 + step * 60 / 399
                     for lightness, colors in ((0.5, region_cusps), (0.75, region_curve)):
-                        encoded = hue_kernels.HSL_to_RGB(hue % 360 / 360, 1.0, lightness)
+                        encoded = hue_kernels.HSL_to_RGB((hue % 360 / 360, 1.0, lightness))
                         linear = tuple(min(max(i, self.cube[0]), self.cube[1]) for i in self.decode(encoded))
                         L, C, H = self.to_OkLCh(linear)
                         # The table's hues are in degrees

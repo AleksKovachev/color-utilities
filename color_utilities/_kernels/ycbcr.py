@@ -5,15 +5,14 @@ The signals are E'Y in range 0-1 and E'CB, E'CR in range -0.5 to 0.5, before the
 # pylint: disable=invalid-name
 from ..data.constants import YCBCR_WEIGHTS
 from ..options import YCbCrStandard
+from ..types import Triplet
 
 
-def RGB_to_YCbCr(R: float, G: float, B: float, standard: YCbCrStandard) -> tuple[float, float, float]:
+def RGB_to_YCbCr(RGB: Triplet, standard: YCbCrStandard) -> tuple[float, float, float]:
     """### Returns the Y'CbCr signals of an R'G'B' color
 
     ### Args:
-        `R` (float): Red in range 0-1
-        `G` (float): Green in range 0-1
-        `B` (float): Blue in range 0-1
+        `RGB` (Triplet): Red, Green, Blue in range 0-1
         `standard` (YCbCrStandard): The standard, which sets the luma weights
 
     ### Returns:
@@ -27,6 +26,7 @@ def RGB_to_YCbCr(R: float, G: float, B: float, standard: YCbCrStandard) -> tuple
             https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.709-6-201506-I!!PDF-E.pdf
         - ITU-R BT.2020-2, Table 4: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
     """
+    R, G, B = RGB
     Kr, _, Kb = YCBCR_WEIGHTS[standard]
     # Luma,E'Y = Kr E'R + Kg E'G + Kb E'B with Kg = 1 - Kr - Kb, written with the differences from G. They're 0 for
     # a gray, so its luma is exact, while the sum of the three products is off by a rounding error for many grays.
@@ -38,13 +38,11 @@ def RGB_to_YCbCr(R: float, G: float, B: float, standard: YCbCrStandard) -> tuple
     return Y, (B - Y) / (2 * (1 - Kb)), (R - Y) / (2 * (1 - Kr))
 
 
-def YCbCr_to_RGB(Y: float, Cb: float, Cr: float, standard: YCbCrStandard) -> tuple[float, float, float]:
+def YCbCr_to_RGB(YCbCr: Triplet, standard: YCbCrStandard) -> tuple[float, float, float]:
     """### Returns the R', G', B' values of a Y'CbCr color
 
     ### Args:
-        `Y` (float): E'Y in range 0-1
-        `Cb` (float): E'CB in range -0.5 to 0.5
-        `Cr` (float): E'CR in range -0.5 to 0.5
+        `YCbCr` (Triplet): E'Y in range 0-1, E'CB and E'CR in range -0.5 to 0.5
         `standard` (YCbCrStandard): The standard, which sets the luma weights
 
     ### Returns:
@@ -54,6 +52,7 @@ def YCbCr_to_RGB(Y: float, Cb: float, Cr: float, standard: YCbCrStandard) -> tup
     ### References:
         - ITU-T H.273, 8.3: https://www.itu.int/rec/T-REC-H.273
     """
+    Y, Cb, Cr = YCbCr
     Kr, Kg, Kb = YCBCR_WEIGHTS[standard]
 
     # Invert the colour-difference signals of RGB_to_YCbCr, to E'R - E'Y and E'B - E'Y

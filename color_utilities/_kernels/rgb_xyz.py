@@ -21,7 +21,8 @@ def RGB_to_XYZ(
     ### Args:
         `RGB` (Triplet): Encoded R, G, B on the 0-1 scale, possibly outside it
         `color_space` (ColorSpace): The color space of the values
-        `white` (Illuminant | TupleTriplet): The white of the output XYZ, from `check_colorimetry`
+        `white` (Illuminant | TupleTriplet): The white of the output XYZ, an illuminant with values \
+            for `observer` or a tuple of X, Y, Z with Y = 1
         `observer` (Observer): The observer of the output XYZ
         `adaptation` (Adaptation): The adaptation method from the white of `color_space` to `white`
         `matrix_source` (MatrixSource): Where the matrix of the color space comes from
@@ -54,11 +55,12 @@ def XYZ_to_RGB(
     ### Args:
         `XYZ` (Triplet): X, Y, Z on the 0-1 scale
         `color_space` (ColorSpace): The color space of the output values
-        `white` (Illuminant | TupleTriplet): The white of the input XYZ, from `check_colorimetry`
+        `white` (Illuminant | TupleTriplet): The white of the input XYZ, an illuminant with values \
+            for `observer` or a tuple of X, Y, Z with Y = 1
         `observer` (Observer): The observer of the input XYZ
         `adaptation` (Adaptation): The adaptation method from `white` to the white of `color_space`
-        `gamut` (Gamut): What a color outside the gamut gets. The caller applies the rest of it to \
-            the encoded values, with `apply_gamut`.
+        `gamut` (Gamut): What a color outside the gamut gets. `CLIP` only raises the linear values to the \
+            lowest one of the color space: the caller clips the encoded values, with `clip_RGB` or `apply_gamut`.
         `mapping` (GamutMapping): The algorithm of `Gamut.MAP`
         `matrix_source` (MatrixSource): Where the matrices of the color space come from
         `kwargs`: The options of the color space's transfer function

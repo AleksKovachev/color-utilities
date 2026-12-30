@@ -51,8 +51,8 @@ def XYZ_to_Oklab(
         white=xyz_white, observer=Observer.DEG_2, adaptation=adaptation)
     XYZ = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
 
-    X, Y, Z = colorimetry_kernels.adapt_XYZ(XYZ, xyz_white, Illuminant.CSS_D65, Observer.DEG_2, adaptation)
-    return oklab_kernels.XYZ_to_Oklab(X, Y, Z)
+    XYZ = colorimetry_kernels.adapt_XYZ(XYZ, xyz_white, Illuminant.CSS_D65, Observer.DEG_2, adaptation)
+    return oklab_kernels.XYZ_to_Oklab(XYZ)
 
 
 def Oklab_to_XYZ(
@@ -84,13 +84,13 @@ def Oklab_to_XYZ(
         - Ottosson, "A perceptual color space for image processing", 2020: https://bottosson.github.io/posts/oklab/
         - CSS Color 4, 9.2 and the sample code of section 19: https://www.w3.org/TR/css-color-4/#ok-lab
     """
-    L, A, B = inputs.check_numbers(OKLAB, 3, "L, a, b")
+    OKLAB = inputs.check_numbers(OKLAB, 3, "L, a, b")
     if not settings.allow_imaginary_colors:
-        inputs.check_limits((L,), ((0, inf),), ("L",))
+        inputs.check_limits((OKLAB[0],), ((0, inf),), ("L",))
     xyz_white, _, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
         white=xyz_white, observer=Observer.DEG_2, adaptation=adaptation)
 
-    XYZ = oklab_kernels.Oklab_to_XYZ(L, A, B)
+    XYZ = oklab_kernels.Oklab_to_XYZ(OKLAB)
     XYZ = colorimetry_kernels.adapt_XYZ(XYZ, Illuminant.CSS_D65, xyz_white, Observer.DEG_2, adaptation)
 
     return outputs.return_scale(XYZ, output)
@@ -120,11 +120,11 @@ def Oklab_to_OkLCh(*OKLAB: NumericColor) -> TupleTriplet:
         - CSS Color 4, the chroma limit in the sample code, section 19: \
             https://www.w3.org/TR/css-color-4/#color-conversion-code
     """
-    L, A, B = inputs.check_numbers(OKLAB, 3, "L, a, b")
+    OKLAB = inputs.check_numbers(OKLAB, 3, "L, a, b")
     if not settings.allow_imaginary_colors:
-        inputs.check_limits((L,), ((0, inf),), ("L",))
+        inputs.check_limits((OKLAB[0],), ((0, inf),), ("L",))
 
-    L, C, H = oklab_kernels.Oklab_to_OkLCh(L, A, B)
+    L, C, H = oklab_kernels.Oklab_to_OkLCh(OKLAB)
     return float(L), C, H
 
 
@@ -147,12 +147,12 @@ def OkLCh_to_Oklab(*OKLCH: NumericColor) -> TupleTriplet:
     ### References:
         - CSS Color 4, 9.6: https://www.w3.org/TR/css-color-4/#lch-to-lab
     """
-    L, C, H = inputs.check_numbers(OKLCH, 3, "L, C, h")
-    inputs.check_limits((C,), ((0, inf),), ("C",))
+    OKLCH = inputs.check_numbers(OKLCH, 3, "L, C, h")
+    inputs.check_limits((OKLCH[1],), ((0, inf),), ("C",))
     if not settings.allow_imaginary_colors:
-        inputs.check_limits((L,), ((0, inf),), ("L",))
+        inputs.check_limits((OKLCH[0],), ((0, inf),), ("L",))
 
-    L, A, B = oklab_kernels.OkLCh_to_Oklab(L, C, H)
+    L, A, B = oklab_kernels.OkLCh_to_Oklab(OKLCH)
     return float(L), A, B
 
 
@@ -192,12 +192,12 @@ def RGB_to_Oklab(
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     # Oklab is relative to CSS_D65 and the 2° observer
-    X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
+    XYZ = rgb_xyz_kernels.RGB_to_XYZ(
         RGB, color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, settings.matrix_source, **options)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
-        inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
-    return oklab_kernels.XYZ_to_Oklab(X, Y, Z)
+        inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
+    return oklab_kernels.XYZ_to_Oklab(XYZ)
 
 
 def Oklab_to_RGB(
@@ -234,9 +234,9 @@ def Oklab_to_RGB(
     ### Returns:
         HexOrTuple: Red, Green, Blue
     """
-    L, A, B = inputs.check_numbers(OKLAB, 3, "L, a, b")
+    OKLAB = inputs.check_numbers(OKLAB, 3, "L, a, b")
     if not settings.allow_imaginary_colors:
-        inputs.check_limits((L,), ((0, inf),), ("L",))
+        inputs.check_limits((OKLAB[0],), ((0, inf),), ("L",))
     _, _, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=color_space, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
         raise TypeError("gamut must be a Gamut member!")
@@ -248,7 +248,7 @@ def Oklab_to_RGB(
         depth = inputs.check_depth(depth)
         options["depth"] = depth
 
-    XYZ = oklab_kernels.Oklab_to_XYZ(L, A, B)
+    XYZ = oklab_kernels.Oklab_to_XYZ(OKLAB)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
@@ -296,13 +296,13 @@ def RGB_to_OkLCh(
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     # Oklab is relative to CSS_D65 and the 2° observer
-    X, Y, Z = rgb_xyz_kernels.RGB_to_XYZ(
+    XYZ = rgb_xyz_kernels.RGB_to_XYZ(
         RGB, color_space, Illuminant.CSS_D65, Observer.DEG_2, adaptation, settings.matrix_source, **options)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
-        inputs.check_limits((X, Y, Z), ((0, inf),) * 3, ("X", "Y", "Z"))
-    L, A, B = oklab_kernels.XYZ_to_Oklab(X, Y, Z)
-    return oklab_kernels.Oklab_to_OkLCh(L, A, B)
+        inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
+    OKLAB = oklab_kernels.XYZ_to_Oklab(XYZ)
+    return oklab_kernels.Oklab_to_OkLCh(OKLAB)
 
 
 def OkLCh_to_RGB(
@@ -339,10 +339,10 @@ def OkLCh_to_RGB(
     ### Returns:
         HexOrTuple: Red, Green, Blue
     """
-    L, C, H = inputs.check_numbers(OKLCH, 3, "L, C, h")
-    inputs.check_limits((C,), ((0, inf),), ("C",))
+    OKLCH = inputs.check_numbers(OKLCH, 3, "L, C, h")
+    inputs.check_limits((OKLCH[1],), ((0, inf),), ("C",))
     if not settings.allow_imaginary_colors:
-        inputs.check_limits((L,), ((0, inf),), ("L",))
+        inputs.check_limits((OKLCH[0],), ((0, inf),), ("L",))
     _, _, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=color_space, adaptation=adaptation)
     if not isinstance(gamut, Gamut):
         raise TypeError("gamut must be a Gamut member!")
@@ -354,8 +354,8 @@ def OkLCh_to_RGB(
         depth = inputs.check_depth(depth)
         options["depth"] = depth
 
-    L, A, B = oklab_kernels.OkLCh_to_Oklab(L, C, H)
-    XYZ = oklab_kernels.Oklab_to_XYZ(L, A, B)
+    OKLAB = oklab_kernels.OkLCh_to_Oklab(OKLCH)
+    XYZ = oklab_kernels.Oklab_to_XYZ(OKLAB)
     # With imaginary colors off, the XYZ values in between can't be negative either
     if not settings.allow_imaginary_colors:
         inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))

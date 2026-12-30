@@ -141,8 +141,8 @@ def get_hue(*color: AnyColor, depth: int = 8, output = ScaleOut.DIRECT) -> int |
         - CSS Color 4, 7.2 (rgbToHsl): https://www.w3.org/TR/css-color-4/#rgb-to-hsl
     """
     # Check color integrity
-    R, G, B = inputs.check_color(color, normalized=True, depth=depth)
-    H = hue_kernels.get_hue(R, G, B)
+    RGB = inputs.check_color(color, normalized=True, depth=depth)
+    H = hue_kernels.get_hue(RGB)
 
     # Rounding can reach 360 (1.0 normalized), which is the same hue as 0. Wrap in the output's own scale.
     H = outputs.return_scale((H,), output, scales=360)[0]

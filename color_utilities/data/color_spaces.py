@@ -72,7 +72,8 @@ class RGBColorSpace(NamedTuple):
         `whitepoint` (tuple[float, float]): The x and y of the white, as the color space's standard gives them
         `transfer_function` (Callable): Encodes linear values, and decodes them with `decode=True`
         `transfer_kernel` (Callable): The math of `transfer_function`, without the checks of the color and the \
-            output forms. Internal: the conversions call it, and its signature can change in any version.
+            output forms, in the form of `kernels`: it takes R, G, B on the 0-1 scale as one tuple and `decode`. \
+            Its other arguments are internal: the conversions pass them, and they can change in any version.
         `published_matrices` (PublishedMatrices | None): The printed matrices, or None when there aren't any
         `linear_minimum` (float): The lowest linear value, where `Gamut.CLIP` clips the linear values before \
             the encoding
