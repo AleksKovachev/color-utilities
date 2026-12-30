@@ -1,4 +1,6 @@
 """This module contains the tristimulus values of the illuminants"""
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Final
 
 from ..options import Illuminant, Observer
@@ -35,9 +37,9 @@ __all__ = ["ILLUMINANTS"]
 #   https://github.com/ampas/aces-dev/blob/v1.3.1/transforms/ctl/lib/ACESlib.Utilities_Color.ctl
 #   Blackmagic Wide Gamut (0.312717, 0.3290312): Blackmagic Design, "Blackmagic Generation 5 Color Science",
 #   Technical Reference, May 2021: https://drive.google.com/file/d/1FF5WO2nvI9GEWb4_EntrBoV9ZIuFToZd/view
-ILLUMINANTS: Final[dict[Observer, dict[Illuminant, tuple[float, float, float]]]] = {
+ILLUMINANTS: Final[Mapping[Observer, Mapping[Illuminant, tuple[float, float, float]]]] = MappingProxyType({
     # 2° Observer angle
-    Observer.DEG_2: {
+    Observer.DEG_2: MappingProxyType({
         Illuminant.A       : (1.09850, 1.00000, 0.35585),
         Illuminant.B       : (0.99093, 1.00000, 0.85313),
         Illuminant.C       : (0.98074, 1.00000, 1.18232),
@@ -94,9 +96,9 @@ ILLUMINANTS: Final[dict[Observer, dict[Illuminant, tuple[float, float, float]]]]
         Illuminant.ACES    : (0.95265, 1.00000, 1.00883),
         Illuminant.DCI_P3  : (0.89459, 1.00000, 0.95442),
         Illuminant.BLACKMAGIC_WIDE_GAMUT: (0.95042, 1.00000, 1.08881),
-    },
+    }),
     # 10° Observer angle
-    Observer.DEG_10: {
+    Observer.DEG_10: MappingProxyType({
         Illuminant.A      :  (1.11144, 1.00000, 0.35200),
         Illuminant.B      :  (0.99178, 1.00000, 0.84349),
         Illuminant.C      :  (0.97285, 1.00000, 1.16145),
@@ -147,8 +149,8 @@ ILLUMINANTS: Final[dict[Observer, dict[Illuminant, tuple[float, float, float]]]]
         Illuminant.LED_RGB1: (1.07440, 1.00000, 0.27665),
         Illuminant.LED_V1 :  (1.13911, 1.00000, 0.37226),
         Illuminant.LED_V2 :  (1.00858, 1.00000, 0.66170),
-    }
-}
+    })
+})
 
 # Monitor tristimulus values
 # DXX = (0.95105, 1.00000, 1.085480)

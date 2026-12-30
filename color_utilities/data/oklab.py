@@ -1,4 +1,6 @@
 """This module contains the Oklab matrices"""
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Final
 
 __all__ = ["OKLAB_MATRICES"]
@@ -8,7 +10,7 @@ __all__ = ["OKLAB_MATRICES"]
 # code (section 19), Ottosson's M1 recalculated for its D65 white and all four at 64-bit precision:
 # https://www.w3.org/TR/css-color-4/#color-conversion-code
 # Python floats, which multiply faster one by one than numpy's
-OKLAB_MATRICES: Final[dict[str, tuple[tuple[float, ...], ...]]] = {
+OKLAB_MATRICES: Final[Mapping[str, tuple[tuple[float, ...], ...]]] = MappingProxyType({
     "XYZ to LMS": (
         (0.8190224379967030, 0.3619062600528904, -0.1288737815209879),
         (0.0329836539323885, 0.9292868615863434,  0.0361446663506424),
@@ -25,4 +27,4 @@ OKLAB_MATRICES: Final[dict[str, tuple[tuple[float, ...], ...]]] = {
         ( 1.2268798758459243, -0.5578149944602171,  0.2813910456659647),
         (-0.0405757452148008,  1.1122868032803170, -0.0717110580655164),
         (-0.0763729366746601, -0.4214933324022432,  1.5869240198367816))
-}
+})

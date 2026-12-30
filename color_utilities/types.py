@@ -2,6 +2,8 @@
 
 from collections.abc import Sequence
 
+from numpy import ndarray
+
 __all__ = ["Triplet", "TupleTriplet", "HueTriplet", "YxyTriplet", "CMYKColor", "AnyColor",
     "NumericColor", "ColorSeq", "HexOrTuple"]
 
@@ -15,7 +17,8 @@ HueTriplet = TupleTriplet | tuple[int, float, float]
 YxyTriplet = tuple[int, float, float] | tuple[float, ...]
 CMYKColor = tuple[int, ...] | tuple[float, ...]
 
-AnyColor = str | int | float | Triplet
-NumericColor = int | float | Triplet
-ColorSeq = str | Triplet
+# The arrays are 1-D
+AnyColor = str | int | float | Triplet | ndarray
+NumericColor = int | float | Triplet | ndarray
+ColorSeq = str | Triplet | ndarray
 HexOrTuple = str | TupleTriplet

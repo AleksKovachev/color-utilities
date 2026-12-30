@@ -93,7 +93,7 @@ def get_adaptation_matrix(
         - Bruce Lindbloom, the chromatic adaptation equations: http://brucelindbloom.com/Eqn_ChromAdapt.html
     """
     # Get the appropriate transformation matrix, [MsubA].
-    Ma = ADAPTATION_MATRICES[adaptation]
+    Ma = numpy.array(ADAPTATION_MATRICES[adaptation])
 
     # Sharpened cone responses ~ rho gamma beta ~ sharpened r g b
     rgb_src = Ma @ white_src

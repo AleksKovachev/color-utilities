@@ -120,7 +120,7 @@ ICC_D50_TO_REGEBE: Final[Matrix] = (
     (-0.9666,  1.9783, -0.0561),
     ( 0.0768, -0.1523,  1.3072))
 
-COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
+COLOR_SPACES: Final[Mapping[ColorSpace, RGBColorSpace]] = MappingProxyType({
     ColorSpace.ACES2065_1: RGBColorSpace(
         illuminant=Illuminant.ACES,
         primaries=Primaries(
@@ -1612,4 +1612,4 @@ COLOR_SPACES: Final[dict[ColorSpace, RGBColorSpace]] = {
         transfer_function=partial(tf.gamma_function, gamma=2.2),
         transfer_kernel=partial(display_kernels.gamma_function, gamma=2.2)
     ),
-}
+})

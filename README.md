@@ -257,9 +257,9 @@ Contains the type aliases of the function signatures.
 | `HueTriplet` | a color with a hue: a `TupleTriplet`, or an int hue with 2 floats (`HueOut.HALF_NORMALIZED`)
 | `YxyTriplet` | Y, x, y: 3 floats, or an int Y with float x and y (`ScaleOut.ROUND`)
 | `CMYKColor` | C, M, Y, K: 4 ints or 4 floats in a tuple
-| `AnyColor` | an RGB color as a function takes it: a hex string, 3 separate values, or a `Triplet`, either ints in range [0-(2^depth - 1)] or floats in range [0-1]
-| `NumericColor` | a color without a hex form (HSL, HSV, XYZ, L*ab, CMYK, ...): separate values or a `Triplet`
-| `ColorSeq` | an RGB color as one argument: a hex string or a `Triplet`
+| `AnyColor` | an RGB color as a function takes it: a hex string, 3 separate values, a `Triplet` or a 1-D numpy array, either ints in range [0-(2^depth - 1)] or floats in range [0-1]
+| `NumericColor` | a color without a hex form (HSL, HSV, XYZ, L*ab, CMYK, ...): separate values, a `Triplet` or a 1-D numpy array
+| `ColorSeq` | an RGB color as one argument: a hex string, a `Triplet` or a 1-D numpy array
 | `HexOrTuple` | a hex string or a `TupleTriplet`, as the RGB functions and the transfer functions return them
 
 #### *Errors*
@@ -574,7 +574,7 @@ docstring of the module describes the ranges of the values and how to make a loo
 
 ### **data**
 This package contains the data tables, with the sources in comments. Each one is imported from its module, for example
-`from color_utilities.data.illuminants import ILLUMINANTS`.
+`from color_utilities.data.illuminants import ILLUMINANTS`. The tables are read-only: assigning to them raises an error.
 
 | Constant | Module | Description |
 | --- | --- | --- |

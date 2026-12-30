@@ -1,4 +1,6 @@
 """The constants of CIELAB and the luma weights of the Y'CbCr standards"""
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Final
 
 from ..options import YCbCrStandard
@@ -31,10 +33,10 @@ CIE_K: Final[float] = 24389 / 27
 #   SMPTE-240M: SMPTE ST 240 is paywalled. These are its values as listed by ITU-T H.273, Table 4 (value 7),
 #       which also lists BT.470-6 System B, G with the BT.601 weights (value 5). FFmpeg uses the same.
 #       https://www.itu.int/rec/T-REC-H.273
-YCBCR_WEIGHTS: Final[dict[YCbCrStandard, tuple[float, float, float]]] = {
+YCBCR_WEIGHTS: Final[Mapping[YCbCrStandard, tuple[float, float, float]]] = MappingProxyType({
     YCbCrStandard.BT_601:     (0.299,  0.587,  0.114),
     YCbCrStandard.BT_709:     (0.2126, 0.7152, 0.0722),
     YCbCrStandard.BT_2020:    (0.2627, 0.678,  0.0593),
     YCbCrStandard.BT_470_6:   (0.299,  0.587,  0.114),
     YCbCrStandard.SMPTE_240M: (0.212,  0.701,  0.087)
-}
+})

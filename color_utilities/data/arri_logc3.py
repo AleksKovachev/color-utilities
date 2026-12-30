@@ -1,4 +1,6 @@
 """This module contains data for calculating some transfer functions with dependencies"""
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Final
 
 __all__ = ["DATA_ALEXA_LOG_C_CURVE_CONVERSION"]
@@ -8,9 +10,9 @@ __all__ = ["DATA_ALEXA_LOG_C_CURVE_CONVERSION"]
 #   https://www.arri.com/resource/blob/31918/66f56e6abb6e5b6553929edf9aa7483e/2017-03-alexa-logc-curve-in-vfx-data.pdf
 # SUP 2.x: the 2012 edition, pages 11 and 12 (the 2017 edition no longer has them):
 #   https://drive.google.com/open?id=1t73fAG_QpV7hJxoQPYZDWvOojYkYDgvn
-DATA_ALEXA_LOG_C_CURVE_CONVERSION: Final[dict[int, dict[str, dict[int, tuple[float, ...]]]]] = {
-    3: {    # "SUP 3.x"
-        "Normalised Sensor Signal": {
+DATA_ALEXA_LOG_C_CURVE_CONVERSION: Final[Mapping[int, Mapping[str, Mapping[int, tuple[float, ...]]]]] = MappingProxyType({
+    3: MappingProxyType({    # "SUP 3.x"
+        "Normalised Sensor Signal": MappingProxyType({
             160: (
                 0.004680,
                 40.0,
@@ -121,8 +123,8 @@ DATA_ALEXA_LOG_C_CURVE_CONVERSION: Final[dict[int, dict[str, dict[int, tuple[flo
                 -1.359723,
                 0.160192,
             ),
-        },
-        "Linear Scene Exposure Factor": {
+        }),
+        "Linear Scene Exposure Factor": MappingProxyType({
             160: (
                 0.005561,
                 5.555556,
@@ -233,10 +235,10 @@ DATA_ALEXA_LOG_C_CURVE_CONVERSION: Final[dict[int, dict[str, dict[int, tuple[flo
                 0.092824,
                 0.160192,
             ),
-        },
-    },
-    2: {     #"SUP 2.x"
-        "Normalised Sensor Signal": {
+        }),
+    }),
+    2: MappingProxyType({     #"SUP 2.x"
+        "Normalised Sensor Signal": MappingProxyType({
             160: (
                 0.003907,
                 36.439829,
@@ -347,8 +349,8 @@ DATA_ALEXA_LOG_C_CURVE_CONVERSION: Final[dict[int, dict[str, dict[int, tuple[flo
                 -1.003841,
                 0.141197,
             ),
-        },
-        "Linear Scene Exposure Factor": {
+        }),
+        "Linear Scene Exposure Factor": MappingProxyType({
             160: (
                 0.000000,
                 5.061087,
@@ -459,6 +461,6 @@ DATA_ALEXA_LOG_C_CURVE_CONVERSION: Final[dict[int, dict[str, dict[int, tuple[flo
                 0.141197,
                 0.141197,
             ),
-        },
-    }
-}
+        }),
+    })
+})

@@ -9,9 +9,11 @@ from color_utilities import Adaptation, ColorSpace, Illuminant, MatrixSource, Ob
 from color_utilities.colorimetry import (estimate_10_degrees, get_adaptation_matrix,
                                          get_working_space_matrix)
 from color_utilities.data.adaptation_matrices import ADAPTATION_MATRICES, MAT_D65_10_TO_D50_2
+from color_utilities.data.arri_logc3 import DATA_ALEXA_LOG_C_CURVE_CONVERSION
 from color_utilities.data.color_spaces import COLOR_SPACES, ICC_D50_TO_REGEBE, RGBColorSpace
 from color_utilities.data.constants import YCBCR_WEIGHTS
 from color_utilities.data.illuminants import ILLUMINANTS
+from color_utilities.data.oklab import OKLAB_MATRICES
 from color_utilities.transfer_functions import PQ
 
 from .constants import ILLUMINANTS_CALCULATED
@@ -111,16 +113,25 @@ class TestDataTables(unittest.TestCase):
         self.assertEqual(set(ADAPTATION_MATRICES), set(Adaptation))
         for adaptation in (Adaptation.VON_KRIES, Adaptation.HUNT_POINTER_ESTEVEZ, Adaptation.CAT02_BRILL2008):
             with self.subTest(adaptation=adaptation):
-                self.assertEqual(tuple(ADAPTATION_MATRICES[adaptation][2][:2]), (0, 0))
-        self.assertTrue((ADAPTATION_MATRICES[Adaptation.XYZ_SCALING] == numpy.eye(3)).all())
+                self.assertEqual(ADAPTATION_MATRICES[adaptation][2][:2], (0, 0))
+        self.assertTrue(numpy.array_equal(ADAPTATION_MATRICES[Adaptation.XYZ_SCALING], numpy.eye(3)))
 
     def test_d65_10_to_d50_2(self):
         """Test that MAT_D65_10_TO_D50_2 takes the 10° D65 white to within 5e-4 of ICC D50 (it's fitted to
         reflectances, not to the white), and that estimate_10_degrees gives the 10° white exactly"""
         d65_10, icc_d50 = ILLUMINANTS[Observer.DEG_10][Illuminant.D65], ILLUMINANTS[Observer.DEG_2][Illuminant.ICC_D50]
-        self.assertTrue(all_close(MAT_D65_10_TO_D50_2 @ d65_10, icc_d50, 5e-4))
+        self.assertTrue(all_close(numpy.array(MAT_D65_10_TO_D50_2) @ d65_10, icc_d50, 5e-4))
         matrix = estimate_10_degrees(get_working_space_matrix(ColorSpace.SRGB), d65_10)
         self.assertTrue(all_close([sum(row) for row in matrix], d65_10, 1e-12))
+
+    def test_read_only(self):
+        """Test that the tables, the ones inside them included, can't be changed"""
+        curves = DATA_ALEXA_LOG_C_CURVE_CONVERSION
+        for table in (COLOR_SPACES, ILLUMINANTS, *ILLUMINANTS.values(), ADAPTATION_MATRICES, OKLAB_MATRICES, YCBCR_WEIGHTS,
+                      curves, *curves.values(), *(methods for firmware in curves.values() for methods in firmware.values())):
+            key = next(iter(table))
+            with self.subTest(key=key), self.assertRaises(TypeError):
+                table[key] = table[key]
 
     def test_ycbcr_weights(self):
         """Test that every YCbCrStandard member has its three luma weights, that they add up to exactly 1 as
