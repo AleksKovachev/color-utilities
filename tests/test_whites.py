@@ -33,7 +33,7 @@ class TestWhites(unittest.TestCase):
         for name in colorimetry.__all__:
             function = getattr(colorimetry, name)
             parameters = signature(function).parameters if callable(function) else {}
-            whites = [i for i in parameters if i.endswith("white") and parameters[i].default in Illuminant]
+            whites = [i for i in parameters if i.endswith("white") and isinstance(parameters[i].default, Illuminant)]
             for white in whites:
                 tested.add(name)
                 values, arguments = self.VALUES[name.partition("_")[0]], {}

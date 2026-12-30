@@ -175,8 +175,9 @@ class TestGamut(unittest.TestCase):
         for color in ((0.2, 0.5, 0.7), (0.0, 0.0, 0.0), (1.0, 0.0, 0.0)):
             with self.subTest(color=color):
                 XYZ = RGB_to_XYZ(color, output=ScaleOut.NORMALIZED)
-                self.assertEqual(XYZ_to_RGB(XYZ, gamut=Gamut.MAP, **options),
-                                 XYZ_to_RGB(XYZ, gamut=Gamut.KEEP, **options))
+                # KEEP leaves the float noise below 0, which differs between processors, and MAP clips it
+                mapped, kept = (XYZ_to_RGB(XYZ, gamut=gamut, **options) for gamut in (Gamut.MAP, Gamut.KEEP))
+                self.assertTrue(all_close(mapped, kept, 1e-12), (mapped, kept))
         # sRGB white comes back from XYZ with float noise, up to 4e-16 above 1: it counts as inside, as with
         # CLIP. DCI-P3-P yellow is lighter in Oklab than its white, and stays yellow.
         white = RGB_to_XYZ(1.0, 1.0, 1.0, output=ScaleOut.NORMALIZED)
@@ -330,4 +331,5 @@ class TestGamut(unittest.TestCase):
                                                  color_space=space), inside)
         for L in (0.0, 1.0, -0.1, 1.5):
             with self.subTest(L=L):
-                self.assertEqual(get_max_chroma(L, 30), 0.0)
+                # On some processors, the calculated lightness of the white is a little above 1
+                self.assertAlmostEqual(get_max_chroma(L, 30), 0.0, delta=1e-12)

@@ -224,8 +224,9 @@ class TestTransferKernels(unittest.TestCase):
         """Test that every transfer function has a kernel with the same arguments and defaults, except `output`"""
         functions = dict(getmembers(transfer_functions, isfunction))
         modules = (aces_kernels, camera_kernels, display_kernels, hdr_kernels, photo_kernels)
+        # From Python 3.14 on, modules with type hints have a function `__annotate__`
         kernels = {name: kernel for module in modules for name, kernel in getmembers(module, isfunction)
-                   if kernel.__module__ == module.__name__}
+                   if kernel.__module__ == module.__name__ and not name.startswith("_")}
         self.assertEqual(len(functions), 34)
         self.assertEqual(kernels.keys(), functions.keys())
         for name, kernel in kernels.items():
