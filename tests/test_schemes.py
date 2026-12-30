@@ -162,18 +162,22 @@ class TestColorSchemes(unittest.TestCase):
     def test_analogous_ranges(self):
         """Test that the new colors stay inside the ranges, without repeats, for many seeds"""
         for seed in range(200):
-            colors = cu.make_analogous_scheme(200, 60, 60, output_colors=7, seed=seed, lightness_range=(5, 20),
-                                         saturation_range=(10, 40), output=RGBOut.NORMALIZED)
+            colors = cu.make_analogous_scheme(200, 60, 60, output_colors=7, seed=seed, lightness_range=(0.05, 0.2),
+                                         saturation_range=(0.1, 0.4), output=RGBOut.NORMALIZED)
             del colors[3]  # The input, in the middle
             hsl = [RGB_to_HSL(i, output=HueOut.NORMALIZED) for i in colors]
             self.assertTrue(all(0.05 - 1e-9 <= L <= 0.2 + 1e-9 for _, _, L in hsl), hsl)
             self.assertTrue(all(0.1 - 1e-9 <= S <= 0.4 + 1e-9 for _, S, _ in hsl), hsl)
         # Both ends are included: a range of one value gives that value. The input comes first here.
-        colors = cu.make_analogous_scheme(200, 60, 60, output_colors=2, seed=1, lightness_range=(50, 50),
-                                     saturation_range=(100, 100), output=RGBOut.NORMALIZED)
+        colors = cu.make_analogous_scheme(200, 60, 60, output_colors=2, seed=1, lightness_range=(0.5, 0.5),
+                                     saturation_range=(1.0, 1.0), output=RGBOut.NORMALIZED)
         self.assertTrue(all_close(RGB_to_HSL(colors[1], output=HueOut.NORMALIZED)[1:], (1.0, 0.5), 1e-12))
-        for ranges in ({"lightness_range": (20, 5)}, {"saturation_range": (0, 101)},
-                       {"lightness_range": (5, 6), "output_colors": 4}, {"saturation_range": (5.0, 50)}):
+        # The values are whole hundredths, and the range is read to the nearest one
+        for ranges in ((0.07, 0.29), (0.0701, 0.2899)):
+            self.assertEqual(cu.make_analogous_scheme(200, 60, 60, seed=3, output_colors=9, lightness_range=ranges),
+                             cu.make_analogous_scheme(200, 60, 60, seed=3, output_colors=9, lightness_range=[0.07, 0.29]))
+        for ranges in ({"lightness_range": (0.2, 0.05)}, {"saturation_range": (0, 1.01)}, {"lightness_range": (5, 100)},
+                       {"lightness_range": (0.05, 0.06), "output_colors": 4}, {"saturation_range": ("0.05", 0.5)}):
             with self.subTest(**ranges), self.assertRaises((TypeError, ValueError)):
                 cu.make_analogous_scheme(200, 60, 60, **ranges)
 

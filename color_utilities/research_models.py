@@ -73,6 +73,8 @@ def HCL_to_RGB(
     exact: bool = True,
     depth: int = 8,
     big_float: bool = True,
+    gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND) -> HexOrTuple:
     """### Takes an HCL color (Sarifuddin and Missaoui (2005) method) and returns its RGB representation.
 
@@ -90,6 +92,10 @@ def HCL_to_RGB(
             big float) C and L, as `RGB_to_HCL` gives them for the same depth. Defaults to 8-bit (range 0-255)
         `big_float` (bool, optional): Whether float C and L are in range 0-255 (and a float H in degrees) \
             rather than in range 0-1 (H too, when it's a float). Defaults to True.
+        `gamut` (Gamut, optional): What to do with a combination outside the RGB range, see `Gamut`. Not every chroma \
+            and luminance fit every hue. Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     #### N/B: This is Sarifuddin & Missaoui's HCL, calculated directly from RGB. It isn't CIE LCh(uv) or \
@@ -99,9 +105,11 @@ def HCL_to_RGB(
         HexOrTuple: Red, Green, Blue
 
     ### Raises:
-        TypeError: If `gamma` or `Y0` isn't an int or a float
+        TypeError: If `gamma` or `Y0` isn't an int or a float, `gamut` isn't a Gamut member or `mapping` isn't a \
+            GamutMapping member
         ValueError: If `gamma` is below 0, `Y0` isn't above 0, or gamma / Y0 is so large that Q overflows \
-            (from about 700)
+            (from about 700). With `Gamut.KEEP`, for a color outside the RGB range \
+            and a `HEX`, `HEXP` or `ROUND` output.
 
     ### References:
         - https://en.wikipedia.org/wiki/HCL_color_space
@@ -109,11 +117,18 @@ def HCL_to_RGB(
         - The author's code: https://www.mathworks.com/matlabcentral/fileexchange/133902-hcl2rgb
     """
     gamma, Y0 = inputs.check_HCL_options(gamma, Y0)
+    if not isinstance(mapping, GamutMapping):
+        raise TypeError("mapping must be a GamutMapping member!")
 
     HCL = inputs.check_HCL(HCL, big_float=big_float, depth=depth)
     RGB = research_kernels.HCL_to_RGB(HCL, gamma, Y0, exact)
+    # MAP takes the values as sRGB
+    if gamut == Gamut.MAP:
+        RGB = gamut_kernels.map_encoded_RGB(
+            RGB, ColorSpace.SRGB, Adaptation.BRADFORD, mapping, settings.matrix_source, negatives=Negatives.MIRROR)
+    RGB = outputs.apply_gamut(RGB, gamut, output, depth=depth)
 
-    return outputs.return_RGB(RGB, normalized_input=True, depth=depth, output=output)
+    return outputs.return_RGB(RGB, normalized_input=True, depth=depth, clamp=False, output=output)
 
 
 def RGB_to_IHLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTriplet:

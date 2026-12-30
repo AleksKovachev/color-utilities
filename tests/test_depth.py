@@ -14,7 +14,7 @@ from .helpers import all_close
 CODES = ((800, 400, 200), (100, 900, 300))
 FLOATS = tuple(tuple(i / 1023 for i in codes) for codes in CODES)
 # Values of the spaces that don't take (50, 30, 40)
-VALUES = {"Yxy": (20.0, 0.3, 0.3), "Oklab": (0.6, 0.1, -0.1), "OkLCh": (0.6, 0.1, 250)}
+VALUES = {"CMYK": (10, 20, 30, 40), "Yxy": (20.0, 0.3, 0.3), "Oklab": (0.6, 0.1, -0.1), "OkLCh": (0.6, 0.1, 250)}
 
 
 def get_functions(*modules) -> dict[str, Callable]:
@@ -54,7 +54,7 @@ class TestDepth(unittest.TestCase):
         # HCL has its own scale at each depth, which test_round_trips.py tests
         functions = {name: function for name, function in self.conversions.items()
                      if name.endswith("_to_RGB") and name not in ("RGB_to_RGB", "HCL_to_RGB")}
-        self.assertGreaterEqual(len(functions), 14)
+        self.assertGreaterEqual(len(functions), 15)
         for name, function in functions.items():
             with self.subTest(function=name):
                 color = VALUES.get(name.removesuffix("_to_RGB"), (50, 30, 40))

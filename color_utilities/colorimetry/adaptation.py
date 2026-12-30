@@ -5,7 +5,7 @@ import numpy
 from .._internal import inputs
 from .._kernels import colorimetry as colorimetry_kernels
 from ..options import Adaptation, Illuminant, Observer
-from ..types import Triplet
+from ..types import Triplet, TupleTriplet
 
 __all__ = ["get_adaptation_matrix", "apply_chromatic_adaptation", "estimate_10_degrees"]
 
@@ -13,7 +13,7 @@ __all__ = ["get_adaptation_matrix", "apply_chromatic_adaptation", "estimate_10_d
 def get_adaptation_matrix(
     white_src: Triplet | numpy.ndarray,
     white_dst: Triplet | numpy.ndarray,
-    adaptation = Adaptation.BRADFORD) -> numpy.ndarray:
+    adaptation = Adaptation.BRADFORD) -> tuple[tuple[float, ...], ...]:
     """### Calculate the correct transformation matrix based on origin and target
     whites. The observer angle must be the same between whites.
 
@@ -29,7 +29,7 @@ def get_adaptation_matrix(
         ValueError: If a white doesn't have 3 values, or a value isn't a finite number greater than 0
 
     ### Returns:
-        numpy.ndarray: 3x3 matrix for calculating values between whites
+        tuple[tuple[float, ...], ...]: 3x3 matrix for calculating values between whites
 
     ### References:
         - Bruce Lindbloom, the chromatic adaptation equations: http://brucelindbloom.com/Eqn_ChromAdapt.html
@@ -39,7 +39,8 @@ def get_adaptation_matrix(
     white_src = inputs.check_white(white_src, normalize=False)
     white_dst = inputs.check_white(white_dst, normalize=False)
 
-    return colorimetry_kernels.get_adaptation_matrix(white_src, white_dst, adaptation)
+    matrix = colorimetry_kernels.get_adaptation_matrix(white_src, white_dst, adaptation)
+    return tuple(tuple(row) for row in matrix.tolist())
 
 
 def apply_chromatic_adaptation(
@@ -47,7 +48,7 @@ def apply_chromatic_adaptation(
     white_src: Illuminant | Triplet,
     white_dst: Illuminant | Triplet,
     observer = Observer.DEG_2,
-    adaptation = Adaptation.BRADFORD) -> numpy.ndarray:
+    adaptation = Adaptation.BRADFORD) -> TupleTriplet:
     """### Applies a chromatic adaptation matrix to convert XYZ values between whites.
         It is important to recognize that color transformation results in color errors, \
         determined by how far the original white is from the target white. \
@@ -72,7 +73,7 @@ def apply_chromatic_adaptation(
             values for the observer, or its X, Y, Z aren't 3 finite numbers above 0
 
     ### Returns:
-        numpy.ndarray: An array of the 3 new X, Y, Z values
+        TupleTriplet: The new X, Y, Z
 
     ### References:
         - Bruce Lindbloom, the average Delta E of each illuminant conversion: \
@@ -85,10 +86,11 @@ def apply_chromatic_adaptation(
         white=white_src, observer=observer, adaptation=adaptation)
     white_dst = colorimetry_kernels.check_colorimetry(white=white_dst, observer=observer)[0]
 
-    return numpy.array(colorimetry_kernels.adapt_XYZ(XYZ, white_src, white_dst, observer, adaptation), dtype=float)
+    XYZ = colorimetry_kernels.adapt_XYZ(XYZ, white_src, white_dst, observer, adaptation)
+    return tuple(float(i) for i in XYZ)
 
 
-def estimate_10_degrees(M, white: Triplet, adaptation = Adaptation.BRADFORD) -> numpy.ndarray:
+def estimate_10_degrees(M, white: Triplet, adaptation = Adaptation.BRADFORD) -> tuple[tuple[float, ...], ...]:
     """### Turns an RGB -> XYZ matrix for the 2° observer into an estimate for the 10° observer
 
     #### RGB color spaces define 2° colorimetry. Exact 10° values need the spectra of the colors, which \
@@ -108,7 +110,7 @@ def estimate_10_degrees(M, white: Triplet, adaptation = Adaptation.BRADFORD) -> 
             greater than 0
 
     ### Returns:
-        numpy.ndarray: The RGB -> XYZ matrix for the 10° observer. RGB white gives exactly `white`.
+        tuple[tuple[float, ...], ...]: The RGB -> XYZ matrix for the 10° observer. RGB white gives exactly `white`.
 
     ### References:
         - ICC White Paper 55, Table 1: \
@@ -120,4 +122,5 @@ def estimate_10_degrees(M, white: Triplet, adaptation = Adaptation.BRADFORD) -> 
     inputs.check_white(M.sum(axis=1), normalize=False)
     white = inputs.check_white(white, normalize=False)
 
-    return colorimetry_kernels.estimate_10_degrees(M, white, adaptation)
+    matrix = colorimetry_kernels.estimate_10_degrees(M, white, adaptation)
+    return tuple(tuple(row) for row in matrix.tolist())

@@ -49,6 +49,8 @@ SPACES: Final[dict[IndependentSpace, Space]] = {
         IndependentSpace.OKLAB, lambda values, white: oklab_kernels.OkLCh_to_Oklab(values),
         lambda values, white: oklab_kernels.Oklab_to_OkLCh(values), Illuminant.CSS_D65, is_alternative=True,
         has_hue=True)}
+# They always have the CSS_D65 white and the 2° observer
+OKLAB_SPACES: Final[tuple[IndependentSpace, ...]] = (IndependentSpace.OKLAB, IndependentSpace.OKLCH)
 
 
 def convert_space(

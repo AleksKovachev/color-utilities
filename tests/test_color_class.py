@@ -4,6 +4,8 @@ import copy
 import pickle
 import unittest
 
+import numpy
+
 from color_utilities import (change_color_brightness, CMYK_to_RGB, Color, ColorSpace,
                              composite_colors, desaturate, Gamut, get_color_brightness,
                              get_complementary_color, get_DeltaE2000, get_DeltaE_OK, get_gradient,
@@ -250,7 +252,7 @@ class TestColor(unittest.TestCase):
         color = Color("ff8040")
         # A Color, a hex string and R, G, B values give the same color
         for other in (Color("0000ff"), Color("0000ff").convert_to(ColorSpace.DISPLAY_P3), "#0000ff", (0, 0, 255),
-                      [0.0, 0.0, 1.0]):
+                      [0.0, 0.0, 1.0], numpy.array((0.0, 0.0, 1.0)), numpy.array((0, 0, 255))):
             with self.subTest(other=other):
                 self.assertEqual(color.interpolate_color(other, 0.25).get_hex(pound=False),
                                  interpolate_color("ff8040", "0000ff", factor=0.25))

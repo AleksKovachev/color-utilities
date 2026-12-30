@@ -16,6 +16,8 @@ The library stays functional: the class only calls its functions, so the results
 from collections.abc import Callable
 from functools import wraps
 
+from numpy import ndarray
+
 from . import adjust
 from . import cmyk
 from . import colorimetry
@@ -39,19 +41,6 @@ from .settings import SettingsBlock, settings as library_settings
 from .types import HexOrTuple, HueTriplet, Triplet, TupleTriplet
 
 __all__ = ["Color"]
-
-# The white of a new color in each space when none is given: the defaults of the library's converters
-_DEFAULT_WHITES = {
-    IndependentSpace.XYZ: Illuminant.D65,
-    IndependentSpace.YXY: Illuminant.D65,
-    IndependentSpace.LAB: Illuminant.ICC_D50,
-    IndependentSpace.LCHAB: Illuminant.ICC_D50,
-    IndependentSpace.LUV: Illuminant.D65,
-    IndependentSpace.LCHUV: Illuminant.D65,
-    IndependentSpace.OKLAB: Illuminant.CSS_D65,
-    IndependentSpace.OKLCH: Illuminant.CSS_D65}
-
-_OKLAB_SPACES = (IndependentSpace.OKLAB, IndependentSpace.OKLCH)
 
 
 def _check_alpha(alpha: float) -> float:
@@ -201,11 +190,11 @@ class Color:
         if depth is not None or options:
             raise TypeError("depth and options are only for RGB colors!")
         alpha = 1.0 if alpha is None else _check_alpha(alpha)
-        if space in _OKLAB_SPACES and white is not None and white is not Illuminant.CSS_D65:
+        if space in convert_kernels.OKLAB_SPACES and white is not None and white is not Illuminant.CSS_D65:
             raise ValueError(f"{space.value} always has the CSS_D65 white, got {white}!")
-        if space in _OKLAB_SPACES and observer is not Observer.DEG_2:
+        if space in convert_kernels.OKLAB_SPACES and observer is not Observer.DEG_2:
             raise ValueError(f"{space.value} is defined for the 2° observer only!")
-        white = _DEFAULT_WHITES[space] if white is None else white
+        white = convert_kernels.SPACES[space].white if white is None else white
         white, observer, *_ = colorimetry_kernels.check_colorimetry(white=white, observer=observer)
         values = inputs.check_independent(color, space, big_float=False)
         for name, value in (("_space", space), ("_values", tuple(float(i) for i in values)),
@@ -250,18 +239,21 @@ class Color:
                                        options, alpha, settings)
 
     @classmethod
-    def from_HSP(cls, *HSP, space = ColorSpace.SRGB, depth: int | None = None, options: dict | None = None,
-                 alpha: float | None = None, settings: dict | None = None) -> "Color":
-        """### Returns an RGB color from HSP values, as `hue_models.HSP_to_RGB` reads them"""
-        return cls._from_RGB_converter(hue_models.HSP_to_RGB, HSP, {}, space, depth, options, alpha, settings)
+    def from_HSP(cls, *HSP, gamut = Gamut.CLIP, mapping = GamutMapping.BINARY_SEARCH, space = ColorSpace.SRGB,
+                 depth: int | None = None, options: dict | None = None, alpha: float | None = None,
+                 settings: dict | None = None) -> "Color":
+        """### Returns an RGB color from HSP values, as `hue_models.HSP_to_RGB` reads them, with its arguments"""
+        return cls._from_RGB_converter(hue_models.HSP_to_RGB, HSP, {"gamut": gamut, "mapping": mapping}, space, depth,
+                                       options, alpha, settings)
 
     @classmethod
     def from_HCL(cls, *HCL, gamma: int | float = 3, Y0: int | float = 100, exact: bool = True,
-                 space = ColorSpace.SRGB, depth: int | None = None, options: dict | None = None,
-                 alpha: float | None = None, settings: dict | None = None) -> "Color":
+                 gamut = Gamut.CLIP, mapping = GamutMapping.BINARY_SEARCH, space = ColorSpace.SRGB,
+                 depth: int | None = None, options: dict | None = None, alpha: float | None = None,
+                 settings: dict | None = None) -> "Color":
         """### Returns an RGB color from HCL values, as `research_models.HCL_to_RGB` reads them, with its arguments"""
-        return cls._from_RGB_converter(research_models.HCL_to_RGB, HCL, {"gamma": gamma, "Y0": Y0, "exact": exact},
-                                       space, depth, options, alpha, settings)
+        arguments = {"gamma": gamma, "Y0": Y0, "exact": exact, "gamut": gamut, "mapping": mapping}
+        return cls._from_RGB_converter(research_models.HCL_to_RGB, HCL, arguments, space, depth, options, alpha, settings)
 
     @classmethod
     def from_IHLS(cls, *IHLS, gamut = Gamut.CLIP, mapping = GamutMapping.BINARY_SEARCH, space = ColorSpace.SRGB,
@@ -281,15 +273,16 @@ class Color:
                                        settings)
 
     @classmethod
-    def from_YCbCr(cls, *YCbCr, standard = YCbCrStandard.BT_601, legal: bool = True, space = ColorSpace.SRGB,
-                   depth: int | None = None, options: dict | None = None, alpha: float | None = None,
-                   settings: dict | None = None) -> "Color":
+    def from_YCbCr(cls, *YCbCr, standard = YCbCrStandard.BT_601, legal: bool = True, gamut = Gamut.CLIP,
+                   mapping = GamutMapping.BINARY_SEARCH, space = ColorSpace.SRGB, depth: int | None = None,
+                   options: dict | None = None, alpha: float | None = None, settings: dict | None = None) -> "Color":
         """### Returns an RGB color from Y'CbCr values, as `video.YCbCr_to_RGB` reads them, with its \
             arguments
 
         `depth` is the bit depth of the Y'CbCr codes too: None reads them as 8-bit.
         """
-        arguments = {"standard": standard, "depth": 8 if depth is None else depth, "legal": legal}
+        arguments = {"standard": standard, "depth": 8 if depth is None else depth, "legal": legal, "gamut": gamut,
+                     "mapping": mapping}
         return cls._from_RGB_converter(video.YCbCr_to_RGB, YCbCr, arguments, space, depth, options, alpha, settings)
 
     @classmethod
@@ -545,7 +538,7 @@ class Color:
         if depth is not None or options:
             raise TypeError("depth and options are only for RGB color spaces!")
         observer = self._observer if observer is None else observer
-        if space in _OKLAB_SPACES:
+        if space in convert_kernels.OKLAB_SPACES:
             if white is not None and white is not Illuminant.CSS_D65:
                 raise ValueError(f"{space.value} always has the CSS_D65 white, got {white}!")
             if observer is not Observer.DEG_2:
@@ -710,9 +703,9 @@ class Color:
             its white, observer, bit depth and transfer function options"""
         if isinstance(color, Color):
             return color
-        if isinstance(color, (str, tuple, list)):
+        if isinstance(color, (str, tuple, list, ndarray)):
             return self._copy(values=color, alpha=None)
-        raise TypeError(f"A color must be a Color, a hex string or a tuple/list of values, got {type(color).__name__}!")
+        raise TypeError(f"A color must be a Color, a hex string or a tuple/list/array of values, got {type(color).__name__}!")
 
     def _read_color(self, color) -> "Color":
         """Returns another color in this RGB color's color space, bit depth and transfer function options: a Color \
@@ -807,8 +800,8 @@ class Color:
         self,
         output_colors: int = 3,
         seed: int | None = None,
-        lightness_range: tuple = (5, 100),
-        saturation_range: tuple = (5, 100),
+        lightness_range: tuple = (0.05, 1.0),
+        saturation_range: tuple = (0.05, 1.0),
         mode = ColorModel.HSL) -> list:
         """### Returns an analogous scheme of an RGB color, as `schemes.make_analogous_scheme` does, with its \
             arguments. The color itself is in the middle."""

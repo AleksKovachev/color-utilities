@@ -120,7 +120,7 @@ class TestDataTables(unittest.TestCase):
         d65_10, icc_d50 = ILLUMINANTS[Observer.DEG_10][Illuminant.D65], ILLUMINANTS[Observer.DEG_2][Illuminant.ICC_D50]
         self.assertTrue(all_close(MAT_D65_10_TO_D50_2 @ d65_10, icc_d50, 5e-4))
         matrix = estimate_10_degrees(get_working_space_matrix(ColorSpace.SRGB), d65_10)
-        self.assertTrue(all_close(matrix.sum(axis=1), d65_10, 1e-12))
+        self.assertTrue(all_close([sum(row) for row in matrix], d65_10, 1e-12))
 
     def test_ycbcr_weights(self):
         """Test that every YCbCrStandard member has its three luma weights, that they add up to exactly 1 as

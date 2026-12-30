@@ -297,16 +297,29 @@ def RGB_to_HSP(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTr
     return outputs.return_HSW(HSP, normalized_input=True, output=output)
 
 
-def HSP_to_RGB(*HSP: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> HexOrTuple:
+def HSP_to_RGB(
+    *HSP: NumericColor,
+    depth: int = 8,
+    gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
+    output = RGBOut.ROUND) -> HexOrTuple:
     """### Takes an HSP color and returns RGB values.
 
     ### Args:
         `HSP` (NumericColor): Hue, Saturation, Perceived brightness either H in int range 0-359, SP range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values
         `depth` (int | float): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
+        `gamut` (Gamut, optional): What to do with a color brighter than R, G and B allow, see `Gamut`. Not every \
+            perceived brightness fits every hue and saturation: (240, 100, 90) needs B = 2.7. Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     The weights 0.299, 0.587 and 0.114 are those of ITU-R BT.601 luma, but HSP applies them to squared values.
+
+    ### Raises:
+        TypeError: If `gamut` isn't a Gamut member or `mapping` isn't a GamutMapping member
+        ValueError: With `Gamut.KEEP`, for a color outside the RGB range and a `HEX`, `HEXP` or `ROUND` output
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
@@ -317,12 +330,19 @@ def HSP_to_RGB(*HSP: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
             https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
     """
     depth = inputs.check_depth(depth)
+    if not isinstance(mapping, GamutMapping):
+        raise TypeError("mapping must be a GamutMapping member!")
 
     # Check values integrity
     HSP = inputs.check_HSW(HSP, output=HueOut.NORMALIZED)
     RGB = hue_kernels.HSP_to_RGB(HSP)
+    # MAP takes the values as sRGB
+    if gamut == Gamut.MAP:
+        RGB = gamut_kernels.map_encoded_RGB(
+            RGB, ColorSpace.SRGB, Adaptation.BRADFORD, mapping, settings.matrix_source, negatives=Negatives.MIRROR)
+    RGB = outputs.apply_gamut(RGB, gamut, output, depth=depth)
 
-    return outputs.return_RGB(RGB, depth=depth, normalized_input=True, output=output)
+    return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
 def HSV_to_HSI(*HSV: NumericColor, output = HueOut.ROUND) -> HueTriplet:

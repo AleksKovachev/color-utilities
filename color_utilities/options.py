@@ -277,8 +277,8 @@ class Gamut(Enum):
     * `MAP`: the chroma is lowered in OkLCh, at the same lightness and hue, until the color fits, as CSS Color \
         4's gamut mapping does, with the algorithm the `mapping` argument picks (see `GamutMapping`). Colors \
         inside the range don't change. A color at least as light as the space's white gives the white, and \
-        one of Oklab lightness 0 or less gives black. `HSI_to_RGB` and `IHLS_to_RGB` take their R, G, B as \
-        sRGB for it.
+        one of Oklab lightness 0 or less gives black. `HSI_to_RGB`, `HSP_to_RGB`, `HCL_to_RGB`, \
+        `IHLS_to_RGB` and `YCbCr_to_RGB` take their R, G, B as sRGB for it.
 
     The XYZ to RGB conversions clip in two places: linear values below 0 (-0.5 for `ColorSpace.SCRGB`) are \
         raised to it before the encoding, and the encoded values are clipped to 0-1. So linear values above 1, \

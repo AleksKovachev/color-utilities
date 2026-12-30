@@ -264,9 +264,6 @@ class TestTransferKernels(unittest.TestCase):
                     encoded = function(linear, **{option: value})
                     self.assertEqual(sorted(encoded), list(encoded))
                     self.assertTrue(all_close(function(encoded, True, **{option: value}), linear, 1e-9))
-        for linear in ("x", None, 2):
-            with self.subTest(linear=linear), self.assertRaises(TypeError):
-                ARRI_LogC3((0.2, 0.5, 0.8), linear=linear)
 
     def test_every_option_has_a_check(self):
         """Test that every option of every curve has a check, except the ones that are only on or off"""

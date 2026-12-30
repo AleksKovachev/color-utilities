@@ -134,7 +134,7 @@ def make_monochrome_scheme_alt(
         - Wikipedia, Monochrome, the monochromatic color scheme: https://en.wikipedia.org/wiki/Monochrome#Color_scheme
         - Wikipedia, HSL and HSV, chroma (`keep_chroma`): https://en.wikipedia.org/wiki/HSL_and_HSV#Hue_and_chroma
     """
-    low, high = inputs.check_numbers(lightness_range, 2, "lightness_range")
+    low, high = inputs.check_fraction_range(lightness_range, "lightness_range")
     new_colors, = inputs.check_numbers((new_colors,), 1, "new_colors")
     if not isinstance(new_colors, int):
         raise TypeError(f"new_colors must be an int, got {new_colors}!")
@@ -148,8 +148,6 @@ def make_monochrome_scheme_alt(
         raise ValueError(f"growth must be above 0, got {growth}!")
     inputs.check_limits((step_variation, saturation_variation), ((0, inf), (0, 1)),
                         ("step_variation", "saturation_variation"))
-    if not 0 <= low <= high <= 1:
-        raise ValueError(f"lightness_range must be (low, high) with 0 <= low <= high <= 1, got {lightness_range}!")
 
     RGB = inputs.check_color(color, normalized=True, depth=depth)
     H, S, L = hue_kernels.RGB_to_HSL(RGB)
@@ -183,8 +181,8 @@ def make_analogous_scheme(
     depth: int = 8,
     output_colors: int = 3,
     seed: int | None = None,
-    lightness_range: tuple = (5, 100),
-    saturation_range: tuple = (5, 100),
+    lightness_range: tuple = (0.05, 1.0),
+    saturation_range: tuple = (0.05, 1.0),
     mode = ColorModel.HSL,
     output = RGBOut.HEX) -> list[HexOrTuple]:
     """### Return `output_colors` colors with the input's hue and the hues 30 degrees from it on each side, \
@@ -198,10 +196,10 @@ def make_analogous_scheme(
         `output_colors` (int, optional): How many colors to return, the input one included. Defaults to 3.
         `seed` (int, optional): Use if you want to get the same colors every time. Defaults to None (different).
         `lightness_range` (tuple, optional): The lowest and the highest lightness (value, perceived brightness \
-            or intensity) of the new colors, as ints in range 0-100, both included. Below 15 is rarer. \
-            Defaults to (5, 100).
-        `saturation_range` (tuple, optional): The lowest and the highest saturation of the new colors, as ints \
-            in range 0-100, both included. Below 30 is rarer. Defaults to (5, 100).
+            or intensity) of the new colors, in range 0-1, both included. They're read to the nearest hundredth, since \
+            the new colors get different hundredths. Below 0.15 is rarer. Defaults to (0.05, 1.0).
+        `saturation_range` (tuple, optional): The same for the saturation of the new colors. Below 0.3 is rarer. \
+            Defaults to (0.05, 1.0).
         `mode` (ColorModel, optional): RGB, HSL, HSV, HSP or HSI. Defaults to HSL.
         *     HSL, HSV, HSP and HSI give the new colors the input's hue, or that hue +/- 30 degrees, and a random \
                 saturation and lightness, value, perceived brightness or intensity. In HSP and HSI the \
@@ -218,9 +216,9 @@ def make_analogous_scheme(
         >>>   "add1c7" | "#AABBCC" | (173, 209, 199) | (0.9372549, 0.9960784, 0.7803921)
 
     ### Raises:
-        TypeError: If `mode` isn't a ColorModel member, a range isn't two ints or `output_colors` isn't an int
-        ValueError: If a range is outside 0-100 or reversed, `output_colors` is below 1 or needs more \
-            values than a range has, or `mode` is a model that only `convert` takes
+        TypeError: If `mode` isn't a ColorModel member, a range isn't two numbers or `output_colors` isn't an int
+        ValueError: If a range is outside 0-1 or reversed, `output_colors` is below 1 or needs more \
+            hundredths than a range has, or `mode` is a model that only `convert` takes
 
     ### References:
         - Filter Effects 1, the hue-rotate() function: \
@@ -229,9 +227,11 @@ def make_analogous_scheme(
     """
     inputs.check_mode(mode)
 
-    # The lightness and saturation for the new colors is picked without repeats from these ranges
-    lightness_range  = inputs.check_percent_range(lightness_range, "lightness_range")
-    saturation_range = inputs.check_percent_range(saturation_range, "saturation_range")
+    lightness_range  = inputs.check_fraction_range(lightness_range, "lightness_range")
+    saturation_range = inputs.check_fraction_range(saturation_range, "saturation_range")
+    # The lightness and saturation for the new colors is picked without repeats from the whole percents of the ranges
+    lightness_range, saturation_range = (
+        tuple(numeric.round_half_up(i * 100) for i in value_range) for value_range in (lightness_range, saturation_range))
     # One more than the values in the smaller range: the input is one of the colors
     max_colors = min(high - low + 1 for low, high in (lightness_range, saturation_range)) + 1
     output_colors, = inputs.check_numbers((output_colors,), 1, "output_colors")

@@ -8,6 +8,8 @@ from color_utilities import Adaptation, Illuminant, Observer
 from color_utilities.colorimetry import apply_chromatic_adaptation, get_adaptation_matrix
 from color_utilities.data.illuminants import ILLUMINANTS
 
+from .helpers import all_close
+
 
 class TestChromaticAdaptation(unittest.TestCase):
     """Tests for get_adaptation_matrix and apply_chromatic_adaptation
@@ -37,15 +39,15 @@ class TestChromaticAdaptation(unittest.TestCase):
         for adaptation, expected in self.D65_TO_D50.items():
             with self.subTest(adaptation=adaptation):
                 result = get_adaptation_matrix(self.d65, self.d50, adaptation)
-                self.assertLess(numpy.abs(result - expected).max(), 1e-9)
+                self.assertLess(numpy.abs(numpy.array(result) - expected).max(), 1e-9)
 
     def test_every_method(self):
         """Test that every method takes the source white to the target white, gives no change for the
         same white, and that the way back is the inverse"""
         for adaptation in Adaptation:
             with self.subTest(adaptation=adaptation):
-                forward = get_adaptation_matrix(self.d65, self.d50, adaptation)
-                back = get_adaptation_matrix(self.d50, self.d65, adaptation)
+                forward = numpy.array(get_adaptation_matrix(self.d65, self.d50, adaptation))
+                back = numpy.array(get_adaptation_matrix(self.d50, self.d65, adaptation))
                 same = get_adaptation_matrix(self.d65, self.d65, adaptation)
                 self.assertLess(numpy.abs(forward @ self.d65 - self.d50).max(), 1e-12)
                 self.assertLess(numpy.abs(back @ forward - numpy.eye(3)).max(), 1e-12)
@@ -56,23 +58,27 @@ class TestChromaticAdaptation(unittest.TestCase):
         XYZ = (0.4, 0.3, 0.2)
         expected = numpy.array(self.D65_TO_D50[Adaptation.BRADFORD]) @ XYZ
         result = apply_chromatic_adaptation(XYZ, Illuminant.D65, Illuminant.D50)
-        self.assertLess(numpy.abs(result - expected).max(), 1e-9)
+        self.assertLess(numpy.abs(numpy.array(result) - expected).max(), 1e-9)
         # The same illuminant changes nothing, not even the last digit
         for adaptation in Adaptation:
             with self.subTest(adaptation=adaptation):
                 same = apply_chromatic_adaptation(XYZ, Illuminant.D65, Illuminant.D65, adaptation=adaptation)
-                self.assertEqual((type(same), same.dtype, tuple(same)), (numpy.ndarray, numpy.float64, XYZ))
+                self.assertEqual(same, XYZ)
+        # The result is a tuple of floats, also for ints
+        for whites in ((Illuminant.D65, Illuminant.D50), (Illuminant.D65, Illuminant.D65)):
+            result = apply_chromatic_adaptation((40, 30, 20), *whites)
+            self.assertEqual((type(result), {type(i) for i in result}), (tuple, {float}))
         # The whites of the observer are used
         for observer in Observer:
             with self.subTest(observer=observer):
                 src, dst = ILLUMINANTS[observer][Illuminant.D65], ILLUMINANTS[observer][Illuminant.A]
                 result = apply_chromatic_adaptation(src, Illuminant.D65, Illuminant.A, observer=observer,
                                                     adaptation=Adaptation.CAT02)
-                self.assertLess(numpy.abs(result - dst).max(), 1e-12)
+                self.assertLess(numpy.abs(numpy.array(result) - dst).max(), 1e-12)
         # ICC D50 has no 10° values, so the 10° D50 is used
         d65_10, d50_10 = ILLUMINANTS[Observer.DEG_10][Illuminant.D65], ILLUMINANTS[Observer.DEG_10][Illuminant.D50]
         result = apply_chromatic_adaptation(d65_10, Illuminant.D65, Illuminant.ICC_D50, observer=Observer.DEG_10)
-        self.assertLess(numpy.abs(result - d50_10).max(), 1e-12)
+        self.assertLess(numpy.abs(numpy.array(result) - d50_10).max(), 1e-12)
 
     def test_errors(self):
         """Test the arguments that aren't members of their enums, an illuminant without 10° values, and the
@@ -93,17 +99,20 @@ class TestChromaticAdaptation(unittest.TestCase):
         # Negative values are colors outside the spectral locus, and adapt like any other
         result = apply_chromatic_adaptation((0.4, -0.1, 0.2), Illuminant.D65, Illuminant.D50)
         back = apply_chromatic_adaptation(result, Illuminant.D50, Illuminant.D65)
-        self.assertLess(numpy.abs(back - (0.4, -0.1, 0.2)).max(), 1e-12)
+        self.assertTrue(all_close(back, (0.4, -0.1, 0.2), 1e-12))
 
     def test_white_scale(self):
         """Test that the whites can be tuples, lists or arrays in any scale, and that the matrix takes
         the source white to the target white as given"""
         d65, d50 = numpy.array(self.d65), numpy.array(self.d50)
         result = get_adaptation_matrix(tuple(d65 * 100), list(d50 * 100))
-        self.assertLess(numpy.abs(result - self.D65_TO_D50[Adaptation.BRADFORD]).max(), 1e-9)
+        self.assertLess(numpy.abs(numpy.array(result) - self.D65_TO_D50[Adaptation.BRADFORD]).max(), 1e-9)
         result = get_adaptation_matrix(d65 * 2, d50)
-        self.assertLess(numpy.abs(result @ (d65 * 2) - d50).max(), 1e-12)
+        self.assertLess(numpy.abs(numpy.array(result) @ (d65 * 2) - d50).max(), 1e-12)
+        # The matrix is a tuple of tuples of floats, as the ones of get_working_space_matrix
+        self.assertEqual((type(result), {type(row) for row in result}), (tuple, {tuple}))
+        self.assertEqual({type(i) for row in result for i in row}, {float})
         # Any scale of X, Y, Z
         result = apply_chromatic_adaptation((40, 30, 20), Illuminant.D65, Illuminant.D50)
-        expected = apply_chromatic_adaptation((0.4, 0.3, 0.2), Illuminant.D65, Illuminant.D50) * 100
-        self.assertLess(numpy.abs(result - expected).max(), 1e-12)
+        expected = apply_chromatic_adaptation((0.4, 0.3, 0.2), Illuminant.D65, Illuminant.D50)
+        self.assertTrue(all_close(result, tuple(i * 100 for i in expected), 1e-12))

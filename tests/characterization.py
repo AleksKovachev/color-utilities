@@ -126,7 +126,7 @@ ALTERNATIVE_VALUES = {
     "exp_min": (0.01,), "exp_max": (100,), "kL": (2,), "kC": (2,), "kH": (2,), "firmware": (2,), "EI": (160, 1600),
     "black_offset": (0,), "w": (100,), "g": (10,), "o": (0.1,), "step": (0.05,), "growth": (1.5,),
     "step_variation": (0.1,), "saturation_variation": (0,), "lightness_range": ((0.2, 0.8), (20, 60)),
-    "saturation_range": ((10, 50),), "seed": (1,), "target_depth": (10, 16), "alpha": (0.5, 0)}
+    "saturation_range": ((0.1, 0.5),), "seed": (1,), "target_depth": (10, 16), "alpha": (0.5, 0)}
 # The options of each call besides the ones it varies: a seed, so the random schemes repeat
 FIXED_OPTIONS = {"seed": 7}
 

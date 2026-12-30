@@ -33,8 +33,6 @@ __all__ = ["convert"]
 ColorForm = ColorSpace | ColorModel | IndependentSpace
 
 
-_OKLAB_SPACES: Final = (IndependentSpace.OKLAB, IndependentSpace.OKLCH)
-
 # The conversions from and to encoded R, G, B of each color model. They take the values and the model's options.
 _MODELS: Final[dict[ColorModel, tuple[Callable, Callable]]] = {
     **hue_kernels.MODEL_CONVERTERS,
@@ -244,7 +242,7 @@ def _get_default_output(form: ColorForm) -> Enum | None:
         return ScaleOut.ROUND if form in (ColorModel.CMYK, ColorModel.YCBCR) else HueOut.ROUND
     if form in (IndependentSpace.XYZ, IndependentSpace.YXY):
         return ScaleOut.DIRECT
-    return None if form in _OKLAB_SPACES else LStarOut.DIRECT
+    return None if form in convert_kernels.OKLAB_SPACES else LStarOut.DIRECT
 
 
 def _get_options(form: ColorForm, options: dict | None, name: str) -> dict:
@@ -286,7 +284,7 @@ def _get_white(
         if white is not None:
             raise TypeError(f"{name} is only for an IndependentSpace, and {form.name} has the white of its color space!")
         return None
-    if form in _OKLAB_SPACES:
+    if form in convert_kernels.OKLAB_SPACES:
         if white is not None and white is not Illuminant.CSS_D65:
             raise ValueError(f"{form.value} always has the CSS_D65 white, got {white}!")
         if observer is not Observer.DEG_2:
@@ -372,7 +370,7 @@ def _format_values(values: tuple, target: ColorForm, output: Enum | None, depth:
     if has_hue:
         # An input hue that comes back in the same space can be any angle
         values = (*values[:2], numeric.wrap_hue(values[2]))
-    if target in _OKLAB_SPACES:
+    if target in convert_kernels.OKLAB_SPACES:
         return tuple(float(i) for i in values)
     return outputs.return_LStar(values, output, has_hue=has_hue)
 

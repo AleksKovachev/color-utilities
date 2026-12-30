@@ -61,12 +61,9 @@ def check_TLog(w: int | float, g: int | float, o: int | float) -> None:
         raise ValueError(f"w * g = {w * g} is too small for the curve: it must be above {exp(-0.7107 / 1.2359):.4f}!")
 
 
-def check_LogC3(firmware: int, linear: bool, EI: int) -> None:
-    """Raises a TypeError if `linear` isn't True or False, and a ValueError if `ARRI_LogC3` has no parameters for the \
-        firmware or the exposure index"""
+def check_LogC3(firmware: int, EI: int) -> None:
+    """Raises a ValueError if `ARRI_LogC3` has no parameters for the firmware or the exposure index"""
     tables = DATA_ALEXA_LOG_C_CURVE_CONVERSION
-    if linear not in (True, False):
-        raise TypeError(f"linear must be True or False, got {linear!r}!")
     if firmware not in tables:
         raise ValueError(f"Firmware version can only be one of {tuple(sorted(tables))}!")
     # Both methods have the same exposure indices
@@ -115,9 +112,8 @@ OPTION_CHECKS: Final[dict[str, tuple[Callable, tuple[str, ...]]]] = {
     "w": (check_TLog, ("w", "g", "o")),
     "g": (check_TLog, ("w", "g", "o")),
     "o": (check_TLog, ("w", "g", "o")),
-    "firmware": (check_LogC3, ("firmware", "linear", "EI")),
-    "linear": (check_LogC3, ("firmware", "linear", "EI")),
-    "EI": (check_LogC3, ("firmware", "linear", "EI")),
+    "firmware": (check_LogC3, ("firmware", "EI")),
+    "EI": (check_LogC3, ("firmware", "EI")),
     "method": (check_method, ("method",))}
 
 

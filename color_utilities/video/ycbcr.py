@@ -1,9 +1,12 @@
 """Conversions between R'G'B' and Y'CbCr"""
 # pylint: disable=invalid-name, unpacking-non-sequence
 from .._internal import inputs, outputs
+from .._kernels import gamut as gamut_kernels
 from .._kernels import ycbcr as ycbcr_kernels
 from ..data.constants import YCBCR_WEIGHTS
-from ..options import RGBOut, ScaleOut, YCbCrStandard
+from ..options import (Adaptation, ColorSpace, Gamut, GamutMapping, Negatives, RGBOut, ScaleOut,
+                       YCbCrStandard)
+from ..settings import settings
 from ..types import AnyColor, HexOrTuple, NumericColor, TupleTriplet
 
 __all__ = ["RGB_to_YCbCr", "YCbCr_to_RGB"]
@@ -106,6 +109,8 @@ def YCbCr_to_RGB(
     depth: int = 8,
     target_depth: int | None = None,
     legal: bool = True,
+    gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND) -> HexOrTuple:
     """### Takes a Y'CbCr color and returns its R'G'B' representation
 
@@ -119,7 +124,17 @@ def YCbCr_to_RGB(
         `depth` (int, optional): The bit depth of the input code values, which scales their ranges above. Defaults to 8.
         `target_depth` (int | None, optional): The bit depth of the output RGB values, for example 8 for 8-bit \
             RGB from 10-bit codes. None uses `depth`. Defaults to None.
+        `gamut` (Gamut, optional): What to do with a combination outside the RGB range, see `Gamut`. Not every Cb \
+            and Cr fit every Y'. `MAP` takes the values as sRGB: for the ones of another color space, use `convert` \
+            with its `color_space`. Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
+
+    ### Raises:
+        TypeError: If `standard` isn't a YCbCrStandard member, `gamut` isn't a Gamut member or `mapping` isn't a \
+            GamutMapping member
+        ValueError: With `Gamut.KEEP`, for a color outside the RGB range and a `HEX`, `HEXP` or `ROUND` output
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
@@ -134,9 +149,16 @@ def YCbCr_to_RGB(
     """
     depth = inputs.check_depth(depth)
     target_depth = depth if target_depth is None else inputs.check_depth(target_depth)
+    if not isinstance(mapping, GamutMapping):
+        raise TypeError("mapping must be a GamutMapping member!")
     YCbCr = inputs.check_YCbCr(YCbCr, depth=depth, legal=legal)
     if not isinstance(standard, YCbCrStandard):
         raise TypeError(f"Standard must be a YCbCrStandard member, one of: {[i.name for i in YCbCrStandard]}")
 
     RGB = ycbcr_kernels.YCbCr_to_RGB(YCbCr, standard)
-    return outputs.return_RGB(RGB, normalized_input=True, depth=target_depth, output=output)
+    # MAP takes the values as sRGB
+    if gamut == Gamut.MAP:
+        RGB = gamut_kernels.map_encoded_RGB(
+            RGB, ColorSpace.SRGB, Adaptation.BRADFORD, mapping, settings.matrix_source, negatives=Negatives.MIRROR)
+    RGB = outputs.apply_gamut(RGB, gamut, output, depth=target_depth)
+    return outputs.return_RGB(RGB, normalized_input=True, depth=target_depth, clamp=False, output=output)

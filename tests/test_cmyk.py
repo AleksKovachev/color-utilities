@@ -27,6 +27,11 @@ class TestCMYKConverters(unittest.TestCase):
         self.assertEqual(CMYK_to_RGB(17, 31, 68, 12, output=RGBOut.HEX), "ba9b48")
         self.assertEqual(CMYK_to_RGB(32, 5, 52, 46, output=RGBOut.HEXP), "#5e8342")
 
+        # The depth of the output, which gives the 10-bit values back
+        self.assertEqual(CMYK_to_RGB(0, 0, 0, 0, depth=10), (1023, 1023, 1023))
+        color = RGB_to_CMYK((1000, 517, 3), depth=10, output=ScaleOut.NORMALIZED)
+        self.assertEqual(CMYK_to_RGB(color, depth=10), (1000, 517, 3))
+
         res = CMYK_to_RGB(0, 10, 20, 30, output=RGBOut.DIRECT)
         self.assertTrue(all_close(res, (178.5, 160.65, 142.8), 1e-9), res)
 

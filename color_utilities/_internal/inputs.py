@@ -394,21 +394,19 @@ def check_HCL(HCL: tuple | list, big_float: bool, depth: int) -> TupleTriplet:
     return H, C, L
 
 
-def check_percent_range(value_range, name: str) -> tuple[int, int]:
-    """### Checks a (lowest, highest) range of percentages and returns it
+def check_fraction_range(value_range, name: str) -> tuple[int | float, int | float]:
+    """### Checks a (lowest, highest) range of fractions and returns it
 
     ### Args:
-        `value_range` (tuple | list): Two ints in range 0-100, the lowest first. Both ends are included.
+        `value_range` (tuple | list): Two numbers in range 0-1, the lowest first. Both ends are included.
         `name` (str): The argument's name, for the error messages
 
     ### Raises:
-        TypeError: If the range isn't two ints
-        ValueError: If a value is outside 0-100 or the lowest is above the highest
+        TypeError: If the range isn't two numbers
+        ValueError: If a value is outside 0-1 or the lowest is above the highest
     """
-    low, high = check_numbers((value_range,), 2, name)
-    if not (isinstance(low, int) and isinstance(high, int)):
-        raise TypeError(f"{name} must be two ints in range 0-100, got {value_range}!")
-    check_limits((low, high), ((0, 100),) * 2, (f"The lowest of {name}", f"The highest of {name}"))
+    low, high = check_numbers(value_range, 2, name)
+    check_limits((low, high), ((0, 1),) * 2, (f"The lowest of {name}", f"The highest of {name}"))
     if low > high:
         raise ValueError(f"{name} must be (lowest, highest), got {value_range}!")
     return low, high

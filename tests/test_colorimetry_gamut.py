@@ -1,21 +1,55 @@
 """Tests for the `colorimetry.gamut` module and the `Gamut` options of the conversions"""
 # pylint: disable=invalid-name
 import unittest
+from functools import partial
 
-from color_utilities import (Adaptation, ColorSpace, Gamut, GamutMapping, get_DeltaE_OK, HSI_to_RGB,
-                             Illuminant, Lab_to_RGB, MatrixSource, Oklab_to_RGB, OkLCh_to_RGB,
+from color_utilities import (Adaptation, Color, ColorModel, ColorSpace, convert, Gamut, GamutMapping, get_DeltaE_OK,
+                             HSI_to_RGB, HSP_to_RGB, Illuminant, Lab_to_RGB, MatrixSource, Oklab_to_RGB, OkLCh_to_RGB,
                              RGB_to_Oklab, RGB_to_OkLCh, RGBOut, ScaleOut)
 from color_utilities._kernels.gamut import map_gamut
 from color_utilities.colorimetry import (get_max_chroma, is_in_gamut, map_into_gamut, Oklab_to_XYZ,
                                          OkLCh_to_Oklab, RGB_to_RGB, RGB_to_XYZ, XYZ_to_RGB,
                                          Yxy_to_RGB)
-from color_utilities.research_models import IHLS_to_RGB
+from color_utilities.research_models import HCL_to_RGB, IHLS_to_RGB
+from color_utilities.video import YCbCr_to_RGB
 
 from .helpers import all_close
 
 
 class TestGamut(unittest.TestCase):
     """Tests for the Gamut options of HSI_to_RGB, IHLS_to_RGB and the XYZ to RGB functions"""
+
+    def test_hue_models_and_ycbcr(self):
+        """Test that every color model that can leave the RGB range has the three gamut options, that they give the \
+            values of `convert`, and that clipping stays the default"""
+        models = ((HSI_to_RGB, Color.from_HSI, ColorModel.HSI, (0.6, 1.0, 0.9)),
+                  (HSP_to_RGB, Color.from_HSP, ColorModel.HSP, (0.6, 1.0, 0.9)),
+                  (IHLS_to_RGB, Color.from_IHLS, ColorModel.IHLS, (0.6, 0.9, 1.0)),
+                  (partial(HCL_to_RGB, big_float=False), Color.from_HCL, ColorModel.HCL, (0.6, 0.6, 0.6)),
+                  (YCbCr_to_RGB, Color.from_YCbCr, ColorModel.YCBCR, (0.9, 0.5, 0.2)))
+        for function, make_color, model, values in models:
+            results = {gamut: function(values, gamut=gamut, output=RGBOut.NORMALIZED) for gamut in Gamut}
+            with self.subTest(model=model.name):
+                self.assertFalse(all(0 <= i <= 1 for i in results[Gamut.KEEP]), results)
+                self.assertEqual(results[Gamut.CLIP], tuple(min(max(i, 0.0), 1.0) for i in results[Gamut.KEEP]))
+                self.assertEqual(function(values, output=RGBOut.NORMALIZED), results[Gamut.CLIP])
+                self.assertTrue(all(0 <= i <= 1 for i in results[Gamut.MAP]))
+                self.assertNotEqual(results[Gamut.MAP], results[Gamut.CLIP])
+                for gamut, expected in results.items():
+                    result = convert(values, source=model, target=ColorSpace.SRGB, big_float=False, gamut=gamut,
+                                     output=RGBOut.NORMALIZED)
+                    self.assertTrue(all_close(result, expected, 1e-12), (gamut, result, expected))
+                    if model is not ColorModel.HCL:     # from_HCL reads floats on the 0-255 scale
+                        self.assertEqual(make_color(values, gamut=gamut).values, expected)
+                with self.assertRaises(ValueError):
+                    function(values, gamut=Gamut.KEEP)
+                for wrong in ({"gamut": "clip"}, {"mapping": "binary"}):
+                    with self.assertRaises(TypeError):
+                        function(values, **wrong)
+        # A blue brighter than (0, 0, 255): clipping loses the brightness, and the mapping keeps it in a pale blue
+        clipped, mapped = HSP_to_RGB(240, 100, 90), HSP_to_RGB(240, 100, 90, gamut=Gamut.MAP)
+        self.assertEqual(clipped, (0, 0, 255))
+        self.assertGreater(min(mapped), 0)
 
     def test_hsi(self):
         """Test HSI (0, 1.0, 0.9), which needs R = 2.7"""

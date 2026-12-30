@@ -130,7 +130,7 @@ class RGBGamut:
         return 0.0
 
     @cached_property
-    def get_edge_seeker_lut(self) -> tuple[tuple, tuple]:
+    def edge_seeker_lut(self) -> tuple[tuple, tuple]:
         """The EdgeSeeker lookup table, built on first use: the cusps (the most colorful color of each hue) as \
             (lightness, chroma, hue, curvature), sorted by hue from 0° to 360°, and a tuple of their hues alone. \
             Raises a ValueError for a color space it can't be built for.
@@ -358,7 +358,7 @@ def find_max_chroma(lut: tuple[tuple, tuple], L: float, hue: float, white_lightn
     """### Finds the largest chroma inside the gamut at an OkLCh lightness and hue, from an EdgeSeeker table
 
     ### Args:
-        `lut` (tuple[tuple, tuple]): The table and its hues, from `RGBGamut.get_edge_seeker_lut`
+        `lut` (tuple[tuple, tuple]): The table and its hues, from `RGBGamut.edge_seeker_lut`
         `L` (float): The OkLCh lightness
         `hue` (float): The OkLCh hue in degrees
         `white_lightness` (float): The Oklab lightness of the space's white
@@ -472,7 +472,7 @@ def map_by_edge_seeker(space: RGBGamut, lut: tuple[tuple, tuple], L: float, C: f
 
     ### Args:
         `space` (RGBGamut): The gamut to map into
-        `lut` (tuple[tuple, tuple]): The space's table, from `RGBGamut.get_edge_seeker_lut`
+        `lut` (tuple[tuple, tuple]): The space's table, from `RGBGamut.edge_seeker_lut`
         `L`, `C`, `H` (float): The OkLCh color, with the hue in radians and L between black's and white's
 
     ### Returns:
@@ -554,7 +554,7 @@ def map_gamut(
     """
     space = get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items())), matrix_source)
     # EdgeSeeker's table is found or built first, so a color space it can't map into raises for every color
-    lut = space.get_edge_seeker_lut if mapping == GamutMapping.EDGE_SEEKER else None
+    lut = space.edge_seeker_lut if mapping == GamutMapping.EDGE_SEEKER else None
 
     linear = tuple(float(i) for i in RGB)
     # CSS checks the lightness first, but colors inside the gamut must not change (Color.js checks them first

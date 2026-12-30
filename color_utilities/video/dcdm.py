@@ -31,7 +31,7 @@ def XYZ_to_DCDM(
             Defaults to RGBOut.ROUND.
 
     ### Raises:
-        TypeError: If `absolute` isn't a bool, or a value isn't a number
+        TypeError: If a value isn't a number
         ValueError: If a value is below 0 or above 52.37 cd/m^2 (relative: above 109.1 or 1.091), the largest \
             value the codes can hold
 
@@ -45,8 +45,6 @@ def XYZ_to_DCDM(
         - DCI Digital Cinema System Specification 1.5.1, 3.2.2.2, the 12-bit codes: \
             https://documents.dcimovies.com/DCSS/release/1.5.1/
     """
-    if not isinstance(absolute, bool):
-        raise TypeError(f"absolute must be a bool, got {absolute!r}!")
     depth = inputs.check_depth(depth)
 
     # Check values integrity, and get them in cd/m^2
@@ -81,7 +79,7 @@ def DCDM_to_XYZ(*encoded: AnyColor, absolute: bool = False, depth: int = 12, out
             give them as they are.
 
     ### Raises:
-        TypeError: If `absolute` isn't a bool, or a value isn't a number
+        TypeError: If a value isn't a number
         ValueError: If a value is outside 0-4095 (at 12 bits) or 0-1
 
     ### Returns:
@@ -92,8 +90,6 @@ def DCDM_to_XYZ(*encoded: AnyColor, absolute: bool = False, depth: int = 12, out
         - DCI Digital Cinema System Specification 1.5.1, 3.2.2.2, the 12-bit codes: \
             https://documents.dcimovies.com/DCSS/release/1.5.1/
     """
-    if not isinstance(absolute, bool):
-        raise TypeError(f"absolute must be a bool, got {absolute!r}!")
     depth = inputs.check_depth(depth)
 
     # Check values integrity

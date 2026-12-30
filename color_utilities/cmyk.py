@@ -44,7 +44,8 @@ def RGB_to_CMYK(*color: AnyColor, depth: int = 8, formula = CMYKFormula.MULTIPLI
     return outputs.return_scale(cmyk_kernels.RGB_to_CMYK(RGB, formula), output)
 
 
-def CMYK_to_RGB(*CMYK: NumericColor, formula = CMYKFormula.MULTIPLICATIVE, output = RGBOut.ROUND) -> HexOrTuple:
+def CMYK_to_RGB(*CMYK: NumericColor, depth: int = 8, formula = CMYKFormula.MULTIPLICATIVE,
+                output = RGBOut.ROUND) -> HexOrTuple:
     """### Converts CMYK to RGB values
 
     #### N/B: This is a device CMYK formula without color management. It works on the CMYK values \
@@ -54,6 +55,7 @@ def CMYK_to_RGB(*CMYK: NumericColor, formula = CMYKFormula.MULTIPLICATIVE, outpu
     ### Args:
         `CMYK` (NumericColor): Consecutive values either int in range 0-100 or float in range 0-1 \
             or a CMYK list/tuple(C, M, Y, K) with the same values.
+        `depth` (int | float): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
         `formula` (CMYKFormula, optional): MULTIPLICATIVE or POSTSCRIPT (see CMYKFormula). Defaults to MULTIPLICATIVE.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
@@ -66,9 +68,11 @@ def CMYK_to_RGB(*CMYK: NumericColor, formula = CMYKFormula.MULTIPLICATIVE, outpu
         - ISO 32000-1:2008 (PDF 1.7), 10.3.5 (the POSTSCRIPT formula): \
             https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf
     """
+    depth = inputs.check_depth(depth)
     # Check values integrity
     CMYK = inputs.check_CMYK(CMYK)
     if not isinstance(formula, CMYKFormula):
         raise TypeError("formula must be a CMYKFormula member!")
 
-    return outputs.return_RGB(cmyk_kernels.CMYK_to_RGB(CMYK, formula), normalized_input=True, output=output)
+    RGB = cmyk_kernels.CMYK_to_RGB(CMYK, formula)
+    return outputs.return_RGB(RGB, normalized_input=True, depth=depth, output=output)

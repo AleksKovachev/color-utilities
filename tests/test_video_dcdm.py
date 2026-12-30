@@ -36,7 +36,7 @@ class TestDCDM(unittest.TestCase):
                 self.assertTrue(all_close(codes, XYZ_to_DCDM(XYZ, output=RGBOut.NORMALIZED), 1e-12), codes)
 
     def test_dcdm_errors(self):
-        """Test the values the DCDM codes can't hold and the checks of absolute"""
+        """Test the values the DCDM codes can't hold"""
         # Relative Y above the white: 109 is 52.32 cd/m^2, code 4093 (4093.496), and 110 is 52.8 cd/m^2
         self.assertEqual(XYZ_to_DCDM(0, 109, 0), (0, 4093, 0))
         for XYZ, kwargs in (((110, 50, 50), {}), ((0, 110, 0), {}), ((53, 0, 0), {"absolute": True}),
@@ -45,7 +45,3 @@ class TestDCDM(unittest.TestCase):
                 XYZ_to_DCDM(XYZ, **kwargs)
         with self.assertRaises(ValueError):
             DCDM_to_XYZ(4096, 0, 0)
-        with self.assertRaises(TypeError):
-            XYZ_to_DCDM(1, 1, 1, absolute=1)
-        with self.assertRaises(TypeError):
-            DCDM_to_XYZ(1, 1, 1, absolute=None)

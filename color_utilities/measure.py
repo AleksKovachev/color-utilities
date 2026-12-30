@@ -3,7 +3,7 @@
 from ._internal import inputs, numeric, outputs
 from ._kernels import hue_models as hue_kernels
 from ._kernels.transfer_functions import display as display_kernels
-from .data.constants import YCBCR_WEIGHTS
+from .data.constants import CIE_E, CIE_K, YCBCR_WEIGHTS
 from .options import BrightnessMethod, Negatives, ScaleOut, YCbCrStandard
 from .types import AnyColor
 
@@ -113,7 +113,7 @@ def get_color_brightness(
             if method == BrightnessMethod.RELATIVE_LUMINANCE:
                 brightness = Y
             else:
-                brightness = (Y * (24389 / 27) if Y <= 216 / 24389 else Y ** (1 / 3) * 116 - 16) / 100
+                brightness = (Y * CIE_K if Y <= CIE_E else Y ** (1 / 3) * 116 - 16) / 100
         # Gray in PDF (ISO 32000-1, 10.3.2) and PostScript (PLRM 7.2.1), on the encoded values
         case BrightnessMethod.PDF_GRAY:
             brightness = (0.3 * R) + (0.59 * G) + (0.11 * B)

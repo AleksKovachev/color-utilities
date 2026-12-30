@@ -424,7 +424,7 @@ def ARRI_LogC3(
         `EI` (int, optional): Exposure index. One of (160, 200, 250, 320, 400, 500, 640, 800, 1000, 1280, 1600). Defaults to 800.
 
     ### Raises:
-        TypeError: If `linear` isn't True or False, or encoding and `output` is not an RGBOut member
+        TypeError: If encoding and `output` is not an RGBOut member
         ValueError: If `firmware` or `EI` isn't one of the above, or encoding to hex/hexp and an encoded value is \
             outside 0-(2^depth - 1)
 
@@ -439,7 +439,7 @@ def ARRI_LogC3(
             https://drive.google.com/open?id=1t73fAG_QpV7hJxoQPYZDWvOojYkYDgvn
     """
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
-    checks.check_LogC3(firmware, linear, EI)
+    checks.check_LogC3(firmware, EI)
     RGB = camera_kernels.ARRI_LogC3(RGB, firmware=firmware, linear=linear, EI=EI, decode=decode, depth=depth)
     if decode:
         return RGB
