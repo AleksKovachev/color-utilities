@@ -200,7 +200,8 @@ adaptation its document chose.
 ### **tests**
 A `unittest` suite with one file per module, such as `tests/test_mixing.py`, and the test data in
 `tests/constants.py`. Run it from the project folder with `python -m unittest`, or only one file with
-`python -m unittest tests.test_mixing`. Every public function has tests.
+`python -m unittest tests.test_mixing`. Every public function has tests. GitHub runs them on every push, on Python 3.10
+to 3.15 (`.github/workflows/tests.yml`).
 
 ### **`color_utilities` directory**
 The modules of the top level come first, then the advanced ones, which are imported by name (see
