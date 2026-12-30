@@ -550,7 +550,7 @@ These modules also hold the constants of their functions:
 
 ### **kernels**
 The math of the conversions alone, for loops over many colors that are already checked, such as the pixels of an
-image. These functions don't check, round or clamp anything, so they're about 4 to 30 times faster than the public
+image. These functions don't check, round or clamp anything, so they're about 2 to 14 times faster than the public
 functions of the same names, but a wrong input gives a wrong result instead of a clear error. For single colors, use
 the public functions. The top level doesn't export them (`from color_utilities import kernels`).
 ```python

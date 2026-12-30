@@ -51,6 +51,10 @@ def check_depth(depth: int, allowed: tuple | None = None) -> int:
         TypeError: If the depth isn't a number, or is a bool
         ValueError: If the depth isn't whole, is below 1, or isn't in `allowed`
     """
+    # A plain int, the usual depth, skips the slower checks. A bool isn't one: its type is bool.
+    if type(depth) is int and depth >= 1 and allowed is None:  # pylint: disable=unidiomatic-typecheck
+        return depth
+
     if isinstance(depth, (bool, bool_)) or not isinstance(depth, Real):
         raise TypeError(f"The bit depth must be a whole number, got {depth!r}!")
     if not isfinite(depth) or depth % 1 != 0 or depth < 1:
@@ -77,6 +81,18 @@ def check_numbers(values, count: int, name: str) -> tuple:
         TypeError: If the input isn't a sequence of numbers, or a value is a bool
         ValueError: If there aren't `count` values, or a value is NaN or infinite
     """
+    # Finite Python ints and floats, the usual input, are returned as they are. Real and Integral are
+    # abstract classes, and checking against them takes longer than the math of a simple conversion.
+    # Everything else (numpy numbers, bools, NaN, wrong types) goes through the checks below.
+    # pylint: disable=unidiomatic-typecheck
+    sequence = values[0] if type(values) is tuple and len(values) == 1 else values
+    if type(sequence) in (tuple, list) and len(sequence) == count:
+        for value in sequence:
+            if type(value) is not int and (type(value) is not float or not isfinite(value)):
+                break
+        else:
+            return tuple(sequence)
+
     if isinstance(values, (tuple, list)) and len(values) == 1 and isinstance(values[0], (Sequence, ndarray)):
         values = values[0]
     if isinstance(values, ndarray):
@@ -197,7 +213,7 @@ def check_color(
         R, G, B = check_numbers(color, 3, "R, G, B")
 
     # Integral first: 1 and 1.0 are both real numbers, but only the int is a code value
-    if all(isinstance(i, int) for i in (R, G, B)):
+    if isinstance(R, int) and isinstance(G, int) and isinstance(B, int):
         if limits is not None:
             code_limits = (limits[0] * max_value, limits[1] * max_value)
             check_limits((R, G, B), (code_limits,) * 3, ("R", "G", "B"))
@@ -205,7 +221,7 @@ def check_color(
             return R / max_value, G / max_value, B / max_value
         return R, G, B
 
-    if all(isinstance(i, float) for i in (R, G, B)):
+    if isinstance(R, float) and isinstance(G, float) and isinstance(B, float):
         if limits is not None:
             check_limits((R, G, B), (limits,) * 3, ("R", "G", "B"))
         if normalized or normalized is None:

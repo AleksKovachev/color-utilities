@@ -1,10 +1,12 @@
 """The gamuts of the RGB color spaces and the gamut mapping, on linear values"""
 # pylint: disable=invalid-name
 from bisect import bisect_left
-from functools import cache, cached_property
+from functools import cached_property, lru_cache
+from itertools import product
 from math import atan2, cos, dist, inf, isfinite, pi, sin, sqrt
 
-from numpy import array, matmul, roots
+from numpy import array, matmul, zeros
+from numpy.linalg import eigvals
 
 from . import colorimetry as colorimetry_kernels
 from . import hue_models as hue_kernels
@@ -114,15 +116,15 @@ class RGBGamut:
         # (start + step * C) ** 3, as the coefficients of C^3, C^2, C and 1
         cubes = array([(step ** 3, 3 * start * step ** 2, 3 * start ** 2 * step, start ** 3)
                        for start, step in zip(starts, steps)])
-        lms_to_linear = matmul(self.from_xyz, OKLAB_MATRICES["LMS to XYZ"])
-        crossings = {0.0}
-        for row in lms_to_linear:
-            polynomial = row @ cubes
-            for end in self.cube:
-                for root in roots(polynomial - (0.0, 0.0, 0.0, end)):
-                    if abs(root.imag) < 1e-9 and root.real > 0:
-                        crossings.add(float(root.real))
-        crossings = sorted(crossings)
+        polynomials = matmul(self.from_xyz, OKLAB_MATRICES["LMS to XYZ"]) @ cubes
+        # The roots of a polynomial are the eigenvalues of its companion matrix, which is how numpy.roots
+        # finds them. One call solves the matrices of all 6 cubics, faster than 6 calls of numpy.roots.
+        companions = zeros((6, 3, 3))
+        companions[:, 1, 0] = companions[:, 2, 1] = 1
+        for companion, ((a, b, c, d), end) in zip(companions, product(polynomials.tolist(), self.cube)):
+            companion[0] = -b / a, -c / a, -(d - end) / a
+        crossings = [float(root.real) for root in eigvals(companions).flat if abs(root.imag) < 1e-9 and root.real > 0]
+        crossings = sorted({0.0, *crossings})
         # The edge is the end of the last stretch between two crossings that's inside the gamut
         for low, high in reversed(list(zip(crossings, crossings[1:]))):
             if self.is_in_gamut(self.to_linear((L, (low + high) / 2, H))):
@@ -176,13 +178,15 @@ class RGBGamut:
         return tuple(lut), tuple(cusp[2] for cusp in lut)
 
 
-@cache
+# Cached with a limit, so a program that tries many option values doesn't fill the memory:
+# an EdgeSeeker table takes about 450 KB
+@lru_cache(maxsize=256)
 def get_RGB_gamut(
     color_space: ColorSpace,
     adaptation: Adaptation,
     options: tuple,
     matrix_source: MatrixSource) -> RGBGamut:
-    """### Returns the `RGBGamut` of a color space. Each one is built on first use and kept.
+    """### Returns the `RGBGamut` of a color space. Each one is built on first use, and the last 256 used are kept.
 
     ### Args:
         `color_space` (ColorSpace): The color space

@@ -58,16 +58,16 @@ def return_RGB(
     # Clamp the values to a valid range.
     if clamp:
         top = 1.0 if normalized_input else max_value
-        R, G, B = (max(min(i, top), 0.0) for i in (R, G, B))
+        R, G, B = max(min(R, top), 0.0), max(min(G, top), 0.0), max(min(B, top), 0.0)
 
     # Return desired output type based on input
     match output:
         case RGBOut.HEX | RGBOut.HEXP:
             # Hex digits hold whole numbers, so normalized and DIRECT (float 0-255) values are rounded
             scale = max_value if normalized_input else 1
-            R, G, B = (numeric.round_half_up(i * scale) for i in (R, G, B))
+            R, G, B = numeric.round_half_up(R * scale), numeric.round_half_up(G * scale), numeric.round_half_up(B * scale)
             # Hex digits can't hold values outside the depth's range
-            if not all(0 <= i <= max_value for i in (R, G, B)):
+            if not (0 <= R <= max_value and 0 <= G <= max_value and 0 <= B <= max_value):
                 raise ValueError(f"{R, G, B} is outside the {depth}-bit range 0-{max_value} and can't be written as hex!")
 
             # Return new color in hex color format
@@ -75,7 +75,7 @@ def return_RGB(
             return format_Hex((R, G, B), depth=depth, pound=pound_sign)
         case RGBOut.ROUND:
             scale = max_value if normalized_input else 1
-            return tuple(numeric.round_half_up(i * scale) for i in (R, G, B))
+            return numeric.round_half_up(R * scale), numeric.round_half_up(G * scale), numeric.round_half_up(B * scale)
         case RGBOut.NORMALIZED:
             return (R, G, B) if normalized_input else (R / max_value, G / max_value, B / max_value)
         case RGBOut.DIRECT:
