@@ -5,7 +5,7 @@ import struct
 import unittest
 from collections.abc import Callable, Sequence
 from itertools import product
-from math import log10
+from math import log10, prod
 
 from color_utilities import ICCRenderingIntent
 from color_utilities._internal.icc_profiles import (CLUT, FormulaSegment, ICCProfile, ParametricCurve, SampledCurve,
@@ -136,43 +136,30 @@ class TestICCKernels(unittest.TestCase):
         """Test that tables with every number of inputs are exact for values that change evenly in each channel"""
         generator = random.Random(1)
         for inputs in range(1, 7):
-            for is_linear in (False, True):
-                grid_points = tuple(2 + i % 3 for i in range(inputs))
-                factors = [tuple(generator.uniform(-1, 1) for _ in range(inputs)) for _ in range(2)]
+            grid_points = tuple(2 + i % 3 for i in range(inputs))
+            factors = [tuple(generator.uniform(-1, 1) for _ in range(inputs)) for _ in range(2)]
 
-                def evaluate(color: Sequence[float], factors: Sequence[Sequence[float]] = tuple(factors)) -> list[float]:
-                    return [sum(i * j for i, j in zip(row, color)) for row in factors]
+            def evaluate(color: Sequence[float], factors: Sequence[Sequence[float]] = tuple(factors)) -> list[float]:
+                return [sum(i * j for i, j in zip(row, color)) for row in factors]
 
-                axes = [[i / (points - 1) for i in range(points)] for points in grid_points]
-                values = [value for color in product(*axes) for value in evaluate(color)]
-                look_up = icc._make_CLUT(CLUT(grid_points, 2, values, 1), is_linear)    # pylint: disable=protected-access
-                colors = [[generator.random() for _ in range(inputs)] for _ in range(20)]
-                for color in colors + [[0.0] * inputs, [1.0] * inputs]:
-                    with self.subTest(inputs=inputs, is_linear=is_linear, color=color):
-                        self.assert_color(look_up(color), evaluate(color))
-                self.assert_color(look_up([-1.0] * inputs), evaluate([0.0] * inputs))
-                self.assert_color(look_up([7.0] * inputs), evaluate([1.0] * inputs))
+            axes = [[i / (points - 1) for i in range(points)] for points in grid_points]
+            values = [value for color in product(*axes) for value in evaluate(color)]
+            look_up = icc._make_CLUT(CLUT(grid_points, 2, values, 1))   # pylint: disable=protected-access
+            colors = [[generator.random() for _ in range(inputs)] for _ in range(20)]
+            for color in colors + [[0.0] * inputs, [1.0] * inputs]:
+                with self.subTest(inputs=inputs, color=color):
+                    self.assert_color(look_up(color), evaluate(color))
+            self.assert_color(look_up([-1.0] * inputs), evaluate([0.0] * inputs))
+            self.assert_color(look_up([7.0] * inputs), evaluate([1.0] * inputs))
 
-    def test_interpolation_methods(self):
-        """Test which method each number of inputs uses, with a table whose last corner is 1 and the others 0"""
-        # Linear interpolation gives the product of the inputs, and tetrahedra give the smallest one
-        for color, is_linear, expected in (
-                ((0.25, 0.5), False, 0.125), ((0.25, 0.5, 0.75), True, 0.09375), ((0.25, 0.5, 0.75), False, 0.25),
-                ((0.25, 0.5, 0.75, 0.875), False, 0.125), ((0.5, 0.25, 0.5, 0.75, 0.875), False, 0.0625)):
-            with self.subTest(color=color, is_linear=is_linear):
+    def test_interpolation_between_corners(self):
+        """Test that the interpolation is linear in every channel, with a table whose last corner is 1 and the others 0"""
+        # Linear interpolation gives the product of the inputs. Tetrahedra would give the smallest one.
+        for color in ((0.25,), (0.25, 0.5), (0.25, 0.5, 0.75), (0.25, 0.5, 0.75, 0.875), (0.5, 0.25, 0.5, 0.75, 0.875)):
+            with self.subTest(color=color):
                 table = CLUT((2,) * len(color), 1, (0,) * (2 ** len(color) - 1) + (100,), 100)
-                look_up = icc._make_CLUT(table, is_linear)  # pylint: disable=protected-access
-                self.assert_color(look_up(color), (expected,))
-
-        # In a profile, the tables with L*a*b* inputs are the linear ones
-        table = (0,) * 7 + (65535,)
-        tag = make_lut_with_offsets("mBA ", (3, 1), [make_curve()] * 3, table=(2, (2, 2, 2), table),
-                                    a_curves=[make_curve()])
-        Lab = (25, 0.5 * 255 - 128, 0.75 * 255 - 128)
-        convert = icc.make_XYZ_to_device(read({"B2A0": tag}, color_space="GRAY"), PERCEPTUAL)
-        self.assert_color(convert(Lab_to_XYZ(Lab, icc.D50)), (0.09375,))
-        convert = icc.make_XYZ_to_device(read({"B2A0": tag}, color_space="GRAY", connection_space="XYZ"), PERCEPTUAL)
-        self.assert_color(convert([i * 65535 / 32768 for i in (0.25, 0.5, 0.75)]), (0.25,))
+                look_up = icc._make_CLUT(table)     # pylint: disable=protected-access
+                self.assert_color(look_up(color), (prod(color),))
 
     def test_matrix_profiles(self):
         """Test a monitor profile: its curves, its matrix, the way back and the colors it can't show"""
@@ -218,10 +205,13 @@ class TestICCKernels(unittest.TestCase):
                 ("XYZ", make_constant_elements(4, 1, 0.5, 0.25), (1, 0.5, 0.25))):
             with self.subTest(connection_space=connection_space, tag=tag[:4]):
                 direction = "D2B0" if tag[:4] == b"mpet" else "A2B0"
-                profile = read({direction: tag}, connection_space=connection_space)
+                profile = read({direction: tag}, connection_space=connection_space, version=(2, 1))
                 XYZ = icc.make_device_to_XYZ(profile, PERCEPTUAL)((0.2, 0.4, 0.6, 0.8))
                 self.assert_color(XYZ_to_Lab(XYZ, icc.D50) if connection_space == "Lab" else XYZ, expected)
 
+        # The codes above FF00h in the 16 bits of a lut16Type stand for no color, and count as the largest value
+        profile = read({"A2B0": make_constant_lut(4, 0xFFFF, 0x8000, 0xFFFF)}, version=(2, 1))
+        self.assert_color(XYZ_to_Lab(icc.make_device_to_XYZ(profile, PERCEPTUAL)((0,) * 4), icc.D50), (100, 0, 127))
         # Backwards, a table that copies its inputs shows the codes
         corners = [value * 65535 for corner in product((0, 1), repeat=3) for value in corner]
         copy_lut = make_lut(2, 2, [LINE] * 3, corners, [LINE] * 3)
@@ -238,7 +228,7 @@ class TestICCKernels(unittest.TestCase):
                 ("Lab", "B2D0", make_multi_process_elements((3, 3), matrix), (0.5, 0.22, 0)),
                 ("XYZ", "B2A0", copy_lut, [i * 32768 / 65535 for i in XYZ])):
             with self.subTest(connection_space=connection_space, signature=signature, tag=tag[:4]):
-                profile = read({signature: tag}, "mntr", "RGB", connection_space)
+                profile = read({signature: tag}, "mntr", "RGB", connection_space, version=(2, 1))
                 color = Lab_to_XYZ(Lab, icc.D50) if connection_space == "Lab" else XYZ
                 # float32Numbers have about 7 digits
                 self.assert_color(icc.make_XYZ_to_device(profile, PERCEPTUAL)(color), expected, 1e-7)
@@ -252,7 +242,7 @@ class TestICCKernels(unittest.TestCase):
         for tags, expected in (
                 (codes, (20, 40, 60, 40)), ({"A2B0": codes["A2B0"]}, (20, 20, 20, 20)),
                 (codes | floats, (15, 35, 55, 75)), (codes | {"D2B1": floats["D2B1"]}, (20, 35, 60, 40))):
-            profile = read(tags)
+            profile = read(tags, version=(2, 1))    # Version 4 has a black of its own, see test_reference_black
             for intent, L in zip(ICCRenderingIntent, expected):
                 with self.subTest(tags=list(tags), intent=intent):
                     XYZ = icc.make_device_to_XYZ(profile, intent)((0, 0, 0, 0))
@@ -263,6 +253,26 @@ class TestICCKernels(unittest.TestCase):
         for intent, color in ((PERCEPTUAL, (0.2,) * 4), (RELATIVE, (0.4,) * 4), (ABSOLUTE, (0.4,) * 4),
                               (SATURATION, (0.75, 0.5, 0, 1))):    # Float elements can give inks outside 0-1
             self.assert_color(icc.make_XYZ_to_device(profile, intent)(icc.D50), color)
+
+    def test_reference_black(self):
+        """Test that the black of version 4, L* = 3.1373 in the tables of two intents, becomes Y = 0 and back"""
+        black = make_constant_lut(4, round(3.1373 / 100 * 0xFF00), 0x8000, 0x8000)
+        white = make_constant_lut(4, 0xFF00, 0x8000, 0x8000)
+        corners = [i * 65535 for corner in product((0, 1), repeat=3) for i in corner]
+        copy = make_lut(2, 2, [LINE] * 3, corners, [LINE] * 3)
+        for version in ((2, 1), (4, 2)):
+            printer, paper = (read({f"A2B{i}": tag for i in range(3)}, version=version) for tag in (black, white))
+            monitor = read({f"B2A{i}": copy for i in range(3)}, "mntr", "RGB", version=version)
+            for intent in ICCRenderingIntent:
+                with self.subTest(version=version, intent=intent):
+                    has_reference = version[0] == 4 and intent in (PERCEPTUAL, SATURATION)
+                    Y = icc.make_device_to_XYZ(printer, intent)((0,) * 4)[1]
+                    self.assertAlmostEqual(Y, 0 if has_reference else 3.1373 / (24389 / 27), delta=1e-6)
+                    self.assert_color(icc.make_device_to_XYZ(paper, intent)((0,) * 4), icc.D50)
+                    to_device = icc.make_XYZ_to_device(monitor, intent)
+                    codes = 0.031373 * has_reference * 65280 / 65535, 32768 / 65535, 32768 / 65535
+                    self.assert_color(to_device((0, 0, 0)), codes, 1e-7)
+                    self.assertAlmostEqual(to_device(icc.D50)[0], 65280 / 65535, delta=1e-7)
 
     def test_absolute_intent(self):
         """Test that the absolute intent keeps the color of the white, and which profiles have no own white"""
@@ -313,17 +323,13 @@ class TestICCKernels(unittest.TestCase):
                                     [LINE] * 3) for i, black in enumerate((40, 30, 60))}
         # The perceptual table makes black of K = 80%
         tags["B2A0"], tags["B2A1"] = (make_constant_lut(3, 0, 0, 0, K) for K in (52428, 65535))
-        for profile_class, B2A0, expected in (("prtr", True, (40, 40, 50)), ("scnr", True, (40, 30, 50)),
+        for profile_class, B2A0, expected in (("prtr", True, (48, 40, 50)), ("scnr", True, (40, 30, 50)),
                                               ("prtr", False, (40, 30, 50))):
             profile = read({name: tag for name, tag in tags.items() if B2A0 or name[:3] != "B2A"}, profile_class,
                            version=(2, 1))
             for intent, L in zip((PERCEPTUAL, RELATIVE, SATURATION), expected):     # L* above 50 count as 50
                 with self.subTest(profile_class=profile_class, B2A0=B2A0, intent=intent):
                     self.assertAlmostEqual(icc.get_source_black_point(profile, intent), L, delta=1e-9)
-        # Version 4 prescribes the black of the tables for two of the intents, but not of the profiles without tables
-        profile = read(tags)
-        self.assertEqual([icc.get_source_black_point(profile, i) for i in (PERCEPTUAL, SATURATION)], [3.1373] * 2)
-        self.assertAlmostEqual(icc.get_source_black_point(profile, RELATIVE), 40, delta=1e-9)
         self.assertAlmostEqual(icc.get_source_black_point(monitor, PERCEPTUAL), 0, delta=1e-12)
         # Inks without a known black, and a profile that can't tell the color of its inks
         inks = read({"A2B0": make_constant_lut(6, 0, 0, 0)}, color_space="6CLR", version=(2, 1))
@@ -372,7 +378,9 @@ class TestICCKernels(unittest.TestCase):
         self.assertEqual(evaluate(70, lambda L: (L - 70) / 30, PERCEPTUAL), 50)
         self.assertEqual(evaluate(5, lambda L: 0.5, PERCEPTUAL), 0)
         self.assertEqual(evaluate(5, lambda L: L > 50, PERCEPTUAL), 0)
-        self.assertEqual(evaluate(12, lambda L: (L - 12) / 88, PERCEPTUAL, 4), 3.1373)
+        # Version 4 has a lighter black in its tables, and the black point is measured without it
+        L = XYZ_to_Lab(icc.make_black_point_compensation(3.1373, 0)(Lab_to_XYZ((12, 0, 0), icc.D50)), icc.D50)[0]
+        self.assertAlmostEqual(evaluate(12, lambda L: (L - 12) / 88, PERCEPTUAL, 4), L, delta=0.3)
         self.assertAlmostEqual(evaluate(12, lambda L: (L - 12) / 88, RELATIVE, 4), 12, delta=0.01)
         # What the printer makes of the grays is always measured with the relative table
         tags = make_gray_tags(30, lambda L: (L - 30) / 70)
@@ -404,6 +412,15 @@ class TestICCKernels(unittest.TestCase):
                 self.assertEqual(compensated((Y / 2,))[0] > 0.01, not is_absolute)
                 L = XYZ_to_Lab([(Y + (1 - Y) * Y / 2) * i for i in icc.D50], icc.D50)[0]
                 self.assert_color(compensated((Y / 2,)), (0 if is_absolute else (L - 20) / 80,), 1e-3)
+        # No color is black and green. Only the compensation keeps such values, as in Photoshop.
+        corners = [i * 65535 for corner in product((0, 1), repeat=3) for i in corner]
+        copy = make_lut(2, 2, [LINE] * 3, corners, [LINE] * 3)
+        monitor = read({"A2B0": copy, "B2A0": copy}, "mntr", "RGB", version=(2, 0))
+        green = read({"A2B0": make_constant_lut(4, 0, 0x6000, 0x8000)}, version=(2, 0))
+        for has_compensation, code in ((False, 0x8000), (True, 0x6000)):
+            with self.subTest(has_compensation=has_compensation):
+                color = icc.make_conversion(green, monitor, RELATIVE, has_compensation)((0,) * 4)
+                self.assert_color(color, (0, code / 0xFFFF, 0x8000 / 0xFFFF), 1e-4)
         # A color space without a known black isn't compensated
         inks = read({"B2A0": make_constant_lut(3, *[0x8000] * 6)}, color_space="6CLR", version=(2, 0))
         self.assert_color(icc.make_conversion(printer, inks, RELATIVE, True)((0,)), [0x8000 / 0xFFFF] * 6)

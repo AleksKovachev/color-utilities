@@ -53,7 +53,7 @@ INVERSE_SAMPLES: Final[int] = 4096
 # The darkest color of a device, by its color space. The other color spaces have none that is the same for every device.
 DARKEST_COLORS: Final[Mapping[str, tuple[float, ...]]] = MappingProxyType({
     "GRAY": (0.0,), "RGB": (0.0,) * 3, "CMY": (1.0,) * 3, "CMYK": (1.0,) * 4, "XYZ": (0.0,) * 3, "Lab": (0.0,) * 3})
-# Table 16: the L* of black in the tables of version 4 for the perceptual and the saturation intent
+# 6.3.4.3, Table 16: the L* of black in the tables of version 4 for the perceptual and the saturation intent
 REFERENCE_BLACK: Final[float] = 3.1373
 # The highest L* that counts as a black point, from Adobe's document, 7.1
 MAX_BLACK: Final[float] = 50.0
@@ -74,10 +74,15 @@ def make_conversion(
         ValueError: If a profile has no data for its side of the conversion
     """
     steps = [make_device_to_XYZ(source, intent), make_XYZ_to_device(target, intent)]
+    source_black = target_black = None
     if black_point_compensation and intent is not ICCRenderingIntent.ABSOLUTE_COLORIMETRIC:
         source_black, target_black = get_source_black_point(source, intent), get_target_black_point(target, intent)
-        if None not in (source_black, target_black):
-            steps.insert(1, make_black_point_compensation(source_black, target_black))
+    if source_black is not None and target_black is not None:
+        steps.insert(1, make_black_point_compensation(source_black, target_black))
+    elif source.connection_space == "Lab":
+        # 6.4: tables can hold L*a*b* values that no color has, such as a black with a large chroma. Their X, Y and Z are
+        # clipped. Photoshop doesn't clip them with the compensation.
+        steps.insert(1, lambda color: [max(value, 0.0) for value in color])
     return _chain(steps)
 
 
@@ -122,15 +127,13 @@ def get_source_black_point(profile: ICCProfile, intent: ICCRenderingIntent) -> f
             https://archive.color.org/files/AdobeBPC.pdf
         - ICC White Paper 40, 6: https://www.color.org/WP40-Black_Point_Compensation_2010-07-27.pdf
     """
-    if _has_reference_black(profile, FROM_DEVICE, intent):
-        return REFERENCE_BLACK
     if not _has_black_point(profile):
         return None
     color = DARKEST_COLORS[profile.color_space]
-    if (intent is ICCRenderingIntent.RELATIVE_COLORIMETRIC and profile.color_space == "CMYK"
-            and profile.profile_class == "Output"
+    if (profile.color_space == "CMYK" and profile.profile_class == "Output"
             and _get_transform(profile, TO_DEVICE, ICCRenderingIntent.PERCEPTUAL) is not None):
-        # Presses can't print all inks at 100%, so the perceptual table tells which inks its maker uses for black
+        # Presses can't print all inks at 100%, so the perceptual table tells which inks its maker uses for black.
+        # LittleCMS does this only for the relative intent, but Adobe's document and Photoshop for all of them.
         color = make_XYZ_to_device(profile, ICCRenderingIntent.PERCEPTUAL)((0.0, 0.0, 0.0))
     return _get_L(make_device_to_XYZ(profile, intent)(color), MAX_BLACK)
 
@@ -148,8 +151,6 @@ def get_target_black_point(profile: ICCProfile, intent: ICCRenderingIntent) -> f
         - Adobe Systems' Implementation of Black Point Compensation, 7.2: \
             https://archive.color.org/files/AdobeBPC.pdf
     """
-    if _has_reference_black(profile, TO_DEVICE, intent):
-        return REFERENCE_BLACK
     if not _has_black_point(profile):
         return None
     # 7.2 of Adobe's document is only for tables of these color spaces. The others are like the source.
@@ -195,7 +196,7 @@ def make_device_to_XYZ(profile: ICCProfile, intent: ICCRenderingIntent) -> Conve
     """### Returns the conversion from the device of a profile to XYZ
 
     The XYZ values are relative to the white of the medium, which gives D50, except for `ABSOLUTE_COLORIMETRIC`, \
-        where that white gives its own color.
+        where that white gives its own color. Black is Y = 0 in every version.
 
     ### Raises:
         ValueError: If the profile has no data for this direction
@@ -205,6 +206,8 @@ def make_device_to_XYZ(profile: ICCProfile, intent: ICCRenderingIntent) -> Conve
         steps = _make_transform(profile, transform, True)
         if profile.connection_space == "Lab":
             steps.append(lambda color: Lab_to_XYZ(color, D50))
+        if _has_reference_black(profile, intent):
+            steps.append(make_black_point_compensation(REFERENCE_BLACK, 0.0))
         # 6.2.3: the D2B3 tag has absolute values already
         is_absolute = profile.transforms.get("D2B3") is transform
     elif profile.colorants is not None:     # F.3
@@ -240,6 +243,8 @@ def make_XYZ_to_device(profile: ICCProfile, intent: ICCRenderingIntent) -> Conve
         factors = (1 / X, 1 / Y, 1 / Z)
         steps.append(lambda color: _multiply(color, factors))
     if transform is not None:
+        if _has_reference_black(profile, intent):
+            steps.append(make_black_point_compensation(0.0, REFERENCE_BLACK))
         if profile.connection_space == "Lab":
             steps.append(lambda color: XYZ_to_Lab(color, D50))
         steps += _make_transform(profile, transform, False)
@@ -287,7 +292,7 @@ def get_named_color_XYZ(profile: ICCProfile, color: NamedColor, intent: ICCRende
     """
     values = tuple(code / 0xFFFF for code in color.connection_codes)
     if profile.connection_space == "Lab":
-        XYZ = Lab_to_XYZ(_decode_Lab(values, 1 / LEGACY_LAB), D50)
+        XYZ = Lab_to_XYZ(_decode_legacy_Lab(values), D50)
     else:
         XYZ = _multiply(values, CODES_TO_XYZ)
     if intent is ICCRenderingIntent.ABSOLUTE_COLORIMETRIC:
@@ -367,10 +372,12 @@ def _has_black_point(profile: ICCProfile) -> bool:
         bool(profile.curves) or _get_transform(profile, FROM_DEVICE, ICCRenderingIntent.RELATIVE_COLORIMETRIC) is not None)
 
 
-def _has_reference_black(profile: ICCProfile, directions: tuple[str, str], intent: ICCRenderingIntent) -> bool:
-    """Returns whether a transform has the black of the reference medium, which version 4 prescribes (6.3.4.3)"""
-    return (profile.version[0] >= 4 and intent in (ICCRenderingIntent.PERCEPTUAL, ICCRenderingIntent.SATURATION)
-            and _get_transform(profile, directions, intent) is not None)
+def _has_reference_black(profile: ICCProfile, intent: ICCRenderingIntent) -> bool:
+    """Returns whether the tables of a profile for an intent have the black of the reference medium instead of L* = 0
+
+    6.3.4.3: version 4 prescribes that black, and the scaling between it and the black of version 2. Photoshop scales \
+        too, whether the black point compensation is on or off."""
+    return profile.version[0] >= 4 and intent in (ICCRenderingIntent.PERCEPTUAL, ICCRenderingIntent.SATURATION)
 
 
 def _get_L(XYZ: Triplet, highest: float) -> float:
@@ -407,7 +414,7 @@ def _make_transform(profile: ICCProfile, transform: Transform, is_from_device: b
     sides = (profile.color_space, has_legacy_device), (profile.connection_space, has_legacy)
     (input_space, is_legacy_input), (output_space, is_legacy_output) = sides if is_from_device else sides[::-1]
 
-    steps = [_make_element(element, input_space) for element in transform.elements]
+    steps = [_make_element(element) for element in transform.elements]
     if transform.type == "multiProcessElementsType":    # Its elements take and give the values themselves
         if output_space not in ("Lab", "XYZ"):
             steps.append(lambda color: [_clamp(value) for value in color])
@@ -420,8 +427,7 @@ def _make_transform(profile: ICCProfile, transform: Transform, is_from_device: b
     elif input_space == "XYZ":
         steps.insert(0, lambda color: _multiply(color, XYZ_TO_CODES))
     if output_space == "Lab":
-        inverse_scale = 1 / LEGACY_LAB if is_legacy_output else 1.0
-        steps.append(lambda color: _decode_Lab(color, inverse_scale))
+        steps.append(_decode_legacy_Lab if is_legacy_output else _decode_Lab)
     elif output_space == "XYZ":
         steps.append(lambda color: _multiply(color, CODES_TO_XYZ))
     return steps
@@ -433,10 +439,17 @@ def _encode_Lab(color: Sequence[float], L_scale: float, AB_scale: float) -> tupl
     return L / 100 * L_scale, (A + 128) / 255 * AB_scale, (B + 128) / 255 * AB_scale
 
 
-def _decode_Lab(color: Sequence[float], scale: float) -> tuple[float, float, float]:
-    """Returns the L*a*b* values of codes on the 0-1 scale, the inverse of `_encode_Lab` with one scale"""
+def _decode_Lab(color: Sequence[float]) -> tuple[float, float, float]:
+    """Returns the L*a*b* values of codes on the 0-1 scale, the inverse of `_encode_Lab` with the scales 1"""
     L, A, B = color
-    return L * scale * 100, A * scale * 255 - 128, B * scale * 255 - 128
+    return L * 100, A * 255 - 128, B * 255 - 128
+
+
+def _decode_legacy_Lab(color: Sequence[float]) -> tuple[float, float, float]:
+    """Returns the L*a*b* values of the codes of version 2 on the 0-1 scale
+
+    10.10: the codes above FF00h stand for values above the largest ones, L* = 100 and a* = b* = 127, and are clipped."""
+    return _decode_Lab([min(value / LEGACY_LAB, 1.0) for value in color])
 
 
 def _multiply(color: Triplet, factors: Triplet) -> tuple[float, float, float]:
@@ -461,13 +474,10 @@ def _chain(steps: Sequence[Conversion]) -> Conversion:
     return convert
 
 
-def _make_element(element: Element, space: str) -> Conversion:
-    """Returns the step of an element of a transform, whose inputs are colors of a color space"""
+def _make_element(element: Element) -> Conversion:
+    """Returns the step of an element of a transform"""
     if isinstance(element, CLUT):
-        # Tetrahedra interpolate the diagonal of a cell only from its two ends. In RGB the diagonal is gray, but in
-        # L*a*b* gray is an axis, and LittleCMS found the linear interpolation to be better there (cmsio1.c,
-        # _cmsReadOutputLUT): https://github.com/mm2/Little-CMS/blob/master/src/cmsio1.c
-        return _make_CLUT(element, space == "Lab")
+        return _make_CLUT(element)
     return _make_matrix(element) if isinstance(element, Matrix) else _make_curves(element)
 
 
@@ -497,11 +507,11 @@ def _make_matrix(matrix: Matrix) -> Conversion:
     return multiply
 
 
-def _make_CLUT(clut: CLUT, is_linear: bool) -> Conversion:
-    """Returns the step that interpolates in a CLUT
+def _make_CLUT(clut: CLUT) -> Conversion:
+    """Returns the step that interpolates in a CLUT, linearly in every channel
 
-    With 3 inputs it's linear in all of them, or tetrahedral. With more, the first ones are linear and the last 3 \
-        tetrahedral, and fewer are linear."""
+    The specification doesn't name a method. Photoshop interpolates like this: CMYK tables give its colors to 0.1 of
+    255. LittleCMS uses tetrahedra, except for L*a*b*, which can be a few units of 255 off from Photoshop."""
     values, outputs, maximum = clut.values, clut.outputs, clut.maximum
     # The last grid point of each channel, and how far apart two neighbors are in `values`
     grid = []
@@ -512,19 +522,8 @@ def _make_CLUT(clut: CLUT, is_linear: bool) -> Conversion:
     grid.reverse()
     channels = range(outputs)
 
-    def interpolate_tetrahedron(offset: int, cell: Sequence[tuple[float, int]]) -> list[float]:
-        # From the corner of the cell to the opposite one, along the channels with the largest fractions first. The
-        # weights of the 4 corners on the way add up to 1.
-        (first, step_1), (second, step_2), (third, step_3) = sorted(cell, reverse=True)
-        corner_1 = offset + step_1
-        corner_2 = corner_1 + step_2
-        corner_3 = corner_2 + step_3
-        weight_0, weight_1, weight_2 = 1 - first, first - second, second - third
-        return [values[offset + i] * weight_0 + values[corner_1 + i] * weight_1
-                + values[corner_2 + i] * weight_2 + values[corner_3 + i] * third for i in channels]
-
     def interpolate_cube(offset: int, cell: Sequence[tuple[float, int]]) -> list[float]:
-        # Linear in all 3 channels: the weight of each of the 8 corners is the product of 3 fractions
+        # The 3 last channels at once, for speed: the weight of each of the 8 corners is the product of 3 fractions
         (first, step_1), (second, step_2), (third, step_3) = cell
         both = first * second
         only_first, only_second, neither = first - both, second - both, 1 - first - second + both
@@ -540,7 +539,7 @@ def _make_CLUT(clut: CLUT, is_linear: bool) -> Conversion:
 
     def interpolate(offset: int, cell: Sequence[tuple[float, int]]) -> Sequence[float]:
         if len(cell) == 3:
-            return interpolate_cube(offset, cell) if is_linear else interpolate_tetrahedron(offset, cell)
+            return interpolate_cube(offset, cell)
         if not cell:
             return values[offset:offset + outputs]
         (fraction, step), *others = cell
