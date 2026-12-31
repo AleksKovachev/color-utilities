@@ -11,11 +11,13 @@ Specification: https://www.color.org/specification/ICC.1-2022-05.pdf. The sectio
 """
 # pylint: disable=invalid-name
 from bisect import bisect_left, bisect_right
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from itertools import accumulate
-from math import inf, log10
+from math import inf, log10, sqrt
+from types import MappingProxyType
 from typing import Final
 
+from numpy import polyfit
 from numpy.linalg import pinv
 
 from .._internal.icc_profiles import (CLUT, Curve, Element, FormulaSegment, ICCProfile, Matrix, NamedColor,
@@ -37,23 +39,151 @@ LEGACY_LAB: Final[float] = 0xFF00 / 0xFFFF
 # 6.3.4.2: the 16-bit code 8000h stands for 1 in X, Y and Z
 XYZ_TO_CODES: Final[tuple[float, float, float]] = (0x8000 / 0xFFFF,) * 3
 CODES_TO_XYZ: Final[tuple[float, float, float]] = (0xFFFF / 0x8000,) * 3
+# The tags of the transforms in each direction, without the number of the intent. The ones with floats come first.
+FROM_DEVICE: Final[tuple[str, str]] = ("D2B", "A2B")
+TO_DEVICE: Final[tuple[str, str]] = ("B2D", "B2A")
 # How many samples replace a curve whose formula has no simple inverse
 INVERSE_SAMPLES: Final[int] = 4096
 
+# The darkest color of a device, by its color space. The other color spaces have none that is the same for every device.
+DARKEST_COLORS: Final[Mapping[str, tuple[float, ...]]] = MappingProxyType({
+    "GRAY": (0.0,), "RGB": (0.0,) * 3, "CMY": (1.0,) * 3, "CMYK": (1.0,) * 4, "XYZ": (0.0,) * 3, "Lab": (0.0,) * 3})
+# Table 16: the L* of black in the tables of version 4 for the perceptual and the saturation intent
+REFERENCE_BLACK: Final[float] = 3.1373
+# The highest L* that counts as a black point, from Adobe's document, 7.1
+MAX_BLACK: Final[float] = 50.0
 
-def make_conversion(source: ICCProfile, target: ICCProfile, intent: ICCRenderingIntent) -> Conversion:
+
+def make_conversion(
+    source: ICCProfile, target: ICCProfile, intent: ICCRenderingIntent, black_point_compensation: bool) -> Conversion:
     """### Returns the conversion from the device of a profile to the device of another one
 
     ### Args:
         `source` (ICCProfile): The profile of the colors
         `target` (ICCProfile): The profile to convert them to
         `intent` (ICCRenderingIntent): What happens to the colors the target can't show, see `ICCRenderingIntent`
+        `black_point_compensation` (bool): Whether the black of the source becomes the black of the target, see \
+            `make_black_point_compensation`. `ABSOLUTE_COLORIMETRIC` never does that, since it keeps the colors.
 
     ### Raises:
         ValueError: If a profile has no data for its side of the conversion
     """
-    to_XYZ, from_XYZ = make_device_to_XYZ(source, intent), make_XYZ_to_device(target, intent)
-    return lambda color: from_XYZ(to_XYZ(color))
+    steps = [make_device_to_XYZ(source, intent), make_XYZ_to_device(target, intent)]
+    if black_point_compensation and intent is not ICCRenderingIntent.ABSOLUTE_COLORIMETRIC:
+        source_black, target_black = get_source_black_point(source, intent), get_target_black_point(target, intent)
+        if None not in (source_black, target_black):
+            steps.insert(1, make_black_point_compensation(source_black, target_black))
+    return _chain(steps)
+
+
+def make_black_point_compensation(source_black: float, target_black: float) -> Conversion:
+    """### Returns the conversion of XYZ values that turns one black point into another and keeps D50, the white
+
+    Without it, all colors darker than the black of the target become that black, and the details in the shadows are \
+        lost. If the target is the darker one, its darkest colors would never be used.
+
+    ### Args:
+        `source_black` (float): The L* of the darkest color of the source, from `get_source_black_point`
+        `target_black` (float): The L* of the darkest color of the target, from `get_target_black_point`
+
+    ### References:
+        - Adobe Systems' Implementation of Black Point Compensation, 7.3: \
+            https://archive.color.org/files/AdobeBPC.pdf
+        - ICC White Paper 40, 5: https://www.color.org/WP40-Black_Point_Compensation_2010-07-27.pdf
+    """
+    source_Y, target_Y = (Lab_to_XYZ((L, 0.0, 0.0), D50)[1] for L in (source_black, target_black))
+    # X' = r * X + (1 - r) * Xn, and the same for Y and Z, where r is the ratio of the ranges from black to white
+    ratio = (1 - target_Y) / (1 - source_Y)
+    X_offset, Y_offset, Z_offset = ((1 - ratio) * i for i in D50)
+
+    def compensate(color: Triplet) -> tuple[float, float, float]:
+        X, Y, Z = color
+        return ratio * X + X_offset, ratio * Y + Y_offset, ratio * Z + Z_offset
+
+    return compensate
+
+
+def get_source_black_point(profile: ICCProfile, intent: ICCRenderingIntent) -> float | None:
+    """### Returns the L* of the darkest color of a profile that colors are converted from
+
+    Its a* and b* don't count, so the compensation doesn't tint the colors.
+
+    ### Returns:
+        float | None: The L* in range 0-50, or None if the color space has no known darkest color, or if the profile \
+            can't convert its colors to XYZ. Adobe's programs don't compensate the black point of such profiles either.
+
+    ### References:
+        - Adobe Systems' Implementation of Black Point Compensation, 6.3 and 7.1: \
+            https://archive.color.org/files/AdobeBPC.pdf
+        - ICC White Paper 40, 6: https://www.color.org/WP40-Black_Point_Compensation_2010-07-27.pdf
+    """
+    if _has_reference_black(profile, FROM_DEVICE, intent):
+        return REFERENCE_BLACK
+    if not _has_black_point(profile):
+        return None
+    color = DARKEST_COLORS[profile.color_space]
+    if (intent is ICCRenderingIntent.RELATIVE_COLORIMETRIC and profile.color_space == "CMYK"
+            and profile.profile_class == "Output"
+            and _get_transform(profile, TO_DEVICE, ICCRenderingIntent.PERCEPTUAL) is not None):
+        # Presses can't print all inks at 100%, so the perceptual table tells which inks its maker uses for black
+        color = make_XYZ_to_device(profile, ICCRenderingIntent.PERCEPTUAL)((0.0, 0.0, 0.0))
+    return _get_L(make_device_to_XYZ(profile, intent)(color), MAX_BLACK)
+
+
+def get_target_black_point(profile: ICCProfile, intent: ICCRenderingIntent) -> float | None:
+    """### Returns the L* of the darkest color of a profile that colors are converted to
+
+    The tables of a profile usually give the same black to a range of dark colors. The black point is where that range \
+        ends, so that all the colors above it stay different.
+
+    ### Returns:
+        float | None: The L* in range 0-50, or None for the profiles that `get_source_black_point` gives None for
+
+    ### References:
+        - Adobe Systems' Implementation of Black Point Compensation, 7.2: \
+            https://archive.color.org/files/AdobeBPC.pdf
+    """
+    if _has_reference_black(profile, TO_DEVICE, intent):
+        return REFERENCE_BLACK
+    if not _has_black_point(profile):
+        return None
+    # 7.2 of Adobe's document is only for tables of these color spaces. The others are like the source.
+    if profile.color_space not in ("GRAY", "RGB", "CMYK") or _get_transform(profile, TO_DEVICE, intent) is None:
+        return get_source_black_point(profile, intent)
+
+    # Step 2: what the profile makes of the grays from black to white. LittleCMS uses 256 grays.
+    to_device = make_XYZ_to_device(profile, intent)
+    from_device = make_device_to_XYZ(profile, ICCRenderingIntent.RELATIVE_COLORIMETRIC)
+    grays = [i / 255 * 100 for i in range(256)]
+    results = [_get_L(from_device(to_device(Lab_to_XYZ((L, 0.0, 0.0), D50))), 100.0) for L in grays]
+    # LittleCMS removes the noise of the tables: no result is above the ones of the lighter grays. The first one stays.
+    results[1:] = list(accumulate(results[:0:-1], min))[::-1]
+    lowest, highest = results[0], results[-1]
+    if lowest >= highest:
+        return 0.0
+
+    # Step 3: if the grays above the darkest fifth hardly change, the black of the profile itself is good enough
+    if intent is ICCRenderingIntent.RELATIVE_COLORIMETRIC:
+        middle = lowest + 0.2 * (highest - lowest)
+        if all(abs(result - L) < 4 for L, result in zip(grays, results) if L > middle):
+            return get_source_black_point(profile, intent)
+
+    # Step 4: a parabola through the shadows, y = t * x^2 + u * x + c, where y is 0 at the lowest result and 1 at the
+    # highest one
+    low, high = (0.1, 0.5) if intent is ICCRenderingIntent.RELATIVE_COLORIMETRIC else (0.03, 0.25)
+    points = [(L, (result - lowest) / (highest - lowest)) for L, result in zip(grays, results)]
+    shadows = [(x, y) for x, y in points if low <= y < high]
+    if len(shadows) < 3:
+        return 0.0
+    t, u, c = map(float, polyfit(*zip(*shadows), 2))
+    # The black point is where the parabola reaches the lowest result, as the text of Adobe's document says and as
+    # LittleCMS does it. The formula printed there, -u / 2t, gives the vertex, which can be far too light.
+    discriminant = u ** 2 - 4 * t * c
+    if discriminant <= 0 or (t <= 0 and u <= 0):    # The parabola doesn't reach it, or doesn't rise
+        return 0.0
+    # (-u + sqrt(d)) / 2t, written so that a parabola that's nearly a straight line doesn't lose its digits
+    x = (sqrt(discriminant) - u) / (2 * t) if u < 0 else -2 * c / (u + sqrt(discriminant))
+    return min(max(x, 0.0), MAX_BLACK)
 
 
 def make_device_to_XYZ(profile: ICCProfile, intent: ICCRenderingIntent) -> Conversion:
@@ -65,7 +195,7 @@ def make_device_to_XYZ(profile: ICCProfile, intent: ICCRenderingIntent) -> Conve
     ### Raises:
         ValueError: If the profile has no data for this direction
     """
-    transform = _get_transform(profile, ("D2B", "A2B"), intent)
+    transform = _get_transform(profile, FROM_DEVICE, intent)
     if transform is not None:
         steps = _make_transform(profile, transform, True)
         if profile.connection_space == "Lab":
@@ -98,7 +228,7 @@ def make_XYZ_to_device(profile: ICCProfile, intent: ICCRenderingIntent) -> Conve
         ValueError: If the profile has no data for this direction
     """
     steps: list[Conversion] = []
-    transform = _get_transform(profile, ("B2D", "B2A"), intent)
+    transform = _get_transform(profile, TO_DEVICE, intent)
     is_absolute = transform is not None and profile.transforms.get("B2D3") is transform
     if intent is ICCRenderingIntent.ABSOLUTE_COLORIMETRIC and not is_absolute:
         X, Y, Z = _get_white_factors(profile)
@@ -224,6 +354,23 @@ def _get_transform(profile: ICCProfile, directions: tuple[str, str], intent: ICC
         if name in profile.transforms:
             return profile.transforms[name]
     return None
+
+
+def _has_black_point(profile: ICCProfile) -> bool:
+    """Returns whether the darkest color of a profile is known, and its XYZ values too"""
+    return profile.color_space in DARKEST_COLORS and (
+        bool(profile.curves) or _get_transform(profile, FROM_DEVICE, ICCRenderingIntent.RELATIVE_COLORIMETRIC) is not None)
+
+
+def _has_reference_black(profile: ICCProfile, directions: tuple[str, str], intent: ICCRenderingIntent) -> bool:
+    """Returns whether a transform has the black of the reference medium, which version 4 prescribes (6.3.4.3)"""
+    return (profile.version[0] >= 4 and intent in (ICCRenderingIntent.PERCEPTUAL, ICCRenderingIntent.SATURATION)
+            and _get_transform(profile, directions, intent) is not None)
+
+
+def _get_L(XYZ: Triplet, highest: float) -> float:
+    """Returns the L* of a color, clipped to the range from 0 to `highest`"""
+    return min(max(XYZ_to_Lab(XYZ, D50)[0], 0.0), highest)
 
 
 def _get_link_transform(profile: ICCProfile) -> Transform:

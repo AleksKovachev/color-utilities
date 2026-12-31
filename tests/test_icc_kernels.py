@@ -43,6 +43,19 @@ def make_constant_elements(inputs: int, *values: float) -> bytes:
     return make_multi_process_elements(channels, matrix)
 
 
+def make_gray_tags(black: float, get_gray: Callable[[float], float]) -> dict[str, bytes]:
+    """Builds the tags of a gray printer whose darkest color has the L* `black`. `get_gray` gives the gray of an L*."""
+    codes = [round(min(max(get_gray(i / 10.24), 0), 1) * 65535) for i in range(1025)]
+    identity = make_curve()
+    # The table copies the gray, which is the first of its inputs
+    to_gray = make_lut_with_offsets("mBA ", (3, 1), [make_curve(*codes), identity, identity],
+                                    table=(2, (2, 2, 2), [0] * 4 + [65535] * 4), a_curves=[identity])
+    # The gray 0 has a color of its own, which a black point doesn't have
+    from_gray = make_lut_with_offsets("mAB ", (1, 3), [identity] * 3, a_curves=[identity], table=(
+        2, (2,), (round(black * 655.35), 0x9090, 0x7070, 0xFFFF, 0x8080, 0x8080)))
+    return {f"{direction}{i}": tag for direction, tag in (("B2A", to_gray), ("A2B", from_gray)) for i in range(3)}
+
+
 class TestICCKernels(unittest.TestCase):
     """Tests for the curves, the tables, and the conversions of every kind of profile"""
 
@@ -178,7 +191,7 @@ class TestICCKernels(unittest.TestCase):
         self.assertEqual(from_XYZ((0, 0, 0)), (0, 0, 0))
         self.assertEqual(from_XYZ((2, 2, 2)), (1, 1, 1))
         self.assertEqual(from_XYZ((-1, 1, -1)), (0, 1, 0))
-        same = icc.make_conversion(profile, profile, PERCEPTUAL)
+        same = icc.make_conversion(profile, profile, PERCEPTUAL, False)
         self.assert_color(same((0.1, 0.6, 0.9)), (0.1, 0.6, 0.9))
 
     def test_gray_profiles(self):
@@ -275,6 +288,123 @@ class TestICCKernels(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "media white"):
             icc.make_device_to_XYZ(profile, ABSOLUTE)
 
+    def test_black_point_compensation(self):
+        """Test that the compensation turns one black point into another, and keeps the white and the grays gray"""
+        for source, target in ((0, 20), (20, 0), (3.1373, 45), (15, 15)):
+            with self.subTest(source=source, target=target):
+                compensate = icc.make_black_point_compensation(source, target)
+                Lab = XYZ_to_Lab(compensate(Lab_to_XYZ((source, 0, 0), icc.D50)), icc.D50)
+                self.assert_color(Lab, (target, 0, 0))
+                self.assert_color(compensate(icc.D50), icc.D50)
+                self.assert_color(XYZ_to_Lab(compensate([i / 5 for i in icc.D50]), icc.D50)[1:], (0, 0))
+        # The middle between black and white stays the middle: Y = 0.5 becomes the middle between 0.02 and 1
+        L = XYZ_to_Lab([0.02 * i for i in icc.D50], icc.D50)[0]
+        self.assertAlmostEqual(icc.make_black_point_compensation(0, L)((0.1, 0.5, 0.1))[1], 0.51, delta=1e-12)
+
+    def test_source_black_points(self):
+        """Test the darkest color of each kind of profile"""
+        monitor = read(MONITOR, "mntr", "RGB", "XYZ")
+        self.assertAlmostEqual(icc.get_source_black_point(monitor, RELATIVE), 0, delta=1e-12)
+        # C, M and Y don't change the L*, and K turns the L* 80 into 40, 30 and 60 with the three intents
+        tags = {f"A2B{i}": make_lut(2, 2, [LINE] * 4, (0xCC00, 0x9000, 0x9000, black * 0xFF00 // 100, 0x9000, 0x9000) * 8,
+                                    [LINE] * 3) for i, black in enumerate((40, 30, 60))}
+        # The perceptual table makes black of K = 80%
+        tags["B2A0"], tags["B2A1"] = (make_constant_lut(3, 0, 0, 0, K) for K in (52428, 65535))
+        for profile_class, B2A0, expected in (("prtr", True, (40, 40, 50)), ("scnr", True, (40, 30, 50)),
+                                              ("prtr", False, (40, 30, 50))):
+            profile = read({name: tag for name, tag in tags.items() if B2A0 or name[:3] != "B2A"}, profile_class,
+                           version=(2, 1))
+            for intent, L in zip((PERCEPTUAL, RELATIVE, SATURATION), expected):     # L* above 50 count as 50
+                with self.subTest(profile_class=profile_class, B2A0=B2A0, intent=intent):
+                    self.assertAlmostEqual(icc.get_source_black_point(profile, intent), L, delta=1e-9)
+        # Version 4 prescribes the black of the tables for two of the intents, but not of the profiles without tables
+        profile = read(tags)
+        self.assertEqual([icc.get_source_black_point(profile, i) for i in (PERCEPTUAL, SATURATION)], [3.1373] * 2)
+        self.assertAlmostEqual(icc.get_source_black_point(profile, RELATIVE), 40, delta=1e-9)
+        self.assertAlmostEqual(icc.get_source_black_point(monitor, PERCEPTUAL), 0, delta=1e-12)
+        # Inks without a known black, and a profile that can't tell the color of its inks
+        inks = read({"A2B0": make_constant_lut(6, 0, 0, 0)}, color_space="6CLR", version=(2, 1))
+        one_way = read({"B2A0": make_constant_lut(3, 0, 0, 0, 0)}, version=(2, 1))
+        for profile in (inks, one_way):
+            self.assertIsNone(icc.get_source_black_point(profile, RELATIVE))
+            self.assertIsNone(icc.get_target_black_point(profile, RELATIVE))
+
+    def test_target_black_points(self):
+        """Test the black points of the tables that colors are converted with"""
+        def evaluate(black: float, get_gray: Callable[[float], float], intent: ICCRenderingIntent, version: int = 2) -> float:
+            profile = read(make_gray_tags(black, get_gray), "prtr", "GRAY", version=(version, 0))
+            return icc.get_target_black_point(profile, intent)
+
+        # A printer that prints every L* from its black on as it is. With the relative intent it's nearly straight, so
+        # the black of the source counts, and with the others a line through the shadows ends there.
+        for intent in (PERCEPTUAL, RELATIVE, SATURATION):
+            for black in (12, 30):
+                with self.subTest(intent=intent, black=black):
+                    L = evaluate(black, lambda L, black=black: (L - black) / (100 - black), intent)
+                    self.assertAlmostEqual(L, black, delta=0.01)
+        # Grays that follow a parabola: it reaches the black at L* = 10, far from its vertex at L* = -10
+        for intent in (PERCEPTUAL, RELATIVE):
+            with self.subTest(intent=intent):
+                L = evaluate(5, lambda L: (L - 10) * (L + 30) / (90 * 130) if L > 10 else 0, intent)
+                self.assertAlmostEqual(L, 10, delta=0.02)
+        # The grays that don't count: the darkest fifth for the straight line, and the shadows outside the fitted ones
+        L = evaluate(10, lambda L: (L - 10) / 90 if L > 27 else 0.1 * (L > 10), RELATIVE)
+        self.assertAlmostEqual(L, 10, delta=0.01)
+        for intent, low, high in ((PERCEPTUAL, 0.03, 0.25), (RELATIVE, 0.1, 0.5)):
+
+            def get_gray(L: float, low: float = low, high: float = high) -> float:
+                gray = (L - 10) * (L - 4) / (90 * 96)
+                if L < 10 or gray > high:
+                    return 0 if L < 10 else 1
+                return max(gray, 0.9 * low)
+
+            with self.subTest(intent=intent, low=low, high=high):
+                self.assertAlmostEqual(evaluate(5, get_gray, intent), 10, delta=0.02)
+        # A parabola that never reaches the black
+        self.assertEqual(evaluate(5, lambda L: ((L - 10) ** 2 + 300) / 8400 if L > 10 else 0, PERCEPTUAL), 0)
+        # The noise below the black doesn't count, since the lighter grays above it are darker
+        L = evaluate(30, lambda L: 0.2 if 10 < L < 15 else (L - 30) / 70, PERCEPTUAL)
+        self.assertAlmostEqual(L, 30, delta=0.01)
+        # Above L* = 50, no black point, a table with only one gray, and one with only black and white
+        self.assertEqual(evaluate(70, lambda L: (L - 70) / 30, PERCEPTUAL), 50)
+        self.assertEqual(evaluate(5, lambda L: 0.5, PERCEPTUAL), 0)
+        self.assertEqual(evaluate(5, lambda L: L > 50, PERCEPTUAL), 0)
+        self.assertEqual(evaluate(12, lambda L: (L - 12) / 88, PERCEPTUAL, 4), 3.1373)
+        self.assertAlmostEqual(evaluate(12, lambda L: (L - 12) / 88, RELATIVE, 4), 12, delta=0.01)
+        # What the printer makes of the grays is always measured with the relative table
+        tags = make_gray_tags(30, lambda L: (L - 30) / 70)
+        profile = read(tags | {"A2B0": make_constant_lut(1, 0xFF00, 0x8000, 0x8000)}, "prtr", "GRAY", version=(2, 0))
+        self.assertAlmostEqual(icc.get_target_black_point(profile, PERCEPTUAL), 30, delta=0.01)
+        # A CMY printer is like the source, whose black has 100% of all inks
+        corners = [(0xFF00 - 0x3300 * sum(corner), 0x8000, 0x8000) for corner in product((0, 1), repeat=3)]
+        tags = {"A2B0": make_lut(2, 2, [LINE] * 3, [i for color in corners for i in color], [LINE] * 3),
+                "B2A0": make_constant_lut(3, 0, 0, 0)}
+        self.assertAlmostEqual(icc.get_target_black_point(read(tags, color_space="CMY", version=(2, 0)), RELATIVE),
+                               40, delta=1e-9)
+        # Without tables, it's also like the source
+        monitor = read(MONITOR, "mntr", "RGB", "XYZ")
+        self.assertAlmostEqual(icc.get_target_black_point(monitor, RELATIVE), 0, delta=1e-12)
+
+    def test_compensated_conversions(self):
+        """Test the conversions with and without the compensation, and that the absolute intent never compensates"""
+        monitor = read({"kTRC": make_curve()}, "mntr", "GRAY", "XYZ")
+        printer = read(make_gray_tags(20, lambda L: (L - 20) / 80), "prtr", "GRAY", version=(2, 0))
+        Y = icc.make_device_to_XYZ(printer, RELATIVE)((0,))[1]
+        for intent in ICCRenderingIntent:
+            is_absolute = intent is ABSOLUTE
+            with self.subTest(intent=intent):
+                plain = icc.make_conversion(monitor, printer, intent, False)
+                compensated = icc.make_conversion(monitor, printer, intent, True)
+                # Without the compensation, a shadow darker than the printer's black is lost
+                self.assertEqual((plain((0,)), plain((Y / 2,))), ((0,), (0,)))
+                self.assert_color(compensated((1,)), (1,))
+                self.assertEqual(compensated((Y / 2,))[0] > 0.01, not is_absolute)
+                L = XYZ_to_Lab([(Y + (1 - Y) * Y / 2) * i for i in icc.D50], icc.D50)[0]
+                self.assert_color(compensated((Y / 2,)), (0 if is_absolute else (L - 20) / 80,), 1e-3)
+        # A color space without a known black isn't compensated
+        inks = read({"B2A0": make_constant_lut(3, *[0x8000] * 6)}, color_space="6CLR", version=(2, 0))
+        self.assert_color(icc.make_conversion(printer, inks, RELATIVE, True)((0,)), [0x8000 / 0xFFFF] * 6)
+
     def test_missing_transforms(self):
         """Test the errors for a direction that the profile has no data for"""
         printer = read({"A2B0": make_constant_lut(4, 0, 0, 0)})
@@ -282,7 +412,7 @@ class TestICCKernels(unittest.TestCase):
             icc.make_XYZ_to_device(printer, RELATIVE)
         printer = read({"B2A0": make_constant_lut(3, 0, 0, 0, 0)})
         with self.assertRaisesRegex(ValueError, "from its color space, CMYK"):
-            icc.make_conversion(printer, printer, RELATIVE)
+            icc.make_conversion(printer, printer, RELATIVE, True)
         with self.assertRaisesRegex(ValueError, "The DeviceLink profile has no transform"):
             icc.make_device_link(read({"A2B1": make_constant_lut(4, 0, 0, 0, 0)}, "link", "CMYK", "CMYK"))
 
