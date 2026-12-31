@@ -1,9 +1,10 @@
 """Conversions with ICC profiles: between CMYK and L*a*b*, between any two profiles or color spaces, with DeviceLink \
-    profiles, and the colors of NamedColor profiles"""
+    profiles, the simulation of a print, and the colors of NamedColor profiles"""
 # pylint: disable=invalid-name
 from os import PathLike
 
 from .._internal import icc_profiles, inputs, outputs
+from .._kernels import colorimetry as colorimetry_kernels
 from .._kernels import icc as icc_kernels
 from .._kernels import icc_conversions as conversion_kernels
 from .._kernels.cie import XYZ_to_Lab
@@ -11,8 +12,8 @@ from ..options import ColorSpace, ICCRenderingIntent, IndependentSpace, LStarOut
 from ..settings import settings
 from ..types import AnyColor, CMYKColor, HexOrTuple, NumericColor, TupleTriplet
 
-__all__ = ["Lab_to_CMYK", "CMYK_to_Lab", "convert_with_profiles", "convert_with_device_link", "get_named_colors",
-           "get_named_device_colors"]
+__all__ = ["Lab_to_CMYK", "CMYK_to_Lab", "convert_with_profiles", "simulate_print", "convert_with_device_link",
+           "get_named_colors", "get_named_device_colors"]
 
 
 def Lab_to_CMYK(
@@ -162,6 +163,78 @@ def convert_with_profiles(
     convert = conversion_kernels.get_conversion(
         source, target, intent, black_point_compensation, settings.matrix_source, abstract_profile)
     return outputs.return_ICC_color(convert(color), target_space, output, target_depth)
+
+
+def simulate_print(
+    *color: AnyColor,
+    profile: str | PathLike | bytes,
+    color_space = ColorSpace.SRGB,
+    intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
+    black_point_compensation: bool = True,
+    simulate_paper_color: bool = False,
+    simulate_black_ink: bool = True,
+    depth: int = 8,
+    output = RGBOut.ROUND) -> HexOrTuple:
+    """### Returns what an RGB color looks like when it's printed, from the ICC profile of the press (a soft proof)
+
+    The color is converted to the inks and back, as with `Proof Colors` in Adobe Photoshop. `get_DeltaE2000` tells \
+        how far the result is from the wanted color.
+
+    By default, the paper stays the white of the screen, since the eye adapts to it, and black becomes the dark gray \
+        that the press really prints. The two `simulate_` options are the ones of Photoshop's proof setup.
+
+    ### Usage:
+        * `simulate_print("0000ff", profile="CoatedFOGRA39.icc")`
+        * `simulate_print("ffffff", profile="USNewsprintSNAP2007.icc", simulate_paper_color=True)`
+
+    ### Args:
+        `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either \
+                int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `profile` (str | PathLike | bytes): The profile of the press or the printer and its paper, for CMYK, RGB or \
+            other colors: the path of an .icc or .icm file, or its contents. It's read once, so a file that changes \
+            later isn't read again.
+        `color_space` (ColorSpace, optional): The color space of the color and of the result. Printed colors outside \
+            it, such as pure cyan for sRGB, are clipped to it. Defaults to SRGB.
+        `intent` (ICCRenderingIntent, optional): What happens to the colors that the press can't print, see \
+            `ICCRenderingIntent`. It's for the conversion to the inks only. Defaults to RELATIVE_COLORIMETRIC.
+        `black_point_compensation` (bool, optional): Whether the black of the color space becomes the black of the \
+            press, so the details in the shadows stay. It's for the conversion to the inks only. \
+            `ABSOLUTE_COLORIMETRIC` doesn't use it. Defaults to True, as in Adobe's applications.
+        `simulate_paper_color` (bool, optional): Whether white becomes the color of the paper, as when the \
+            print is held next to the screen. The black is then the printed one too, whatever `simulate_black_ink` \
+            says. Defaults to False.
+        `simulate_black_ink` (bool, optional): Whether the black of the press looks as light as it's printed. False \
+            shows it as the black of the screen, and hides how much darker the wanted color is. Defaults to True.
+        `depth` (int): The bit depth of the input and output RGB values. Defaults to 8-bit (range 0-255)
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
+
+    ### Raises:
+        OSError: If the file of the profile can't be read
+        ValueError: If the profile is damaged, is of another class, or has no data for one of the two directions
+
+    ### Returns:
+        HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - ICC.1:2022: https://www.color.org/specification/ICC.1-2022-05.pdf
+        - Adobe Systems' Implementation of Black Point Compensation: https://archive.color.org/files/AdobeBPC.pdf
+        - Photoshop's proofing options: https://helpx.adobe.com/ca/photoshop/using/proofing-colors.html
+    """
+    depth = inputs.check_depth(depth)
+    RGB = inputs.check_color(color, normalized=True, depth=depth)
+    profile = icc_profiles.check_ICC_profile(profile)
+    color_space = colorimetry_kernels.check_colorimetry(color_space=color_space)[2]
+    if not isinstance(intent, ICCRenderingIntent):
+        raise TypeError("intent must be an ICCRenderingIntent member!")
+
+    print_color = conversion_kernels.get_conversion(
+        color_space, profile, intent, black_point_compensation, settings.matrix_source)
+    # The way back shows the measured colors of the inks, so it's colorimetric for every intent
+    view_intent = (ICCRenderingIntent.ABSOLUTE_COLORIMETRIC if simulate_paper_color
+                   else ICCRenderingIntent.RELATIVE_COLORIMETRIC)
+    view_print = conversion_kernels.get_conversion(
+        profile, color_space, view_intent, not simulate_black_ink, settings.matrix_source)
+    return outputs.return_RGB(view_print(print_color(RGB)), normalized_input=True, depth=depth, output=output)
 
 
 def convert_with_device_link(

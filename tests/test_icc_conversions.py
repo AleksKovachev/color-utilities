@@ -9,7 +9,7 @@ from color_utilities import (CMYK_to_RGB, ColorSpace, ICCRenderingIntent, Indepe
                              RGB_to_CMYK, RGB_to_Lab, RGBOut, ScaleOut, settings)
 from color_utilities._kernels import icc_conversions
 from color_utilities.colorimetry import (CMYK_to_Lab, Lab_to_CMYK, RGB_to_RGB, convert_with_device_link,
-                                         convert_with_profiles, get_named_colors, get_named_device_colors)
+                                         convert_with_profiles, get_named_colors, get_named_device_colors, simulate_print)
 
 from .helpers import all_close
 from .icc_profiles import (make_curve, make_link_profile, make_lut, make_named_colors, make_press_profile, make_profile,
@@ -19,6 +19,7 @@ PRESS, LINK, SPOT = make_press_profile(), make_link_profile(), make_spot_profile
 LAB, SRGB = IndependentSpace.LAB, ColorSpace.SRGB
 LINE = (0, 65535)
 ABSOLUTE = ICCRenderingIntent.ABSOLUTE_COLORIMETRIC
+PERCEPTUAL = ICCRenderingIntent.PERCEPTUAL
 
 
 def make_abstract_profile(top: int) -> bytes:
@@ -123,6 +124,37 @@ class TestICCConversions(unittest.TestCase):
                     self.assertEqual(convert_with_profiles(color, abstract_profile=unchanged, **options),
                                      convert_with_profiles(color, **options))
 
+    def test_simulate_print(self):
+        """Test a simulated print against the conversions to the inks and back, and the white and the black"""
+        views = (({}, {"black_point_compensation": False}), ({"simulate_black_ink": False}, {}),
+                 ({"simulate_paper_color": True}, {"intent": ABSOLUTE}),
+                 ({"simulate_paper_color": True, "simulate_black_ink": False}, {"intent": ABSOLUTE}))
+        colors = ((0.0, 0.0, 1.0), (0.8, 0.4, 0.2), (0.0, 0.0, 0.0))
+        for (view, back), color, space in product(views, colors, (SRGB, ColorSpace.DISPLAY_P3)):
+            for to_inks in ({}, {"black_point_compensation": False}, {"intent": ABSOLUTE}):
+                with self.subTest(view=view, color=color, space=space, to_inks=to_inks):
+                    inks = RGB_to_CMYK(color, profile=PRESS, color_space=space, output=ScaleOut.NORMALIZED, **to_inks)
+                    self.assert_color(
+                        simulate_print(color, profile=PRESS, color_space=space, output=RGBOut.NORMALIZED, **view, **to_inks),
+                        CMYK_to_RGB(inks, profile=PRESS, color_space=space, output=RGBOut.NORMALIZED, **back), 1e-9)
+        # The tables of the press have no grid point at the white
+        self.assertGreaterEqual(min(simulate_print("ffffff", profile=PRESS)), 254)
+        self.assertRegex(simulate_print("ffffff", profile=PRESS, output=RGBOut.HEX), "^[0-9a-f]{6}$")
+        self.assertLess(max(simulate_print("ffffff", profile=PRESS, simulate_paper_color=True)), 250)
+        # The inks that the profile gives for black, C, M and Y with 50% of K, print the L* 15
+        self.assert_color(RGB_to_Lab(simulate_print("000000", profile=PRESS)), (15, 0, 0), 0.5)
+        self.assertLess(max(simulate_print(0, 0, 0, profile=PRESS, simulate_black_ink=False)), 25)
+        self.assertGreaterEqual(min(simulate_print(1023, 1023, 1023, profile=PRESS, depth=10)), 1016)
+        # A printer for RGB colors, whose perceptual table to L*a*b* isn't for the simulation
+        tags = {f"A2B{i}": make_lut(2, 2, [LINE] * 3, (round(L * 652.8), 0x8000, 0x8000) * 8, [LINE] * 3)
+                for i, L in enumerate((30, 60))}
+        tags["B2A0"] = make_lut(2, 2, [LINE] * 3, (0, 0, 0) * 8, [LINE] * 3)
+        printer = make_profile(tags, color_space="RGB", version=(2, 4))
+        for intent in (PERCEPTUAL, ICCRenderingIntent.RELATIVE_COLORIMETRIC):
+            with self.subTest(intent=intent):
+                result = simulate_print("c86432", profile=printer, intent=intent, output=RGBOut.NORMALIZED)
+                self.assert_color(RGB_to_Lab(result), (60, 0, 0), 0.01)
+
     def test_device_link(self):
         """Test a DeviceLink profile from RGB to CMYK"""
         self.assertEqual(convert_with_device_link("ff8000", profile=LINK), (0, 50, 100, 0))
@@ -157,6 +189,7 @@ class TestICCConversions(unittest.TestCase):
         for call in (lambda: convert_with_profiles(1, 2, 3, source=LINK, target=LAB),
                      lambda: convert_with_profiles(1, 2, 3, source=LAB, target=SPOT),
                      lambda: convert_with_profiles(1, 2, 3, source=LAB, target=LAB, abstract_profile=PRESS),
+                     lambda: simulate_print(1, 2, 3, profile=LINK), lambda: simulate_print(1, 2, 3, profile=SPOT),
                      lambda: convert_with_device_link(1, 2, 3, profile=PRESS), lambda: get_named_colors(PRESS),
                      lambda: get_named_device_colors(LINK), lambda: Lab_to_CMYK(50, 0, 0, profile=LINK),
                      lambda: CMYK_to_Lab(0, 0, 0, profile=PRESS), lambda: CMYK_to_Lab(0, 0, 0, 120, profile=PRESS)):
@@ -165,6 +198,8 @@ class TestICCConversions(unittest.TestCase):
                      lambda: convert_with_profiles(1, 2, 3, source=LAB, target=None),
                      lambda: convert_with_profiles(1, 2, 3, source=LAB, target=PRESS, intent="perceptual"),
                      lambda: convert_with_profiles(1, 2, 3, source=LAB, target=PRESS, output=LStarOut.ROUND),
+                     lambda: simulate_print(1, 2, 3, profile=PRESS, intent="perceptual"),
+                     lambda: simulate_print(1, 2, 3, profile=PRESS, color_space=LAB),
                      lambda: Lab_to_CMYK(50, 0, 0, profile=PRESS, intent=None),
                      lambda: CMYK_to_Lab(0, 0, 0, 0, profile=PRESS, intent=1),
                      lambda: get_named_colors(SPOT, intent=1), lambda: convert_with_device_link(1, 2, 3, profile=5)):

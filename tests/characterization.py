@@ -191,7 +191,7 @@ SPECIAL_FUNCTIONS = {
             (space, ColorSpace.SRGB) for space in ColorSpace),
         "variations": ((ColorSpace.SRGB, ColorSpace.DISPLAY_P3),), "invalid": ((ColorSpace.SRGB, "P3"),)}},
     **{name: {"options": {"profile": PROFILES["PRESS"]}}
-       for name in ("RGB_to_CMYK", "CMYK_to_RGB", "Lab_to_CMYK", "CMYK_to_Lab")},
+       for name in ("RGB_to_CMYK", "CMYK_to_RGB", "Lab_to_CMYK", "CMYK_to_Lab", "simulate_print")},
     "convert_with_profiles": {"options": {"source": ColorSpace.SRGB, "target": PROFILES["PRESS"]}},
     "convert_with_device_link": {"options": {"profile": PROFILES["LINK"]}},
     **{name: {"inputs": {"valid": ((PROFILES["SPOT"],),), "variations": ((PROFILES["SPOT"],),),

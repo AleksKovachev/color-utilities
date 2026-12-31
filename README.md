@@ -494,6 +494,7 @@ Ray Trace.
 | **`get_max_chroma`** | `gamut` | Returns the largest OkLCh chroma an RGB color space can show at an OkLCh lightness and hue. |
 | **`Lab_to_CMYK`** & **`CMYK_to_Lab`** | `icc` | Converts a CIE L*ab color to the inks that print it and vice-versa, with the ICC profile of the press. |
 | **`convert_with_profiles`** | `icc` | Converts a color between any two devices, given by their ICC profiles (RGB, CMYK, gray, up to 15 inks, ...), by a `ColorSpace` or as L*a*b*. |
+| **`simulate_print`** | `icc` | Returns what an RGB color looks like when it's printed (a soft proof), with or without the color of the paper and the real black of the press. |
 | **`convert_with_device_link`** | `icc` | Converts a color with a DeviceLink profile, which goes straight from one device to another. |
 | **`get_named_colors`** & **`get_named_device_colors`** | `icc` | Return the L*a*b* values and the inks of the colors in a NamedColor profile, such as a book of spot colors, by name. |
 ___
