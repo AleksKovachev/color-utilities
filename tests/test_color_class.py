@@ -6,7 +6,7 @@ import unittest
 
 import numpy
 
-from color_utilities import (change_color_brightness, CMYK_to_RGB, Color, ColorSpace,
+from color_utilities import (change_color_brightness, CMYK_to_RGB_approx, Color, ColorSpace,
                              composite_colors, desaturate, Gamut, get_color_brightness,
                              get_complementary_color, get_DeltaE2000, get_DeltaE_OK, get_gradient,
                              get_hue, get_mean_color, halve_color, HLS_to_RGB, HSI_to_RGB,
@@ -14,7 +14,7 @@ from color_utilities import (change_color_brightness, CMYK_to_RGB, Color, ColorS
                              interpolate_color, interpolate_color_with_alpha, Lab_to_RGB,
                              make_analogous_scheme, make_monochrome_scheme, make_monochrome_scheme_alt,
                              make_tetradic_scheme, make_triadic_scheme, MatrixSource, MixSpace,
-                             Observer, Oklab_to_RGB, RGB_to_CMYK, RGB_to_Hex, RGB_to_HLS, RGB_to_HSI, RGB_to_HSL,
+                             Observer, Oklab_to_RGB, RGB_to_CMYK_approx, RGB_to_Hex, RGB_to_HLS, RGB_to_HSI, RGB_to_HSL,
                              RGB_to_HSP, RGB_to_HSV, RGB_to_Lab, RGB_to_Oklab, RGB_to_OkLCh,
                              RGB_to_WebSafe, RGBOut, saturate, ScaleOut, settings)
 from color_utilities.colorimetry import (get_Luv_saturation, get_max_chroma, Lab_to_LChab,
@@ -200,7 +200,8 @@ class TestColor(unittest.TestCase):
         self.assertEqual(color.get_RGB(output=RGBOut.HEX), "ff8040")
         cases = ((color.get_HSL, RGB_to_HSL), (color.get_HLS, RGB_to_HLS), (color.get_HSV, RGB_to_HSV),
                  (color.get_HSI, RGB_to_HSI), (color.get_HSP, RGB_to_HSP), (color.get_HCL, RGB_to_HCL),
-                 (color.get_IHLS, RGB_to_IHLS), (color.get_CMYK, RGB_to_CMYK), (color.get_YCbCr, RGB_to_YCbCr))
+                 (color.get_IHLS, RGB_to_IHLS), (color.get_CMYK_approx, RGB_to_CMYK_approx),
+                 (color.get_YCbCr, RGB_to_YCbCr))
         for method, function in cases:
             with self.subTest(method=method.__name__):
                 self.assertEqual(method(), function("ff8040"))
@@ -311,7 +312,8 @@ class TestColor(unittest.TestCase):
         cases = ((Color.from_HSL, HSL_to_RGB, RGB_to_HSL), (Color.from_HLS, HLS_to_RGB, RGB_to_HLS),
                  (Color.from_HSV, HSV_to_RGB, RGB_to_HSV), (Color.from_HSI, HSI_to_RGB, RGB_to_HSI),
                  (Color.from_HSP, HSP_to_RGB, RGB_to_HSP), (Color.from_HCL, HCL_to_RGB, RGB_to_HCL),
-                 (Color.from_IHLS, IHLS_to_RGB, RGB_to_IHLS), (Color.from_CMYK, CMYK_to_RGB, RGB_to_CMYK),
+                 (Color.from_IHLS, IHLS_to_RGB, RGB_to_IHLS),
+                 (Color.from_CMYK_approx, CMYK_to_RGB_approx, RGB_to_CMYK_approx),
                  (Color.from_YCbCr, YCbCr_to_RGB, RGB_to_YCbCr))
         for constructor, to_RGB, from_RGB in cases:
             values = from_RGB("ff8040")

@@ -16,9 +16,9 @@ from color_utilities.convert import _MODEL_OPTIONS
 FORMS = {
     "RGB": ColorSpace.SRGB, "HSL": ColorModel.HSL, "HLS": ColorModel.HLS, "HSV": ColorModel.HSV,
     "HSI": ColorModel.HSI, "HSP": ColorModel.HSP, "IHLS": ColorModel.IHLS, "HCL": ColorModel.HCL,
-    "CMYK": ColorModel.CMYK, "YCbCr": ColorModel.YCBCR, "XYZ": IndependentSpace.XYZ, "Yxy": IndependentSpace.YXY,
-    "Lab": IndependentSpace.LAB, "LChab": IndependentSpace.LCHAB, "Luv": IndependentSpace.LUV,
-    "LChuv": IndependentSpace.LCHUV, "Oklab": IndependentSpace.OKLAB, "OkLCh": IndependentSpace.OKLCH}
+    "CMYK_approx": ColorModel.CMYK_APPROX, "YCbCr": ColorModel.YCBCR, "XYZ": IndependentSpace.XYZ,
+    "Yxy": IndependentSpace.YXY, "Lab": IndependentSpace.LAB, "LChab": IndependentSpace.LCHAB,
+    "Luv": IndependentSpace.LUV, "LChuv": IndependentSpace.LCHUV, "Oklab": IndependentSpace.OKLAB, "OkLCh": IndependentSpace.OKLCH}
 HUE_COLORS = ((0, 0, 0), (20, 100, 62), (200, 0, 50), (400, 30, 90), (0.6, 0.4, 0.3), (120, 0.5, 0.25))
 LAB_COLORS = ((0, 0, 0), (100, 0, 0), (50, 20, -30), (50.5, 100, -100))
 LCH_COLORS = ((0, 0, 0), (100, 0, 0), (50, 40, 250), (50.5, 150, 320))
@@ -26,7 +26,7 @@ LCH_COLORS = ((0, 0, 0), (100, 0, 0), (50, 40, 250), (50.5, 150, 320))
 COLORS = {
     "RGB": (("ff8040",), (0, 0, 0), (255, 255, 255), (128, 128, 128), (13, 200, 77), (0.2, 0.5, 0.9)),
     **{name: HUE_COLORS for name in ("HSL", "HLS", "HSV", "HSI", "HSP", "IHLS", "HCL")},
-    "CMYK": ((0, 0, 0, 0), (0, 0, 0, 100), (10, 20, 30, 40), (0.0, 0.5, 0.75, 0.1)),
+    "CMYK_approx": ((0, 0, 0, 0), (0, 0, 0, 100), (10, 20, 30, 40), (0.0, 0.5, 0.75, 0.1)),
     "YCbCr": ((16, 128, 128), (235, 128, 128), (81, 90, 240), (0.5, 0.1, -0.2)),
     "XYZ": ((0, 0, 0), (20, 30, 40), (41.24, 21.26, 1.93), (10.0, 5.0, 90.0)),
     "Yxy": ((0, 0.3127, 0.329), (100, 0.3127, 0.329), (20, 0.64, 0.33), (50.0, 0.2, 0.1)),
@@ -43,7 +43,9 @@ def get_named_functions() -> dict[tuple[str, str], Callable]:
     functions = {}
     for module in (cu, colorimetry, video, research_models):
         for name in module.__all__:
-            source, _, target = name.partition("_to_")
+            source, _, target = name.removesuffix("_approx").partition("_to_")
+            if name.endswith("_approx"):    # The suffix belongs to the CMYK side: CMYK_to_RGB_approx
+                source, target = (f"{form}_approx" if form == "CMYK" else form for form in (source, target))
             if source in FORMS and target in FORMS and (source, target) != ("RGB", "RGB"):
                 functions[source, target] = getattr(module, name)
     return functions
@@ -58,7 +60,7 @@ def get_output_type(form) -> type | None:
         return RGBOut
     if form in (IndependentSpace.OKLAB, IndependentSpace.OKLCH):
         return None
-    if form in (ColorModel.CMYK, ColorModel.YCBCR, IndependentSpace.XYZ, IndependentSpace.YXY):
+    if form in (ColorModel.CMYK_APPROX, ColorModel.YCBCR, IndependentSpace.XYZ, IndependentSpace.YXY):
         return ScaleOut
     return HueOut if isinstance(form, ColorModel) else LStarOut
 
@@ -110,7 +112,7 @@ class TestConvert(unittest.TestCase):
 
     def test_named_defaults(self):
         """Test that the options of the color models have the defaults of the named functions"""
-        for name in ("HCL", "CMYK", "YCbCr"):
+        for name in ("HCL", "CMYK_approx", "YCbCr"):
             defaults = {}
             for pair in (("RGB", name), (name, "RGB")):
                 parameters = inspect.signature(NAMED_FUNCTIONS[pair]).parameters
@@ -142,7 +144,7 @@ class TestConvert(unittest.TestCase):
 
     def test_named_model_options(self):
         """Test the results of the named functions with the options of the color models"""
-        for name, options in (("HCL", {"gamma": 10, "Y0": 50}), ("CMYK", {"formula": CMYKFormula.POSTSCRIPT}),
+        for name, options in (("HCL", {"gamma": 10, "Y0": 50}), ("CMYK_approx", {"formula": CMYKFormula.POSTSCRIPT}),
                               ("YCbCr", {"standard": YCbCrStandard.BT_2020, "legal": False})):
             for color in COLORS["RGB"]:
                 self.compare("RGB", name, color, options, {"target_options": options})
@@ -217,14 +219,14 @@ class TestConvert(unittest.TestCase):
         N = RGBOut.NORMALIZED
         self.assert_same(convert(20, 100, 62, source=ColorModel.HSL, target=IndependentSpace.LAB),
                          cu.RGB_to_Lab(cu.HSL_to_RGB(20, 100, 62, output=N)))
-        self.assert_same(convert(50, 20, -30, source=IndependentSpace.LAB, target=ColorModel.CMYK),
-                         cu.RGB_to_CMYK(cu.Lab_to_RGB(50, 20, -30, output=N)))
+        self.assert_same(convert(50, 20, -30, source=IndependentSpace.LAB, target=ColorModel.CMYK_APPROX),
+                         cu.RGB_to_CMYK_approx(cu.Lab_to_RGB(50, 20, -30, output=N)))
         self.assert_same(convert(50, 40, 250, source=IndependentSpace.LCHAB, target=IndependentSpace.OKLCH),
                          colorimetry.Oklab_to_OkLCh(colorimetry.XYZ_to_Oklab(colorimetry.Lab_to_XYZ(
                              colorimetry.LChab_to_Lab(50, 40, 250), xyz_white=Illuminant.CSS_D65),
                              xyz_white=Illuminant.CSS_D65)))
-        self.assert_same(convert(0, 50, 75, 10, source=ColorModel.CMYK, target=ColorModel.HSV),
-                         cu.RGB_to_HSV(cu.CMYK_to_RGB(0, 50, 75, 10, output=N)))
+        self.assert_same(convert(0, 50, 75, 10, source=ColorModel.CMYK_APPROX, target=ColorModel.HSV),
+                         cu.RGB_to_HSV(cu.CMYK_to_RGB_approx(0, 50, 75, 10, output=N)))
 
     def test_model_color_space(self):
         """Test which RGB color space a color model describes"""
@@ -331,7 +333,7 @@ class TestConvert(unittest.TestCase):
                        {"source": sRGB, "target": HSL, "source_options": {"pure_gamma": True}},
                        {"source": sRGB, "target": LAB, "source_options": {"wrong": True}},
                        {"source": sRGB, "target": LAB, "target_options": {"gamma": 3}},
-                       {"source": sRGB, "target": ColorModel.CMYK, "target_options": {"formula": "simple"}}):
+                       {"source": sRGB, "target": ColorModel.CMYK_APPROX, "target_options": {"formula": "simple"}}):
             with self.subTest(kwargs=kwargs), self.assertRaises(TypeError):
                 convert("ff8040", **kwargs)
         with self.assertRaises(ValueError):

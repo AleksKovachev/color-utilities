@@ -1,10 +1,10 @@
-"""The math of CMYK on normalized floats, with no checks and no formatting"""
+"""The math of the approximate CMYK formulas on normalized floats, with no checks and no formatting"""
 # pylint: disable=invalid-name
 from ..options import CMYKFormula
 from ..types import CMYKColor, Triplet
 
 
-def RGB_to_CMYK(RGB: Triplet, formula: CMYKFormula) -> tuple[float, float, float, float]:
+def RGB_to_CMYK_approx(RGB: Triplet, formula: CMYKFormula) -> tuple[float, float, float, float]:
     """### Returns the CMYK values of an RGB color, without color management
 
     ### Args:
@@ -34,7 +34,7 @@ def RGB_to_CMYK(RGB: Triplet, formula: CMYKFormula) -> tuple[float, float, float
     return (1 - R - K) / (1 - K), (1 - G - K) / (1 - K), (1 - B - K) / (1 - K), K
 
 
-def CMYK_to_RGB(CMYK: CMYKColor, formula: CMYKFormula) -> tuple[float, float, float]:
+def CMYK_to_RGB_approx(CMYK: CMYKColor, formula: CMYKFormula) -> tuple[float, float, float]:
     """### Returns the R, G, B values of a CMYK color, without color management
 
     ### Args:

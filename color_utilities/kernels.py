@@ -40,7 +40,7 @@ The functions have the names of the public ones, but they don't check, round or 
 from ._internal.numeric import apply_matrix, clip_RGB
 from ._kernels.cie import (Lab_to_LChab, Lab_to_XYZ, LChab_to_Lab, LChuv_to_Luv, Luv_to_LChuv, Luv_to_XYZ,
                            XYZ_to_Lab, XYZ_to_Luv, XYZ_to_Yxy, Yxy_to_XYZ)
-from ._kernels.cmyk import CMYK_to_RGB, RGB_to_CMYK
+from ._kernels.cmyk import CMYK_to_RGB_approx, RGB_to_CMYK_approx
 from ._kernels.hue_models import (HLS_to_RGB, HSI_to_RGB, HSL_to_HSV, HSL_to_RGB, HSP_to_RGB, HSV_to_HSL,
                                   HSV_to_RGB, RGB_to_HLS, RGB_to_HSI, RGB_to_HSL, RGB_to_HSP, RGB_to_HSV, get_hue)
 from ._kernels.oklab import OkLCh_to_Oklab, Oklab_to_OkLCh, Oklab_to_XYZ, XYZ_to_Oklab
@@ -53,7 +53,7 @@ __all__ = [
     "get_hue", "RGB_to_HSL", "HSL_to_RGB", "RGB_to_HLS", "HLS_to_RGB", "RGB_to_HSV", "HSV_to_RGB",
     "HSV_to_HSL", "HSL_to_HSV", "RGB_to_HSI", "HSI_to_RGB", "RGB_to_HSP", "HSP_to_RGB",
     "RGB_to_HCL", "HCL_to_RGB", "RGB_to_IHLS", "IHLS_to_RGB",
-    "RGB_to_CMYK", "CMYK_to_RGB", "RGB_to_YCbCr", "YCbCr_to_RGB",
+    "RGB_to_CMYK_approx", "CMYK_to_RGB_approx", "RGB_to_YCbCr", "YCbCr_to_RGB",
     "RGB_to_XYZ", "XYZ_to_RGB",
     "XYZ_to_Lab", "Lab_to_XYZ", "Lab_to_LChab", "LChab_to_Lab", "XYZ_to_Luv", "Luv_to_XYZ", "Luv_to_LChuv",
     "LChuv_to_Luv", "XYZ_to_Yxy", "Yxy_to_XYZ",

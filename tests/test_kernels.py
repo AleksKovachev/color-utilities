@@ -41,10 +41,11 @@ class TestKernels(unittest.TestCase):
         """Test that the module exports exactly the functions that the tests below compare, with their input and \
             output described"""
         pairs = (("RGB", "HSL"), ("RGB", "HLS"), ("RGB", "HSV"), ("RGB", "HSI"), ("RGB", "HSP"), ("HSV", "HSL"),
-                 ("RGB", "HCL"), ("RGB", "IHLS"), ("RGB", "CMYK"), ("RGB", "YCbCr"), ("RGB", "XYZ"), ("XYZ", "Lab"),
+                 ("RGB", "HCL"), ("RGB", "IHLS"), ("RGB", "YCbCr"), ("RGB", "XYZ"), ("XYZ", "Lab"),
                  ("Lab", "LChab"), ("XYZ", "Luv"), ("Luv", "LChuv"), ("XYZ", "Yxy"), ("XYZ", "Oklab"), ("Oklab", "OkLCh"))
         names = {name for first, second in pairs for name in (f"{first}_to_{second}", f"{second}_to_{first}")}
-        self.assertEqual(set(kernels.__all__), names | {"get_hue", "apply_matrix", "clip_RGB"})
+        self.assertEqual(set(kernels.__all__), names | {
+            "RGB_to_CMYK_approx", "CMYK_to_RGB_approx", "get_hue", "apply_matrix", "clip_RGB"})
         for name in kernels.__all__:
             with self.subTest(function=name):
                 self.assertIn("### Args:", getattr(kernels, name).__doc__)
@@ -100,10 +101,11 @@ class TestKernels(unittest.TestCase):
         """Test the kernels that take an option: the formula of CMYK and the standard of Y'CbCr"""
         for formula in CMYKFormula:
             options = {"formula": formula}
-            values = self.compare("RGB_to_CMYK", partial(cu.RGB_to_CMYK, **options, output=ScaleOut.NORMALIZED), RGB_COLORS,
-                                  partial(kernels.RGB_to_CMYK, **options))
-            self.compare("CMYK_to_RGB", partial(cu.CMYK_to_RGB, **options, output=RGBOut.NORMALIZED), values,
-                         partial(kernels.CMYK_to_RGB, **options))
+            values = self.compare(
+                "RGB_to_CMYK_approx", partial(cu.RGB_to_CMYK_approx, **options, output=ScaleOut.NORMALIZED), RGB_COLORS,
+                partial(kernels.RGB_to_CMYK_approx, **options))
+            self.compare("CMYK_to_RGB_approx", partial(cu.CMYK_to_RGB_approx, **options, output=RGBOut.NORMALIZED), values,
+                         partial(kernels.CMYK_to_RGB_approx, **options))
         for standard in YCbCrStandard:
             options = {"standard": standard}
             values = self.compare("RGB_to_YCbCr", partial(video.RGB_to_YCbCr, **options, output=ScaleOut.NORMALIZED),

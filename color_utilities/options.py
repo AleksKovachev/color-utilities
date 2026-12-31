@@ -30,7 +30,8 @@ class ColorModel(Enum):
     * `HLS`  : hue, lightness and saturation, the values of HSL in another order
     * `IHLS` : hue, luminance and saturation, by Hanbury and Serra
     * `HCL`  : hue, chroma and luminance, by Sarifuddin and Missaoui. It isn't CIE LCh.
-    * `CMYK` : cyan, magenta, yellow and key (black), without color management
+    * `CMYK_APPROX`: cyan, magenta, yellow and key (black) from a formula, without color management. It only \
+        approximates the inks of a real press.
     * `YCBCR`: Y'CbCr, luma and two color differences
 
     ### References:
@@ -46,7 +47,7 @@ class ColorModel(Enum):
     HLS = 5
     IHLS = 6
     HCL = 7
-    CMYK = 8
+    CMYK_APPROX = 8
     YCBCR = 9
 
 

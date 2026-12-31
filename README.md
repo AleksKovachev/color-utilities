@@ -218,7 +218,7 @@ Contains the enums whose members are the options of the functions.
 
 | Enum | Description |
 | - | - |
-| `ColorModel` | the ways to describe the colors of an RGB color space (HSL, HLS, HSV, HSP, HSI, IHLS, HCL, CMYK, Y'CbCr), for `convert`. The functions that work in a color model take RGB, HSL, HSV, HSP or HSI. |
+| `ColorModel` | the ways to describe the colors of an RGB color space (HSL, HLS, HSV, HSP, HSI, IHLS, HCL, approximate CMYK, Y'CbCr), for `convert`. The functions that work in a color model take RGB, HSL, HSV, HSP or HSI. |
 | `ColorSpace` | the RGB color spaces of `COLOR_SPACES`, with their other names as aliases |
 | `IndependentSpace` | the color spaces that don't depend on a device (XYZ, Yxy, L*a*b*, LCh(ab), L*u*v*, LCh(uv), Oklab, OkLCh), for `convert` and `Color` |
 | `RGBOut`, `HueOut` and `ScaleOut` | the output forms of different color values: **hex**, **rounded**, **normalized** or **direct**. |
@@ -320,8 +320,8 @@ different despite sharing the name)
 ### **cmyk**
 This module consists of the following functions:
 
-#### **`RGB_to_CMYK`** & **`CMYK_to_RGB`**
-Converts an RGB color to its CMYK (Cyan, Magenta, Yellow, Key) representation and vice-versa, with the
+#### **`RGB_to_CMYK_approx`** & **`CMYK_to_RGB_approx`**
+Converts an RGB color to its approximate CMYK (Cyan, Magenta, Yellow, Key) representation and vice-versa, with the
 multiplicative or the PostScript/PDF formula. These are device CMYK formulas without color management, so
 the results differ from those of applications like Adobe Photoshop, which convert through an ICC profile.
 
@@ -410,10 +410,10 @@ published = Color("ff8040", settings={"matrix_source": MatrixSource.PUBLISHED}) 
 ```
 * `space`, `values`, `white`, `observer`, `depth` and `options`: the color as it's stored
 * `convert_to`: to any `ColorSpace` or `IndependentSpace`, as `convert` does
-* `from_HSL`, `from_HLS`, `from_HSV`, `from_HSI`, `from_HSP`, `from_HCL`, `from_IHLS`, `from_CMYK`,
+* `from_HSL`, `from_HLS`, `from_HSV`, `from_HSI`, `from_HSP`, `from_HCL`, `from_IHLS`, `from_CMYK_approx`,
   `from_YCbCr` and `from_DCDM`: new colors from the values of other color models
 * `get_RGB`, `get_hex`, `get_HSL`, `get_HLS`, `get_HSV`, `get_HSI`, `get_HSP`, `get_HCL`,
-  `get_IHLS`, `get_CMYK`, `get_YCbCr` and `get_WebSafe_color`: an RGB color's values in other forms
+  `get_IHLS`, `get_CMYK_approx`, `get_YCbCr` and `get_WebSafe_color`: an RGB color's values in other forms
 * The functions for RGB colors, under their own names: `get_color_brightness`, `get_hue`,
   `saturate`, `desaturate`, `change_color_brightness`, `halve_color`, `get_complementary_color`, the five
   `make_..._scheme` functions, `interpolate_color`, `get_gradient`, `get_mean_color`, `composite_colors`,
@@ -566,7 +566,7 @@ docstring of the module describes the ranges of the values and how to make a loo
 | --- | --- |
 | **`RGB_to_HSL`**, **`HLS`**, **`HSV`**, **`HSI`**, **`HSP`**, their inverses, **`HSV_to_HSL`**, **`HSL_to_HSV`** & **`get_hue`** | The hue models |
 | **`RGB_to_HCL`**, **`RGB_to_IHLS`** & their inverses | The research models |
-| **`RGB_to_CMYK`**, **`RGB_to_YCbCr`** & their inverses | CMYK and Y'CbCr |
+| **`RGB_to_CMYK_approx`**, **`RGB_to_YCbCr`** & their inverses | CMYK and Y'CbCr |
 | **`RGB_to_XYZ`** & **`XYZ_to_RGB`** | RGB of any color space and XYZ |
 | **`XYZ_to_Lab`**, **`XYZ_to_Luv`**, **`XYZ_to_Yxy`**, **`Lab_to_LChab`**, **`Luv_to_LChuv`** & their inverses | The CIE color spaces |
 | **`XYZ_to_Oklab`**, **`Oklab_to_OkLCh`** & their inverses | Oklab |

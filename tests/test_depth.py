@@ -53,11 +53,11 @@ class TestDepth(unittest.TestCase):
         """Test that the conversions to RGB give code values at the depth"""
         # HCL has its own scale at each depth, which test_round_trips.py tests
         functions = {name: function for name, function in self.conversions.items()
-                     if name.endswith("_to_RGB") and name not in ("RGB_to_RGB", "HCL_to_RGB")}
+                     if name.endswith(("_to_RGB", "_to_RGB_approx")) and name not in ("RGB_to_RGB", "HCL_to_RGB")}
         self.assertGreaterEqual(len(functions), 15)
         for name, function in functions.items():
             with self.subTest(function=name):
-                color = VALUES.get(name.removesuffix("_to_RGB"), (50, 30, 40))
+                color = VALUES.get(name.partition("_to_")[0], (50, 30, 40))
                 self.assert_rounded(*(function(color, depth=10, output=i) for i in (RGBOut.ROUND, RGBOut.NORMALIZED)))
 
     def test_same_depth(self):

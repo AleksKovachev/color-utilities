@@ -2,8 +2,8 @@
 # pylint: disable=invalid-name
 import unittest
 
-from color_utilities import (CMYK_to_RGB, CMYKFormula, HLS_to_RGB, HSI_to_RGB, HSL_to_RGB,
-                             HSP_to_RGB, HSV_to_RGB, HueOut, Lab_to_RGB, RGB_to_CMYK, RGB_to_HLS,
+from color_utilities import (CMYK_to_RGB_approx, CMYKFormula, HLS_to_RGB, HSI_to_RGB, HSL_to_RGB,
+                             HSP_to_RGB, HSV_to_RGB, HueOut, Lab_to_RGB, RGB_to_CMYK_approx, RGB_to_HLS,
                              RGB_to_HSI, RGB_to_HSL, RGB_to_HSP, RGB_to_HSV, RGB_to_Lab, RGBOut,
                              ScaleOut)
 from color_utilities.colorimetry import RGB_to_XYZ, RGB_to_Yxy, XYZ_to_RGB, Yxy_to_RGB
@@ -32,9 +32,10 @@ class TestRoundTrips(unittest.TestCase):
         "Yxy": lambda c: Yxy_to_RGB(RGB_to_Yxy(c, output=ScaleOut.NORMALIZED), big_float=False,
                                     output=RGBOut.NORMALIZED),
         "Y'CbCr": lambda c: YCbCr_to_RGB(RGB_to_YCbCr(c, output=ScaleOut.NORMALIZED), output=RGBOut.NORMALIZED),
-        "CMYK": lambda c: CMYK_to_RGB(RGB_to_CMYK(c, output=ScaleOut.NORMALIZED), output=RGBOut.NORMALIZED),
-        "CMYK PostScript": lambda c: CMYK_to_RGB(
-            RGB_to_CMYK(c, formula=CMYKFormula.POSTSCRIPT, output=ScaleOut.NORMALIZED),
+        "CMYK": lambda c: CMYK_to_RGB_approx(
+            RGB_to_CMYK_approx(c, output=ScaleOut.NORMALIZED), output=RGBOut.NORMALIZED),
+        "CMYK PostScript": lambda c: CMYK_to_RGB_approx(
+            RGB_to_CMYK_approx(c, formula=CMYKFormula.POSTSCRIPT, output=ScaleOut.NORMALIZED),
             formula=CMYKFormula.POSTSCRIPT, output=RGBOut.NORMALIZED),
     }
 

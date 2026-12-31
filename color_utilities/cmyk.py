@@ -1,4 +1,4 @@
-"""Conversions between RGB and CMYK, without color management"""
+"""Approximate conversions between RGB and CMYK, without color management"""
 # pylint: disable=invalid-name, unpacking-non-sequence
 
 # TODO: Make the CMYK calculations more accurate by converting through XYZ with ICC profiles of the
@@ -9,12 +9,12 @@ from ._kernels import cmyk as cmyk_kernels
 from .options import RGBOut, ScaleOut, CMYKFormula
 from .types import AnyColor, HexOrTuple, NumericColor, CMYKColor
 
-__all__ = ["RGB_to_CMYK", "CMYK_to_RGB"]
+__all__ = ["RGB_to_CMYK_approx", "CMYK_to_RGB_approx"]
 
 
-def RGB_to_CMYK(*color: AnyColor, depth: int = 8, formula = CMYKFormula.MULTIPLICATIVE,
-                output = ScaleOut.ROUND) -> CMYKColor:
-    """### Takes a color and returns its CMYK (Cyan, Magenta, Yellow, Key) representation
+def RGB_to_CMYK_approx(*color: AnyColor, depth: int = 8, formula = CMYKFormula.MULTIPLICATIVE,
+                       output = ScaleOut.ROUND) -> CMYKColor:
+    """### Takes a color and returns its approximate CMYK (Cyan, Magenta, Yellow, Key) representation
 
     #### N/B: This is a device CMYK formula without color management. It works on the RGB values \
         directly, so no white point, inks or paper are involved. Color-managed applications \
@@ -41,12 +41,12 @@ def RGB_to_CMYK(*color: AnyColor, depth: int = 8, formula = CMYKFormula.MULTIPLI
     if not isinstance(formula, CMYKFormula):
         raise TypeError("formula must be a CMYKFormula member!")
 
-    return outputs.return_scale(cmyk_kernels.RGB_to_CMYK(RGB, formula), output)
+    return outputs.return_scale(cmyk_kernels.RGB_to_CMYK_approx(RGB, formula), output)
 
 
-def CMYK_to_RGB(*CMYK: NumericColor, depth: int = 8, formula = CMYKFormula.MULTIPLICATIVE,
-                output = RGBOut.ROUND) -> HexOrTuple:
-    """### Converts CMYK to RGB values
+def CMYK_to_RGB_approx(*CMYK: NumericColor, depth: int = 8, formula = CMYKFormula.MULTIPLICATIVE,
+                       output = RGBOut.ROUND) -> HexOrTuple:
+    """### Converts CMYK to approximate RGB values
 
     #### N/B: This is a device CMYK formula without color management. It works on the CMYK values \
         directly, so no white point, inks or paper are involved. Color-managed applications \
@@ -74,5 +74,5 @@ def CMYK_to_RGB(*CMYK: NumericColor, depth: int = 8, formula = CMYKFormula.MULTI
     if not isinstance(formula, CMYKFormula):
         raise TypeError("formula must be a CMYKFormula member!")
 
-    RGB = cmyk_kernels.CMYK_to_RGB(CMYK, formula)
+    RGB = cmyk_kernels.CMYK_to_RGB_approx(CMYK, formula)
     return outputs.return_RGB(RGB, normalized_input=True, depth=depth, output=output)

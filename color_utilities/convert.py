@@ -40,13 +40,13 @@ _MODELS: Final[dict[ColorModel, tuple[Callable, Callable]]] = {
     ColorModel.IHLS: (research_kernels.RGB_to_IHLS, research_kernels.IHLS_to_RGB),
     ColorModel.HCL: (lambda RGB, gamma, Y0, exact: research_kernels.RGB_to_HCL(RGB, gamma, Y0),
                      research_kernels.HCL_to_RGB),
-    ColorModel.CMYK: (cmyk_kernels.RGB_to_CMYK, cmyk_kernels.CMYK_to_RGB),
+    ColorModel.CMYK_APPROX: (cmyk_kernels.RGB_to_CMYK_approx, cmyk_kernels.CMYK_to_RGB_approx),
     ColorModel.YCBCR: (lambda RGB, standard, legal: ycbcr_kernels.RGB_to_YCbCr(RGB, standard),
                        lambda YCbCr, standard, legal: ycbcr_kernels.YCbCr_to_RGB(YCbCr, standard))}
 # The options of the color models that have some, with their defaults
 _MODEL_OPTIONS: Final[dict[ColorModel, dict]] = {
     ColorModel.HCL: {"gamma": 3, "Y0": 100, "exact": True},
-    ColorModel.CMYK: {"formula": CMYKFormula.MULTIPLICATIVE},
+    ColorModel.CMYK_APPROX: {"formula": CMYKFormula.MULTIPLICATIVE},
     ColorModel.YCBCR: {"standard": YCbCrStandard.BT_601, "legal": True}}
 
 
@@ -123,7 +123,7 @@ def convert(
         `big_float` (bool, optional): Only for XYZ, Yxy and HCL input: whether floats are on the large scale \
             (0-100 for XYZ and Y, 0-255 for C and L) rather than on the 0-1 scale. Defaults to True.
         `source_options` (dict | None, optional): The options of the source: those of the transfer function for a \
-            `ColorSpace` (listed in its docstring), `gamma`, `Y0` and `exact` for HCL, `formula` for CMYK, \
+            `ColorSpace` (listed in its docstring), `gamma`, `Y0` and `exact` for HCL, `formula` for CMYK_APPROX, \
             `standard` and `legal` for Y'CbCr. The other forms have none. Defaults to None.
         `target_options` (dict | None, optional): The same for the target. Defaults to None.
         `output` (RGBOut | HueOut | ScaleOut | LStarOut | None, optional): The output format, from the enum that \
@@ -240,7 +240,7 @@ def _get_default_output(form: ColorForm) -> Enum | None:
     if isinstance(form, ColorSpace):
         return RGBOut.ROUND
     if isinstance(form, ColorModel):
-        return ScaleOut.ROUND if form in (ColorModel.CMYK, ColorModel.YCBCR) else HueOut.ROUND
+        return ScaleOut.ROUND if form in (ColorModel.CMYK_APPROX, ColorModel.YCBCR) else HueOut.ROUND
     if form in (IndependentSpace.XYZ, IndependentSpace.YXY):
         return ScaleOut.DIRECT
     return None if form in convert_kernels.OKLAB_SPACES else LStarOut.DIRECT
@@ -336,7 +336,7 @@ def _read_values(
             return radians(H), Y, S
         case ColorModel.HCL:
             return inputs.check_HCL(color, big_float=big_float, depth=depth)
-        case ColorModel.CMYK:
+        case ColorModel.CMYK_APPROX:
             return inputs.check_CMYK(color)
         case ColorModel.YCBCR:
             return inputs.check_YCbCr(color, depth=depth, legal=options["legal"])
@@ -358,7 +358,7 @@ def _format_values(values: tuple, target: ColorForm, output: Enum | None, depth:
             # Only these two outputs are on the scale of the code values
             scale = (2 ** depth) - 1 if output in (HueOut.ROUND, HueOut.DIRECT) else 1
             return outputs.return_HCL((H, C * scale, L * scale), output)
-        case ColorModel.CMYK | IndependentSpace.XYZ:
+        case ColorModel.CMYK_APPROX | IndependentSpace.XYZ:
             return outputs.return_scale(values, output)
         case ColorModel.YCBCR:
             return outputs.return_YCbCr(values, output, depth=depth, legal=options["legal"])

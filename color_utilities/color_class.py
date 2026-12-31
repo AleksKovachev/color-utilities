@@ -264,13 +264,13 @@ class Color:
                                        depth, options, alpha, settings)
 
     @classmethod
-    def from_CMYK(cls, *CMYK, formula = CMYKFormula.MULTIPLICATIVE, space = ColorSpace.SRGB,
-                  depth: int | None = None, options: dict | None = None, alpha: float | None = None,
-                  settings: dict | None = None) -> "Color":
-        """### Returns an RGB color from C, M, Y, K values, as `cmyk.CMYK_to_RGB` reads them, with its \
+    def from_CMYK_approx(cls, *CMYK, formula = CMYKFormula.MULTIPLICATIVE, space = ColorSpace.SRGB,
+                         depth: int | None = None, options: dict | None = None, alpha: float | None = None,
+                         settings: dict | None = None) -> "Color":
+        """### Returns an RGB color from C, M, Y, K values, as `cmyk.CMYK_to_RGB_approx` reads them, with its \
             arguments"""
-        return cls._from_RGB_converter(cmyk.CMYK_to_RGB, CMYK, {"formula": formula}, space, depth, options, alpha,
-                                       settings)
+        return cls._from_RGB_converter(cmyk.CMYK_to_RGB_approx, CMYK, {"formula": formula}, space, depth, options,
+                                       alpha, settings)
 
     @classmethod
     def from_YCbCr(cls, *YCbCr, standard = YCbCrStandard.BT_601, legal: bool = True, gamut = Gamut.CLIP,
@@ -663,10 +663,10 @@ class Color:
         return research_models.RGB_to_IHLS(self._values, output=output)
 
     @_apply_own_settings
-    def get_CMYK(self, formula = CMYKFormula.MULTIPLICATIVE, output = ScaleOut.ROUND) -> tuple:
-        """### Returns an RGB color's C, M, Y, K values, as `cmyk.RGB_to_CMYK` does, with its arguments"""
-        self._check_RGB("get_CMYK")
-        return cmyk.RGB_to_CMYK(self._values, formula=formula, output=output)
+    def get_CMYK_approx(self, formula = CMYKFormula.MULTIPLICATIVE, output = ScaleOut.ROUND) -> tuple:
+        """### Returns an RGB color's C, M, Y, K values, as `cmyk.RGB_to_CMYK_approx` does, with its arguments"""
+        self._check_RGB("get_CMYK_approx")
+        return cmyk.RGB_to_CMYK_approx(self._values, formula=formula, output=output)
 
     @_apply_own_settings
     def get_YCbCr(

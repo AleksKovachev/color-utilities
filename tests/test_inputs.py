@@ -5,8 +5,8 @@ import unittest
 import numpy
 
 import color_utilities as cu
-from color_utilities import (CMYK_to_RGB, Color, Hex_to_RGB, HSL_to_RGB, HSV_to_RGB, HueOut, IndependentSpace,
-                             RGB_to_CMYK, RGB_to_Hex, RGBOut, settings)
+from color_utilities import (CMYK_to_RGB_approx, Color, Hex_to_RGB, HSL_to_RGB, HSV_to_RGB, HueOut, IndependentSpace,
+                             RGB_to_CMYK_approx, RGB_to_Hex, RGBOut, settings)
 from color_utilities._internal.inputs import (check_color, check_depth, check_HSW, check_independent,
                                               check_Lab, check_RGBA, check_white, check_XYZ)
 from color_utilities.colorimetry import Lab_to_XYZ
@@ -129,8 +129,9 @@ class TestInputChecks(unittest.TestCase):
     def test_other_checks(self):
         """Test that the other checks reject bools, NaN and wrong counts too"""
         for call in (lambda: check_XYZ((True, 50, 50)), lambda: check_XYZ((50.0, float("nan"), 50.0)),
-                     lambda: HSL_to_RGB(0, True, 50), lambda: CMYK_to_RGB(0, 0, 0), lambda: CMYK_to_RGB(0, 0, 0, True),
-                     lambda: RGB_to_CMYK(0.5, 0.5, float("nan")), lambda: YCbCr_to_RGB(16, 128, True),
+                     lambda: HSL_to_RGB(0, True, 50), lambda: CMYK_to_RGB_approx(0, 0, 0),
+                     lambda: CMYK_to_RGB_approx(0, 0, 0, True),
+                     lambda: RGB_to_CMYK_approx(0.5, 0.5, float("nan")), lambda: YCbCr_to_RGB(16, 128, True),
                      lambda: cu.composite_colors((0, 0, 0, True), (1, 1, 1))):
             with self.subTest(), self.assertRaises((TypeError, ValueError)):
                 call()

@@ -2,7 +2,7 @@
 import unittest
 
 import color_utilities as cu
-from color_utilities import (HSV_to_RGB, HueOut, LStarOut, RGB_to_CMYK, RGB_to_Hex, RGB_to_HLS, RGB_to_HSL,
+from color_utilities import (HSV_to_RGB, HueOut, LStarOut, RGB_to_CMYK_approx, RGB_to_Hex, RGB_to_HLS, RGB_to_HSL,
                              RGB_to_HSV, RGB_to_Lab, RGB_to_WebSafe, RGBOut, ScaleOut)
 from color_utilities._internal.inputs import check_HSW
 from color_utilities._internal.outputs import return_LStar, return_RGB, return_RGBA, return_scale
@@ -17,7 +17,7 @@ class TestOutputs(unittest.TestCase):
         """Test that every result is a tuple of Python ints or floats, never numpy numbers or lists"""
         results = (XYZ_to_RGB(40.0, 50.0, 30.0, output=RGBOut.NORMALIZED), RGB_to_XYZ('7838d5'),
                    RGB_to_IHLS('7838d5', output=HueOut.DIRECT), RGB_to_Lab('7838d5'), RGB_to_Yxy('7838d5'),
-                   Lab_to_XYZ(50, 10, 10), RGB_to_CMYK('7838d5'), check_HSW([200, 50, 50]),
+                   Lab_to_XYZ(50, 10, 10), RGB_to_CMYK_approx('7838d5'), check_HSW([200, 50, 50]),
                    return_scale([0.1, 0.2, 0.3], ScaleOut.DIRECT))
         for result in results:
             with self.subTest(result=result):
