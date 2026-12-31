@@ -218,24 +218,24 @@ Contains the enums whose members are the options of the functions.
 
 | Enum | Description |
 | - | - |
-| `Adaptation` | chromatic adaptation transforms (Bradford, CAT02, CAT16, ...) |
-| `BrightnessChange` | darken or brighten, for `halve_color` and `change_color_brightness` |
-| `BrightnessMethod` | the brightness methods of `get_color_brightness` |
-| `CMYKFormula` | the multiplicative or the PostScript/PDF formula for RGB <-> CMYK |
 | `ColorModel` | the ways to describe the colors of an RGB color space (HSL, HLS, HSV, HSP, HSI, IHLS, HCL, CMYK, Y'CbCr), for `convert`. The functions that work in a color model take RGB, HSL, HSV, HSP or HSI. |
 | `ColorSpace` | the RGB color spaces of `COLOR_SPACES`, with their other names as aliases |
-| `Gamut` | what a conversion does with a color outside the RGB range: clip it, keep its values or map it |
-| `GamutMapping` | the algorithms `Gamut.MAP` can use: binary search (the default), EdgeSeeker or Ray Trace, as in CSS Color 4 |
-| `HueInterpolation` | the ways from one hue to another (shorter, longer, increasing, decreasing), as in CSS Color 4 |
-| `Illuminant` | the illuminants and other reference whites |
 | `IndependentSpace` | the color spaces that don't depend on a device (XYZ, Yxy, L*a*b*, LCh(ab), L*u*v*, LCh(uv), Oklab, OkLCh), for `convert` and `Color` |
-| `MatrixSource` | where the RGB <-> XYZ matrices come from: calculated with the xy white (the default) or the illuminant table's white, or published |
-| `MixSpace` | the spaces colors are averaged or mixed in (encoded sRGB, linear sRGB, CIE Lab or Oklab) |
-| `Negatives` | how the power curves (sRGB, gamma, PQ, ...) encode values below 0: mirror, linear or clamp |
-| `Observer` | the CIE 1931 (2°) and CIE 1964 (10°) standard observers |
 | `RGBOut`, `HueOut` and `ScaleOut` | the output forms of different color values: **hex**, **rounded**, **normalized** or **direct**. |
 | `LStarOut` | the output forms of values with the CIE lightness L* (L*a*b*, LCh(ab), L*u*v*, LCh(uv)): rounded or direct |
+| `BrightnessMethod` | the brightness methods of `get_color_brightness` |
+| `BrightnessChange` | darken or brighten, for `halve_color` and `change_color_brightness` |
+| `MixSpace` | the spaces colors are averaged or mixed in (encoded sRGB, linear sRGB, CIE Lab or Oklab) |
+| `HueInterpolation` | the ways from one hue to another (shorter, longer, increasing, decreasing), as in CSS Color 4 |
+| `Gamut` | what a conversion does with a color outside the RGB range: clip it, keep its values or map it |
+| `GamutMapping` | the algorithms `Gamut.MAP` can use: binary search (the default), EdgeSeeker or Ray Trace, as in CSS Color 4 |
+| `Negatives` | how the power curves (sRGB, gamma, PQ, ...) encode values below 0: mirror, linear or clamp |
+| `CMYKFormula` | the multiplicative or the PostScript/PDF formula for RGB <-> CMYK |
 | `YCbCrStandard` | the Y'CbCr standards (BT.601, BT.709, BT.2020, BT.470-6, SMPTE 240M) |
+| `Illuminant` | the illuminants and other reference whites |
+| `Observer` | the CIE 1931 (2°) and CIE 1964 (10°) standard observers |
+| `Adaptation` | chromatic adaptation transforms (Bradford, CAT02, CAT16, ...) |
+| `MatrixSource` | where the RGB <-> XYZ matrices come from: calculated with the xy white (the default) or the illuminant table's white, or published |
 
 The default `output` depends only on the kind of result:
 

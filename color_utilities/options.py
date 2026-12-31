@@ -1,101 +1,19 @@
-"""The options of the functions: the enums whose members the functions take"""
+"""The options of the functions: the enums whose members the functions take
+
+They're in groups, from the most general ones to the ones for special conversions."""
 
 from enum import Enum
 
 __all__ = [
-    "Adaptation", "BrightnessChange", "BrightnessMethod", "CMYKFormula", "ColorModel", "ColorSpace",
-    "Gamut", "GamutMapping", "HueInterpolation", "ICCRenderingIntent", "Illuminant", "IndependentSpace",
-    "MatrixSource", "MixSpace", "Negatives", "Observer", "RGBOut", "HueOut", "ScaleOut", "LStarOut", "YCbCrStandard"]
+    "ColorModel", "ColorSpace", "IndependentSpace",
+    "RGBOut", "HueOut", "ScaleOut", "LStarOut",
+    "BrightnessMethod", "BrightnessChange", "MixSpace", "HueInterpolation",
+    "Gamut", "GamutMapping", "Negatives",
+    "CMYKFormula", "ICCRenderingIntent", "YCbCrStandard",
+    "Illuminant", "Observer", "Adaptation", "MatrixSource"]
 
 
-class Adaptation(Enum):
-    """### Chromatic adaptation transforms (CATs) for converting XYZ values between illuminants
-
-    The matrices are in `ADAPTATION_MATRICES`. `BRADFORD` (the default) is the one the ICC recommends.
-
-    ### References:
-        - Bruce Lindbloom, the chromatic adaptation equations (XYZ_SCALING, BRADFORD and VON_KRIES): \
-            http://brucelindbloom.com/index.html?Eqn_ChromAdapt.html
-        - ICC.1:2022, Annex E, the Bradford recommendation: https://www.color.org/specification/ICC.1-2022-05.pdf
-        - colour-science 0.4.7, the matrices from BRADFORD to PC_BIANCO2010: \
-            https://github.com/colour-science/colour/blob/v0.4.7/colour/adaptation/datasets/cat.py
-        - Wikipedia, CIECAM02, post-adaptation (HUNT_POINTER_ESTEVEZ): \
-            https://en.wikipedia.org/wiki/CIECAM02#Post-adaptation
-    """
-    XYZ_SCALING = 0
-    BRADFORD = 1
-    VON_KRIES = 2
-    FAIRCHILD = 3
-    CAT02 = 4
-    SHARP = 5
-    CMCCAT2000 = 6
-    CAT02_BRILL2008 = 7
-    CAT16 = 8
-    BIANCO2010 = 9
-    PC_BIANCO2010 = 10
-    HUNT_POINTER_ESTEVEZ = 11
-
-
-class BrightnessChange(Enum):
-    """### Whether a function makes a color darker or brighter"""
-    DARKEN = 0
-    BRIGHTEN = 1
-
-
-class BrightnessMethod(Enum):
-    """### Methods for measuring how bright a color is, used by `measure.get_color_brightness`
-
-    * `HSV_VALUE`         : the largest of R, G and B (V in HSV)
-    * `HSI_INTENSITY`     : the average of R, G and B (I in HSI)
-    * `HSL_LIGHTNESS`     : the average of the smallest and the largest of R, G and B (L in HSL)
-    * `HSP_BRIGHTNESS`    : perceived brightness (P in HSP), with the ITU-R BT.601 weights
-    * `HSP_BRIGHTNESS_OLD`: perceived brightness with the first HSP weights (0.241, 0.691, 0.068)
-    * `EUCLIDEAN_NORM`    : the length of the (R, G, B) vector, scaled so white is 1
-    * `GEOMETRIC_MEAN`    : the cube root of R * G * B
-    * `LUMA_BT709`        : luma with the ITU-R BT.709 weights (HDTV; sRGB has the same primaries)
-    * `LUMA_SMPTE_240M`   : luma with the SMPTE 240M weights
-    * `LUMA_BT2020`       : luma with the ITU-R BT.2020 weights (UHDTV, HDR)
-    * `RELATIVE_LUMINANCE`: relative luminance (Y) of the decoded (linear) sRGB values
-    * `CIE_LIGHTNESS`     : CIE L*, the perceived lightness of L*a*b*
-    * `PDF_GRAY`          : DeviceRGB to DeviceGray in PDF and PostScript (0.3 R + 0.59 G + 0.11 B)
-
-    ### References:
-        - The references of `measure.get_color_brightness`
-    """
-    HSV_VALUE = 1
-    HSI_INTENSITY = 2
-    HSL_LIGHTNESS = 3
-    HSP_BRIGHTNESS = 4
-    HSP_BRIGHTNESS_OLD = 5
-    EUCLIDEAN_NORM = 6
-    GEOMETRIC_MEAN = 7
-    LUMA_BT709 = 8
-    LUMA_SMPTE_240M = 9
-    LUMA_BT2020 = 10
-    RELATIVE_LUMINANCE = 11
-    CIE_LIGHTNESS = 12
-    PDF_GRAY = 13
-
-
-class CMYKFormula(Enum):
-    """### Formulas for converting between RGB and CMYK without an ICC profile. Both take K from the \
-        largest of R, G and B, so K is the same; they differ in C, M and Y.
-
-    * `MULTIPLICATIVE`: C, M and Y are relative to the part of the color that isn't black, so dark \
-        colors keep their full hue in them.
-    * `POSTSCRIPT`: C, M and Y are the ink left after black replaces the grey part (black generation \
-        and undercolor removal both equal to K). PDF uses the same formulas. The black generation \
-        and undercolor removal functions are device settings; returning K \
-        unchanged is one of the choices both documents allow.
-
-    ### References:
-        - Adobe PostScript Language Reference, 3rd edition, 7.2.3 and 7.2.4 (the POSTSCRIPT formula): \
-            https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf
-        - ISO 32000-1:2008 (PDF 1.7), 10.3.4 and 10.3.5 (the POSTSCRIPT formula): \
-            https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf
-    """
-    MULTIPLICATIVE = 0 # C = (1 - R - K) / (1 - K), back with R = (1 - C)(1 - K).
-    POSTSCRIPT = 1     # C = (1 - R) - K          , back with R = 1 - min(1, C + K).
+# The spaces and models that describe a color
 
 
 class ColorModel(Enum):
@@ -266,6 +184,187 @@ class ColorSpace(Enum):
     XTREME_RGB                = "XTREME RGB"
 
 
+class IndependentSpace(Enum):
+    """### The color spaces that don't depend on a device, for `convert` and `color_class.Color`
+
+    * `XYZ`  : CIE 1931 XYZ, on the 0-1 scale (Y = 1 at the white)
+    * `YXY`  : Yxy, the luminance Y on the 0-1 scale and the chromaticity x, y
+    * `LAB`  : CIE L*a*b* (CIELAB)
+    * `LCHAB`: CIE LCh(ab), the polar form of L*a*b*
+    * `LUV`  : CIE L*u*v* (CIELUV)
+    * `LCHUV`: CIE LCh(uv), the polar form of L*u*v*
+    * `OKLAB`: Oklab, always with the `CSS_D65` white and the 2° observer
+    * `OKLCH`: OkLCh, the polar form of Oklab
+
+    Each has a white and an observer, except Oklab and OkLCh, whose white is fixed. \
+        The RGB color spaces are the `ColorSpace` members.
+    """
+    XYZ = "XYZ"
+    YXY = "Yxy"
+    LAB = "L*a*b*"
+    LCHAB = "LCh(ab)"
+    LUV = "L*u*v*"
+    LCHUV = "LCh(uv)"
+    OKLAB = "Oklab"
+    OKLCH = "OkLCh"
+
+
+# The form of the results
+
+
+class RGBOut(Enum):
+    """### Output formats of the functions that return an RGB color. The ranges are for 8 bits: \
+        with another bit depth, the largest value is 2^depth - 1 instead of 255.
+
+    * `HEX`       : a hex string, "c0ffee"
+    * `HEXP`      : a hex string with a pound sign, "#c0ffee"
+    * `ROUND`     : a tuple (R, G, B) of ints in range 0-255
+    * `NORMALIZED`: a tuple (R, G, B) of floats in range 0.0-1.0
+    * `DIRECT`    : a tuple (R, G, B) of floats in range 0.0-255.0
+
+    `HEX`, `HEXP` and `ROUND` round the values, so don't use them for a color that will be converted further.
+    The default is `ROUND`, except in the functions of `adjust`, `mixing` and `schemes`, where it's `HEX`, as their \
+        colors are mostly used outside the library, and in the transfer functions, where it's `NORMALIZED`.
+    """
+    HEX = 0
+    HEXP = 1
+    ROUND = 2
+    NORMALIZED = 3
+    DIRECT = 4
+
+
+class HueOut(Enum):
+    """### Output formats of the functions that return a color of a hue model (HSL, HSV, HSI, HSP, HLS, IHLS).
+    The hue (H) is in degrees, and the other two values (S and L, V, I or P) are percentages.
+
+    * `ROUND`          : a tuple of ints: H in range 0-359, the other two in range 0-100
+    * `NORMALIZED`     : a tuple of floats in range 0.0-1.0 (a hue of 0.5 is 180 degrees)
+    * `HALF_NORMALIZED`: H as an int in range 0-359, and the other two as floats in range 0.0-1.0
+    * `DIRECT`         : a tuple of floats: H in range 0-360 (360 excluded), the other two in range 0.0-100.0
+
+    `ROUND` and `HALF_NORMALIZED` round the values, so don't use them for a color that will be converted further.
+    The default is `ROUND`.
+    """
+    ROUND = 0
+    NORMALIZED = 1
+    HALF_NORMALIZED = 2
+    DIRECT = 3
+
+
+class ScaleOut(Enum):
+    """### Output formats of the functions that return values on a scale, usually 0-100 (XYZ, CMYK, a brightness).
+    Each function says its scale: a hue, for example, has the scale 0-360.
+
+    * `ROUND`     : ints on the scale
+    * `NORMALIZED`: floats on the scale divided by its maximum, so 0-100 becomes 0.0-1.0
+    * `DIRECT`    : floats on the scale
+
+    `ROUND` rounds the values, so don't use it for values that will be converted further.
+    The default is `ROUND` for the color models CMYK and Y'CbCr, and `DIRECT` for the rest.
+    """
+    ROUND = 0
+    NORMALIZED = 1
+    DIRECT = 2
+
+
+class LStarOut(Enum):
+    """### Output formats of the functions that return values with the CIE lightness L*: \
+        CIE L*a*b*, LCh(ab), L*u*v* and LCh(uv). L* is in range 0-100, and a*, b*, u*, v* and the \
+        chroma have no fixed range, so there is no normalized form.
+
+    * `ROUND` : a tuple of ints, for example (L*, a*, b*)
+    * `DIRECT`: a tuple of floats
+
+    `ROUND` rounds the values, so don't use it for values that will be converted further.
+    The default is `DIRECT`.
+    """
+    ROUND = 0
+    DIRECT = 1
+
+
+# Brightness and mixing
+
+
+class BrightnessMethod(Enum):
+    """### Methods for measuring how bright a color is, used by `measure.get_color_brightness`
+
+    * `HSV_VALUE`         : the largest of R, G and B (V in HSV)
+    * `HSI_INTENSITY`     : the average of R, G and B (I in HSI)
+    * `HSL_LIGHTNESS`     : the average of the smallest and the largest of R, G and B (L in HSL)
+    * `HSP_BRIGHTNESS`    : perceived brightness (P in HSP), with the ITU-R BT.601 weights
+    * `HSP_BRIGHTNESS_OLD`: perceived brightness with the first HSP weights (0.241, 0.691, 0.068)
+    * `EUCLIDEAN_NORM`    : the length of the (R, G, B) vector, scaled so white is 1
+    * `GEOMETRIC_MEAN`    : the cube root of R * G * B
+    * `LUMA_BT709`        : luma with the ITU-R BT.709 weights (HDTV; sRGB has the same primaries)
+    * `LUMA_SMPTE_240M`   : luma with the SMPTE 240M weights
+    * `LUMA_BT2020`       : luma with the ITU-R BT.2020 weights (UHDTV, HDR)
+    * `RELATIVE_LUMINANCE`: relative luminance (Y) of the decoded (linear) sRGB values
+    * `CIE_LIGHTNESS`     : CIE L*, the perceived lightness of L*a*b*
+    * `PDF_GRAY`          : DeviceRGB to DeviceGray in PDF and PostScript (0.3 R + 0.59 G + 0.11 B)
+
+    ### References:
+        - The references of `measure.get_color_brightness`
+    """
+    HSV_VALUE = 1
+    HSI_INTENSITY = 2
+    HSL_LIGHTNESS = 3
+    HSP_BRIGHTNESS = 4
+    HSP_BRIGHTNESS_OLD = 5
+    EUCLIDEAN_NORM = 6
+    GEOMETRIC_MEAN = 7
+    LUMA_BT709 = 8
+    LUMA_SMPTE_240M = 9
+    LUMA_BT2020 = 10
+    RELATIVE_LUMINANCE = 11
+    CIE_LIGHTNESS = 12
+    PDF_GRAY = 13
+
+
+class BrightnessChange(Enum):
+    """### Whether a function makes a color darker or brighter"""
+    DARKEN = 0
+    BRIGHTEN = 1
+
+
+class MixSpace(Enum):
+    """### Color spaces for averaging or mixing sRGB colors. Each gives different results, CSS Color 4, 13.3
+
+    * `SRGB`       : the gamma-encoded sRGB values as they are.
+    * `SRGB_LINEAR`: linear-light sRGB, which mixes colors as colored lights physically mix
+    * `LAB`        : CIE L*a*b* with the CSS D50 white, as in CSS, for mixes that look evenly spaced
+    * `OKLAB`      : Oklab, CSS's default interpolation space, more even than L*a*b* in hue and in the blues
+
+    ### References:
+        - CSS Color 4, 13.3: https://www.w3.org/TR/css-color-4/#interpolation-space
+    """
+    SRGB = 0
+    SRGB_LINEAR = 1
+    LAB = 2
+    OKLAB = 3
+
+
+class HueInterpolation(Enum):
+    """### The ways to go from one hue to another when interpolating, CSS Color 4, 13.6
+
+    The hues are angles on a circle, so there are two arcs between them:
+
+    * `SHORTER`   : the shorter arc (CSS's default)
+    * `LONGER`    : the longer arc
+    * `INCREASING`: the arc of growing angles
+    * `DECREASING`: the arc of falling angles
+
+    ### References:
+        - CSS Color 4, 13.6: https://www.w3.org/TR/css-color-4/#hue-interpolation
+    """
+    SHORTER = 0    # If h2 - h1 > 180, h1 += 360; if h2 - h1 < -180, h2 += 360.
+    LONGER = 1     # If 0 < h2 - h1 < 180, h1 += 360; if -180 < h2 - h1 <= 0, h2 += 360.
+    INCREASING = 2 # If h2 < h1, h2 += 360.
+    DECREASING = 3 # If h1 < h2, h1 += 360.
+
+
+# Values outside the range
+
+
 class Gamut(Enum):
     """### What a conversion does with a color outside the range of the target RGB space \
         (R, G or B below 0 or above 1).
@@ -322,23 +421,54 @@ class GamutMapping(Enum):
     RAY_TRACE = 2      # The slab method of ray tracing, from the chroma 0 anchor to the color
 
 
-class HueInterpolation(Enum):
-    """### The ways to go from one hue to another when interpolating, CSS Color 4, 13.6
+class Negatives(Enum):
+    """### How a transfer function with a power curve (sRGB, Rec. 709, gamma 2.2, PQ, ...) encodes \
+        and decodes values below 0. Above 1 the curve just goes on. Such values come from colors \
+        outside the gamut of the RGB space, kept with `Gamut.KEEP`.
 
-    The hues are angles on a circle, so there are two arcs between them:
+    * `MIRROR`: f(-x) = -f(x), the curve turned around 0. sYCC, scRGB-nl and xvYCC \
+        (IEC 61966-2-1 Amd. 1, 2-2, 2-4), CSS Color 4 (section 19 sample code), Apple, Android and Skia do this.
+    * `LINEAR`: the curve's linear segment near 0 goes on below 0 (sRGB: 12.92 x), which is the \
+        piecewise formula of the standard as written. colour-science, Little CMS and OpenColorIO \
+        (by default) do this. A curve without a linear segment (gamma 2.2, PQ, HLG) mirrors instead.
+    * `CLAMP`: values below 0 become 0.
 
-    * `SHORTER`   : the shorter arc (CSS's default)
-    * `LONGER`    : the longer arc
-    * `INCREASING`: the arc of growing angles
-    * `DECREASING`: the arc of falling angles
+    The styles agree from 0 up. For sRGB, a linear -0.1 encodes to -0.349 (MIRROR), -1.292 (LINEAR) or 0 (CLAMP).
 
     ### References:
-        - CSS Color 4, 13.6: https://www.w3.org/TR/css-color-4/#hue-interpolation
+        - IEC 61966-2-1:1999/AMD1:2003 (sYCC): https://webstore.iec.ch/en/publication/6168
+        - IEC 61966-2-2:2003 (scRGB-nl), read in the free preview: \
+            https://cdn.standards.iteh.ai/samples/35876/24e0310d04e54233abf5d067e49a8eb7/IEC-61966-2-2-2003.pdf
+        - IEC 61966-2-4:2006 (xvYCC): https://webstore.iec.ch/en/publication/6173
+        - CSS Color 4, 19, the sample code: https://www.w3.org/TR/css-color-4/#color-conversion-code
     """
-    SHORTER = 0    # If h2 - h1 > 180, h1 += 360; if h2 - h1 < -180, h2 += 360.
-    LONGER = 1     # If 0 < h2 - h1 < 180, h1 += 360; if -180 < h2 - h1 <= 0, h2 += 360.
-    INCREASING = 2 # If h2 < h1, h2 += 360.
-    DECREASING = 3 # If h1 < h2, h1 += 360.
+    MIRROR = 0
+    LINEAR = 1
+    CLAMP = 2
+
+
+# Print and video
+
+
+class CMYKFormula(Enum):
+    """### Formulas for converting between RGB and CMYK without an ICC profile. Both take K from the \
+        largest of R, G and B, so K is the same; they differ in C, M and Y.
+
+    * `MULTIPLICATIVE`: C, M and Y are relative to the part of the color that isn't black, so dark \
+        colors keep their full hue in them.
+    * `POSTSCRIPT`: C, M and Y are the ink left after black replaces the grey part (black generation \
+        and undercolor removal both equal to K). PDF uses the same formulas. The black generation \
+        and undercolor removal functions are device settings; returning K \
+        unchanged is one of the choices both documents allow.
+
+    ### References:
+        - Adobe PostScript Language Reference, 3rd edition, 7.2.3 and 7.2.4 (the POSTSCRIPT formula): \
+            https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf
+        - ISO 32000-1:2008 (PDF 1.7), 10.3.4 and 10.3.5 (the POSTSCRIPT formula): \
+            https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf
+    """
+    MULTIPLICATIVE = 0 # C = (1 - R - K) / (1 - K), back with R = (1 - C)(1 - K).
+    POSTSCRIPT = 1     # C = (1 - R) - K          , back with R = 1 - min(1, C + K).
 
 
 class ICCRenderingIntent(Enum):
@@ -359,6 +489,35 @@ class ICCRenderingIntent(Enum):
     RELATIVE_COLORIMETRIC = 1
     SATURATION = 2
     ABSOLUTE_COLORIMETRIC = 3
+
+
+class YCbCrStandard(Enum):
+    """### Standards for converting between R'G'B' and Y'CbCr. They differ in their luma weights \
+        (Kr, Kg, Kb), which are in `YCBCR_WEIGHTS`, keyed by these members.
+
+    * `BT_601`    : ITU-R BT.601, standard definition TV. With full range codes at 8 bits, JPEG.
+    * `BT_709`    : ITU-R BT.709, HDTV
+    * `BT_2020`   : ITU-R BT.2020, UHDTV (non-constant luminance)
+    * `BT_470_6`  : ITU-R BT.470-6, analogue TV. The same weights as BT.601.
+    * `SMPTE_240M`: SMPTE 240M, early HDTV
+
+    ### References:
+        - ITU-R BT.601-7, 2.5.1: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
+        - ITU-T T.871, 7 (JPEG): https://www.itu.int/rec/T-REC-T.871
+        - ITU-R BT.709-6, item 3.2: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.709-6-201506-I!!PDF-E.pdf
+        - ITU-R BT.2020-2, Table 4: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
+        - ITU-R BT.470-6, Table 2, item 2.4: \
+            https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.470-6-199811-S!!PDF-E.pdf
+        - ITU-T H.273, Table 4, value 7 (SMPTE_240M): https://www.itu.int/rec/T-REC-H.273
+    """
+    BT_601 = "ITU-R BT.601"
+    BT_709 = "ITU-R BT.709"
+    BT_2020 = "ITU-R BT.2020"
+    BT_470_6 = "ITU-R BT.470-6"
+    SMPTE_240M = "SMPTE 240M"
+
+
+# Whites, observers and the matrices between color spaces
 
 
 class Illuminant(Enum):
@@ -494,29 +653,46 @@ class Illuminant(Enum):
     F12 = "FL12"
 
 
-class IndependentSpace(Enum):
-    """### The color spaces that don't depend on a device, for `convert` and `color_class.Color`
+class Observer(Enum):
+    """### The CIE standard colorimetric observers, CIE 015:2018, 3.1 and 3.2
 
-    * `XYZ`  : CIE 1931 XYZ, on the 0-1 scale (Y = 1 at the white)
-    * `YXY`  : Yxy, the luminance Y on the 0-1 scale and the chromaticity x, y
-    * `LAB`  : CIE L*a*b* (CIELAB)
-    * `LCHAB`: CIE LCh(ab), the polar form of L*a*b*
-    * `LUV`  : CIE L*u*v* (CIELUV)
-    * `LCHUV`: CIE LCh(uv), the polar form of L*u*v*
-    * `OKLAB`: Oklab, always with the `CSS_D65` white and the 2° observer
-    * `OKLCH`: OkLCh, the polar form of Oklab
+    * `DEG_2` : the CIE 1931 standard colorimetric observer (2°), for fields of about 1° to 4°. \
+                RGB color spaces define their colors with it.
+    * `DEG_10`: the CIE 1964 standard colorimetric observer (10°), for fields larger than 4°
 
-    Each has a white and an observer, except Oklab and OkLCh, whose white is fixed. \
-        The RGB color spaces are the `ColorSpace` members.
+    ### References:
+        - CIE 015:2018, 3.1 and 3.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
     """
-    XYZ = "XYZ"
-    YXY = "Yxy"
-    LAB = "L*a*b*"
-    LCHAB = "LCh(ab)"
-    LUV = "L*u*v*"
-    LCHUV = "LCh(uv)"
-    OKLAB = "Oklab"
-    OKLCH = "OkLCh"
+    DEG_2 = 2
+    DEG_10 = 10
+
+
+class Adaptation(Enum):
+    """### Chromatic adaptation transforms (CATs) for converting XYZ values between illuminants
+
+    The matrices are in `ADAPTATION_MATRICES`. `BRADFORD` (the default) is the one the ICC recommends.
+
+    ### References:
+        - Bruce Lindbloom, the chromatic adaptation equations (XYZ_SCALING, BRADFORD and VON_KRIES): \
+            http://brucelindbloom.com/index.html?Eqn_ChromAdapt.html
+        - ICC.1:2022, Annex E, the Bradford recommendation: https://www.color.org/specification/ICC.1-2022-05.pdf
+        - colour-science 0.4.7, the matrices from BRADFORD to PC_BIANCO2010: \
+            https://github.com/colour-science/colour/blob/v0.4.7/colour/adaptation/datasets/cat.py
+        - Wikipedia, CIECAM02, post-adaptation (HUNT_POINTER_ESTEVEZ): \
+            https://en.wikipedia.org/wiki/CIECAM02#Post-adaptation
+    """
+    XYZ_SCALING = 0
+    BRADFORD = 1
+    VON_KRIES = 2
+    FAIRCHILD = 3
+    CAT02 = 4
+    SHARP = 5
+    CMCCAT2000 = 6
+    CAT02_BRILL2008 = 7
+    CAT16 = 8
+    BIANCO2010 = 9
+    PC_BIANCO2010 = 10
+    HUNT_POINTER_ESTEVEZ = 11
 
 
 class MatrixSource(Enum):
@@ -549,156 +725,3 @@ class MatrixSource(Enum):
     CALCULATED_XY_WHITE = 0
     CALCULATED_TABLE_WHITE = 1
     PUBLISHED = 2
-
-
-class MixSpace(Enum):
-    """### Color spaces for averaging or mixing sRGB colors. Each gives different results, CSS Color 4, 13.3
-
-    * `SRGB`       : the gamma-encoded sRGB values as they are.
-    * `SRGB_LINEAR`: linear-light sRGB, which mixes colors as colored lights physically mix
-    * `LAB`        : CIE L*a*b* with the CSS D50 white, as in CSS, for mixes that look evenly spaced
-    * `OKLAB`      : Oklab, CSS's default interpolation space, more even than L*a*b* in hue and in the blues
-
-    ### References:
-        - CSS Color 4, 13.3: https://www.w3.org/TR/css-color-4/#interpolation-space
-    """
-    SRGB = 0
-    SRGB_LINEAR = 1
-    LAB = 2
-    OKLAB = 3
-
-
-class Negatives(Enum):
-    """### How a transfer function with a power curve (sRGB, Rec. 709, gamma 2.2, PQ, ...) encodes \
-        and decodes values below 0. Above 1 the curve just goes on. Such values come from colors \
-        outside the gamut of the RGB space, kept with `Gamut.KEEP`.
-
-    * `MIRROR`: f(-x) = -f(x), the curve turned around 0. sYCC, scRGB-nl and xvYCC \
-        (IEC 61966-2-1 Amd. 1, 2-2, 2-4), CSS Color 4 (section 19 sample code), Apple, Android and Skia do this.
-    * `LINEAR`: the curve's linear segment near 0 goes on below 0 (sRGB: 12.92 x), which is the \
-        piecewise formula of the standard as written. colour-science, Little CMS and OpenColorIO \
-        (by default) do this. A curve without a linear segment (gamma 2.2, PQ, HLG) mirrors instead.
-    * `CLAMP`: values below 0 become 0.
-
-    The styles agree from 0 up. For sRGB, a linear -0.1 encodes to -0.349 (MIRROR), -1.292 (LINEAR) or 0 (CLAMP).
-
-    ### References:
-        - IEC 61966-2-1:1999/AMD1:2003 (sYCC): https://webstore.iec.ch/en/publication/6168
-        - IEC 61966-2-2:2003 (scRGB-nl), read in the free preview: \
-            https://cdn.standards.iteh.ai/samples/35876/24e0310d04e54233abf5d067e49a8eb7/IEC-61966-2-2-2003.pdf
-        - IEC 61966-2-4:2006 (xvYCC): https://webstore.iec.ch/en/publication/6173
-        - CSS Color 4, 19, the sample code: https://www.w3.org/TR/css-color-4/#color-conversion-code
-    """
-    MIRROR = 0
-    LINEAR = 1
-    CLAMP = 2
-
-
-class Observer(Enum):
-    """### The CIE standard colorimetric observers, CIE 015:2018, 3.1 and 3.2
-
-    * `DEG_2` : the CIE 1931 standard colorimetric observer (2°), for fields of about 1° to 4°. \
-                RGB color spaces define their colors with it.
-    * `DEG_10`: the CIE 1964 standard colorimetric observer (10°), for fields larger than 4°
-
-    ### References:
-        - CIE 015:2018, 3.1 and 3.2: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
-    """
-    DEG_2 = 2
-    DEG_10 = 10
-
-
-class RGBOut(Enum):
-    """### Output formats of the functions that return an RGB color. The ranges are for 8 bits: \
-        with another bit depth, the largest value is 2^depth - 1 instead of 255.
-
-    * `HEX`       : a hex string, "c0ffee"
-    * `HEXP`      : a hex string with a pound sign, "#c0ffee"
-    * `ROUND`     : a tuple (R, G, B) of ints in range 0-255
-    * `NORMALIZED`: a tuple (R, G, B) of floats in range 0.0-1.0
-    * `DIRECT`    : a tuple (R, G, B) of floats in range 0.0-255.0
-
-    `HEX`, `HEXP` and `ROUND` round the values, so don't use them for a color that will be converted further.
-    The default is `ROUND`, except in the functions of `adjust`, `mixing` and `schemes`, where it's `HEX`, as their \
-        colors are mostly used outside the library, and in the transfer functions, where it's `NORMALIZED`.
-    """
-    HEX = 0
-    HEXP = 1
-    ROUND = 2
-    NORMALIZED = 3
-    DIRECT = 4
-
-
-class HueOut(Enum):
-    """### Output formats of the functions that return a color of a hue model (HSL, HSV, HSI, HSP, HLS, IHLS).
-    The hue (H) is in degrees, and the other two values (S and L, V, I or P) are percentages.
-
-    * `ROUND`          : a tuple of ints: H in range 0-359, the other two in range 0-100
-    * `NORMALIZED`     : a tuple of floats in range 0.0-1.0 (a hue of 0.5 is 180 degrees)
-    * `HALF_NORMALIZED`: H as an int in range 0-359, and the other two as floats in range 0.0-1.0
-    * `DIRECT`         : a tuple of floats: H in range 0-360 (360 excluded), the other two in range 0.0-100.0
-
-    `ROUND` and `HALF_NORMALIZED` round the values, so don't use them for a color that will be converted further.
-    The default is `ROUND`.
-    """
-    ROUND = 0
-    NORMALIZED = 1
-    HALF_NORMALIZED = 2
-    DIRECT = 3
-
-
-class ScaleOut(Enum):
-    """### Output formats of the functions that return values on a scale, usually 0-100 (XYZ, CMYK, a brightness).
-    Each function says its scale: a hue, for example, has the scale 0-360.
-
-    * `ROUND`     : ints on the scale
-    * `NORMALIZED`: floats on the scale divided by its maximum, so 0-100 becomes 0.0-1.0
-    * `DIRECT`    : floats on the scale
-
-    `ROUND` rounds the values, so don't use it for values that will be converted further.
-    The default is `ROUND` for the color models CMYK and Y'CbCr, and `DIRECT` for the rest.
-    """
-    ROUND = 0
-    NORMALIZED = 1
-    DIRECT = 2
-
-
-class LStarOut(Enum):
-    """### Output formats of the functions that return values with the CIE lightness L*: \
-        CIE L*a*b*, LCh(ab), L*u*v* and LCh(uv). L* is in range 0-100, and a*, b*, u*, v* and the \
-        chroma have no fixed range, so there is no normalized form.
-
-    * `ROUND` : a tuple of ints, for example (L*, a*, b*)
-    * `DIRECT`: a tuple of floats
-
-    `ROUND` rounds the values, so don't use it for values that will be converted further.
-    The default is `DIRECT`.
-    """
-    ROUND = 0
-    DIRECT = 1
-
-
-class YCbCrStandard(Enum):
-    """### Standards for converting between R'G'B' and Y'CbCr. They differ in their luma weights \
-        (Kr, Kg, Kb), which are in `YCBCR_WEIGHTS`, keyed by these members.
-
-    * `BT_601`    : ITU-R BT.601, standard definition TV. With full range codes at 8 bits, JPEG.
-    * `BT_709`    : ITU-R BT.709, HDTV
-    * `BT_2020`   : ITU-R BT.2020, UHDTV (non-constant luminance)
-    * `BT_470_6`  : ITU-R BT.470-6, analogue TV. The same weights as BT.601.
-    * `SMPTE_240M`: SMPTE 240M, early HDTV
-
-    ### References:
-        - ITU-R BT.601-7, 2.5.1: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
-        - ITU-T T.871, 7 (JPEG): https://www.itu.int/rec/T-REC-T.871
-        - ITU-R BT.709-6, item 3.2: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.709-6-201506-I!!PDF-E.pdf
-        - ITU-R BT.2020-2, Table 4: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
-        - ITU-R BT.470-6, Table 2, item 2.4: \
-            https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.470-6-199811-S!!PDF-E.pdf
-        - ITU-T H.273, Table 4, value 7 (SMPTE_240M): https://www.itu.int/rec/T-REC-H.273
-    """
-    BT_601 = "ITU-R BT.601"
-    BT_709 = "ITU-R BT.709"
-    BT_2020 = "ITU-R BT.2020"
-    BT_470_6 = "ITU-R BT.470-6"
-    SMPTE_240M = "SMPTE 240M"
