@@ -1,0 +1,332 @@
+"""Tests for the kernels of the conversions with ICC profiles, with profiles built by `tests.icc_profiles`"""
+# pylint: disable=invalid-name
+import random
+import struct
+import unittest
+from collections.abc import Callable, Sequence
+from itertools import product
+from math import log10
+
+from color_utilities import ICCRenderingIntent
+from color_utilities._internal.icc_profiles import (CLUT, FormulaSegment, ICCProfile, ParametricCurve, SampledCurve,
+                                                    SampledSegment, SegmentedCurve, read_ICC_profile)
+from color_utilities._kernels import icc
+from color_utilities._kernels.cie import Lab_to_XYZ, XYZ_to_Lab
+
+from .icc_profiles import (make_curve, make_element, make_floats, make_lut, make_lut_with_offsets,
+                           make_multi_process_elements, make_named_colors, make_parametric_curve, make_profile,
+                           make_xyz)
+
+LINE = (0, 65535)
+PERCEPTUAL, RELATIVE, SATURATION, ABSOLUTE = ICCRenderingIntent
+# sRGB's curve and its colorants for D50, rounded
+SRGB_CURVE = (2.4, 1 / 1.055, 0.055 / 1.055, 1 / 12.92, 0.04045)
+MONITOR = {"rTRC": make_parametric_curve(3, *SRGB_CURVE), "gTRC": make_curve(563), "bTRC": make_curve(0, 9000, 65535),
+           "rXYZ": make_xyz(0.4361, 0.2225, 0.0139), "gXYZ": make_xyz(0.3851, 0.7169, 0.0971),
+           "bXYZ": make_xyz(0.1430, 0.0606, 0.7139)}
+
+
+def read(tags: dict[str, bytes], *arguments, **options) -> ICCProfile:
+    """Builds a profile and reads it"""
+    return read_ICC_profile(make_profile(tags, *arguments, **options))
+
+
+def make_constant_lut(inputs: int, *codes: int) -> bytes:
+    """Builds a lut16Type tag that gives the same codes for every color"""
+    return make_lut(2, 2, [LINE] * inputs, codes * 2 ** inputs, [LINE] * len(codes))
+
+
+def make_constant_elements(inputs: int, *values: float) -> bytes:
+    """Builds a multiProcessElementsType tag that gives the same values for every color"""
+    channels = (inputs, len(values))
+    matrix = make_element("matf", channels, make_floats(*[0] * (inputs * len(values)), *values))
+    return make_multi_process_elements(channels, matrix)
+
+
+class TestICCKernels(unittest.TestCase):
+    """Tests for the curves, the tables, and the conversions of every kind of profile"""
+
+    def assert_color(self, color: Sequence[float], expected: Sequence[float], delta: float = 1e-9) -> None:
+        """Checks that a color has the expected values"""
+        self.assertEqual(len(color), len(expected))
+        for value, wanted in zip(color, expected):
+            self.assertAlmostEqual(value, wanted, delta=delta)
+
+    def test_parametric_curves(self):
+        """Test every function type of the parametric curves against its formula, and the inverses"""
+        formulas: tuple[tuple[tuple[float, ...], Callable[[float], float]], ...] = (
+            ((2.2,), lambda X: X ** 2.2),
+            ((2.0, 1.25, -0.25), lambda X: (1.25 * X - 0.25) ** 2 if X >= 0.2 else 0),
+            ((2.0, 1.0, -0.25, 0.125), lambda X: (X - 0.25) ** 2 + 0.125 if X >= 0.25 else 0.125),
+            (SRGB_CURVE, lambda X: ((X + 0.055) / 1.055) ** 2.4 if X >= 0.04045 else X / 12.92),
+            ((3.0, 0.75, 0.125, 0.25, 0.25, 0.0625, 0.0),
+             lambda X: (0.75 * X + 0.125) ** 3 + 0.0625 if X >= 0.25 else 0.25 * X))
+        for function_type, (parameters, formula) in enumerate(formulas):
+            curve = ParametricCurve(function_type, parameters)
+            function, inverse = icc.make_curve(curve), icc.invert_curve(curve)
+            for i in range(101):
+                with self.subTest(function_type=function_type, i=i):
+                    value = function(i / 100)
+                    self.assertAlmostEqual(value, formula(i / 100), delta=1e-12)
+                    self.assertAlmostEqual(function(inverse(value)), value, delta=1e-9)
+            # Inputs outside 0-1 count as 0 or 1
+            self.assertEqual((function(-0.5), function(1.5)), (function(0), function(1)))
+            self.assertEqual((inverse(-0.5), inverse(1.5)), (0, 1))
+        # Results are clipped to 0-1, and a negative base, whose power isn't defined, counts as 0
+        self.assertEqual(icc.make_curve(ParametricCurve(2, (1.0, 1.0, 0.0, 0.5)))(0.75), 1)
+        self.assertEqual(icc.make_curve(ParametricCurve(3, (2.5, 1.0, -0.5, 1.0, 0.125)))(0.25), 0)
+
+    def test_parametric_curves_without_formula(self):
+        """Test the inverse of the parametric curves that fall, which has no formula"""
+        curve = ParametricCurve(3, (1.0, -1.0, 1.0, 0.0, 0.0))
+        inverse = icc.invert_curve(curve)
+        for value in (0, 0.123, 0.5, 1):
+            self.assertAlmostEqual(inverse(value), 1 - value, delta=1e-9)
+        # Values in the gap between the two parts of a curve, and in its flat part, get the input where the power starts
+        for parameters, value in (((1.0, 0.5, 0.5, 0.5, 0.5), 0.5), ((1.0, 1.0, 0.0, 0.0, 0.5), 0.25)):
+            self.assertEqual(icc.invert_curve(ParametricCurve(3, parameters))(value), 0.5)
+
+    def test_sampled_curves(self):
+        """Test the straight lines between the samples, and the inverses of rising, falling and flat curves"""
+        function = icc.make_curve(SampledCurve((0, 100, 400), 400))
+        for value, expected in ((0, 0), (0.25, 0.125), (0.5, 0.25), (0.75, 0.625), (1, 1), (-1, 0), (2, 1)):
+            self.assertAlmostEqual(function(value), expected, delta=1e-12)
+        for values in ((0, 100, 400), (400, 300, 0), (50, 60, 390)):
+            curve = SampledCurve(values, 400)
+            function, inverse = icc.make_curve(curve), icc.invert_curve(curve)
+            for i in range(21):
+                with self.subTest(values=values, i=i):
+                    self.assertAlmostEqual(inverse(function(i / 20)), i / 20, delta=1e-12)
+        # The ends of a flat start and of a flat end stay black and white
+        inverse = icc.invert_curve(SampledCurve((40, 40, 200, 400, 400), 400))
+        self.assertEqual([inverse(value) for value in (0, 0.1, 0.5, 1)], [0, 0, 0.5, 1])
+        # A part that turns back is skipped, and a constant curve doesn't raise an error
+        inverse = icc.invert_curve(SampledCurve((0, 200, 100, 400), 400))
+        self.assertAlmostEqual(inverse(0.75), 2.5 / 3, delta=1e-12)
+        self.assertEqual(icc.invert_curve(SampledCurve((7, 7, 7), 400))(0), 0)
+
+    def test_segmented_curves(self):
+        """Test the three formulas of the segments, the samples between them and the inputs outside 0-1"""
+        segments = (FormulaSegment(0, (1, 2, 0, 1)), SampledSegment((2, 5)), FormulaSegment(1, (2, 3, 4, 5, 6)),
+                    FormulaSegment(2, (2, 3, 0.5, 1, -4)))
+        function = icc.make_curve(SegmentedCurve((0, 1, 2), segments))
+        # The first sample is the value of the first segment at 0. A break point belongs to the segment before it.
+        for value, expected in ((-3, -5), (0, 1), (0.25, 1.5), (0.5, 2), (0.75, 3.5), (1, 5),
+                                (1.5, 3 * log10(4 * 1.5 ** 2 + 5) + 6), (2, 3 * log10(21) + 6), (4, 2 * 3 ** 3 - 4)):
+            with self.subTest(value=value):
+                self.assertAlmostEqual(function(value), expected, delta=1e-12)
+        # A power of a negative base and a logarithm of a negative number aren't defined: only the constant is left
+        self.assertEqual(icc.make_curve(SegmentedCurve((), (FormulaSegment(0, (2.5, 1, 0, 0.25)),)))(-1), 0.25)
+        self.assertEqual(icc.make_curve(SegmentedCurve((), (FormulaSegment(1, (1, 1, 1, -5, 0.5)),)))(2), 0.5)
+
+    def test_interpolation_of_planes(self):
+        """Test that tables with every number of inputs are exact for values that change evenly in each channel"""
+        generator = random.Random(1)
+        for inputs in range(1, 7):
+            for is_linear in (False, True):
+                grid_points = tuple(2 + i % 3 for i in range(inputs))
+                factors = [tuple(generator.uniform(-1, 1) for _ in range(inputs)) for _ in range(2)]
+
+                def evaluate(color: Sequence[float], factors: Sequence[Sequence[float]] = tuple(factors)) -> list[float]:
+                    return [sum(i * j for i, j in zip(row, color)) for row in factors]
+
+                axes = [[i / (points - 1) for i in range(points)] for points in grid_points]
+                values = [value for color in product(*axes) for value in evaluate(color)]
+                look_up = icc._make_CLUT(CLUT(grid_points, 2, values, 1), is_linear)    # pylint: disable=protected-access
+                colors = [[generator.random() for _ in range(inputs)] for _ in range(20)]
+                for color in colors + [[0.0] * inputs, [1.0] * inputs]:
+                    with self.subTest(inputs=inputs, is_linear=is_linear, color=color):
+                        self.assert_color(look_up(color), evaluate(color))
+                self.assert_color(look_up([-1.0] * inputs), evaluate([0.0] * inputs))
+                self.assert_color(look_up([7.0] * inputs), evaluate([1.0] * inputs))
+
+    def test_interpolation_methods(self):
+        """Test which method each number of inputs uses, with a table whose last corner is 1 and the others 0"""
+        # Linear interpolation gives the product of the inputs, and tetrahedra give the smallest one
+        for color, is_linear, expected in (
+                ((0.25, 0.5), False, 0.125), ((0.25, 0.5, 0.75), True, 0.09375), ((0.25, 0.5, 0.75), False, 0.25),
+                ((0.25, 0.5, 0.75, 0.875), False, 0.125), ((0.5, 0.25, 0.5, 0.75, 0.875), False, 0.0625)):
+            with self.subTest(color=color, is_linear=is_linear):
+                table = CLUT((2,) * len(color), 1, (0,) * (2 ** len(color) - 1) + (100,), 100)
+                look_up = icc._make_CLUT(table, is_linear)  # pylint: disable=protected-access
+                self.assert_color(look_up(color), (expected,))
+
+        # In a profile, the tables with L*a*b* inputs are the linear ones
+        table = (0,) * 7 + (65535,)
+        tag = make_lut_with_offsets("mBA ", (3, 1), [make_curve()] * 3, table=(2, (2, 2, 2), table),
+                                    a_curves=[make_curve()])
+        Lab = (25, 0.5 * 255 - 128, 0.75 * 255 - 128)
+        convert = icc.make_XYZ_to_device(read({"B2A0": tag}, color_space="GRAY"), PERCEPTUAL)
+        self.assert_color(convert(Lab_to_XYZ(Lab, icc.D50)), (0.09375,))
+        convert = icc.make_XYZ_to_device(read({"B2A0": tag}, color_space="GRAY", connection_space="XYZ"), PERCEPTUAL)
+        self.assert_color(convert([i * 65535 / 32768 for i in (0.25, 0.5, 0.75)]), (0.25,))
+
+    def test_matrix_profiles(self):
+        """Test a monitor profile: its curves, its matrix, the way back and the colors it can't show"""
+        profile = read(MONITOR, "mntr", "RGB", "XYZ")
+        to_XYZ, from_XYZ = icc.make_device_to_XYZ(profile, RELATIVE), icc.make_XYZ_to_device(profile, RELATIVE)
+        linear = ((0.25 + 0.055) / 1.055) ** 2.4, 0.5 ** (563 / 256), 0.5 * 9000 / 65535
+        expected = (0.4361 * linear[0] + 0.3851 * linear[1] + 0.1430 * linear[2],
+                    0.2225 * linear[0] + 0.7169 * linear[1] + 0.0606 * linear[2],
+                    0.0139 * linear[0] + 0.0971 * linear[1] + 0.7139 * linear[2])
+        # The numbers of a profile have 16 bits after the binary point
+        self.assert_color(to_XYZ((0.25, 0.5, 0.25)), expected, 3e-5)
+        generator = random.Random(2)
+        for _ in range(50):
+            color = [generator.random() for _ in range(3)]
+            self.assert_color(from_XYZ(to_XYZ(color)), color)
+        self.assertEqual(from_XYZ((0, 0, 0)), (0, 0, 0))
+        self.assertEqual(from_XYZ((2, 2, 2)), (1, 1, 1))
+        self.assertEqual(from_XYZ((-1, 1, -1)), (0, 1, 0))
+        same = icc.make_conversion(profile, profile, PERCEPTUAL)
+        self.assert_color(same((0.1, 0.6, 0.9)), (0.1, 0.6, 0.9))
+
+    def test_gray_profiles(self):
+        """Test gray profiles: the curve gives Y with the XYZ connection space, and L* with L*a*b*"""
+        for connection_space, XYZ in (("XYZ", [0.25 * i for i in icc.D50]), ("Lab", Lab_to_XYZ((25, 0, 0), icc.D50))):
+            with self.subTest(connection_space=connection_space):
+                profile = read({"kTRC": make_curve(512)}, "prtr", "GRAY", connection_space)
+                to_XYZ, from_XYZ = icc.make_device_to_XYZ(profile, RELATIVE), icc.make_XYZ_to_device(profile, RELATIVE)
+                self.assert_color(to_XYZ((0.5,)), XYZ)
+                self.assert_color(from_XYZ(XYZ), (0.5,))
+                self.assert_color(to_XYZ((1,)), icc.D50)
+                self.assertEqual(from_XYZ((0, 0, 0)), (0,))
+
+    def test_encodings(self):
+        """Test how each type of tag encodes L*a*b* and XYZ, in both directions"""
+        # The codes of a* = b* = 0 are 80h in 8 bits, 8080h in 16 bits, and 8000h in the 16 bits of a lut16Type
+        for connection_space, tag, expected in (
+                ("Lab", make_lut(1, 2, [range(256)] * 4, (255, 128, 128) * 16, [range(256)] * 3), (100, 0, 0)),
+                ("Lab", make_constant_lut(4, 0xFF00, 0x8000, 0x8000), (100, 0, 0)),
+                ("Lab", make_lut_with_offsets("mAB ", (4, 3), [make_curve()] * 3,
+                                              table=(2, (2,) * 4, (0xFFFF, 0x8080, 0x8080) * 16)), (100, 0, 0)),
+                ("Lab", make_constant_elements(4, 100, 0, 0), (100, 0, 0)),
+                ("XYZ", make_constant_lut(4, 0x8000, 0x4000, 0x2000), (1, 0.5, 0.25)),
+                ("XYZ", make_constant_elements(4, 1, 0.5, 0.25), (1, 0.5, 0.25))):
+            with self.subTest(connection_space=connection_space, tag=tag[:4]):
+                direction = "D2B0" if tag[:4] == b"mpet" else "A2B0"
+                profile = read({direction: tag}, connection_space=connection_space)
+                XYZ = icc.make_device_to_XYZ(profile, PERCEPTUAL)((0.2, 0.4, 0.6, 0.8))
+                self.assert_color(XYZ_to_Lab(XYZ, icc.D50) if connection_space == "Lab" else XYZ, expected)
+
+        # Backwards, a table that copies its inputs shows the codes
+        corners = [value * 65535 for corner in product((0, 1), repeat=3) for value in corner]
+        copy_lut = make_lut(2, 2, [LINE] * 3, corners, [LINE] * 3)
+        identity = [make_curve()] * 3
+        copy_with_offsets = make_lut_with_offsets("mBA ", (3, 3), identity)
+        matrix = make_element("matf", (3, 3), make_floats(0.01, 0, 0, 0, 0.01, 0, 0, 0, 0.01, 0, 0, 0))
+        Lab, XYZ = (50, 22, -28), (0.25, 0.5, 0.125)
+        for connection_space, signature, tag, expected in (
+                ("Lab", "B2A0", copy_lut, [i * 65280 / 65535 for i in (0.5, 150 / 255, 100 / 255)]),
+                ("Lab", "B2A0", copy_with_offsets, (0.5, 150 / 255, 100 / 255)),
+                ("Lab", "B2D0", make_multi_process_elements((3, 3), matrix), (0.5, 0.22, 0)),
+                ("XYZ", "B2A0", copy_lut, [i * 32768 / 65535 for i in XYZ])):
+            with self.subTest(connection_space=connection_space, signature=signature, tag=tag[:4]):
+                profile = read({signature: tag}, "mntr", "RGB", connection_space)
+                color = Lab_to_XYZ(Lab, icc.D50) if connection_space == "Lab" else XYZ
+                # float32Numbers have about 7 digits
+                self.assert_color(icc.make_XYZ_to_device(profile, PERCEPTUAL)(color), expected, 1e-7)
+
+    def test_choice_of_transforms(self):
+        """Test which tag each rendering intent uses"""
+        # The L* that each tag gives. The tags with floats come first, then the ones for the intent, then A2B0.
+        codes = {name: make_constant_lut(4, L * 0xFF00 // 100, 0x8000, 0x8000)
+                 for name, L in (("A2B0", 20), ("A2B1", 40), ("A2B2", 60))}
+        floats = {f"D2B{i}": make_constant_elements(4, 15 + 20 * i, 0, 0) for i in range(4)}
+        for tags, expected in (
+                (codes, (20, 40, 60, 40)), ({"A2B0": codes["A2B0"]}, (20, 20, 20, 20)),
+                (codes | floats, (15, 35, 55, 75)), (codes | {"D2B1": floats["D2B1"]}, (20, 35, 60, 40))):
+            profile = read(tags)
+            for intent, L in zip(ICCRenderingIntent, expected):
+                with self.subTest(tags=list(tags), intent=intent):
+                    XYZ = icc.make_device_to_XYZ(profile, intent)((0, 0, 0, 0))
+                    self.assertAlmostEqual(XYZ_to_Lab(XYZ, icc.D50)[0], L, delta=1e-9)
+        tags = {f"B2A{i}": make_constant_lut(3, *(65535 * (i + 1) // 5,) * 4) for i in range(3)}
+        tags |= {"B2D2": make_constant_elements(3, 0.75, 0.5, -1, 2)}
+        profile = read(tags)
+        for intent, color in ((PERCEPTUAL, (0.2,) * 4), (RELATIVE, (0.4,) * 4), (ABSOLUTE, (0.4,) * 4),
+                              (SATURATION, (0.75, 0.5, 0, 1))):    # Float elements can give inks outside 0-1
+            self.assert_color(icc.make_XYZ_to_device(profile, intent)(icc.D50), color)
+
+    def test_absolute_intent(self):
+        """Test that the absolute intent keeps the color of the white, and which profiles have no own white"""
+        white = (0.75, 0.8125, 0.625)
+        tags = MONITOR | {"wtpt": make_xyz(*white)}
+        for version, profile_class, expected in (((4, 2), "mntr", white), ((2, 1), "prtr", white),
+                                                 ((2, 1), "mntr", icc.D50)):
+            with self.subTest(version=version, profile_class=profile_class):
+                profile = read(tags, profile_class, "RGB", "XYZ", version=version)
+                self.assert_color(icc.make_device_to_XYZ(profile, ABSOLUTE)((1, 1, 1)), expected, 3e-5)
+                self.assert_color(icc.make_device_to_XYZ(profile, RELATIVE)((1, 1, 1)), icc.D50, 3e-5)
+                convert = icc.make_XYZ_to_device(profile, ABSOLUTE)
+                self.assert_color(convert(icc.make_device_to_XYZ(profile, ABSOLUTE)((0.2, 0.5, 0.7))), (0.2, 0.5, 0.7))
+        # The absolute float transforms don't use the white of the medium
+        black_from_L = make_element("matf", (3, 4), make_floats(*[0] * 9, 0.01, *[0] * 6))
+        tags = {"D2B3": make_constant_elements(4, 90, 0, 0),
+                "B2D3": make_multi_process_elements((3, 4), black_from_L),
+                "A2B1": make_constant_lut(4, 0xFF00, 0x8000, 0x8000), "wtpt": make_xyz(*white)}
+        profile = read(tags)
+        self.assert_color(icc.make_device_to_XYZ(profile, ABSOLUTE)((0,) * 4), Lab_to_XYZ((90, 0, 0), icc.D50))
+        self.assert_color(icc.make_XYZ_to_device(profile, ABSOLUTE)(Lab_to_XYZ((90, 0, 0), icc.D50)), (0, 0, 0, 0.9), 1e-7)
+        del tags["D2B3"]
+        self.assert_color(icc.make_device_to_XYZ(read(tags), ABSOLUTE)((0,) * 4), white)
+        profile = read(MONITOR | {"wtpt": make_xyz(0, 1, 1)}, "mntr", "RGB", "XYZ")
+        icc.make_device_to_XYZ(profile, RELATIVE)
+        with self.assertRaisesRegex(ValueError, "media white"):
+            icc.make_device_to_XYZ(profile, ABSOLUTE)
+
+    def test_missing_transforms(self):
+        """Test the errors for a direction that the profile has no data for"""
+        printer = read({"A2B0": make_constant_lut(4, 0, 0, 0)})
+        with self.assertRaisesRegex(ValueError, "to its color space, CMYK"):
+            icc.make_XYZ_to_device(printer, RELATIVE)
+        printer = read({"B2A0": make_constant_lut(3, 0, 0, 0, 0)})
+        with self.assertRaisesRegex(ValueError, "from its color space, CMYK"):
+            icc.make_conversion(printer, printer, RELATIVE)
+        with self.assertRaisesRegex(ValueError, "The DeviceLink profile has no transform"):
+            icc.make_device_link(read({"A2B1": make_constant_lut(4, 0, 0, 0, 0)}, "link", "CMYK", "CMYK"))
+
+    def test_device_links(self):
+        """Test DeviceLink profiles, and the L*a*b* codes on both sides in versions 2 and 4"""
+        tag = make_lut(2, 2, [LINE] * 1, (65535, 0, 0, 0, 13107, 26214, 39321, 65535), [LINE] * 4)
+        convert = icc.make_device_link(read({"A2B0": tag}, "link", "GRAY", "CMYK"))
+        self.assert_color(convert((0,)), (1, 0, 0, 0))
+        self.assert_color(convert((0.5,)), (0.6, 0.2, 0.3, 0.5))
+        half = make_lut(2, 2, [LINE] * 3, [i * 65535 for corner in product((0, 1), repeat=3) for i in corner],
+                        [(0, 32768)] * 3)
+        for version, scale in (((2, 1), 1.0), ((4, 4), 65535 / 65280)):
+            with self.subTest(version=version):
+                convert = icc.make_device_link(read({"A2B0": half}, "link", "Lab", "Lab", version=version))
+                expected = 40 * scale / 2, 148 * scale / 2 - 128, 108 * scale / 2 - 128
+                self.assert_color(convert((40, 20, -20)), expected, 0.002)
+
+    def test_abstract_profiles(self):
+        """Test an Abstract profile, which changes the colors between two others"""
+        corners = [i * 65535 for corner in product((0, 1), repeat=3) for i in corner]
+        darker = make_lut(2, 2, [LINE] * 3, corners, [(0, 32640), LINE, LINE])
+        convert = icc.make_abstract_conversion(read({"A2B0": darker}, "abst", "Lab"))
+        expected = 60 * 32640 / 65535, 30, -40
+        self.assert_color(XYZ_to_Lab(convert(Lab_to_XYZ((60, 30, -40), icc.D50)), icc.D50), expected)
+        darker = make_lut(2, 2, [LINE] * 3, corners, [LINE, (0, 32640), LINE])
+        convert = icc.make_abstract_conversion(read({"A2B0": darker}, "abst", "XYZ", "XYZ"))
+        self.assert_color(convert((0.25, 0.5, 0.75)), (0.25, 0.5 * 32640 / 65535, 0.75))
+
+    def test_named_colors(self):
+        """Test the colors of a NamedColor profile, with both connection spaces and the absolute intent"""
+        white = make_xyz(0.75, 0.8125, 0.625)
+        for connection_space, codes, XYZ in (("Lab", (0x7F80, 0x8000, 0x8000), Lab_to_XYZ((50, 0, 0), icc.D50)),
+                                             ("XYZ", (0x4000, 0x2000, 0x8000), (0.5, 0.25, 1))):
+            with self.subTest(connection_space=connection_space):
+                tag = make_named_colors("", "", ("Test", codes, ()))
+                profile = read({"ncl2": tag, "wtpt": white}, "nmcl", "CMYK", connection_space)
+                color = profile.named_colors[0]
+                self.assert_color(icc.get_named_color_XYZ(profile, color, RELATIVE), XYZ)
+                expected = [i * j / k for i, j, k in zip(XYZ, (0.75, 0.8125, 0.625), icc.D50)]
+                self.assert_color(icc.get_named_color_XYZ(profile, color, ABSOLUTE), expected)
+
+    def test_values_of_enum(self):
+        """Test that the members of `ICCRenderingIntent` have the numbers of the header field"""
+        data = make_profile({"A2B0": make_constant_lut(4, 0, 0, 0)}, intent=ICCRenderingIntent.SATURATION.value)
+        self.assertEqual(struct.unpack_from(">I", data, 64)[0], 2)
+        self.assertIs(ICCRenderingIntent(read_ICC_profile(data).rendering_intent), SATURATION)
+        self.assertEqual([intent.value for intent in ICCRenderingIntent], [0, 1, 2, 3])

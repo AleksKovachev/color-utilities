@@ -4,8 +4,8 @@ from enum import Enum
 
 __all__ = [
     "Adaptation", "BrightnessChange", "BrightnessMethod", "CMYKFormula", "ColorModel", "ColorSpace",
-    "Gamut", "GamutMapping", "HueInterpolation", "Illuminant", "IndependentSpace", "MatrixSource",
-    "MixSpace", "Negatives", "Observer", "RGBOut", "HueOut", "ScaleOut", "LStarOut", "YCbCrStandard"]
+    "Gamut", "GamutMapping", "HueInterpolation", "ICCRenderingIntent", "Illuminant", "IndependentSpace",
+    "MatrixSource", "MixSpace", "Negatives", "Observer", "RGBOut", "HueOut", "ScaleOut", "LStarOut", "YCbCrStandard"]
 
 
 class Adaptation(Enum):
@@ -339,6 +339,26 @@ class HueInterpolation(Enum):
     LONGER = 1     # If 0 < h2 - h1 < 180, h1 += 360; if -180 < h2 - h1 <= 0, h2 += 360.
     INCREASING = 2 # If h2 < h1, h2 += 360.
     DECREASING = 3 # If h1 < h2, h1 += 360.
+
+
+class ICCRenderingIntent(Enum):
+    """### What a conversion with ICC profiles does with the colors that the target can't show
+
+    * `PERCEPTUAL`           : moves all colors a little, so that the steps between them stay. How is up to the \
+                               maker of the profile. Best for photos.
+    * `RELATIVE_COLORIMETRIC`: keeps the colors that the target can show, and gives the others the nearest one. \
+                               White becomes the white of the target, such as its paper. Best for single colors.
+    * `SATURATION`           : keeps colors vivid rather than exact, for charts and presentations
+    * `ABSOLUTE_COLORIMETRIC`: like `RELATIVE_COLORIMETRIC`, but white keeps its color too, so a print also shows \
+                               the paper of the source. For proofs of another print.
+
+    ### References:
+        - ICC.1:2022, 6.2 and 7.2.15 (the values): https://www.color.org/specification/ICC.1-2022-05.pdf
+    """
+    PERCEPTUAL = 0
+    RELATIVE_COLORIMETRIC = 1
+    SATURATION = 2
+    ABSOLUTE_COLORIMETRIC = 3
 
 
 class Illuminant(Enum):
