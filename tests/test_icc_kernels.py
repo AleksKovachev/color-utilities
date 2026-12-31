@@ -226,12 +226,15 @@ class TestICCKernels(unittest.TestCase):
         corners = [value * 65535 for corner in product((0, 1), repeat=3) for value in corner]
         copy_lut = make_lut(2, 2, [LINE] * 3, corners, [LINE] * 3)
         identity = [make_curve()] * 3
+        copy_lut_8 = make_lut(1, 2, [range(256)] * 3, [i // 257 for i in corners], [range(256)] * 3)
         copy_with_offsets = make_lut_with_offsets("mBA ", (3, 3), identity)
         matrix = make_element("matf", (3, 3), make_floats(0.01, 0, 0, 0, 0.01, 0, 0, 0, 0.01, 0, 0, 0))
         Lab, XYZ = (50, 22, -28), (0.25, 0.5, 0.125)
         for connection_space, signature, tag, expected in (
                 ("Lab", "B2A0", copy_lut, [i * 65280 / 65535 for i in (0.5, 150 / 255, 100 / 255)]),
                 ("Lab", "B2A0", copy_with_offsets, (0.5, 150 / 255, 100 / 255)),
+                # The neutral color is the middle of the 8-bit tables in this direction, not their code 80h
+                ("Lab", "B2A0", copy_lut_8, (0.5, 150 / 256, 100 / 256)),
                 ("Lab", "B2D0", make_multi_process_elements((3, 3), matrix), (0.5, 0.22, 0)),
                 ("XYZ", "B2A0", copy_lut, [i * 32768 / 65535 for i in XYZ])):
             with self.subTest(connection_space=connection_space, signature=signature, tag=tag[:4]):
@@ -422,6 +425,12 @@ class TestICCKernels(unittest.TestCase):
         convert = icc.make_device_link(read({"A2B0": tag}, "link", "GRAY", "CMYK"))
         self.assert_color(convert((0,)), (1, 0, 0, 0))
         self.assert_color(convert((0.5,)), (0.6, 0.2, 0.3, 0.5))
+        # A device link has the codes of the specification in 8 bits too
+        tag = make_lut(1, 2, [range(256)] * 3, [i * 255 for corner in product((0, 1), repeat=3) for i in corner],
+                       [range(256)] * 3)
+        convert = icc.make_device_link(read({"A2B0": tag}, "link", "Lab", "Lab"))
+        self.assert_color(convert((40, 0, -20)), (40, 0, -20))
+        # The table halves the codes. In version 4 the side of the first device has the codes of the other tags.
         half = make_lut(2, 2, [LINE] * 3, [i * 65535 for corner in product((0, 1), repeat=3) for i in corner],
                         [(0, 32768)] * 3)
         for version, scale in (((2, 1), 1.0), ((4, 4), 65535 / 65280)):

@@ -36,6 +36,11 @@ D50: Final[tuple[float, float, float]] = ILLUMINANTS[Observer.DEG_2][Illuminant.
 
 # 10.10: the 16-bit L*a*b* codes of a lut16Type are those of version 2, where FF00h stands for L* = 100, not FFFFh
 LEGACY_LAB: Final[float] = 0xFF00 / 0xFFFF
+# In the lut8Type tables that colors are converted to a device with, a* = b* = 0 is exactly the middle of the range,
+# 128 / 256, although 10.11 says 80h, which is 128 / 255. The makers of the profiles put the neutral colors on the
+# middle grid point. With the code of the specification, colors sent to the inks and back with the profiles of Adobe
+# (19) and X-Rite (1) come out about 0.5 too high in a* and b*, and with the middle they don't. Photoshop does the same.
+MIDDLE_AB: Final[float] = 255 / 256
 # 6.3.4.2: the 16-bit code 8000h stands for 1 in X, Y and Z
 XYZ_TO_CODES: Final[tuple[float, float, float]] = (0x8000 / 0xFFFF,) * 3
 CODES_TO_XYZ: Final[tuple[float, float, float]] = (0xFFFF / 0x8000,) * 3
@@ -408,8 +413,10 @@ def _make_transform(profile: ICCProfile, transform: Transform, is_from_device: b
             steps.append(lambda color: [_clamp(value) for value in color])
         return steps
     if input_space == "Lab":
-        scale = LEGACY_LAB if is_legacy_input else 1.0
-        steps.insert(0, lambda color: _encode_Lab(color, scale))
+        L_scale = AB_scale = LEGACY_LAB if is_legacy_input else 1.0
+        if transform.type == "lut8Type" and not is_from_device:
+            AB_scale = MIDDLE_AB
+        steps.insert(0, lambda color: _encode_Lab(color, L_scale, AB_scale))
     elif input_space == "XYZ":
         steps.insert(0, lambda color: _multiply(color, XYZ_TO_CODES))
     if output_space == "Lab":
@@ -420,14 +427,14 @@ def _make_transform(profile: ICCProfile, transform: Transform, is_from_device: b
     return steps
 
 
-def _encode_Lab(color: Sequence[float], scale: float) -> tuple[float, float, float]:
+def _encode_Lab(color: Sequence[float], L_scale: float, AB_scale: float) -> tuple[float, float, float]:
     """Returns the codes of L*a*b* values on the 0-1 scale (6.3.4.2)"""
     L, A, B = color
-    return L / 100 * scale, (A + 128) / 255 * scale, (B + 128) / 255 * scale
+    return L / 100 * L_scale, (A + 128) / 255 * AB_scale, (B + 128) / 255 * AB_scale
 
 
 def _decode_Lab(color: Sequence[float], scale: float) -> tuple[float, float, float]:
-    """Returns the L*a*b* values of codes on the 0-1 scale, the inverse of `_encode_Lab`"""
+    """Returns the L*a*b* values of codes on the 0-1 scale, the inverse of `_encode_Lab` with one scale"""
     L, A, B = color
     return L * scale * 100, A * scale * 255 - 128, B * scale * 255 - 128
 
