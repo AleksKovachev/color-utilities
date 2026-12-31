@@ -3,13 +3,15 @@
 from collections.abc import Sequence
 from math import inf, isfinite, radians
 from numbers import Integral, Real
+from os import PathLike
 from string import hexdigits
 from typing import Final
 
 from numpy import bool_, ndarray
 
 from . import numeric
-from ..options import ColorModel, HueOut, IndependentSpace
+from .icc_profiles import CHANNELS, check_ICC_profile, get_ICC_profile
+from ..options import ColorModel, ColorSpace, HueOut, IndependentSpace
 from ..settings import settings
 from ..types import CMYKColor, ColorSeq, HueTriplet, Triplet, TupleTriplet
 
@@ -341,16 +343,88 @@ def check_CMYK(CMYK: tuple | list) -> CMYKColor:
         TypeError: If the values aren't all ints or all floats
         ValueError: If there aren't 4 values or a value is out of range
     """
-    CMYK = check_numbers(CMYK, 4, "C, M, Y, K")
+    return check_percentages(CMYK, 4, "C, M, Y, K", "CMYK")
+
+
+def check_percentages(values: tuple | list, count: int, names: str, space: str) -> tuple[float, ...]:
+    """### Checks a color whose values are percentages, such as inks, and returns them as floats in range 0-1
+
+    ### Args:
+        `values` (tuple | list): The values or a tuple/list containing 1 tuple/list with the same: all ints in range \
+            0-100 or all floats in range 0-1
+        `count` (int): How many values the color has
+        `names` (str): The names of the values for the error messages, "C, M, Y, K"
+        `space` (str): The name of the color space for the error messages
+
+    ### Raises:
+        TypeError: If the values aren't all ints or all floats
+        ValueError: If there aren't `count` values or a value is out of range
+    """
+    values = check_numbers(values, count, names)
 
     # Normalized values: ints are percentages (0-100), floats are already normalized (0-1)
-    if all(isinstance(i, int) for i in CMYK):
-        CMYK = tuple(i / 100 for i in CMYK)
-    elif not all(isinstance(i, float) for i in CMYK):
+    if all(isinstance(i, int) for i in values):
+        values = tuple(i / 100 for i in values)
+    elif not all(isinstance(i, float) for i in values):
         raise TypeError("All elements should be the same type: int (0-100) or float (0-1)!")
-    if not all(0 <= i <= 1 for i in CMYK):
-        raise ValueError("CMYK values must be in range 0-100 (int) or 0-1 (float)!")
-    return CMYK
+    if not all(0 <= i <= 1 for i in values):
+        raise ValueError(f"{space} values must be in range 0-100 (int) or 0-1 (float)!")
+    return values
+
+
+def check_ICC_side(
+    side: str | PathLike | bytes | ColorSpace | IndependentSpace, name: str,
+    ) -> tuple[str | bytes | ColorSpace | IndependentSpace, str]:
+    """### Checks what a color is converted from or to with ICC profiles
+
+    ### Args:
+        `side` (str | PathLike | bytes | ColorSpace | IndependentSpace): The path of a profile or its contents, an RGB \
+            color space, or `IndependentSpace.LAB`
+        `name` (str): The name of the argument for the error messages
+
+    ### Raises:
+        TypeError: If `side` is none of them
+        OSError: If the file can't be read
+        ValueError: If the profile can't be used, see `check_ICC_profile`
+
+    ### Returns:
+        tuple: What identifies the side, for `get_conversion`, and the color space of its values, a key of `CHANNELS`
+    """
+    if isinstance(side, ColorSpace):
+        return side, "RGB"
+    if side is IndependentSpace.LAB:
+        return side, "Lab"
+    if not isinstance(side, (str, PathLike, bytes)):
+        raise TypeError(f"{name} must be an ICC profile (a path or bytes), a ColorSpace member or IndependentSpace.LAB, "
+                        f"got {side!r}!")
+    side = check_ICC_profile(side)
+    return side, get_ICC_profile(side).color_space
+
+
+def check_ICC_color(color: tuple, space: str, depth: int = 8) -> tuple[float, ...]:
+    """### Checks a color of any color space that an ICC profile can have, and returns it as the kernels take it
+
+    ### Args:
+        `color` (tuple): The values, separate or as one sequence: R, G, B or a hex color, L*, a*, b* or X, Y, Z in \
+            their usual ranges, and percentages for all other color spaces
+        `space` (str): The color space, a key of `CHANNELS`
+        `depth` (int): The bit depth of R, G, B. Defaults to 8-bit (range 0-255).
+
+    ### Raises:
+        TypeError: If a value has the wrong type
+        ValueError: If there aren't as many values as the color space has, or a value is out of range
+    """
+    match space:
+        case "RGB":
+            return check_color(color, normalized=True, depth=depth)
+        case "Lab":
+            return check_Lab(color)
+        case "XYZ":
+            return check_XYZ(color, normalized=True)
+        case "CMYK":
+            return check_CMYK(color)
+        case _:
+            return check_percentages(color, CHANNELS[space], f"{space} colors", space)
 
 
 def check_HCL_options(gamma: int | float, Y0: int | float) -> tuple[int | float, int | float]:

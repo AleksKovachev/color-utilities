@@ -35,6 +35,11 @@ import color_utilities as library
 from color_utilities import (Color, ColorModel, ColorSpace, Gamut, GamutMapping, Illuminant, IndependentSpace,
                              MatrixSource, Observer)
 
+try:
+    from .icc_profiles import make_link_profile, make_press_profile, make_spot_profile
+except ImportError:     # `get_results_at_commit` runs this file outside its package
+    from icc_profiles import make_link_profile, make_press_profile, make_spot_profile
+
 # The packages and modules with public functions the top level doesn't export
 ADVANCED_MODULES = ("colorimetry", "video", "transfer_functions", "research_models")
 # test_convert.py compares convert with the functions named after the conversions, whose results are recorded
@@ -142,6 +147,8 @@ OKLAB_PAIRS = (((0.6, 0.1, -0.1), (0.62, 0.08, -0.12)), ((0, 0, 0), (1, 0, 0)), 
 WHITES = ((0.9642, 1.0, 0.8249), (95.047, 100, 108.883), (0.31271, 0.32902, 0.35827))
 # Options that default to None and take enum members. A white also takes X, Y, Z values.
 ENUM_OPTIONS = {"white": (*Illuminant, *WHITES), "target": tuple(ColorSpace)}
+# Made ICC profiles, by the names they have in the record
+PROFILES = {"PRESS": make_press_profile(), "LINK": make_link_profile(), "SPOT": make_spot_profile()}
 SRGB_MATRIX = ((0.4124, 0.3576, 0.1805), (0.2126, 0.7152, 0.0722), (0.0193, 0.1192, 0.9505))
 
 # The functions with inputs of their own, and the options they always need
@@ -182,7 +189,13 @@ SPECIAL_FUNCTIONS = {
     "get_conversion_matrix": {"inputs": {
         "valid": tuple((ColorSpace.SRGB, space) for space in ColorSpace) + tuple(
             (space, ColorSpace.SRGB) for space in ColorSpace),
-        "variations": ((ColorSpace.SRGB, ColorSpace.DISPLAY_P3),), "invalid": ((ColorSpace.SRGB, "P3"),)}}}
+        "variations": ((ColorSpace.SRGB, ColorSpace.DISPLAY_P3),), "invalid": ((ColorSpace.SRGB, "P3"),)}},
+    **{name: {"options": {"profile": PROFILES["PRESS"]}}
+       for name in ("RGB_to_CMYK", "CMYK_to_RGB", "Lab_to_CMYK", "CMYK_to_Lab")},
+    "convert_with_profiles": {"options": {"source": ColorSpace.SRGB, "target": PROFILES["PRESS"]}},
+    "convert_with_device_link": {"options": {"profile": PROFILES["LINK"]}},
+    **{name: {"inputs": {"valid": ((PROFILES["SPOT"],),), "variations": ((PROFILES["SPOT"],),),
+                         "invalid": ((PROFILES["PRESS"],),)}} for name in ("get_named_colors", "get_named_device_colors")}}
 
 #* Colors of the Color class
 COLOR_RECEIVERS = (
@@ -234,6 +247,8 @@ def value_text(value) -> str:
         return f"{type(value).__name__}.{value.name}"
     if isinstance(value, ColorSpec):
         return value.text
+    if isinstance(value, bytes):
+        return next(name for name, profile in PROFILES.items() if profile == value)
     if isinstance(value, tuple):
         return "(" + ", ".join(value_text(item) for item in value) + ("," if len(value) == 1 else "") + ")"
     if isinstance(value, list):

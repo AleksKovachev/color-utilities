@@ -3,8 +3,13 @@
 Real profiles belong to their makers, so the tests can't include them. Specification:
 https://www.color.org/specification/ICC.1-2022-05.pdf
 """
+# pylint: disable=invalid-name
 import struct
 from collections.abc import Sequence
+from functools import cache
+from itertools import product
+
+import numpy
 
 
 def pad(data: bytes) -> bytes:
@@ -156,3 +161,49 @@ def make_named_colors(prefix: str, suffix: str, *colors: tuple[str, Sequence[int
 def make_colorant_table(*names: str) -> bytes:
     """Builds a colorantTableType tag"""
     return struct.pack(">4s4xI", b"clrt", len(names)) + b"".join(struct.pack(">32s6x", name.encode()) for name in names)
+
+
+#* Whole profiles
+# The L*, a* and b* that 100% of cyan, magenta and yellow add to the white of the paper of `make_press_profile`.
+# Together they give a gray, L* = 20.
+PRESS_INKS = numpy.array(((-30, -45, -5), (-40, 60, -20), (-40, -20, 60)))
+
+
+def print_inks(C: float, M: float, Y: float, K: float) -> tuple[float, float, float]:
+    """Returns the L*a*b* color that inks in range 0-1 print on the press of `make_press_profile`"""
+    L, A, B = PRESS_INKS @ (C, M, Y)
+    return (100 + L) * (1 - K / 2), A * (1 - K), B * (1 - K)
+
+
+@cache
+def make_press_profile() -> bytes:
+    """Builds the profile of a CMYK press with simple inks, whose tables have the 16-bit codes of version 2
+
+    The tables from CMYK give exactly the colors of `print_inks`. The ones to CMYK invert it with C, M and Y, and use K
+    only for colors darker than C, M and Y together, L* = 20. The darkest color has the L* 10."""
+    inks = [print_inks(*corner) for corner in product((0, 1), repeat=4)]
+    from_CMYK = [round(code) for L, A, B in inks for code in (L * 652.8, (A + 128) * 256, (B + 128) * 256)]
+    to_CMYK = []
+    inverse = numpy.linalg.inv(PRESS_INKS)
+    codes = [i / 16 * 65535 for i in range(17)]
+    for L, A, B in product(codes, repeat=3):
+        CMY = inverse @ (L / 652.8 - 100, A / 256 - 128, B / 256 - 128)
+        to_CMYK += [round(min(max(ink, 0), 1) * 65535) for ink in (*CMY, 1 - L / 652.8 / 20)]
+    line = (0, 65535)
+    tags = {f"A2B{i}": make_lut(2, 2, [line] * 4, from_CMYK, [line] * 3) for i in range(3)}
+    tags |= {f"B2A{i}": make_lut(2, 17, [line] * 3, to_CMYK, [line] * 4) for i in range(3)}
+    tags |= {"desc": make_description("Test press"), "wtpt": make_xyz(0.8, 0.85, 0.65)}
+    return make_profile(tags, version=(2, 4))
+
+
+def make_link_profile() -> bytes:
+    """Builds a DeviceLink profile from RGB to CMYK that turns R, G and B into C, M and Y"""
+    codes = [65535 * (1 - i) for R, G, B in product((0, 1), repeat=3) for i in (R, G, B, 1)]
+    return make_profile({"A2B0": make_lut(2, 2, [(0, 65535)] * 3, codes, [(0, 65535)] * 4)}, "link", "RGB", "CMYK")
+
+
+def make_spot_profile() -> bytes:
+    """Builds a NamedColor profile with two colors and their inks"""
+    tag = make_named_colors("Test ", " C", ("Red", (32640, 188 * 256, 168 * 256), (0, 65535, 52428, 0)),
+                            ("Blue", (16320, 148 * 256, 68 * 256), (65535, 52428, 0, 13107)))
+    return make_profile({"ncl2": tag, "wtpt": make_xyz(0.8, 0.85, 0.65)}, "nmcl")

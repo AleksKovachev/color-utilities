@@ -59,33 +59,6 @@ REFERENCE_BLACK: Final[float] = 3.1373
 MAX_BLACK: Final[float] = 50.0
 
 
-def make_conversion(
-    source: ICCProfile, target: ICCProfile, intent: ICCRenderingIntent, black_point_compensation: bool) -> Conversion:
-    """### Returns the conversion from the device of a profile to the device of another one
-
-    ### Args:
-        `source` (ICCProfile): The profile of the colors
-        `target` (ICCProfile): The profile to convert them to
-        `intent` (ICCRenderingIntent): What happens to the colors the target can't show, see `ICCRenderingIntent`
-        `black_point_compensation` (bool): Whether the black of the source becomes the black of the target, see \
-            `make_black_point_compensation`. `ABSOLUTE_COLORIMETRIC` never does that, since it keeps the colors.
-
-    ### Raises:
-        ValueError: If a profile has no data for its side of the conversion
-    """
-    steps = [make_device_to_XYZ(source, intent), make_XYZ_to_device(target, intent)]
-    source_black = target_black = None
-    if black_point_compensation and intent is not ICCRenderingIntent.ABSOLUTE_COLORIMETRIC:
-        source_black, target_black = get_source_black_point(source, intent), get_target_black_point(target, intent)
-    if source_black is not None and target_black is not None:
-        steps.insert(1, make_black_point_compensation(source_black, target_black))
-    elif source.connection_space == "Lab":
-        # 6.4: tables can hold L*a*b* values that no color has, such as a black with a large chroma. Their X, Y and Z are
-        # clipped. Photoshop doesn't clip them with the compensation.
-        steps.insert(1, lambda color: [max(value, 0.0) for value in color])
-    return _chain(steps)
-
-
 def make_black_point_compensation(source_black: float, target_black: float) -> Conversion:
     """### Returns the conversion of XYZ values that turns one black point into another and keeps D50, the white
 
@@ -226,7 +199,7 @@ def make_device_to_XYZ(profile: ICCProfile, intent: ICCRenderingIntent) -> Conve
     if intent is ICCRenderingIntent.ABSOLUTE_COLORIMETRIC and not is_absolute:
         factors = _get_white_factors(profile)
         steps.append(lambda color: _multiply(color, factors))
-    return _chain(steps)
+    return chain(steps)
 
 
 def make_XYZ_to_device(profile: ICCProfile, intent: ICCRenderingIntent) -> Conversion:
@@ -259,7 +232,7 @@ def make_XYZ_to_device(profile: ICCProfile, intent: ICCRenderingIntent) -> Conve
             steps.append(lambda color: (curve(color[1]),))
     else:
         raise ValueError(f"The ICC profile has no data to convert colors to its color space, {profile.color_space}!")
-    return _chain(steps)
+    return chain(steps)
 
 
 def make_device_link(profile: ICCProfile) -> Conversion:
@@ -268,7 +241,7 @@ def make_device_link(profile: ICCProfile) -> Conversion:
     ### Raises:
         ValueError: If the profile has no data for it
     """
-    return _chain(_make_transform(profile, _get_link_transform(profile), True))
+    return chain(_make_transform(profile, _get_link_transform(profile), True))
 
 
 def make_abstract_conversion(profile: ICCProfile) -> Conversion:
@@ -283,7 +256,7 @@ def make_abstract_conversion(profile: ICCProfile) -> Conversion:
         steps.insert(0, lambda color: XYZ_to_Lab(color, D50))
     if profile.connection_space == "Lab":
         steps.append(lambda color: Lab_to_XYZ(color, D50))
-    return _chain(steps)
+    return chain(steps)
 
 
 def get_named_color_XYZ(profile: ICCProfile, color: NamedColor, intent: ICCRenderingIntent) -> tuple[float, float, float]:
@@ -298,6 +271,18 @@ def get_named_color_XYZ(profile: ICCProfile, color: NamedColor, intent: ICCRende
     if intent is ICCRenderingIntent.ABSOLUTE_COLORIMETRIC:
         return _multiply(XYZ, _get_white_factors(profile))
     return XYZ
+
+
+def chain(steps: Sequence[Conversion]) -> Conversion:
+    """### Returns the conversion that applies steps one after the other"""
+    steps = tuple(steps)
+
+    def convert(color: Sequence[float]) -> tuple[float, ...]:
+        for step in steps:
+            color = step(color)
+        return tuple(color)
+
+    return convert
 
 
 def make_curve(curve: Curve) -> CurveFunction:
@@ -460,18 +445,6 @@ def _multiply(color: Triplet, factors: Triplet) -> tuple[float, float, float]:
 def _clamp(value: float) -> float:
     """Returns the value in range 0-1 nearest to a value"""
     return 0.0 if value <= 0 else 1.0 if value >= 1 else value
-
-
-def _chain(steps: Sequence[Conversion]) -> Conversion:
-    """Returns the conversion that applies steps one after the other"""
-    steps = tuple(steps)
-
-    def convert(color: Sequence[float]) -> tuple[float, ...]:
-        for step in steps:
-            color = step(color)
-        return tuple(color)
-
-    return convert
 
 
 def _make_element(element: Element) -> Conversion:

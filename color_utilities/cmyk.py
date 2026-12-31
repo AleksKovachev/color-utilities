@@ -1,15 +1,121 @@
-"""Approximate conversions between RGB and CMYK, without color management"""
+"""Conversions between RGB and CMYK: with the ICC profile of a press, and approximate ones with a formula"""
 # pylint: disable=invalid-name, unpacking-non-sequence
+from os import PathLike
 
-# TODO: Make the CMYK calculations more accurate by converting through XYZ with ICC profiles of the
-#   inks and paper (rendering intents, black point compensation)
-
-from ._internal import inputs, outputs
+from ._internal import icc_profiles, inputs, outputs
 from ._kernels import cmyk as cmyk_kernels
-from .options import RGBOut, ScaleOut, CMYKFormula
+from ._kernels import colorimetry as colorimetry_kernels
+from ._kernels import icc_conversions as conversion_kernels
+from .options import CMYKFormula, ColorSpace, ICCRenderingIntent, RGBOut, ScaleOut
+from .settings import settings
 from .types import AnyColor, HexOrTuple, NumericColor, CMYKColor
 
-__all__ = ["RGB_to_CMYK_approx", "CMYK_to_RGB_approx"]
+__all__ = ["RGB_to_CMYK", "CMYK_to_RGB", "RGB_to_CMYK_approx", "CMYK_to_RGB_approx"]
+
+
+def RGB_to_CMYK(
+    *color: AnyColor,
+    profile: str | PathLike | bytes,
+    color_space = ColorSpace.SRGB,
+    intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
+    black_point_compensation: bool = True,
+    depth: int = 8,
+    output = ScaleOut.ROUND) -> CMYKColor:
+    """### Returns the inks that print an RGB color, from the ICC profile of the press
+
+    The results match the ones of Adobe Photoshop closely. Presses can't print the most vivid colors of a \
+        screen. `CMYK_to_RGB` with the same profile shows what comes out.
+
+    ### Usage:
+        * `RGB_to_CMYK("c86432", profile="CoatedFOGRA39.icc")`
+
+    ### Args:
+        `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either \
+                int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `profile` (str | PathLike | bytes): The CMYK profile of the press and the paper: the path of an .icc or .icm \
+            file, or its contents. It's read once, so a file that changes later isn't read again.
+        `color_space` (ColorSpace, optional): The color space of the RGB color. Defaults to SRGB.
+        `intent` (ICCRenderingIntent, optional): What happens to the colors that the press can't print, see \
+            `ICCRenderingIntent`. Defaults to RELATIVE_COLORIMETRIC.
+        `black_point_compensation` (bool, optional): Whether the black of the source becomes the black of the \
+            target, so the details in the shadows stay. All colors change a little with it, the dark ones the most. \
+            `ABSOLUTE_COLORIMETRIC` doesn't use it. Defaults to True, as in Adobe's applications.
+        `depth` (int): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
+
+    ### Raises:
+        OSError: If the file of the profile can't be read
+        ValueError: If the profile is damaged, isn't for CMYK colors, or has no data for this direction
+
+    ### Returns:
+        CMYKColor: Cyan, Magenta, Yellow, Key
+
+    ### References:
+        - ICC.1:2022: https://www.color.org/specification/ICC.1-2022-05.pdf
+        - Adobe Systems' Implementation of Black Point Compensation: https://archive.color.org/files/AdobeBPC.pdf
+    """
+    RGB = inputs.check_color(color, normalized=True, depth=depth)
+    profile = icc_profiles.check_ICC_profile(profile, color_space="CMYK")
+    color_space = colorimetry_kernels.check_colorimetry(color_space=color_space)[2]
+    if not isinstance(intent, ICCRenderingIntent):
+        raise TypeError("intent must be an ICCRenderingIntent member!")
+
+    convert = conversion_kernels.get_conversion(
+        color_space, profile, intent, black_point_compensation, settings.matrix_source)
+    return outputs.return_scale(convert(RGB), output)
+
+
+def CMYK_to_RGB(
+    *CMYK: NumericColor,
+    profile: str | PathLike | bytes,
+    color_space = ColorSpace.SRGB,
+    intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
+    black_point_compensation: bool = True,
+    depth: int = 8,
+    output = RGBOut.ROUND) -> HexOrTuple:
+    """### Returns the RGB color that inks print, from the ICC profile of the press
+
+    The results match the ones of Adobe Photoshop closely. Printed colors outside the RGB color space, \
+        such as pure cyan for sRGB, are clipped to it.
+
+    ### Usage:
+        * `CMYK_to_RGB(0, 95, 91, 0, profile="CoatedFOGRA39.icc", output=RGBOut.HEX)`
+
+    ### Args:
+        `CMYK` (NumericColor): Consecutive values either int in range 0-100 or float in range 0-1 \
+            or a CMYK list/tuple(C, M, Y, K) with the same values.
+        `profile` (str | PathLike | bytes): The CMYK profile of the press and the paper: the path of an .icc or .icm \
+            file, or its contents. It's read once, so a file that changes later isn't read again.
+        `color_space` (ColorSpace, optional): The color space of the RGB color. Defaults to SRGB.
+        `intent` (ICCRenderingIntent, optional): Which table of the profile is used, see `ICCRenderingIntent`. \
+            `ABSOLUTE_COLORIMETRIC` shows the color of the paper too. Defaults to RELATIVE_COLORIMETRIC.
+        `black_point_compensation` (bool, optional): Whether the black of the press becomes the black of the screen. \
+            False shows how dark the press can really print. All colors change a little with it, the dark ones the \
+            most. `ABSOLUTE_COLORIMETRIC` doesn't use it. Defaults to True, as in Adobe's applications.
+        `depth` (int): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
+        `output` (RGBOut, optional): The output format, see `RGBOut`.
+
+    ### Raises:
+        OSError: If the file of the profile can't be read
+        ValueError: If the profile is damaged, isn't for CMYK colors, or has no data for this direction
+
+    ### Returns:
+        HexOrTuple: Red, Green, Blue
+
+    ### References:
+        - ICC.1:2022: https://www.color.org/specification/ICC.1-2022-05.pdf
+        - Adobe Systems' Implementation of Black Point Compensation: https://archive.color.org/files/AdobeBPC.pdf
+    """
+    depth = inputs.check_depth(depth)
+    CMYK = inputs.check_CMYK(CMYK)
+    profile = icc_profiles.check_ICC_profile(profile, color_space="CMYK")
+    color_space = colorimetry_kernels.check_colorimetry(color_space=color_space)[2]
+    if not isinstance(intent, ICCRenderingIntent):
+        raise TypeError("intent must be an ICCRenderingIntent member!")
+
+    convert = conversion_kernels.get_conversion(
+        profile, color_space, intent, black_point_compensation, settings.matrix_source)
+    return outputs.return_RGB(convert(CMYK), normalized_input=True, depth=depth, output=output)
 
 
 def RGB_to_CMYK_approx(*color: AnyColor, depth: int = 8, formula = CMYKFormula.MULTIPLICATIVE,
@@ -18,7 +124,8 @@ def RGB_to_CMYK_approx(*color: AnyColor, depth: int = 8, formula = CMYKFormula.M
 
     #### N/B: This is a device CMYK formula without color management. It works on the RGB values \
         directly, so no white point, inks or paper are involved. Color-managed applications \
-        convert through an ICC output profile, so their results differ and depend on the output device.
+        convert through an ICC output profile, so their results differ and depend on the output device, \
+        as those of `RGB_to_CMYK` do.
 
     ### Args:
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either \
@@ -50,7 +157,8 @@ def CMYK_to_RGB_approx(*CMYK: NumericColor, depth: int = 8, formula = CMYKFormul
 
     #### N/B: This is a device CMYK formula without color management. It works on the CMYK values \
         directly, so no white point, inks or paper are involved. Color-managed applications \
-        convert through an ICC output profile, so their results differ and depend on the output device.
+        convert through an ICC output profile, so their results differ and depend on the output device, \
+        as those of `CMYK_to_RGB` do.
 
     ### Args:
         `CMYK` (NumericColor): Consecutive values either int in range 0-100 or float in range 0-1 \

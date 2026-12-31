@@ -7,10 +7,11 @@ from collections.abc import Callable, Sequence
 from itertools import product
 from math import log10, prod
 
-from color_utilities import ICCRenderingIntent
+from color_utilities import ICCRenderingIntent, MatrixSource
 from color_utilities._internal.icc_profiles import (CLUT, FormulaSegment, ICCProfile, ParametricCurve, SampledCurve,
                                                     SampledSegment, SegmentedCurve, read_ICC_profile)
 from color_utilities._kernels import icc
+from color_utilities._kernels.icc_conversions import make_conversion
 from color_utilities._kernels.cie import Lab_to_XYZ, XYZ_to_Lab
 
 from .icc_profiles import (make_curve, make_element, make_floats, make_lut, make_lut_with_offsets,
@@ -19,6 +20,8 @@ from .icc_profiles import (make_curve, make_element, make_floats, make_lut, make
 
 LINE = (0, 65535)
 PERCEPTUAL, RELATIVE, SATURATION, ABSOLUTE = ICCRenderingIntent
+# Only the color spaces of the library use it, not the profiles
+MATRIX_SOURCE = MatrixSource.CALCULATED_XY_WHITE
 # sRGB's curve and its colorants for D50, rounded
 SRGB_CURVE = (2.4, 1 / 1.055, 0.055 / 1.055, 1 / 12.92, 0.04045)
 MONITOR = {"rTRC": make_parametric_curve(3, *SRGB_CURVE), "gTRC": make_curve(563), "bTRC": make_curve(0, 9000, 65535),
@@ -178,7 +181,7 @@ class TestICCKernels(unittest.TestCase):
         self.assertEqual(from_XYZ((0, 0, 0)), (0, 0, 0))
         self.assertEqual(from_XYZ((2, 2, 2)), (1, 1, 1))
         self.assertEqual(from_XYZ((-1, 1, -1)), (0, 1, 0))
-        same = icc.make_conversion(profile, profile, PERCEPTUAL, False)
+        same = make_conversion(profile, profile, PERCEPTUAL, False, MATRIX_SOURCE)
         self.assert_color(same((0.1, 0.6, 0.9)), (0.1, 0.6, 0.9))
 
     def test_gray_profiles(self):
@@ -404,8 +407,8 @@ class TestICCKernels(unittest.TestCase):
         for intent in ICCRenderingIntent:
             is_absolute = intent is ABSOLUTE
             with self.subTest(intent=intent):
-                plain = icc.make_conversion(monitor, printer, intent, False)
-                compensated = icc.make_conversion(monitor, printer, intent, True)
+                plain = make_conversion(monitor, printer, intent, False, MATRIX_SOURCE)
+                compensated = make_conversion(monitor, printer, intent, True, MATRIX_SOURCE)
                 # Without the compensation, a shadow darker than the printer's black is lost
                 self.assertEqual((plain((0,)), plain((Y / 2,))), ((0,), (0,)))
                 self.assert_color(compensated((1,)), (1,))
@@ -419,11 +422,11 @@ class TestICCKernels(unittest.TestCase):
         green = read({"A2B0": make_constant_lut(4, 0, 0x6000, 0x8000)}, version=(2, 0))
         for has_compensation, code in ((False, 0x8000), (True, 0x6000)):
             with self.subTest(has_compensation=has_compensation):
-                color = icc.make_conversion(green, monitor, RELATIVE, has_compensation)((0,) * 4)
+                color = make_conversion(green, monitor, RELATIVE, has_compensation, MATRIX_SOURCE)((0,) * 4)
                 self.assert_color(color, (0, code / 0xFFFF, 0x8000 / 0xFFFF), 1e-4)
         # A color space without a known black isn't compensated
         inks = read({"B2A0": make_constant_lut(3, *[0x8000] * 6)}, color_space="6CLR", version=(2, 0))
-        self.assert_color(icc.make_conversion(printer, inks, RELATIVE, True)((0,)), [0x8000 / 0xFFFF] * 6)
+        self.assert_color(make_conversion(printer, inks, RELATIVE, True, MATRIX_SOURCE)((0,)), [0x8000 / 0xFFFF] * 6)
 
     def test_missing_transforms(self):
         """Test the errors for a direction that the profile has no data for"""
@@ -432,7 +435,7 @@ class TestICCKernels(unittest.TestCase):
             icc.make_XYZ_to_device(printer, RELATIVE)
         printer = read({"B2A0": make_constant_lut(3, 0, 0, 0, 0)})
         with self.assertRaisesRegex(ValueError, "from its color space, CMYK"):
-            icc.make_conversion(printer, printer, RELATIVE, True)
+            make_conversion(printer, printer, RELATIVE, True, MATRIX_SOURCE)
         with self.assertRaisesRegex(ValueError, "The DeviceLink profile has no transform"):
             icc.make_device_link(read({"A2B1": make_constant_lut(4, 0, 0, 0, 0)}, "link", "CMYK", "CMYK"))
 

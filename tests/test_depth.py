@@ -3,12 +3,14 @@ the output of the functions that take RGB colors and return RGB colors"""
 import inspect
 import unittest
 from collections.abc import Callable
+from functools import partial
 
 import color_utilities as cu
 from color_utilities import ColorSpace, RGBOut
 from color_utilities.colorimetry import RGB_to_RGB
 
 from .helpers import all_close
+from .icc_profiles import make_press_profile
 
 # The same colors as 10-bit code values and as floats
 CODES = ((800, 400, 200), (100, 900, 300))
@@ -34,6 +36,9 @@ class TestDepth(unittest.TestCase):
     # Hex colors are tested in test_rgb.py, and the custom whites change nothing about the depth
     conversions = {name: function for name, function in get_functions(cu, cu.colorimetry, cu.research_models).items()
                    if "_to_" in name and "Hex" not in name and "custom" not in name}
+    # The conversions with an ICC profile get one
+    conversions |= {name: partial(function, profile=make_press_profile()) for name, function in conversions.items()
+                    if "profile" in inspect.signature(function).parameters}
 
     def assert_rounded(self, rounded, exact) -> None:
         """Checks that rounded values are the 10-bit codes of the exact ones"""

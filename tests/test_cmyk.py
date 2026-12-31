@@ -1,9 +1,78 @@
 """Tests for the `cmyk` module"""
+# pylint: disable=invalid-name
 import unittest
 
-from color_utilities import CMYK_to_RGB_approx, CMYKFormula, RGB_to_CMYK_approx, RGBOut, ScaleOut
+from color_utilities import (CMYK_to_RGB, CMYK_to_RGB_approx, CMYKFormula, ColorSpace, ICCRenderingIntent, Lab_to_RGB,
+                             RGB_to_CMYK, RGB_to_CMYK_approx, RGB_to_Lab, RGBOut, ScaleOut)
 
 from .helpers import all_close
+from .icc_profiles import make_link_profile, make_lut, make_press_profile, make_profile, make_spot_profile, print_inks
+
+PRESS = make_press_profile()
+
+
+class TestCMYKProfiles(unittest.TestCase):
+    """Tests for the conversions between RGB and CMYK with an ICC profile"""
+
+    def test_colors(self):
+        """Test the colors of known inks, and that the way back gives the inks"""
+        for CMYK in ((0.0, 0.0, 0.0, 0.0), (0.3, 0.4, 0.35, 0.0), (0.2, 0.5, 0.4, 0.0), (0.1, 0.2, 0.3, 0.5)):
+            with self.subTest(CMYK=CMYK):
+                RGB = CMYK_to_RGB(CMYK, profile=PRESS, black_point_compensation=False, output=RGBOut.NORMALIZED)
+                expected = Lab_to_RGB(print_inks(*CMYK), output=RGBOut.NORMALIZED)
+                self.assertTrue(all_close(RGB, expected, 1e-4), (RGB, expected))
+                if CMYK[3] == 0:    # The press uses black ink only for colors darker than L* = 20
+                    result = RGB_to_CMYK(RGB, profile=PRESS, black_point_compensation=False, output=ScaleOut.NORMALIZED)
+                    # The white is between two grid points
+                    self.assertTrue(all_close(result, CMYK, 1e-3 if any(CMYK) else 1e-2), (result, CMYK))
+
+    def test_black_point_compensation(self):
+        """Test that black becomes the black of the press and back, and that it's on by default"""
+        self.assertEqual(RGB_to_CMYK(0, 0, 0, profile=PRESS), (100, 100, 100, 50))
+        self.assertEqual(RGB_to_CMYK(0, 0, 0, profile=PRESS, black_point_compensation=False), (100, 100, 100, 100))
+        inks = (1.0, 1.0, 1.0, 1.0)
+        self.assertEqual(CMYK_to_RGB(inks, profile=PRESS), (0, 0, 0))
+        self.assertGreater(min(CMYK_to_RGB(inks, profile=PRESS, black_point_compensation=False)), 20)
+
+    def test_options(self):
+        """Test the other RGB color spaces, the intents, the depths and the output formats"""
+        color = (150, 130, 120)
+        for color_space in (ColorSpace.DISPLAY_P3, ColorSpace.ADOBE_RGB, ColorSpace.PROPHOTO):
+            with self.subTest(color_space=color_space):
+                result = RGB_to_CMYK(color, profile=PRESS, color_space=color_space, output=ScaleOut.NORMALIZED)
+                in_sRGB = Lab_to_RGB(RGB_to_Lab(color, color_space=color_space), output=RGBOut.NORMALIZED)
+                expected = RGB_to_CMYK(in_sRGB, profile=PRESS, output=ScaleOut.NORMALIZED)
+                self.assertTrue(all_close(result, expected, 1e-6), (result, expected))
+                back = CMYK_to_RGB(result, profile=PRESS, color_space=color_space)
+                self.assertTrue(all_close(back, color, 1), back)
+        # The absolute intent shows the color of the paper, and the others make it white
+        for intent in ICCRenderingIntent:
+            paper = CMYK_to_RGB(0, 0, 0, 0, profile=PRESS, intent=intent)
+            self.assertEqual(paper == (255, 255, 255), intent is not ICCRenderingIntent.ABSOLUTE_COLORIMETRIC)
+        self.assertEqual(RGB_to_CMYK("968278", profile=PRESS), RGB_to_CMYK(color, profile=PRESS))
+        codes = tuple(round(i / 255 * 1023) for i in color)
+        self.assertEqual(RGB_to_CMYK(codes, depth=10, profile=PRESS), RGB_to_CMYK(color, profile=PRESS))
+        self.assertEqual(CMYK_to_RGB(0, 0, 0, 0, profile=PRESS, depth=10), (1023,) * 3)
+        self.assertEqual(CMYK_to_RGB(0, 0, 0, 0, profile=PRESS, output=RGBOut.HEXP), "#ffffff")
+
+    def test_wrong_arguments(self):
+        """Test the errors for profiles of other kinds and for the other arguments"""
+        for function, color in ((RGB_to_CMYK, (10, 20, 30)), (CMYK_to_RGB, (10, 20, 30, 40))):
+            with self.subTest(function=function.__name__):
+                with self.assertRaisesRegex(TypeError, "profile"):
+                    function(color)     # pylint: disable=missing-kwoa
+                for profile in (make_link_profile(), make_spot_profile(), b"abcd"):
+                    with self.assertRaises(ValueError):
+                        function(color, profile=profile)
+                for options in ({"intent": 1}, {"color_space": "sRGB"}, {"output": "hex"}):
+                    with self.assertRaises(TypeError):
+                        function(color, profile=PRESS, **options)
+                with self.assertRaises(ValueError):
+                    function(1, 2, profile=PRESS)
+        # A profile without the tables of one direction
+        tag = make_lut(2, 2, [(0, 65535)] * 4, [0] * 48, [(0, 65535)] * 3)
+        with self.assertRaisesRegex(ValueError, "to its color space, CMYK"):
+            RGB_to_CMYK(10, 20, 30, profile=make_profile({"A2B0": tag}))
 
 
 class TestCMYKConverters(unittest.TestCase):

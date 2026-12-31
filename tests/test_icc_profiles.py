@@ -7,8 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from color_utilities._internal.icc_profiles import (CHANNELS, CLUT, FormulaSegment, Matrix, NamedColor, ParametricCurve,
-                                                    SampledCurve, SampledSegment, SegmentedCurve, get_ICC_profile,
-                                                    read_ICC_profile)
+                                                    SampledCurve, SampledSegment, SegmentedCurve, check_ICC_profile,
+                                                    get_ICC_profile, read_ICC_profile)
 
 from .icc_profiles import (make_colorant_table, make_curve, make_description, make_element, make_floats,
                            make_formula_segment, make_localized_text, make_lut, make_lut_with_offsets,
@@ -295,18 +295,24 @@ class TestICCProfiles(unittest.TestCase):
         with TemporaryDirectory() as folder:
             path = Path(folder) / "test.icc"
             path.write_bytes(data)
-            profile = get_ICC_profile(path)
-            self.assertIs(get_ICC_profile(str(path)), profile)
-            self.assertEqual(get_ICC_profile(data).color_space, profile.color_space)
+            profile = get_ICC_profile(check_ICC_profile(path))
+            self.assertIs(get_ICC_profile(check_ICC_profile(str(path))), profile)
+            self.assertEqual(get_ICC_profile(check_ICC_profile(data)).color_space, profile.color_space)
             damaged = Path(folder) / "damaged.icc"
             damaged.write_bytes(data[:-8])
             with self.assertRaises(ValueError) as context:
-                get_ICC_profile(damaged)
+                check_ICC_profile(damaged)
             # The error says which file it's about
             self.assertIn("damaged.icc: The ICC profile is damaged", str(context.exception))
             with self.assertRaises(FileNotFoundError):
-                get_ICC_profile(Path(folder) / "missing.icc")
+                check_ICC_profile(Path(folder) / "missing.icc")
         for wrong in (None, 5, ["test.icc"]):
             with self.subTest(wrong=wrong), self.assertRaises(TypeError):
-                get_ICC_profile(wrong)
+                check_ICC_profile(wrong)
+        # The class and the color space that a function takes
+        self.assertEqual(check_ICC_profile(data, color_space="CMYK"), data)
+        with self.assertRaisesRegex(ValueError, "is for CMYK colors, not for RGB"):
+            check_ICC_profile(data, color_space="RGB")
+        with self.assertRaisesRegex(ValueError, "of the class Output, but it must be of the class DeviceLink or Abstract"):
+            check_ICC_profile(data, ("DeviceLink", "Abstract"))
         self.assertIsInstance(profile.transforms["A2B0"].elements[0][0], SampledCurve)

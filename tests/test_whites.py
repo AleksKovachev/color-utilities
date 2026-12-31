@@ -12,6 +12,7 @@ from color_utilities.colorimetry import (apply_chromatic_adaptation, get_working
 from color_utilities.data.illuminants import ILLUMINANTS
 
 from .helpers import all_close
+from .icc_profiles import make_press_profile
 
 
 class TestWhites(unittest.TestCase):
@@ -141,6 +142,8 @@ class TestWhites(unittest.TestCase):
             parameters = signature(function).parameters
             # RGB_to_RGB needs both of its color spaces
             arguments = {i: ColorSpace.SRGB for i in ("source", "target") if i in parameters}
+            if "profile" in parameters:
+                arguments["profile"] = make_press_profile()
             function(values, **arguments)
             options = [i for i, parameter in parameters.items()
                        if isinstance(parameter.default, (Adaptation, ColorSpace, Illuminant, Observer))]

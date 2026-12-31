@@ -47,8 +47,9 @@ for special cases when those aren't enough. The words in *italics* are explained
   and Serra, 2002) for calculating with the hues and saturations of an image's pixels. They aren't meant for choosing
   or changing colors, so they're in a module of their own, `research_models`. For the hue, chroma and lightness people
   see, use LCh(ab) or OkLCh below.
-* **CMYK**: the amounts of cyan, magenta, yellow and black (key) ink, for printing. The library has only
-  the simple formulas without an ICC profile, so the result is an estimate of what a real printer needs.
+* **CMYK**: the amounts of cyan, magenta, yellow and black (key) ink, for printing. How much a
+  color needs depends on the printer, the inks and the paper, which an ICC profile describes. Without a profile, there
+  are simple formulas that estimate it.
 
 **Other RGB color spaces** (the `color_space` argument, see `ColorSpace`)
 * **Display P3**: more saturated colors than sRGB. Apple's devices and other wide-gamut screens use it.
@@ -231,6 +232,7 @@ Contains the enums whose members are the options of the functions.
 | `GamutMapping` | the algorithms `Gamut.MAP` can use: binary search (the default), EdgeSeeker or Ray Trace, as in CSS Color 4 |
 | `Negatives` | how the power curves (sRGB, gamma, PQ, ...) encode values below 0: mirror, linear or clamp |
 | `CMYKFormula` | the multiplicative or the PostScript/PDF formula for RGB <-> CMYK |
+| `ICCRenderingIntent` | what a conversion with an ICC profile does with the colors that the target can't show |
 | `YCbCrStandard` | the Y'CbCr standards (BT.601, BT.709, BT.2020, BT.470-6, SMPTE 240M) |
 | `Illuminant` | the illuminants and other reference whites |
 | `Observer` | the CIE 1931 (2°) and CIE 1964 (10°) standard observers |
@@ -320,10 +322,18 @@ different despite sharing the name)
 ### **cmyk**
 This module consists of the following functions:
 
+#### **`RGB_to_CMYK`** & **`CMYK_to_RGB`**
+Converts an RGB color in any color space to the inks that print it and vice-versa, with the ICC profile of the press
+(`profile`: the path of an .icc or .icm file, or its contents). The library has no profiles of its own: many programs and
+operating systems install some, and printing companies give the ones of their presses. The results match those of Adobe
+Photoshop closely. `intent` says what happens to the colors that can't be printed (`ICCRenderingIntent`), and
+`black_point_compensation` keeps the details in the shadows, as in Adobe's applications.
+
 #### **`RGB_to_CMYK_approx`** & **`CMYK_to_RGB_approx`**
 Converts an RGB color to its approximate CMYK (Cyan, Magenta, Yellow, Key) representation and vice-versa, with the
 multiplicative or the PostScript/PDF formula. These are device CMYK formulas without color management, so
-the results differ from those of applications like Adobe Photoshop, which convert through an ICC profile.
+the results differ from those of `RGB_to_CMYK` and of applications like Adobe Photoshop, which convert through an ICC
+profile.
 
 
 ### **perceptual**
@@ -434,7 +444,7 @@ ___
 
 ### **colorimetry**
 This package contains the conversions between RGB, XYZ, the CIE color spaces and Oklab, the chromatic adaptation,
-the matrices of the color spaces, the color differences and the gamuts. All of the functions can be imported from `colorimetry` itself.
+the matrices of the color spaces, the color differences, the gamuts and the conversions with ICC profiles. All of the functions can be imported from `colorimetry` itself.
 The pairs without a function of their own, such as L*a*b* and Oklab, are for [`convert`](#convert).
 ___
 #### **`RGB_to_XYZ`** & **`XYZ_to_RGB`**
@@ -482,6 +492,10 @@ Ray Trace.
 | **`is_in_gamut`** | `gamut` | Checks whether an XYZ color is inside the gamut of an RGB color space. |
 | **`map_into_gamut`** | `gamut` | Maps R, G, B values outside the gamut (as `Gamut.KEEP` gives them) into it, as `Gamut.MAP` does. |
 | **`get_max_chroma`** | `gamut` | Returns the largest OkLCh chroma an RGB color space can show at an OkLCh lightness and hue. |
+| **`Lab_to_CMYK`** & **`CMYK_to_Lab`** | `icc` | Converts a CIE L*ab color to the inks that print it and vice-versa, with the ICC profile of the press. |
+| **`convert_with_profiles`** | `icc` | Converts a color between any two devices, given by their ICC profiles (RGB, CMYK, gray, up to 15 inks, ...), by a `ColorSpace` or as L*a*b*. |
+| **`convert_with_device_link`** | `icc` | Converts a color with a DeviceLink profile, which goes straight from one device to another. |
+| **`get_named_colors`** & **`get_named_device_colors`** | `icc` | Return the L*a*b* values and the inks of the colors in a NamedColor profile, such as a book of spot colors, by name. |
 ___
 #### Common conversions between RGB color spaces
 `RGB_to_RGB` converts between any two color spaces of `ColorSpace`, for example:

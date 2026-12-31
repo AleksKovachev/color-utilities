@@ -1,5 +1,6 @@
 """The helpers that format the results of the public functions"""
 # pylint: disable=invalid-name
+from collections.abc import Sequence
 from math import degrees
 
 from . import inputs, numeric
@@ -291,6 +292,32 @@ def return_LStar(values: Triplet, output: LStarOut, has_hue: bool = False) -> Tu
     first, second, third = (numeric.round_half_up(float(i)) for i in values)
     # 359.6 rounds to 360, which is 0
     return first, second, numeric.wrap_hue(third) if has_hue else third
+
+
+def return_ICC_color(
+    values: Sequence[float], space: str, output: RGBOut | ScaleOut | LStarOut | None, depth: int = 8) -> HexOrTuple:
+    """### Returns a color of any color space that an ICC profile can have, in the output format `output` asks for
+
+    ### Args:
+        `values` (Sequence[float]): The values as the kernels give them
+        `space` (str): The color space, a key of `CHANNELS`
+        `output` (RGBOut | ScaleOut | LStarOut | None): The output format: `RGBOut` for RGB, `LStarOut` for L*a*b* and \
+            `ScaleOut` for the others. None gives rounded values, but unrounded ones for L*a*b* and XYZ.
+        `depth` (int): The bit depth of R, G, B. Defaults to 8-bit (range 0-255).
+
+    ### Raises:
+        TypeError: If `output` isn't a member of the enum of the color space
+
+    ### Returns:
+        HexOrTuple: The color
+    """
+    default = {"RGB": RGBOut.ROUND, "Lab": LStarOut.DIRECT, "XYZ": ScaleOut.DIRECT}.get(space, ScaleOut.ROUND)
+    output = default if output is None else output
+    if not isinstance(output, type(default)):
+        raise TypeError(f"output must be a member of {type(default).__name__} for {space} colors, got {output!r}!")
+    if space == "RGB":
+        return return_RGB(values, output, depth=depth, normalized_input=True)
+    return return_LStar(values, output) if space == "Lab" else return_scale(values, output)
 
 
 def return_scale(

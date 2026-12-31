@@ -29,6 +29,10 @@ PROFILE_CLASSES: Final[Mapping[str, str]] = MappingProxyType({
     "scnr": "Input", "mntr": "Display", "prtr": "Output", "link": "DeviceLink", "spac": "ColorSpace",
     "abst": "Abstract", "nmcl": "NamedColor"})
 
+# The classes of the profiles that say what the colors of a device or a color space look like. The other ones are for
+# special conversions.
+DEVICE_CLASSES: Final[tuple[str, ...]] = ("Input", "Display", "Output", "ColorSpace")
+
 # The tags with a transform, by their signatures, and whether they go from the device to the connection space.
 # The gamut tag tells if a color of the connection space is printable: it has a single output channel.
 _TRANSFORM_TAGS: Final[Mapping[str, bool]] = MappingProxyType(
@@ -137,23 +141,52 @@ class ICCProfile(NamedTuple):
     colorant_names: tuple[str, ...]     # The names of the inks, given for the color spaces 2CLR to FCLR
 
 
-def get_ICC_profile(profile: str | PathLike | bytes) -> ICCProfile:
-    """### Returns an ICC profile. It's read once and kept, so a file that changes later isn't read again.
+def check_ICC_profile(
+    profile: str | PathLike | bytes, classes: Sequence[str] = DEVICE_CLASSES, color_space: str | None = None) -> str | bytes:
+    """### Checks that an ICC profile can be read and that it's of the right kind, and returns what identifies it
 
     ### Args:
         `profile` (str | PathLike | bytes): The path of the profile, or its contents
+        `classes` (Sequence[str], optional): The profile classes a function takes, names from `PROFILE_CLASSES`. \
+            Defaults to the ones that describe a device or a color space.
+        `color_space` (str | None, optional): The only color space a function takes, a key of `CHANNELS`, or None \
+            for any. Defaults to None.
 
     ### Raises:
         TypeError: If `profile` is neither a path nor bytes
         OSError: If the file can't be read
+        ValueError: If it isn't an ICC profile, it's damaged or of an unsupported version, or it's of another class \
+            or color space
+
+    ### Returns:
+        str | bytes: The absolute path or the contents, for `get_ICC_profile`
+    """
+    if isinstance(profile, (str, PathLike)):
+        # The absolute path, since the same relative one is another file after a change of the working directory
+        profile = abspath(fspath(profile))
+    elif not isinstance(profile, bytes):
+        raise TypeError(f"The profile must be a path or bytes, got {type(profile).__name__}!")
+    contents = get_ICC_profile(profile)
+    if contents.profile_class not in classes:
+        raise ValueError(f"The ICC profile {contents.description!r} is of the class {contents.profile_class}, but it "
+                         f"must be of the class {' or '.join(classes)}!")
+    if color_space not in (None, contents.color_space):
+        raise ValueError(f"The ICC profile {contents.description!r} is for {contents.color_space} colors, not for "
+                         f"{color_space}!")
+    return profile
+
+
+def get_ICC_profile(profile: str | bytes) -> ICCProfile:
+    """### Returns an ICC profile. It's read once and kept, so a file that changes later isn't read again.
+
+    ### Args:
+        `profile` (str | bytes): The absolute path of the profile, or its contents
+
+    ### Raises:
+        OSError: If the file can't be read
         ValueError: If it isn't an ICC profile, or it's damaged or of an unsupported version
     """
-    if isinstance(profile, bytes):
-        return read_ICC_profile(profile)
-    if not isinstance(profile, (str, PathLike)):
-        raise TypeError(f"The profile must be a path or bytes, got {type(profile).__name__}!")
-    # The absolute path, since the same relative one is another file after a change of the working directory
-    return _read_file(abspath(fspath(profile)))
+    return read_ICC_profile(profile) if isinstance(profile, bytes) else _read_file(profile)
 
 
 @lru_cache(maxsize=32)
