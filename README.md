@@ -201,7 +201,7 @@ color.get_DeltaE2000(printed)                    # 15.8, far from the input colo
 * **Other presses and papers**, such as SWOP in the US, newspapers and office printers, need their own. Printing companies
   give the ones of their presses, and many programs install some. Windows keeps them in
   `C:/Windows/System32/spool/drivers/color`: `RGB_to_CMYK("c86432", profile="C:/Windows/.../USWebCoatedSWOP.icc")`.
-* **Photoshop** gives almost the same values with the same profile and settings. With another profile, the inks differ,
+* **Photoshop** gives almost the same values with the same profile and settings (the notebook shows both). With another profile, the inks differ,
   even for the same kind of press: each one divides a color between the black and the other inks in its own way.
 * **A real print** also depends on the press that day, the light and the screen it's compared with. A profile describes
   a press that follows its standard.
@@ -673,7 +673,8 @@ The Jupyter notebooks in the `notebooks` directory. They aren't part of the pack
 `printing.ipynb` shows, when its cells are run, how colors look on paper, with color swatches: the inks for a color, the simulated print and its
 difference from the input color, a formula against an ICC profile, the color of the paper, the details in the shadows,
 L\*a\*b\* colors, other presses and the rendering intents. Then it prints a whole photo with the same settings, and
-shows its four inks. The photo needs Pillow (`pip install pillow`).
+shows its four inks. The last part compares the library and its profile with Photoshop and PhotoCraft. The photo needs
+Pillow (`pip install pillow`).
 
 
 ### **The notes**
