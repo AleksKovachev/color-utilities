@@ -15,6 +15,7 @@ The library stays functional: the class only calls its functions, so the results
 
 from collections.abc import Callable
 from functools import wraps
+from os import PathLike
 
 from numpy import ndarray
 
@@ -28,15 +29,16 @@ from . import research_models
 from . import rgb
 from . import schemes
 from . import video
-from ._internal import inputs, numeric, outputs
+from ._internal import icc_profiles, inputs, numeric, outputs
 from ._kernels import colorimetry as colorimetry_kernels
 from ._kernels import convert as convert_kernels
+from ._kernels import icc_conversions as conversion_kernels
 from ._kernels.transfer_functions import checks
 from .convert import convert
 from .data.color_spaces import COLOR_SPACES as CS
 from .options import (Adaptation, BrightnessChange, BrightnessMethod, CMYKFormula, ColorModel, ColorSpace, Gamut,
-                      GamutMapping, HueOut, Illuminant, IndependentSpace, MixSpace, Observer, RGBOut, ScaleOut,
-                      YCbCrStandard)
+                      GamutMapping, HueOut, ICCRenderingIntent, Illuminant, IndependentSpace, MixSpace, Observer,
+                      RGBOut, ScaleOut, YCbCrStandard)
 from .settings import SettingsBlock, settings as library_settings
 from .types import HexOrTuple, HueTriplet, Triplet, TupleTriplet
 
@@ -89,10 +91,10 @@ class Color:
         observer. Colors can't be changed: every method that makes a color returns a new one.
 
     An RGB color can be outside the gamut, with values outside 0-1. The methods that read its values as an sRGB color \
-        (its hue models, CMYK and Y'CbCr, and the ones that change, mix or make schemes of colors) take only values \
-        in range 0-1, as the functions they call, and raise a ValueError for the others, even for 1.00001. Bring \
-        the color into the gamut first, with `map_into_gamut`, or with `convert_to` and its own color space, which \
-        clips. `get_RGB` and `get_hex` take any value that rounds to a code of their bit depth.
+        (its hue models, approximate CMYK and Y'CbCr, and the ones that change, mix or make schemes of colors) take \
+        only values in range 0-1, as the functions they call, and raise a ValueError for the others, even for \
+        1.00001. Bring the color into the gamut first, with `map_into_gamut`, or with `convert_to` and its own \
+        color space, which clips. `get_RGB` and `get_hex` take any value that rounds to a code of their bit depth.
 
     Each color can have its own settings, which hold instead of `color_utilities.settings` only inside its \
         methods, for this thread. The colors a method returns keep them.
@@ -262,6 +264,19 @@ class Color:
         """### Returns an RGB color from IHLS values, as `research_models.IHLS_to_RGB` reads them, with its arguments"""
         return cls._from_RGB_converter(research_models.IHLS_to_RGB, IHLS, {"gamut": gamut, "mapping": mapping}, space,
                                        depth, options, alpha, settings)
+
+    @classmethod
+    def from_CMYK(cls, *CMYK, profile: str | PathLike | bytes, intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
+                  black_point_compensation: bool = True, space = ColorSpace.SRGB, depth: int | None = None,
+                  options: dict | None = None, alpha: float | None = None, settings: dict | None = None) -> "Color":
+        """### Returns an RGB color from the C, M, Y, K values of a press, as `cmyk.CMYK_to_RGB` reads them, with its \
+            arguments
+
+        Printed colors outside the color space of `space` are clipped to it: sRGB can't show pure cyan ink, for example.
+        """
+        arguments = {"profile": profile, "color_space": space, "intent": intent,
+                     "black_point_compensation": black_point_compensation, "depth": depth, "options": options}
+        return cls._from_RGB_converter(cmyk.CMYK_to_RGB, CMYK, arguments, space, depth, options, alpha, settings)
 
     @classmethod
     def from_CMYK_approx(cls, *CMYK, formula = CMYKFormula.MULTIPLICATIVE, space = ColorSpace.SRGB,
@@ -663,6 +678,23 @@ class Color:
         return research_models.RGB_to_IHLS(self._values, output=output)
 
     @_apply_own_settings
+    def get_CMYK(
+        self,
+        profile: str | PathLike | bytes,
+        intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
+        black_point_compensation: bool = True,
+        output = ScaleOut.ROUND) -> tuple:
+        """### Returns the C, M, Y, K values that print a color, as `cmyk.RGB_to_CMYK` does, with its arguments
+
+        It takes any color, also one outside the gamut or in an `IndependentSpace`, but only with the 2° observer.
+        """
+        return convert(
+            self._values, source=self._space, target=ColorModel.CMYK, depth=self._depth,
+            source_white=self._white if isinstance(self._space, IndependentSpace) else None, observer=self._observer,
+            intent=intent, black_point_compensation=black_point_compensation, big_float=False,
+            source_options=self._options, target_options={"profile": profile}, output=output)
+
+    @_apply_own_settings
     def get_CMYK_approx(self, formula = CMYKFormula.MULTIPLICATIVE, output = ScaleOut.ROUND) -> tuple:
         """### Returns an RGB color's C, M, Y, K values, as `cmyk.RGB_to_CMYK_approx` does, with its arguments"""
         self._check_RGB("get_CMYK_approx")
@@ -958,6 +990,46 @@ class Color:
             raise ValueError("DCDM stores CIE 1931 XYZ, of the 2° observer!")
         XYZ = self._get_values(IndependentSpace.XYZ, self._white, self._observer, Adaptation.BRADFORD)
         return video.XYZ_to_DCDM(XYZ, big_float=False, depth=depth, output=output)
+
+    @_apply_own_settings
+    def simulate_print(
+        self,
+        profile: str | PathLike | bytes,
+        intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
+        black_point_compensation: bool = True,
+        simulate_paper_color: bool = False,
+        simulate_black_ink: bool = True) -> "Color":
+        """### Returns what the color looks like when it's printed, as `colorimetry.simulate_print` does, with its \
+            arguments
+
+        `color.get_DeltaE2000(color.simulate_print(profile))` tells how far the print is from the wanted color.
+
+        The result is in this color's own color space. Printed colors outside an RGB color space are clipped to it. \
+            An `IndependentSpace` clips none: convert the color to L*a*b* first for the exact color of the print.
+
+        ### Raises:
+            ValueError: For the 10° observer (ICC profiles are for the 2° observer), or as \
+                `colorimetry.simulate_print` does
+        """
+        if isinstance(self._space, ColorSpace):
+            return self._make_RGB(colorimetry.simulate_print(
+                self._values, profile=profile, color_space=self._space, intent=intent,
+                black_point_compensation=black_point_compensation, simulate_paper_color=simulate_paper_color,
+                simulate_black_ink=simulate_black_ink, depth=self._depth, output=RGBOut.NORMALIZED,
+                options=self._options))
+
+        if self._observer is not Observer.DEG_2:
+            raise ValueError("ICC profiles are for the 2° observer!")
+        profile = icc_profiles.check_ICC_profile(profile)
+        if not isinstance(intent, ICCRenderingIntent):
+            raise TypeError("intent must be an ICCRenderingIntent member!")
+        # Profiles connect in the ICC D50 white
+        lab = self.convert_to(IndependentSpace.LAB, white=Illuminant.ICC_D50)
+        values = conversion_kernels.simulate_print(
+            lab.values, IndependentSpace.LAB, profile, intent, black_point_compensation, simulate_paper_color,
+            simulate_black_ink, library_settings.matrix_source)
+        lab = self._make_color(values, IndependentSpace.LAB, lab.white, Observer.DEG_2)
+        return lab.convert_to(self._space, white=self._white)
 
     #* The color differences take the other color as a Color, or as a hex string or values in this color's color
     #* space, with its white, observer, bit depth and transfer function options

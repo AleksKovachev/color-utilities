@@ -6,6 +6,8 @@ The forms make a tree, so there is one shortest way between any two of them:
     * An RGB color space meets the others in XYZ, and another RGB color space in linear light, with one matrix
     * Yxy, L*a*b*, L*u*v* and Oklab meet in XYZ
     * LCh(ab), LCh(uv) and OkLCh are the polar forms of the last three
+    * CMYK meets L*a*b* and LCh(ab) in L*a*b* and the others in XYZ, both with the ICC D50 white, through the ICC \
+        profile of its press
 """
 # pylint: disable=invalid-name, unpacking-non-sequence
 from collections.abc import Callable
@@ -13,18 +15,20 @@ from enum import Enum
 from math import degrees, inf, radians
 from typing import Final
 
-from ._internal import inputs, numeric, outputs
+from ._internal import icc_profiles, inputs, numeric, outputs
 from ._kernels import cmyk as cmyk_kernels
 from ._kernels import colorimetry as colorimetry_kernels
 from ._kernels import convert as convert_kernels
 from ._kernels import gamut as gamut_kernels
 from ._kernels import hue_models as hue_kernels
+from ._kernels import icc_conversions as conversion_kernels
 from ._kernels import research_models as research_kernels
 from ._kernels import ycbcr as ycbcr_kernels
 from ._kernels.transfer_functions import checks
 from .data.color_spaces import COLOR_SPACES as CS
-from .options import (Adaptation, CMYKFormula, ColorModel, ColorSpace, Gamut, GamutMapping, HueOut, Illuminant,
-                      IndependentSpace, LStarOut, Observer, RGBOut, ScaleOut, YCbCrStandard)
+from .options import (Adaptation, CMYKFormula, ColorModel, ColorSpace, Gamut, GamutMapping, HueOut,
+                      ICCRenderingIntent, Illuminant, IndependentSpace, LStarOut, Observer, RGBOut, ScaleOut,
+                      YCbCrStandard)
 from .settings import settings
 from .types import AnyColor, HexOrTuple, Triplet, TupleTriplet
 
@@ -34,6 +38,7 @@ ColorForm = ColorSpace | ColorModel | IndependentSpace
 
 
 # The conversions from and to encoded R, G, B of each color model. They take the values and the model's options.
+# CMYK has an ICC profile instead.
 _MODELS: Final[dict[ColorModel, tuple[Callable, Callable]]] = {
     **hue_kernels.MODEL_CONVERTERS,
     ColorModel.HLS: (hue_kernels.RGB_to_HLS, hue_kernels.HLS_to_RGB),
@@ -43,8 +48,9 @@ _MODELS: Final[dict[ColorModel, tuple[Callable, Callable]]] = {
     ColorModel.CMYK_APPROX: (cmyk_kernels.RGB_to_CMYK_approx, cmyk_kernels.CMYK_to_RGB_approx),
     ColorModel.YCBCR: (lambda RGB, standard, legal: ycbcr_kernels.RGB_to_YCbCr(RGB, standard),
                        lambda YCbCr, standard, legal: ycbcr_kernels.YCbCr_to_RGB(YCbCr, standard))}
-# The options of the color models that have some, with their defaults
+# The options of the color models that have some, with their defaults. CMYK always needs a profile.
 _MODEL_OPTIONS: Final[dict[ColorModel, dict]] = {
+    ColorModel.CMYK: {"profile": None},
     ColorModel.HCL: {"gamma": 3, "Y0": 100, "exact": True},
     ColorModel.CMYK_APPROX: {"formula": CMYKFormula.MULTIPLICATIVE},
     ColorModel.YCBCR: {"standard": YCbCrStandard.BT_601, "legal": True}}
@@ -79,6 +85,8 @@ def convert(
     adaptation = Adaptation.BRADFORD,
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
+    intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
+    black_point_compensation: bool = True,
     big_float: bool = True,
     source_options: dict | None = None,
     target_options: dict | None = None,
@@ -95,6 +103,8 @@ def convert(
         * `convert("ff8040", source=ColorSpace.SRGB, target=ColorSpace.DISPLAY_P3, output=RGBOut.HEX)`
         * `convert("ff8040", source=ColorSpace.REC_709, target=ColorModel.YCBCR, \
             target_options={"standard": YCbCrStandard.BT_709})`
+        * `convert("ff8040", source=ColorSpace.SRGB, target=ColorModel.CMYK, \
+            target_options={"profile": "CoatedFOGRA39.icc"})`
 
     ### Args:
         `color` (AnyColor): The values of the color, consecutive or as a list/tuple, in the ranges that the \
@@ -106,25 +116,31 @@ def convert(
             the scale of C and L in HCL. It's also passed to the transfer function of the source's RGB color space. \
             None reads the values as 8-bit and leaves the transfer function its own default depth. Defaults to None.
         `target_depth` (int | None, optional): The same for the output. None uses `depth`. Defaults to None.
-        `color_space` (ColorSpace | None, optional): Only with a `ColorModel`: the RGB color space the model \
-            describes. None takes it from the other side when that is a `ColorSpace`, and SRGB otherwise. \
+        `color_space` (ColorSpace | None, optional): Only with a `ColorModel` other than CMYK: the RGB color space \
+            the model describes. None takes it from the other side when that is a `ColorSpace`, and SRGB otherwise. \
             Defaults to None.
         `source_white` (Illuminant | Triplet | None, optional): Only for an `IndependentSpace`: the white of the \
             input, see `Illuminant`. None gives D65 for XYZ, Yxy, L*u*v* and LCh(uv) and ICC_D50 for L*a*b* and \
             LCh(ab). Oklab and OkLCh always have CSS_D65. Defaults to None.
         `target_white` (Illuminant | Triplet | None, optional): The same for the output. None keeps the white of the \
             source between XYZ and Yxy and between a space and its polar form. Defaults to None.
-        `observer` (Observer, optional): The observer of the `IndependentSpace` values. Defaults to DEG_2.
+        `observer` (Observer, optional): The observer of the `IndependentSpace` values. CMYK has only DEG_2. \
+            Defaults to DEG_2.
         `adaptation` (Adaptation, optional): The adaptation method between two whites. Defaults to BRADFORD.
         `gamut` (Gamut, optional): What R, G, B values outside the range of their color space get, see `Gamut`: \
             those of an RGB target, and those that a color model gives or gets. Defaults to CLIP.
         `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
             BINARY_SEARCH.
+        `intent` (ICCRenderingIntent, optional): Only for CMYK: what happens to the colors that the target can't \
+            show, see `ICCRenderingIntent`. Defaults to RELATIVE_COLORIMETRIC.
+        `black_point_compensation` (bool, optional): Only for CMYK: whether the black of the source becomes the \
+            black of the target, as in `RGB_to_CMYK`. Defaults to True.
         `big_float` (bool, optional): Only for XYZ, Yxy and HCL input: whether floats are on the large scale \
             (0-100 for XYZ and Y, 0-255 for C and L) rather than on the 0-1 scale. Defaults to True.
         `source_options` (dict | None, optional): The options of the source: those of the transfer function for a \
-            `ColorSpace` (listed in its docstring), `gamma`, `Y0` and `exact` for HCL, `formula` for CMYK_APPROX, \
-            `standard` and `legal` for Y'CbCr. The other forms have none. Defaults to None.
+            `ColorSpace` (listed in its docstring), `gamma`, `Y0` and `exact` for HCL, `profile` for CMYK (as in \
+            `RGB_to_CMYK`, always needed), `formula` for CMYK_APPROX, `standard` and `legal` for Y'CbCr. The other \
+            forms have none. Defaults to None.
         `target_options` (dict | None, optional): The same for the target. Defaults to None.
         `output` (RGBOut | HueOut | ScaleOut | LStarOut | None, optional): The output format, from the enum that \
             the functions named after the target take: `RGBOut` for a `ColorSpace`, `HueOut` for the hue models, \
@@ -133,11 +149,13 @@ def convert(
             unrounded floats for the rest. Defaults to None.
 
     ### Raises:
-        TypeError: If an argument isn't a member of its enum, is given for a form that doesn't take it, or the \
-            values have the wrong type
-        ValueError: If the values are out of range for the source, Oklab or OkLCh get another white or observer, or \
-            with `Gamut.KEEP`, if a color outside the RGB range goes to a color model or to a `HEX`, `HEXP` or \
-            `ROUND` output
+        TypeError: If an argument isn't a member of its enum, is given for a form that doesn't take it, CMYK has no \
+            profile, or the values have the wrong type
+        OSError: If the file of a profile can't be read
+        ValueError: If the values are out of range for the source, Oklab, OkLCh or CMYK get another white or \
+            observer, a profile is damaged, isn't for CMYK colors or has no data for this direction, or with \
+            `Gamut.KEEP`, if a color outside the RGB range goes to a color model or to a `HEX`, `HEXP` or `ROUND` \
+            output
 
     ### Returns:
         HexOrTuple: The values of the color in the target's form
@@ -157,6 +175,8 @@ def convert(
         raise TypeError("gamut must be a Gamut member!")
     if not isinstance(mapping, GamutMapping):
         raise TypeError("mapping must be a GamutMapping member!")
+    if not isinstance(intent, ICCRenderingIntent):
+        raise TypeError("intent must be an ICCRenderingIntent member!")
     _, observer, _, adaptation, _ = colorimetry_kernels.check_colorimetry(observer=observer, adaptation=adaptation)
     if color_space is not None:
         colorimetry_kernels.check_colorimetry(color_space=color_space)
@@ -171,6 +191,17 @@ def convert(
         target_white = source_white
     target_white = _get_white(target, target_white, observer, "target_white")
 
+    if ColorModel.CMYK in (source, target):
+        if observer is not Observer.DEG_2:
+            raise ValueError("CMYK is defined for the 2° observer only, the one of the ICC profiles!")
+        profile_arguments = {"intent": intent, "black_point_compensation": black_point_compensation,
+                             "matrix_source": settings.matrix_source}
+        if source is target:
+            values = inputs.check_CMYK(color)
+            if source_options != target_options:
+                values = conversion_kernels.get_conversion(
+                    source_options["profile"], target_options["profile"], **profile_arguments)(values)
+            return _format_values(values, target, output, 8, target_options)
     # Between a color model and its own color space, R, G and B stay encoded
     stays_encoded = source_RGB is target_RGB is not None and not (source is source_RGB and target is target_RGB)
     values = _read_values(color, source, depth or 8, big_float, source_options, (0, 1) if stays_encoded else None)
@@ -179,6 +210,14 @@ def convert(
     # Only the mapping of a model's values uses a transfer function there
     if stays_encoded and (source_transfer or target_transfer and gamut is not Gamut.MAP):
         raise TypeError(f"{source.name} to {target.name} uses no transfer function, so it takes no options for one!")
+
+    # The inks meet the other forms in the connection space of their ICC profile, which takes their place here
+    form = target
+    if source is ColorModel.CMYK:
+        source, source_white = _get_connection_space(target), Illuminant.ICC_D50
+        values = conversion_kernels.get_conversion(source_options["profile"], source, **profile_arguments)(values)
+    elif target is ColorModel.CMYK:
+        target, target_white = _get_connection_space(source), Illuminant.ICC_D50
 
     if isinstance(source, ColorModel):
         if isinstance(target, ColorModel):
@@ -218,12 +257,14 @@ def convert(
             _check_middle_XYZ(values, arguments)
         values = convert_kernels.convert_space(values, **arguments)
 
-    if isinstance(target, ColorSpace):
+    if form is ColorModel.CMYK:
+        values = conversion_kernels.get_conversion(target, target_options["profile"], **profile_arguments)(values)
+    elif isinstance(target, ColorSpace):
         values = outputs.apply_gamut(values, gamut, output, depth=target_depth or 8)
     elif isinstance(target, ColorModel):
         values = _fit_model(values, target, gamut, target_depth or 8)
         values = _MODELS[target][0](values, **target_options)
-    return _format_values(values, target, output, target_depth or 8, target_options)
+    return _format_values(values, form, output, target_depth or 8, target_options)
 
 
 #* The checks of the arguments
@@ -240,7 +281,8 @@ def _get_default_output(form: ColorForm) -> Enum | None:
     if isinstance(form, ColorSpace):
         return RGBOut.ROUND
     if isinstance(form, ColorModel):
-        return ScaleOut.ROUND if form in (ColorModel.CMYK_APPROX, ColorModel.YCBCR) else HueOut.ROUND
+        has_scale = form in (ColorModel.CMYK, ColorModel.CMYK_APPROX, ColorModel.YCBCR)
+        return ScaleOut.ROUND if has_scale else HueOut.ROUND
     if form in (IndependentSpace.XYZ, IndependentSpace.YXY):
         return ScaleOut.DIRECT
     return None if form in convert_kernels.OKLAB_SPACES else LStarOut.DIRECT
@@ -259,6 +301,10 @@ def _get_options(form: ColorForm, options: dict | None, name: str) -> dict:
     for option, default in defaults.items():
         if isinstance(default, Enum) and not isinstance(options[option], type(default)):
             raise TypeError(f"{option} must be a {type(default).__name__} member!")
+    if form is ColorModel.CMYK:
+        if options["profile"] is None:
+            raise TypeError(f'CMYK needs the ICC profile of its press: {name}={{"profile": ...}}!')
+        options["profile"] = icc_profiles.check_ICC_profile(options["profile"], color_space="CMYK")
     if form is ColorModel.HCL:
         options["gamma"], options["Y0"] = inputs.check_HCL_options(options["gamma"], options["Y0"])
     return options
@@ -266,14 +312,15 @@ def _get_options(form: ColorForm, options: dict | None, name: str) -> dict:
 
 def _get_RGB_spaces(source: ColorForm, target: ColorForm, color_space: ColorSpace | None) -> list[ColorSpace | None]:
     """Returns the RGB color spaces of the source and the target: their own, the one a color model describes, or \
-        None for an `IndependentSpace`"""
-    if not isinstance(source, ColorModel) and not isinstance(target, ColorModel):
+        None for an `IndependentSpace` and CMYK"""
+    has_model = [isinstance(form, ColorModel) and form is not ColorModel.CMYK for form in (source, target)]
+    if not any(has_model):
         if color_space is not None:
-            raise TypeError("color_space is the RGB color space of a ColorModel, and neither side is one!")
+            raise TypeError("color_space is the RGB color space of a ColorModel (but CMYK), and neither side is one!")
     elif color_space is None:
         color_space = next((form for form in (source, target) if isinstance(form, ColorSpace)), ColorSpace.SRGB)
-    return [form if isinstance(form, ColorSpace) else color_space if isinstance(form, ColorModel) else None
-            for form in (source, target)]
+    return [form if isinstance(form, ColorSpace) else color_space if is_model else None
+            for form, is_model in zip((source, target), has_model)]
 
 
 def _get_white(
@@ -283,7 +330,7 @@ def _get_white(
         no white of their own, so they get None."""
     if not isinstance(form, IndependentSpace):
         if white is not None:
-            raise TypeError(f"{name} is only for an IndependentSpace, and {form.name} has the white of its color space!")
+            raise TypeError(f"{name} is only for an IndependentSpace, and {form.name} has a white of its own!")
         return None
     if form in convert_kernels.OKLAB_SPACES:
         if white is not None and white is not Illuminant.CSS_D65:
@@ -292,6 +339,12 @@ def _get_white(
             raise ValueError(f"{form.value} is defined for the 2° observer only!")
     white = convert_kernels.SPACES[form].white if white is None else white
     return colorimetry_kernels.check_colorimetry(white=white, observer=observer)[0]
+
+
+def _get_connection_space(form: ColorForm) -> IndependentSpace:
+    """Returns the space where CMYK meets another color form: L*a*b* for L*a*b* and LCh(ab), so that their values go \
+        straight to the profile, and XYZ for the rest"""
+    return IndependentSpace.LAB if form in (IndependentSpace.LAB, IndependentSpace.LCHAB) else IndependentSpace.XYZ
 
 
 def _have_one_white(source: IndependentSpace, target: ColorForm) -> bool:
@@ -336,7 +389,7 @@ def _read_values(
             return radians(H), Y, S
         case ColorModel.HCL:
             return inputs.check_HCL(color, big_float=big_float, depth=depth)
-        case ColorModel.CMYK_APPROX:
+        case ColorModel.CMYK | ColorModel.CMYK_APPROX:
             return inputs.check_CMYK(color)
         case ColorModel.YCBCR:
             return inputs.check_YCbCr(color, depth=depth, legal=options["legal"])
@@ -358,7 +411,7 @@ def _format_values(values: tuple, target: ColorForm, output: Enum | None, depth:
             # Only these two outputs are on the scale of the code values
             scale = (2 ** depth) - 1 if output in (HueOut.ROUND, HueOut.DIRECT) else 1
             return outputs.return_HCL((H, C * scale, L * scale), output)
-        case ColorModel.CMYK_APPROX | IndependentSpace.XYZ:
+        case ColorModel.CMYK | ColorModel.CMYK_APPROX | IndependentSpace.XYZ:
             return outputs.return_scale(values, output)
         case ColorModel.YCBCR:
             return outputs.return_YCbCr(values, output, depth=depth, legal=options["legal"])

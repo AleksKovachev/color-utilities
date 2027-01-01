@@ -15,9 +15,13 @@ from .._internal.numeric import apply_matrix
 from ..data.color_spaces import COLOR_SPACES as CS
 from ..options import (Adaptation, ColorSpace, Gamut, GamutMapping, ICCRenderingIntent, Illuminant, IndependentSpace,
                        MatrixSource, Observer)
+from ..types import Triplet
 
-# What colors can be converted from and to: a profile, an RGB color space, or L*a*b* with the ICC D50 white
+# What colors can be converted from and to: a profile, an RGB color space, or L*a*b* or XYZ with the ICC D50 white
 Space = ICCProfile | ColorSpace | IndependentSpace
+# The options of the transfer function of a `ColorSpace` and the bit depth, as pairs of a name and a value: the kept
+# conversions are found by them, and a dictionary can't be a key
+TransferOptions = tuple[tuple[str, object], ...]
 
 # Enough for a program that works with a few profiles, and a prepared conversion holds only a few numbers of its own
 _KEPT: Final[int] = 64
@@ -30,7 +34,9 @@ def get_conversion(
     intent: ICCRenderingIntent,
     black_point_compensation: bool,
     matrix_source: MatrixSource,
-    abstract: str | bytes | None = None) -> icc.Conversion:
+    abstract: str | bytes | None = None,
+    source_options: TransferOptions = (),
+    target_options: TransferOptions = ()) -> icc.Conversion:
     """### Returns the conversion of `make_conversion`, with the profiles given by their absolute path or their contents
 
     ### Raises:
@@ -38,7 +44,7 @@ def get_conversion(
     """
     source, target = (get_ICC_profile(side) if isinstance(side, (str, bytes)) else side for side in (source, target))
     return make_conversion(source, target, intent, black_point_compensation, matrix_source,
-                           None if abstract is None else get_ICC_profile(abstract))
+                           None if abstract is None else get_ICC_profile(abstract), source_options, target_options)
 
 
 @lru_cache(maxsize=_KEPT)
@@ -51,13 +57,52 @@ def get_device_link(profile: str | bytes) -> icc.Conversion:
     return icc.make_device_link(get_ICC_profile(profile))
 
 
+def simulate_print(
+    color: Triplet,
+    space: ColorSpace | IndependentSpace,
+    profile: str | bytes,
+    intent: ICCRenderingIntent,
+    black_point_compensation: bool,
+    simulate_paper_color: bool,
+    simulate_black_ink: bool,
+    matrix_source: MatrixSource,
+    options: TransferOptions = ()) -> Triplet:
+    """### Returns what a color looks like when it's printed: converted to the inks of a press and back
+
+    ### Args:
+        `color` (Triplet): The color, as the conversions of `get_conversion` take it
+        `space` (ColorSpace | IndependentSpace): The color space of the color and of the result
+        `profile` (str | bytes): The profile of the press, by its absolute path or its contents
+        `intent` (ICCRenderingIntent): What happens to the colors that the press can't print
+        `black_point_compensation` (bool): Whether the black of `space` becomes the black of the press
+        `simulate_paper_color` (bool): Whether white becomes the color of the paper
+        `simulate_black_ink` (bool): Whether the black of the press looks as light as it's printed
+        `matrix_source` (MatrixSource): Where the matrix of a `ColorSpace` comes from
+        `options` (TransferOptions, optional): The options of the transfer function of a `ColorSpace`. \
+            Defaults to none.
+
+    ### Raises:
+        ValueError: If the profile has no data for one of the two directions
+    """
+    print_color = get_conversion(
+        space, profile, intent, black_point_compensation, matrix_source, source_options=options)
+    # The way back shows the measured colors of the inks, so it's colorimetric for every intent
+    view_intent = (ICCRenderingIntent.ABSOLUTE_COLORIMETRIC if simulate_paper_color
+                   else ICCRenderingIntent.RELATIVE_COLORIMETRIC)
+    view_print = get_conversion(
+        profile, space, view_intent, not simulate_black_ink, matrix_source, target_options=options)
+    return view_print(print_color(color))
+
+
 def make_conversion(
     source: Space,
     target: Space,
     intent: ICCRenderingIntent,
     black_point_compensation: bool,
     matrix_source: MatrixSource,
-    abstract: ICCProfile | None = None) -> icc.Conversion:
+    abstract: ICCProfile | None = None,
+    source_options: TransferOptions = (),
+    target_options: TransferOptions = ()) -> icc.Conversion:
     """### Returns the conversion from one color space to another, at least one of them of an ICC profile
 
     ### Args:
@@ -69,11 +114,14 @@ def make_conversion(
         `matrix_source` (MatrixSource): Where the matrix of a `ColorSpace` comes from
         `abstract` (ICCProfile | None, optional): An Abstract profile that changes the colors on the way. \
             Defaults to None.
+        `source_options` (TransferOptions, optional): The options of the transfer function of a `ColorSpace` source. \
+            Defaults to none.
+        `target_options` (TransferOptions, optional): The same for the target. Defaults to none.
 
     ### Raises:
         ValueError: If a profile has no data for its side of the conversion
     """
-    steps = [_make_space_to_XYZ(source, intent, matrix_source)]
+    steps = [_make_space_to_XYZ(source, intent, matrix_source, dict(source_options))]
     source_black = target_black = None
     if black_point_compensation and intent is not ICCRenderingIntent.ABSOLUTE_COLORIMETRIC:
         source_black, target_black = (
@@ -92,29 +140,32 @@ def make_conversion(
         # 6.4: tables can hold L*a*b* values that no color has, such as a black with a large chroma. Their X, Y and Z are
         # clipped. Photoshop doesn't clip them with the compensation.
         steps.append(lambda color: [max(value, 0.0) for value in color])
-    steps.append(_make_XYZ_to_space(target, intent, matrix_source))
+    steps.append(_make_XYZ_to_space(target, intent, matrix_source, dict(target_options)))
     return icc.chain(steps)
 
 
-def _make_space_to_XYZ(space: Space, intent: ICCRenderingIntent, matrix_source: MatrixSource) -> icc.Conversion:
+def _make_space_to_XYZ(
+    space: Space, intent: ICCRenderingIntent, matrix_source: MatrixSource, options: dict) -> icc.Conversion:
     """Returns the conversion from a color space to XYZ relative to the ICC D50 white"""
     if isinstance(space, ICCProfile):
         return icc.make_device_to_XYZ(space, intent)
     if isinstance(space, IndependentSpace):
-        return lambda color: Lab_to_XYZ(color, icc.D50)
+        return (lambda color: Lab_to_XYZ(color, icc.D50)) if space is IndependentSpace.LAB else tuple
     decode = CS[space].transfer_kernel
     matrix = get_working_space_matrix(
         space, Illuminant.ICC_D50, Observer.DEG_2, Adaptation.BRADFORD, True, matrix_source)
-    return lambda color: apply_matrix(matrix, decode(color, decode=True))
+    return lambda color: apply_matrix(matrix, decode(color, decode=True, **options))
 
 
-def _make_XYZ_to_space(space: Space, intent: ICCRenderingIntent, matrix_source: MatrixSource) -> icc.Conversion:
+def _make_XYZ_to_space(
+    space: Space, intent: ICCRenderingIntent, matrix_source: MatrixSource, options: dict) -> icc.Conversion:
     """Returns the inverse of `_make_space_to_XYZ`. R, G, B can be above 1, and the caller clips them."""
     if isinstance(space, ICCProfile):
         return icc.make_XYZ_to_device(space, intent)
     if isinstance(space, IndependentSpace):
-        return lambda color: XYZ_to_Lab(color, icc.D50)
+        return (lambda color: XYZ_to_Lab(color, icc.D50)) if space is IndependentSpace.LAB else tuple
     matrix = get_working_space_matrix(
         space, Illuminant.ICC_D50, Observer.DEG_2, Adaptation.BRADFORD, False, matrix_source)
     return lambda color: encode_linear_RGB(
-        apply_matrix(matrix, color), space, Gamut.CLIP, GamutMapping.BINARY_SEARCH, Adaptation.BRADFORD, matrix_source)
+        apply_matrix(matrix, color), space, Gamut.CLIP, GamutMapping.BINARY_SEARCH, Adaptation.BRADFORD, matrix_source,
+        **options)

@@ -3,27 +3,30 @@
 import copy
 import pickle
 import unittest
+from itertools import product
+from pathlib import Path
 
 import numpy
 
-from color_utilities import (change_color_brightness, CMYK_to_RGB_approx, Color, ColorSpace,
+from color_utilities import (change_color_brightness, CMYK_to_RGB, CMYK_to_RGB_approx, Color, ColorSpace,
                              composite_colors, desaturate, Gamut, get_color_brightness,
                              get_complementary_color, get_DeltaE2000, get_DeltaE_OK, get_gradient,
                              get_hue, get_mean_color, halve_color, HLS_to_RGB, HSI_to_RGB,
-                             HSL_to_RGB, HSP_to_RGB, HSV_to_RGB, Illuminant, IndependentSpace,
+                             HSL_to_RGB, HSP_to_RGB, HSV_to_RGB, ICCRenderingIntent, Illuminant, IndependentSpace,
                              interpolate_color, interpolate_color_with_alpha, Lab_to_RGB,
                              make_analogous_scheme, make_monochrome_scheme, make_monochrome_scheme_alt,
                              make_tetradic_scheme, make_triadic_scheme, MatrixSource, MixSpace,
-                             Observer, Oklab_to_RGB, RGB_to_CMYK_approx, RGB_to_Hex, RGB_to_HLS, RGB_to_HSI, RGB_to_HSL,
-                             RGB_to_HSP, RGB_to_HSV, RGB_to_Lab, RGB_to_Oklab, RGB_to_OkLCh,
-                             RGB_to_WebSafe, RGBOut, saturate, ScaleOut, settings)
-from color_utilities.colorimetry import (get_Luv_saturation, get_max_chroma, Lab_to_LChab,
-                                         map_into_gamut, RGB_to_Luv, RGB_to_RGB, RGB_to_XYZ,
-                                         RGB_to_Yxy)
+                             Observer, Oklab_to_RGB, RGB_to_CMYK, RGB_to_CMYK_approx, RGB_to_Hex,
+                             RGB_to_HLS, RGB_to_HSI, RGB_to_HSL, RGB_to_HSP, RGB_to_HSV, RGB_to_Lab,
+                             RGB_to_Oklab, RGB_to_OkLCh, RGB_to_WebSafe, RGBOut, saturate, ScaleOut, settings)
+from color_utilities.colorimetry import (CMYK_to_Lab, get_Luv_saturation, get_max_chroma, Lab_to_CMYK,
+                                         Lab_to_LChab, map_into_gamut, RGB_to_Luv, RGB_to_RGB, RGB_to_XYZ,
+                                         RGB_to_Yxy, simulate_print)
 from color_utilities.research_models import HCL_to_RGB, IHLS_to_RGB, RGB_to_HCL, RGB_to_IHLS
 from color_utilities.video import DCDM_to_XYZ, RGB_to_YCbCr, XYZ_to_DCDM, YCbCr_to_RGB
 
 from .helpers import all_close
+from .icc_profiles import make_link_profile, make_press_profile
 
 
 class TestColor(unittest.TestCase):
@@ -331,6 +334,96 @@ class TestColor(unittest.TestCase):
         self.assertEqual(Color.from_DCDM(3031, 2704, 1594).values,
                          DCDM_to_XYZ(3031, 2704, 1594, output=ScaleOut.NORMALIZED))
         self.assertEqual(Color.from_DCDM(color.get_DCDM()).convert_to(ColorSpace.SRGB).get_hex(), "#ff8040")
+
+    def test_profiles(self):
+        """Test the inks of a press from a color, and a color from the inks"""
+        press, P3 = make_press_profile(), ColorSpace.DISPLAY_P3
+        options = {"intent": ICCRenderingIntent.ABSOLUTE_COLORIMETRIC}
+        for arguments in ({}, options, {"black_point_compensation": False}):
+            with self.subTest(arguments=arguments):
+                self.assertEqual(Color("c8785a", space=P3).get_CMYK(press, **arguments),
+                                 RGB_to_CMYK("c8785a", profile=press, color_space=P3, **arguments))
+                color = Color.from_CMYK(30, 40, 35, 0, profile=press, space=P3, alpha=0.5, **arguments)
+                self.assertEqual(color.values, CMYK_to_RGB(30, 40, 35, 0, profile=press, color_space=P3,
+                                                           output=RGBOut.NORMALIZED, **arguments))
+                self.assertEqual((color.space, color.alpha), (P3, 0.5))
+        # The options and the depth of the color
+        arguments = {"depth": 10, "options": {"EI": 1600}}
+        LogC3 = Color(600, 500, 400, space=ColorSpace.ARRI_WIDE_GAMUT_3, **arguments)
+        inks = LogC3.get_CMYK(press, output=ScaleOut.NORMALIZED)
+        self.assertEqual(inks, RGB_to_CMYK(600, 500, 400, profile=press, color_space=LogC3.space,
+                                           output=ScaleOut.NORMALIZED, **arguments))
+        color = Color.from_CMYK(inks, profile=press, space=LogC3.space, **arguments)
+        self.assertEqual((color.depth, color.options), (10, {"EI": 1600}))
+        self.assertEqual(color.values, CMYK_to_RGB(inks, profile=press, color_space=LogC3.space,
+                                                   output=RGBOut.NORMALIZED, **arguments))
+        # S-Log changes with the depth
+        arguments = {"depth": 12, "output": ScaleOut.DIRECT}
+        color = Color(2000, 1900, 1800, space=ColorSpace.S_GAMUT, depth=12)
+        self.assertEqual(color.get_CMYK(press, output=ScaleOut.DIRECT),
+                         RGB_to_CMYK(2000, 1900, 1800, profile=press, color_space=ColorSpace.S_GAMUT, **arguments))
+        color = Color.from_CMYK(30, 40, 35, 0, profile=press, space=ColorSpace.S_GAMUT, depth=12)
+        self.assertEqual(color.values, CMYK_to_RGB(30, 40, 35, 0, profile=press, color_space=ColorSpace.S_GAMUT,
+                                                   depth=12, output=RGBOut.NORMALIZED))
+        # Colors that aren't RGB, and RGB colors outside the gamut
+        lab = Color(60, 10, 5, space=IndependentSpace.LAB)
+        self.assertEqual(lab.get_CMYK(press), Lab_to_CMYK(60, 10, 5, profile=press))
+        for space, white in ((IndependentSpace.XYZ, Illuminant.D65), (IndependentSpace.LUV, Illuminant.A)):
+            self.assertEqual(lab.convert_to(space, white=white).get_CMYK(press), lab.get_CMYK(press))
+        self.assertEqual(Color(1.2, 0.5, 0.0).get_CMYK(press), RGB_to_CMYK(1.2, 0.5, 0.0, profile=press))
+        with self.assertRaises(ValueError):
+            Color(60, 10, 5, space=IndependentSpace.LAB, observer=Observer.DEG_10).get_CMYK(press)
+        with self.assertRaises(TypeError):
+            Color.from_CMYK(30, 40, 35, 0, profile=press, space=IndependentSpace.LAB)
+
+    def test_simulate_print(self):
+        """Test a simulated print of RGB colors against the function, and of other colors against the conversions to \
+            the inks and back"""
+        press, LAB = make_press_profile(), IndependentSpace.LAB
+        absolute = {"intent": ICCRenderingIntent.ABSOLUTE_COLORIMETRIC}
+        views = (({}, {"black_point_compensation": False}), ({"simulate_black_ink": False}, {}),
+                 ({"simulate_paper_color": True}, absolute))
+        for (view, back), to_inks in product(views, ({}, absolute, {"black_point_compensation": False})):
+            with self.subTest(view=view, to_inks=to_inks):
+                for values, options in (((0.1, 0.4, 0.9), {"space": ColorSpace.DISPLAY_P3, "alpha": 0.5}),
+                                        ((600, 500, 400), {"space": ColorSpace.ARRI_WIDE_GAMUT_3, "depth": 10,
+                                                           "options": {"EI": 1600}}),
+                                        ((2000, 1900, 1800), {"space": ColorSpace.S_GAMUT, "depth": 12}),
+                                        ((1.2, 0.5, 0.0), {})):
+                    color = Color(values, **options)
+                    printed = color.simulate_print(press, **view, **to_inks)
+                    self.assertEqual(printed.values, simulate_print(
+                        color.values, profile=press, color_space=color.space, depth=color.depth, options=color.options,
+                        output=RGBOut.NORMALIZED, **view, **to_inks))
+                    self.assertEqual((printed.space, printed.depth, printed.options, printed.alpha),
+                                     (color.space, color.depth, color.options, color.alpha))
+                lab = Color(40, 50, -60, space=LAB, alpha=0.5)
+                printed = lab.simulate_print(press, **view, **to_inks)
+                inks = Lab_to_CMYK(lab.values, profile=press, output=ScaleOut.NORMALIZED, **to_inks)
+                self.assertTrue(all_close(printed.values, CMYK_to_Lab(inks, profile=press, **back), 1e-9))
+                self.assertEqual((printed.space, printed.white, printed.alpha), (LAB, lab.white, 0.5))
+                # The same color in another color space and white
+                for space, white in ((IndependentSpace.XYZ, Illuminant.D65), (IndependentSpace.LUV, Illuminant.A),
+                                     (IndependentSpace.OKLCH, None)):
+                    other = lab.convert_to(space, white=white).simulate_print(press, **view, **to_inks)
+                    self.assertEqual((other.space, other.alpha), (space, 0.5))
+                    self.assertEqual(other.white, white or Illuminant.CSS_D65)
+                    self.assertTrue(all_close(other.convert_to(LAB, white=lab.white).values, printed.values, 1e-6))
+        # The color's own settings
+        settings_ = {"matrix_source": MatrixSource.PUBLISHED}
+        printed = Color("c86432", settings=settings_).simulate_print(press)
+        with settings(**settings_):
+            self.assertEqual(printed.values, simulate_print("c86432", profile=press, output=RGBOut.NORMALIZED))
+        self.assertEqual(printed.settings, settings_)
+        for color in (Color("c86432"), Color(60, 10, 5, space=LAB)):
+            with self.assertRaises(TypeError):
+                color.simulate_print(press, intent="perceptual")
+            with self.assertRaises(ValueError):
+                color.simulate_print(make_link_profile())
+            with self.assertRaises(OSError):
+                color.simulate_print(Path("missing.icc"))
+        with self.assertRaises(ValueError):
+            Color(60, 10, 5, space=LAB, observer=Observer.DEG_10).simulate_print(press)
 
     def test_differences_and_gamut(self):
         """Test the color differences and the gamut methods"""

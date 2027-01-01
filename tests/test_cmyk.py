@@ -2,8 +2,9 @@
 # pylint: disable=invalid-name
 import unittest
 
-from color_utilities import (CMYK_to_RGB, CMYK_to_RGB_approx, CMYKFormula, ColorSpace, ICCRenderingIntent, Lab_to_RGB,
-                             RGB_to_CMYK, RGB_to_CMYK_approx, RGB_to_Lab, RGBOut, ScaleOut)
+from color_utilities import (CMYK_to_RGB, CMYK_to_RGB_approx, CMYKFormula, ColorSpace, Gamut, ICCRenderingIntent,
+                             Lab_to_RGB, RGB_to_CMYK, RGB_to_CMYK_approx, RGB_to_Lab, RGBOut, ScaleOut)
+from color_utilities.colorimetry import CMYK_to_Lab, Lab_to_CMYK, RGB_to_RGB
 
 from .helpers import all_close
 from .icc_profiles import make_link_profile, make_lut, make_press_profile, make_profile, make_spot_profile, print_inks
@@ -54,6 +55,36 @@ class TestCMYKProfiles(unittest.TestCase):
         self.assertEqual(RGB_to_CMYK(codes, depth=10, profile=PRESS), RGB_to_CMYK(color, profile=PRESS))
         self.assertEqual(CMYK_to_RGB(0, 0, 0, 0, profile=PRESS, depth=10), (1023,) * 3)
         self.assertEqual(CMYK_to_RGB(0, 0, 0, 0, profile=PRESS, output=RGBOut.HEXP), "#ffffff")
+
+    def test_transfer_functions(self):
+        """Test the options and the bit depth of the transfer functions, and colors outside the gamut"""
+        LogC3, S_GAMUT = {"color_space": ColorSpace.ARRI_WIDE_GAMUT_3}, {"color_space": ColorSpace.S_GAMUT}
+        color, options = (0.4, 0.5, 0.3), {"EI": 1600}
+        for arguments, in_depth in (({**LogC3, "options": options}, 10), ({**S_GAMUT, "depth": 12}, 12), (S_GAMUT, None)):
+            with self.subTest(arguments=arguments):
+                inks = RGB_to_CMYK(color, profile=PRESS, output=ScaleOut.NORMALIZED, **arguments)
+                expected = Lab_to_CMYK(RGB_to_Lab(color, **arguments), profile=PRESS, output=ScaleOut.NORMALIZED)
+                self.assertTrue(all_close(inks, expected, 1e-9), (inks, expected))
+                RGB = CMYK_to_RGB(0.1, 0.4, 0.3, 0.0, profile=PRESS, output=RGBOut.NORMALIZED, **arguments)
+                Lab = CMYK_to_Lab(0.1, 0.4, 0.3, 0.0, profile=PRESS)
+                expected = Lab_to_RGB(Lab, output=RGBOut.NORMALIZED, **arguments)
+                self.assertTrue(all_close(RGB, expected, 1e-9), (RGB, expected))
+                codes = CMYK_to_RGB(0, 0, 0, 0, profile=PRESS, **{**arguments, "depth": in_depth})
+                self.assertEqual(max(codes) > 255, in_depth is not None)
+        self.assertEqual(options, {"EI": 1600})
+        self.assertNotEqual(RGB_to_CMYK(color, profile=PRESS, options=options, output=ScaleOut.DIRECT, **LogC3),
+                            RGB_to_CMYK(color, profile=PRESS, output=ScaleOut.DIRECT, **LogC3))
+        # A color outside sRGB has the inks of the same color in a larger color space
+        green = RGB_to_RGB(0.1, 0.6, 0.2, source=ColorSpace.REC_2020, target=ColorSpace.SRGB, gamut=Gamut.KEEP,
+                           output=RGBOut.NORMALIZED)
+        self.assertLess(min(green), 0)
+        result = RGB_to_CMYK(green, profile=PRESS, output=ScaleOut.NORMALIZED)
+        expected = RGB_to_CMYK(0.1, 0.6, 0.2, profile=PRESS, color_space=ColorSpace.REC_2020, output=ScaleOut.NORMALIZED)
+        self.assertTrue(all_close(result, expected, 1e-9), (result, expected))
+        for wrong in ({"options": {"EI": 1600}}, {"options": {"EI": [1]}}, {"options": {"negatives": 1}}):
+            for function, values in ((RGB_to_CMYK, color), (CMYK_to_RGB, (0, 0, 0, 0))):
+                with self.subTest(wrong=wrong, function=function.__name__), self.assertRaises(TypeError):
+                    function(values, profile=PRESS, **wrong)
 
     def test_wrong_arguments(self):
         """Test the errors for profiles of other kinds and for the other arguments"""

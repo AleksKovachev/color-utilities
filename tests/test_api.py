@@ -52,7 +52,7 @@ class TestAPI(unittest.TestCase):
         defaults = {RGBOut: RGBOut.ROUND, HueOut: HueOut.ROUND, LStarOut: LStarOut.DIRECT, ScaleOut: ScaleOut.DIRECT}
         exceptions = {name: ScaleOut.ROUND
                       for name in ("RGB_to_CMYK", "Lab_to_CMYK", "RGB_to_CMYK_approx", "RGB_to_YCbCr",
-                                   "get_CMYK_approx", "get_YCbCr")}
+                                   "get_CMYK", "get_CMYK_approx", "get_YCbCr")}
         exceptions |= {name: RGBOut.HEX for tools in (cu.adjust, cu.mixing, cu.schemes) for name in tools.__all__}
         exceptions |= {name: RGBOut.NORMALIZED for name in cu.transfer_functions.__all__}
         modules = (cu, cu.colorimetry, cu.video, cu.research_models, cu.transfer_functions, cu.Color)

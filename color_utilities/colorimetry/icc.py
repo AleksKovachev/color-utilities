@@ -8,6 +8,8 @@ from .._kernels import colorimetry as colorimetry_kernels
 from .._kernels import icc as icc_kernels
 from .._kernels import icc_conversions as conversion_kernels
 from .._kernels.cie import XYZ_to_Lab
+from .._kernels.transfer_functions import checks
+from ..data.color_spaces import COLOR_SPACES as CS
 from ..options import ColorSpace, ICCRenderingIntent, IndependentSpace, LStarOut, RGBOut, ScaleOut
 from ..settings import settings
 from ..types import AnyColor, CMYKColor, HexOrTuple, NumericColor, TupleTriplet
@@ -107,8 +109,10 @@ def convert_with_profiles(
     intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
     black_point_compensation: bool = True,
     abstract_profile: str | PathLike | bytes | None = None,
-    depth: int = 8,
+    depth: int | None = None,
     target_depth: int | None = None,
+    source_options: dict | None = None,
+    target_options: dict | None = None,
     output: RGBOut | ScaleOut | LStarOut | None = None) -> HexOrTuple:
     """### Converts a color between any two devices, each given by its ICC profile or by a color space of the library
 
@@ -133,8 +137,12 @@ def convert_with_profiles(
             `ABSOLUTE_COLORIMETRIC` doesn't use it. Defaults to True, as in Adobe's applications.
         `abstract_profile` (str | PathLike | bytes | None, optional): An ICC profile of the class Abstract, which \
             changes the colors on the way, for example their contrast. Defaults to None.
-        `depth` (int): The bit depth of int and hex R, G, B values of the source. Defaults to 8-bit (range 0-255)
+        `depth` (int | None, optional): The bit depth of int and hex R, G, B values of the source, also passed to the \
+            transfer function of a `ColorSpace`. None reads them as 8-bit. Defaults to None.
         `target_depth` (int | None, optional): The same for the target. None uses `depth`. Defaults to None.
+        `source_options` (dict | None, optional): Only for a `ColorSpace`: the options of the source's transfer \
+            function, listed in the `ColorSpace` docstring. Defaults to None.
+        `target_options` (dict | None, optional): The same for the target. Defaults to None.
         `output` (RGBOut | ScaleOut | LStarOut | None, optional): The output format: `RGBOut` for RGB, `LStarOut` for \
             L*a*b* and `ScaleOut` for the others. None gives rounded values, but unrounded ones for L*a*b* and XYZ. \
             Defaults to None.
@@ -150,19 +158,32 @@ def convert_with_profiles(
         - ICC.1:2022: https://www.color.org/specification/ICC.1-2022-05.pdf
         - Adobe Systems' Implementation of Black Point Compensation: https://archive.color.org/files/AdobeBPC.pdf
     """
-    depth = inputs.check_depth(depth)
+    depth = None if depth is None else inputs.check_depth(depth)
     target_depth = depth if target_depth is None else inputs.check_depth(target_depth)
     source, source_space = inputs.check_ICC_side(source, "source")
     target, target_space = inputs.check_ICC_side(target, "target")
-    color = inputs.check_ICC_color(color, source_space, depth)
+    source_options, target_options = dict(source_options or {}), dict(target_options or {})
+    for side, options, side_depth, name in ((source, source_options, depth, "source_options"),
+                                            (target, target_options, target_depth, "target_options")):
+        if isinstance(side, ColorSpace):
+            if side_depth is not None:
+                options["depth"] = side_depth
+            if options:
+                checks.check_options(CS[side].transfer_kernel, options)
+        elif options:
+            raise TypeError(f"{name} are the options of the transfer function of a ColorSpace, and that side isn't one!")
+    # A color outside the gamut of a color space has values outside 0-1, and a device has none
+    limits = None if isinstance(source, ColorSpace) else (0, 1)
+    color = inputs.check_ICC_color(color, source_space, depth or 8, limits)
     if not isinstance(intent, ICCRenderingIntent):
         raise TypeError("intent must be an ICCRenderingIntent member!")
     if abstract_profile is not None:
         abstract_profile = icc_profiles.check_ICC_profile(abstract_profile, ("Abstract",))
 
     convert = conversion_kernels.get_conversion(
-        source, target, intent, black_point_compensation, settings.matrix_source, abstract_profile)
-    return outputs.return_ICC_color(convert(color), target_space, output, target_depth)
+        source, target, intent, black_point_compensation, settings.matrix_source, abstract_profile,
+        tuple(sorted(source_options.items())), tuple(sorted(target_options.items())))
+    return outputs.return_ICC_color(convert(color), target_space, output, target_depth or 8)
 
 
 def simulate_print(
@@ -173,8 +194,9 @@ def simulate_print(
     black_point_compensation: bool = True,
     simulate_paper_color: bool = False,
     simulate_black_ink: bool = True,
-    depth: int = 8,
-    output = RGBOut.ROUND) -> HexOrTuple:
+    depth: int | None = None,
+    output = RGBOut.ROUND,
+    options: dict | None = None) -> HexOrTuple:
     """### Returns what an RGB color looks like when it's printed, from the ICC profile of the press (a soft proof)
 
     The color is converted to the inks and back, as with `Proof Colors` in Adobe Photoshop. `get_DeltaE2000` tells \
@@ -205,8 +227,12 @@ def simulate_print(
             says. Defaults to False.
         `simulate_black_ink` (bool, optional): Whether the black of the press looks as light as it's printed. False \
             shows it as the black of the screen, and hides how much darker the wanted color is. Defaults to True.
-        `depth` (int): The bit depth of the input and output RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | None, optional): The bit depth of the input and output RGB values, also passed to the transfer \
+            function of the color space. None reads ints as 8-bit and gives 8-bit output. Defaults to None.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     ### Raises:
         OSError: If the file of the profile can't be read
@@ -220,21 +246,23 @@ def simulate_print(
         - Adobe Systems' Implementation of Black Point Compensation: https://archive.color.org/files/AdobeBPC.pdf
         - Photoshop's proofing options: https://helpx.adobe.com/ca/photoshop/using/proofing-colors.html
     """
-    depth = inputs.check_depth(depth)
-    RGB = inputs.check_color(color, normalized=True, depth=depth)
     profile = icc_profiles.check_ICC_profile(profile)
     color_space = colorimetry_kernels.check_colorimetry(color_space=color_space)[2]
     if not isinstance(intent, ICCRenderingIntent):
         raise TypeError("intent must be an ICCRenderingIntent member!")
-
-    print_color = conversion_kernels.get_conversion(
-        color_space, profile, intent, black_point_compensation, settings.matrix_source)
-    # The way back shows the measured colors of the inks, so it's colorimetric for every intent
-    view_intent = (ICCRenderingIntent.ABSOLUTE_COLORIMETRIC if simulate_paper_color
-                   else ICCRenderingIntent.RELATIVE_COLORIMETRIC)
-    view_print = conversion_kernels.get_conversion(
-        profile, color_space, view_intent, not simulate_black_ink, settings.matrix_source)
-    return outputs.return_RGB(view_print(print_color(RGB)), normalized_input=True, depth=depth, output=output)
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
+    # None reads ints as 8-bit, gives 8-bit output and leaves the transfer function its own default depth
+    if depth is not None:
+        depth = inputs.check_depth(depth)
+        options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
+    # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
+    RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
+    RGB = conversion_kernels.simulate_print(
+        RGB, color_space, profile, intent, black_point_compensation, simulate_paper_color, simulate_black_ink,
+        settings.matrix_source, tuple(sorted(options.items())))
+    return outputs.return_RGB(RGB, normalized_input=True, depth=8 if depth is None else depth, output=output)
 
 
 def convert_with_device_link(

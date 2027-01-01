@@ -104,6 +104,8 @@ class TestICCConversions(unittest.TestCase):
                 self.assert_color(result, expected, 0.05)
         codes = convert_with_profiles("c86432", source=SRGB, target=Adobe_RGB, target_depth=10, output=RGBOut.DIRECT)
         self.assertGreater(codes[0], 255)
+        with self.assertRaises(ValueError):     # A device has no values outside 0-1
+            convert_with_profiles(1.2, 0.5, 0.1, source=Adobe_RGB, target=SRGB)
         self.assertEqual(convert_with_profiles(1023, 1023, 1023, source=Adobe_RGB, target=SRGB, depth=10, target_depth=8,
                                                output=RGBOut.HEX), "ffffff")
 
@@ -154,6 +156,29 @@ class TestICCConversions(unittest.TestCase):
             with self.subTest(intent=intent):
                 result = simulate_print("c86432", profile=printer, intent=intent, output=RGBOut.NORMALIZED)
                 self.assert_color(RGB_to_Lab(result), (60, 0, 0), 0.01)
+
+    def test_transfer_options(self):
+        """Test the options and the bit depths of the transfer functions of the color spaces"""
+        LogC3, options = ColorSpace.ARRI_WIDE_GAMUT_3, {"EI": 1600}
+        arguments = {"color_space": LogC3, "options": options, "depth": 10}
+        inks = RGB_to_CMYK(600, 500, 400, profile=PRESS, **arguments)
+        self.assertEqual(convert_with_profiles(600, 500, 400, source=LogC3, target=PRESS, depth=10, source_options=options),
+                         inks)
+        self.assertEqual(convert_with_profiles(inks, source=PRESS, target=LogC3, target_depth=10, target_options=options),
+                         CMYK_to_RGB(inks, profile=PRESS, **arguments))
+        inks = RGB_to_CMYK(600, 500, 400, profile=PRESS, output=ScaleOut.NORMALIZED, **arguments)
+        self.assertEqual(simulate_print(600, 500, 400, profile=PRESS, **arguments),
+                         CMYK_to_RGB(inks, profile=PRESS, black_point_compensation=False, **arguments))
+        # S-Log changes with the depth, and each side has its own
+        S_GAMUT, back = ColorSpace.S_GAMUT, {"output": RGBOut.NORMALIZED}
+        self.assertEqual(convert_with_profiles(30, 40, 35, 0, source=PRESS, target=S_GAMUT, depth=10, target_depth=12, **back),
+                         CMYK_to_RGB(30, 40, 35, 0, profile=PRESS, color_space=S_GAMUT, depth=12, **back))
+        # Values outside 0-1 are colors outside the gamut of a color space
+        color = (1.2, 0.5, -0.1)
+        self.assertEqual(convert_with_profiles(color, source=SRGB, target=PRESS), RGB_to_CMYK(color, profile=PRESS))
+        for wrong in ({"source_options": {"EI": 1600}}, {"target_options": {"EI": 1600}}):
+            with self.subTest(wrong=wrong), self.assertRaises(TypeError):
+                convert_with_profiles("c86432", source=SRGB, target=PRESS, **wrong)
 
     def test_device_link(self):
         """Test a DeviceLink profile from RGB to CMYK"""

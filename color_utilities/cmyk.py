@@ -6,6 +6,8 @@ from ._internal import icc_profiles, inputs, outputs
 from ._kernels import cmyk as cmyk_kernels
 from ._kernels import colorimetry as colorimetry_kernels
 from ._kernels import icc_conversions as conversion_kernels
+from ._kernels.transfer_functions import checks
+from .data.color_spaces import COLOR_SPACES as CS
 from .options import CMYKFormula, ColorSpace, ICCRenderingIntent, RGBOut, ScaleOut
 from .settings import settings
 from .types import AnyColor, HexOrTuple, NumericColor, CMYKColor
@@ -19,8 +21,9 @@ def RGB_to_CMYK(
     color_space = ColorSpace.SRGB,
     intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
     black_point_compensation: bool = True,
-    depth: int = 8,
-    output = ScaleOut.ROUND) -> CMYKColor:
+    depth: int | None = None,
+    output = ScaleOut.ROUND,
+    options: dict | None = None) -> CMYKColor:
     """### Returns the inks that print an RGB color, from the ICC profile of the press
 
     The results match the ones of Adobe Photoshop closely. Presses can't print the most vivid colors of a \
@@ -40,8 +43,12 @@ def RGB_to_CMYK(
         `black_point_compensation` (bool, optional): Whether the black of the source becomes the black of the \
             target, so the details in the shadows stay. All colors change a little with it, the dark ones the most. \
             `ABSOLUTE_COLORIMETRIC` doesn't use it. Defaults to True, as in Adobe's applications.
-        `depth` (int): The bit depth of the input RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | None, optional): The bit depth of the input RGB values, also passed to the transfer function \
+            of the color space. None reads ints as 8-bit. Defaults to None.
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     ### Raises:
         OSError: If the file of the profile can't be read
@@ -54,14 +61,23 @@ def RGB_to_CMYK(
         - ICC.1:2022: https://www.color.org/specification/ICC.1-2022-05.pdf
         - Adobe Systems' Implementation of Black Point Compensation: https://archive.color.org/files/AdobeBPC.pdf
     """
-    RGB = inputs.check_color(color, normalized=True, depth=depth)
     profile = icc_profiles.check_ICC_profile(profile, color_space="CMYK")
     color_space = colorimetry_kernels.check_colorimetry(color_space=color_space)[2]
     if not isinstance(intent, ICCRenderingIntent):
         raise TypeError("intent must be an ICCRenderingIntent member!")
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
+    # None reads ints as 8-bit and leaves the transfer function its own default depth
+    if depth is not None:
+        depth = inputs.check_depth(depth)
+        options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
+    # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
+    RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
 
     convert = conversion_kernels.get_conversion(
-        color_space, profile, intent, black_point_compensation, settings.matrix_source)
+        color_space, profile, intent, black_point_compensation, settings.matrix_source,
+        source_options=tuple(sorted(options.items())))
     return outputs.return_scale(convert(RGB), output)
 
 
@@ -71,8 +87,9 @@ def CMYK_to_RGB(
     color_space = ColorSpace.SRGB,
     intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
     black_point_compensation: bool = True,
-    depth: int = 8,
-    output = RGBOut.ROUND) -> HexOrTuple:
+    depth: int | None = None,
+    output = RGBOut.ROUND,
+    options: dict | None = None) -> HexOrTuple:
     """### Returns the RGB color that inks print, from the ICC profile of the press
 
     The results match the ones of Adobe Photoshop closely. Printed colors outside the RGB color space, \
@@ -92,8 +109,12 @@ def CMYK_to_RGB(
         `black_point_compensation` (bool, optional): Whether the black of the press becomes the black of the screen. \
             False shows how dark the press can really print. All colors change a little with it, the dark ones the \
             most. `ABSOLUTE_COLORIMETRIC` doesn't use it. Defaults to True, as in Adobe's applications.
-        `depth` (int): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int | None, optional): The bit depth of the output RGB values, also passed to the transfer function \
+            of the color space. None gives 8-bit output. Defaults to None.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
+        `options` (dict | None, optional): The options of the color space's transfer function, \
+            such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
+            and any other raises a TypeError. Defaults to None.
 
     ### Raises:
         OSError: If the file of the profile can't be read
@@ -106,16 +127,23 @@ def CMYK_to_RGB(
         - ICC.1:2022: https://www.color.org/specification/ICC.1-2022-05.pdf
         - Adobe Systems' Implementation of Black Point Compensation: https://archive.color.org/files/AdobeBPC.pdf
     """
-    depth = inputs.check_depth(depth)
     CMYK = inputs.check_CMYK(CMYK)
     profile = icc_profiles.check_ICC_profile(profile, color_space="CMYK")
     color_space = colorimetry_kernels.check_colorimetry(color_space=color_space)[2]
     if not isinstance(intent, ICCRenderingIntent):
         raise TypeError("intent must be an ICCRenderingIntent member!")
+    options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
+    # None gives 8-bit output and leaves the transfer function its own default depth
+    if depth is not None:
+        depth = inputs.check_depth(depth)
+        options["depth"] = depth
+    if options:
+        checks.check_options(CS[color_space].transfer_kernel, options)
 
     convert = conversion_kernels.get_conversion(
-        profile, color_space, intent, black_point_compensation, settings.matrix_source)
-    return outputs.return_RGB(convert(CMYK), normalized_input=True, depth=depth, output=output)
+        profile, color_space, intent, black_point_compensation, settings.matrix_source,
+        target_options=tuple(sorted(options.items())))
+    return outputs.return_RGB(convert(CMYK), normalized_input=True, depth=8 if depth is None else depth, output=output)
 
 
 def RGB_to_CMYK_approx(*color: AnyColor, depth: int = 8, formula = CMYKFormula.MULTIPLICATIVE,

@@ -7,16 +7,20 @@ from collections.abc import Callable
 from itertools import product
 
 import color_utilities as cu
-from color_utilities import (Adaptation, CMYKFormula, ColorModel, ColorSpace, Gamut, GamutMapping, HueOut, Illuminant,
-                             IndependentSpace, LStarOut, MatrixSource, Observer, RGBOut, ScaleOut, YCbCrStandard,
+from color_utilities import (Adaptation, CMYKFormula, ColorModel, ColorSpace, Gamut, GamutMapping, HueOut, ICCRenderingIntent,
+                             Illuminant, IndependentSpace, LStarOut, MatrixSource, Observer, RGBOut, ScaleOut, YCbCrStandard,
                              colorimetry, convert, research_models, settings, video)
 from color_utilities.convert import _MODEL_OPTIONS
+
+from .icc_profiles import make_link_profile, make_lut, make_press_profile, make_profile
+
+PRESS = make_press_profile()
 
 # The color forms by the names the functions have for them. RGB is sRGB, the default of the functions.
 FORMS = {
     "RGB": ColorSpace.SRGB, "HSL": ColorModel.HSL, "HLS": ColorModel.HLS, "HSV": ColorModel.HSV,
     "HSI": ColorModel.HSI, "HSP": ColorModel.HSP, "IHLS": ColorModel.IHLS, "HCL": ColorModel.HCL,
-    "CMYK_approx": ColorModel.CMYK_APPROX, "YCbCr": ColorModel.YCBCR, "XYZ": IndependentSpace.XYZ,
+    "CMYK": ColorModel.CMYK, "CMYK_approx": ColorModel.CMYK_APPROX, "YCbCr": ColorModel.YCBCR, "XYZ": IndependentSpace.XYZ,
     "Yxy": IndependentSpace.YXY, "Lab": IndependentSpace.LAB, "LChab": IndependentSpace.LCHAB,
     "Luv": IndependentSpace.LUV, "LChuv": IndependentSpace.LCHUV, "Oklab": IndependentSpace.OKLAB, "OkLCh": IndependentSpace.OKLCH}
 HUE_COLORS = ((0, 0, 0), (20, 100, 62), (200, 0, 50), (400, 30, 90), (0.6, 0.4, 0.3), (120, 0.5, 0.25))
@@ -26,7 +30,7 @@ LCH_COLORS = ((0, 0, 0), (100, 0, 0), (50, 40, 250), (50.5, 150, 320))
 COLORS = {
     "RGB": (("ff8040",), (0, 0, 0), (255, 255, 255), (128, 128, 128), (13, 200, 77), (0.2, 0.5, 0.9)),
     **{name: HUE_COLORS for name in ("HSL", "HLS", "HSV", "HSI", "HSP", "IHLS", "HCL")},
-    "CMYK_approx": ((0, 0, 0, 0), (0, 0, 0, 100), (10, 20, 30, 40), (0.0, 0.5, 0.75, 0.1)),
+    **{name: ((0, 0, 0, 0), (0, 0, 0, 100), (10, 20, 30, 40), (0.0, 0.5, 0.75, 0.1)) for name in ("CMYK", "CMYK_approx")},
     "YCbCr": ((16, 128, 128), (235, 128, 128), (81, 90, 240), (0.5, 0.1, -0.2)),
     "XYZ": ((0, 0, 0), (20, 30, 40), (41.24, 21.26, 1.93), (10.0, 5.0, 90.0)),
     "Yxy": ((0, 0.3127, 0.329), (100, 0.3127, 0.329), (20, 0.64, 0.33), (50.0, 0.2, 0.1)),
@@ -60,7 +64,7 @@ def get_output_type(form) -> type | None:
         return RGBOut
     if form in (IndependentSpace.OKLAB, IndependentSpace.OKLCH):
         return None
-    if form in (ColorModel.CMYK_APPROX, ColorModel.YCBCR, IndependentSpace.XYZ, IndependentSpace.YXY):
+    if form in (ColorModel.CMYK, ColorModel.CMYK_APPROX, ColorModel.YCBCR, IndependentSpace.XYZ, IndependentSpace.YXY):
         return ScaleOut
     return HueOut if isinstance(form, ColorModel) else LStarOut
 
@@ -92,6 +96,10 @@ class TestConvert(unittest.TestCase):
     def compare(self, source: str, target: str, color: tuple, named_options: dict, options: dict) -> None:
         """Checks that convert gives the results of a named function, or raises the same type of error"""
         function = NAMED_FUNCTIONS[source, target]
+        if "CMYK" in (source, target):  # Only CMYK has a profile, and it's always needed
+            named_options = {**named_options, "profile": PRESS}
+            side = "source" if source == "CMYK" else "target"
+            options = {**options, f"{side}_options": {"profile": PRESS}}
         with self.subTest(function=function.__name__, color=color, options=named_options):
             try:
                 expected = function(*color, **named_options)
@@ -126,7 +134,9 @@ class TestConvert(unittest.TestCase):
             parameters = inspect.signature(NAMED_FUNCTIONS[source, target]).parameters
             for color in COLORS[source]:
                 for name, value in (("adaptation", Adaptation.CAT16), ("observer", Observer.DEG_10),
-                                    ("gamut", Gamut.KEEP), ("gamut", Gamut.MAP), ("big_float", False)):
+                                    ("gamut", Gamut.KEEP), ("gamut", Gamut.MAP), ("big_float", False),
+                                    ("intent", ICCRenderingIntent.ABSOLUTE_COLORIMETRIC),
+                                    ("black_point_compensation", False)):
                     if name in parameters:
                         self.compare(source, target, color, {name: value}, {name: value})
                 if "gamut" in parameters:
@@ -201,8 +211,9 @@ class TestConvert(unittest.TestCase):
                              colorimetry.RGB_to_RGB("ff8040", **pair, source_options=options))
 
     def test_round_trips(self):
-        """Test that every pair of forms round-trips"""
-        forms = [*FORMS.values(), ColorSpace.DISPLAY_P3, ColorSpace.REC_2020, ColorSpace.PROPHOTO]
+        """Test that every pair of forms round-trips. The tables of a CMYK profile only do approximately."""
+        forms = [form for form in FORMS.values() if form is not ColorModel.CMYK]
+        forms += [ColorSpace.DISPLAY_P3, ColorSpace.REC_2020, ColorSpace.PROPHOTO]
         for matrix_source, color in product((MatrixSource.CALCULATED_XY_WHITE, MatrixSource.CALCULATED_TABLE_WHITE),
                                             ((200, 120, 90), (60, 90, 180))):
             with settings(matrix_source=matrix_source):
@@ -227,6 +238,77 @@ class TestConvert(unittest.TestCase):
                              xyz_white=Illuminant.CSS_D65)))
         self.assert_same(convert(0, 50, 75, 10, source=ColorModel.CMYK_APPROX, target=ColorModel.HSV),
                          cu.RGB_to_HSV(cu.CMYK_to_RGB_approx(0, 50, 75, 10, output=N)))
+
+    def test_profiles(self):
+        """Test CMYK against the chains of the named functions, and the arguments that it has or doesn't take"""
+        CMYK, N, S = ColorModel.CMYK, RGBOut.NORMALIZED, IndependentSpace
+        to_press, from_press = {"target_options": {"profile": PRESS}}, {"source_options": {"profile": PRESS}}
+        P3 = ColorSpace.DISPLAY_P3
+        self.assert_same(convert(20, 100, 62, source=ColorModel.HSL, target=CMYK, color_space=P3, **to_press),
+                         cu.RGB_to_CMYK(cu.HSL_to_RGB(20, 100, 62, output=N), profile=PRESS, color_space=P3))
+        self.assert_same(convert(10, 40, 30, 0, source=CMYK, target=ColorModel.HSV, **from_press),
+                         cu.RGB_to_HSV(cu.CMYK_to_RGB(10, 40, 30, 0, profile=PRESS, output=N)))
+        # The other spaces that don't depend on a device get their default whites
+        Lab = colorimetry.CMYK_to_Lab(10, 40, 30, 0, profile=PRESS)
+        for target, expected in ((S.XYZ, colorimetry.Lab_to_XYZ(Lab)), (S.LCHAB, colorimetry.Lab_to_LChab(Lab)),
+                                 (S.YXY, colorimetry.XYZ_to_Yxy(colorimetry.Lab_to_XYZ(Lab)))):
+            with self.subTest(target=target):
+                self.assert_same(convert(10, 40, 30, 0, source=CMYK, target=target, **from_press), expected)
+                back = convert(expected, source=target, target=CMYK, output=ScaleOut.NORMALIZED, **to_press)
+                self.assert_same(back, colorimetry.Lab_to_CMYK(Lab, profile=PRESS, output=ScaleOut.NORMALIZED))
+        # L*a*b* values that no color has don't change, since they don't go through XYZ
+        tables = {"A2B0": make_lut(2, 2, [(0, 65535)] * 4, (0, 0x6000, 0x8000) * 16, [(0, 65535)] * 3)}
+        options = {"source_options": {"profile": make_profile(tables, version=(2, 0))}, "black_point_compensation": False}
+        self.assert_same(convert(0, 0, 0, 0, source=CMYK, target=S.LAB, **options), (0.0, -32.0, 0.0))
+        # A white of its own
+        XYZ = convert(10, 40, 30, 0, source=CMYK, target=S.XYZ, target_white=Illuminant.A, **from_press)
+        self.assert_same(XYZ, colorimetry.Lab_to_XYZ(Lab, xyz_white=Illuminant.A))
+        # Colors outside sRGB: pure cyan ink is one
+        cyan = {"source": CMYK, "target": ColorSpace.SRGB, "output": N, **from_press}
+        kept, mapped = (convert(100, 0, 0, 0, gamut=gamut, **cyan) for gamut in (Gamut.KEEP, Gamut.MAP))
+        self.assertLess(min(kept), 0)
+        expected = colorimetry.Lab_to_CMYK(colorimetry.CMYK_to_Lab(100, 0, 0, 0, profile=PRESS), profile=PRESS)
+        self.assert_same(convert(kept, source=ColorSpace.SRGB, target=CMYK, **to_press), expected)
+        self.assertTrue(colorimetry.is_in_gamut(colorimetry.RGB_to_XYZ(mapped), big_float=True))
+        # The options and the bit depth of the transfer function
+        LogC3 = ColorSpace.ARRI_WIDE_GAMUT_3
+        expected = cu.RGB_to_CMYK(600, 500, 400, profile=PRESS, color_space=LogC3, depth=10, options={"EI": 1600})
+        self.assert_same(convert(600, 500, 400, source=LogC3, target=CMYK, depth=10, source_options={"EI": 1600},
+                                 **to_press), expected)
+
+    def test_two_profiles(self):
+        """Test CMYK from one press to another, and that the inks stay the same for the same press"""
+        CMYK, inks = ColorModel.CMYK, (100, 90, 80, 70)
+        other = PRESS + bytes(4)    # The same profile, but not the same contents
+        for intent, compensation in product(ICCRenderingIntent, (True, False)):
+            options = {"intent": intent, "black_point_compensation": compensation}
+            with self.subTest(**options):
+                result = convert(inks, source=CMYK, target=CMYK, source_options={"profile": PRESS},
+                                 target_options={"profile": other}, **options)
+                self.assertEqual(result, colorimetry.convert_with_profiles(inks, source=PRESS, target=other, **options))
+                self.assertNotEqual(result, inks)
+                self.assertEqual(convert(inks, source=CMYK, target=CMYK, source_options={"profile": PRESS},
+                                         target_options={"profile": PRESS}, **options), inks)
+
+    def test_profile_errors(self):
+        """Test the errors of CMYK without a profile and with arguments that it doesn't take"""
+        sRGB, CMYK, profile = ColorSpace.SRGB, ColorModel.CMYK, {"profile": PRESS}
+        line = (0, 65535)
+        for_RGB = make_profile({"B2A0": make_lut(2, 2, [line] * 3, (0, 0, 0) * 8, [line] * 3)}, color_space="RGB")
+        with self.assertRaisesRegex(TypeError, "target_options={\"profile\""):
+            convert("ff8040", source=sRGB, target=CMYK)
+        for error, kwargs in ((TypeError, {"target_options": {"profile": 5}}),
+                              (TypeError, {"target_options": {**profile, "formula": CMYKFormula.POSTSCRIPT}}),
+                              (TypeError, {"intent": "perceptual"}), (TypeError, {"target_white": Illuminant.D50}),
+                              (TypeError, {"color_space": ColorSpace.DISPLAY_P3}), (TypeError, {"output": RGBOut.HEX}),
+                              (ValueError, {"observer": Observer.DEG_10}),
+                              (ValueError, {"target_options": {"profile": make_link_profile()}}),
+                              (ValueError, {"target_options": {"profile": for_RGB}}),
+                              (OSError, {"target_options": {"profile": "missing.icc"}})):
+            with self.subTest(kwargs=kwargs), self.assertRaises(error):
+                convert("ff8040", **{"source": sRGB, "target": CMYK, "target_options": profile, **kwargs})
+        with self.assertRaises(TypeError):
+            convert("ff8040", source=sRGB, target=ColorModel.HSL, target_options=profile)
 
     def test_model_color_space(self):
         """Test which RGB color space a color model describes"""

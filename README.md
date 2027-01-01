@@ -219,7 +219,7 @@ Contains the enums whose members are the options of the functions.
 
 | Enum | Description |
 | - | - |
-| `ColorModel` | the ways to describe the colors of an RGB color space (HSL, HLS, HSV, HSP, HSI, IHLS, HCL, approximate CMYK, Y'CbCr), for `convert`. The functions that work in a color model take RGB, HSL, HSV, HSP or HSI. |
+| `ColorModel` | the ways to describe the colors of an RGB color space (HSL, HLS, HSV, HSP, HSI, IHLS, HCL, CMYK, approximate CMYK, Y'CbCr), for `convert`. The functions that work in a color model take RGB, HSL, HSV, HSP or HSI. |
 | `ColorSpace` | the RGB color spaces of `COLOR_SPACES`, with their other names as aliases |
 | `IndependentSpace` | the color spaces that don't depend on a device (XYZ, Yxy, L*a*b*, LCh(ab), L*u*v*, LCh(uv), Oklab, OkLCh), for `convert` and `Color` |
 | `RGBOut`, `HueOut` and `ScaleOut` | the output forms of different color values: **hex**, **rounded**, **normalized** or **direct**. |
@@ -397,6 +397,8 @@ convert("ff8040", source=ColorSpace.SRGB, target=ColorSpace.DISPLAY_P3, output=R
 convert("ff8040", source=ColorSpace.REC_709, target=ColorModel.YCBCR,                          # (145, 87, 186)
         target_options={"standard": YCbCrStandard.BT_709})
 ```
+* `ColorModel.CMYK` stands for the inks of a press, and needs its ICC profile:
+  `target_options={"profile": "CoatedFOGRA39.icc"}`. `intent` and `black_point_compensation` work as in `RGB_to_CMYK`.
 * A color model describes the R, G, B values of an RGB color space: the one on the other side, or sRGB. The
   `color_space` argument chooses another one.
 * Every setting has the default of the named functions: the whites, the output format and the options in
@@ -420,10 +422,13 @@ published = Color("ff8040", settings={"matrix_source": MatrixSource.PUBLISHED}) 
 ```
 * `space`, `values`, `white`, `observer`, `depth` and `options`: the color as it's stored
 * `convert_to`: to any `ColorSpace` or `IndependentSpace`, as `convert` does
-* `from_HSL`, `from_HLS`, `from_HSV`, `from_HSI`, `from_HSP`, `from_HCL`, `from_IHLS`, `from_CMYK_approx`,
-  `from_YCbCr` and `from_DCDM`: new colors from the values of other color models
+* `from_HSL`, `from_HLS`, `from_HSV`, `from_HSI`, `from_HSP`, `from_HCL`, `from_IHLS`, `from_CMYK`,
+  `from_CMYK_approx`, `from_YCbCr` and `from_DCDM`: new colors from the values of other color models
 * `get_RGB`, `get_hex`, `get_HSL`, `get_HLS`, `get_HSV`, `get_HSI`, `get_HSP`, `get_HCL`,
   `get_IHLS`, `get_CMYK_approx`, `get_YCbCr` and `get_WebSafe_color`: an RGB color's values in other forms
+* `get_CMYK`: the inks that print any color, with the ICC profile of the press, which `from_CMYK` takes too
+* `simulate_print`: what any color looks like when it's printed, so `color.get_DeltaE2000(color.simulate_print(profile))`
+  tells how far the print is from the wanted color
 * The functions for RGB colors, under their own names: `get_color_brightness`, `get_hue`,
   `saturate`, `desaturate`, `change_color_brightness`, `halve_color`, `get_complementary_color`, the five
   `make_..._scheme` functions, `interpolate_color`, `get_gradient`, `get_mean_color`, `composite_colors`,

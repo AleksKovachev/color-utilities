@@ -221,6 +221,8 @@ METHOD_INPUTS = {
     "get_mean_color": (("0000ff",), ("0000ff", (10, 20, 30)), ()),
     "convert_to": tuple((space,) for space in (*IndependentSpace, *ColorSpace)),
     "change_settings": ()}
+# The options that some Color methods always need
+METHOD_OPTIONS = {name: {"profile": PROFILES["PRESS"]} for name in ("from_CMYK", "get_CMYK", "simulate_print")}
 # Calls run inside settings blocks, with the functions they apply to
 SETTINGS_BLOCKS = (
     ({"matrix_source": MatrixSource.PUBLISHED}, ("RGB_to_XYZ", "XYZ_to_RGB", "RGB_to_RGB", "RGB_to_Lab",
@@ -455,7 +457,7 @@ def add_color_calls(call_list: CallList) -> None:
 
             def add_class_call(args, kwargs, name=name):
                 call_list.add_method(None, name, args, kwargs)
-            add_expanded_calls(add_class_call, method, inputs, {})
+            add_expanded_calls(add_class_call, method, inputs, METHOD_OPTIONS.get(name, {}))
             continue
         method = getattr(Color, name)
         given = METHOD_INPUTS.get(name, ((),))
@@ -464,7 +466,7 @@ def add_color_calls(call_list: CallList) -> None:
                 call_list.add_method(receiver, name, args, kwargs)
             # Every receiver gets the inputs in every output form; the first two get the option variations
             inputs = {"valid": given, "variations": given[:1] if index < 2 else (), "invalid": ()}
-            add_expanded_calls(add_method_call, method, inputs, {})
+            add_expanded_calls(add_method_call, method, inputs, METHOD_OPTIONS.get(name, {}))
     for receiver in receivers[:2]:
         for values in ({"matrix_source": MatrixSource.PUBLISHED}, {"allow_imaginary_colors": False}, {"bad": 1}):
             call_list.add_method(receiver, "change_settings", (), values)

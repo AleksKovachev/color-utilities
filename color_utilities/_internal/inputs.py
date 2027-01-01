@@ -401,7 +401,8 @@ def check_ICC_side(
     return side, get_ICC_profile(side).color_space
 
 
-def check_ICC_color(color: tuple, space: str, depth: int = 8) -> tuple[float, ...]:
+def check_ICC_color(
+    color: tuple, space: str, depth: int = 8, limits: tuple | None = (0, 1)) -> tuple[float, ...]:
     """### Checks a color of any color space that an ICC profile can have, and returns it as the kernels take it
 
     ### Args:
@@ -409,6 +410,8 @@ def check_ICC_color(color: tuple, space: str, depth: int = 8) -> tuple[float, ..
             their usual ranges, and percentages for all other color spaces
         `space` (str): The color space, a key of `CHANNELS`
         `depth` (int): The bit depth of R, G, B. Defaults to 8-bit (range 0-255).
+        `limits` (tuple | None, optional): The lowest and the highest allowed R, G, B on the 0-1 scale, or None for no \
+            range check, as in `check_color`. Defaults to (0, 1).
 
     ### Raises:
         TypeError: If a value has the wrong type
@@ -416,7 +419,7 @@ def check_ICC_color(color: tuple, space: str, depth: int = 8) -> tuple[float, ..
     """
     match space:
         case "RGB":
-            return check_color(color, normalized=True, depth=depth)
+            return check_color(color, normalized=True, depth=depth, limits=limits)
         case "Lab":
             return check_Lab(color)
         case "XYZ":
