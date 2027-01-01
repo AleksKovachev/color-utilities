@@ -26,6 +26,7 @@ from ._kernels import research_models as research_kernels
 from ._kernels import ycbcr as ycbcr_kernels
 from ._kernels.transfer_functions import checks
 from .data.color_spaces import COLOR_SPACES as CS
+from .data.constants import DEFAULT_CMYK_PROFILE
 from .options import (Adaptation, CMYKFormula, ColorModel, ColorSpace, Gamut, GamutMapping, HueOut,
                       ICCRenderingIntent, Illuminant, IndependentSpace, LStarOut, Observer, RGBOut, ScaleOut,
                       YCbCrStandard)
@@ -50,7 +51,7 @@ _MODELS: Final[dict[ColorModel, tuple[Callable, Callable]]] = {
                        lambda YCbCr, standard, legal: ycbcr_kernels.YCbCr_to_RGB(YCbCr, standard))}
 # The options of the color models that have some, with their defaults
 _MODEL_OPTIONS: Final[dict[ColorModel, dict]] = {
-    ColorModel.CMYK: {"profile": icc_profiles.DEFAULT_CMYK_PROFILE},
+    ColorModel.CMYK: {"profile": DEFAULT_CMYK_PROFILE},
     ColorModel.HCL: {"gamma": 3, "Y0": 100, "exact": True},
     ColorModel.CMYK_APPROX: {"formula": CMYKFormula.MULTIPLICATIVE},
     ColorModel.YCBCR: {"standard": YCbCrStandard.BT_601, "legal": True}}
@@ -199,7 +200,7 @@ def convert(
         if source is target:
             values = inputs.check_CMYK(color)
             if source_options != target_options:
-                values = conversion_kernels.get_conversion(
+                values = conversion_kernels.get_ICC_conversion(
                     source_options["profile"], target_options["profile"], **profile_arguments)(values)
             return _format_values(values, target, output, 8, target_options)
     # Between a color model and its own color space, R, G and B stay encoded
@@ -215,7 +216,7 @@ def convert(
     form = target
     if source is ColorModel.CMYK:
         source, source_white = _get_connection_space(target), Illuminant.ICC_D50
-        values = conversion_kernels.get_conversion(source_options["profile"], source, **profile_arguments)(values)
+        values = conversion_kernels.get_ICC_conversion(source_options["profile"], source, **profile_arguments)(values)
     elif target is ColorModel.CMYK:
         target, target_white = _get_connection_space(source), Illuminant.ICC_D50
 
@@ -254,11 +255,11 @@ def convert(
             "mapping": mapping, "source_options": source_transfer, "target_options": target_transfer,
             "matrix_source": settings.matrix_source}
         if not settings.allow_imaginary_colors:
-            _check_middle_XYZ(values, arguments)
+            _check_middle_XYZ(values, arguments, form is ColorModel.CMYK)
         values = convert_kernels.convert_space(values, **arguments)
 
     if form is ColorModel.CMYK:
-        values = conversion_kernels.get_conversion(target, target_options["profile"], **profile_arguments)(values)
+        values = conversion_kernels.get_ICC_conversion(target, target_options["profile"], **profile_arguments)(values)
     elif isinstance(target, ColorSpace):
         values = outputs.apply_gamut(values, gamut, output, depth=target_depth or 8)
     elif isinstance(target, ColorModel):
@@ -354,17 +355,21 @@ def _have_one_white(source: IndependentSpace, target: ColorForm) -> bool:
     return source is target
 
 
-def _check_middle_XYZ(values: Triplet, arguments: dict) -> None:
+def _check_middle_XYZ(values: Triplet, arguments: dict, is_to_inks: bool) -> None:
     """Checks the XYZ values on the way between two color spaces for imaginary colors. `arguments` are those of the \
-        kernel that converts the values.
+        kernel that converts the values, and `is_to_inks` tells that CMYK follows, so their target isn't the output.
 
     XYZ and Yxy input is already checked, and XYZ output isn't checked, as in the functions named after the \
         conversions. The kernel checks nothing, so the XYZ values are calculated here on their own."""
     source, target = arguments["source"], arguments["target"]
-    if target is IndependentSpace.XYZ or source in (IndependentSpace.XYZ, IndependentSpace.YXY):
+    if source in (IndependentSpace.XYZ, IndependentSpace.YXY):
         return
     white = arguments["source_white"]
-    if isinstance(source, ColorSpace):
+    if is_to_inks:
+        white = arguments["target_white"]
+    elif target is IndependentSpace.XYZ:
+        return
+    elif isinstance(source, ColorSpace):
         if isinstance(target, ColorSpace):
             return
         white = arguments["target_white"]

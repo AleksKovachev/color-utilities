@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy
 
 from color_utilities import (change_color_brightness, CMYK_to_RGB, CMYK_to_RGB_approx, Color, ColorSpace,
-                             composite_colors, desaturate, Gamut, get_color_brightness,
+                             composite_colors, desaturate, Gamut, GamutMapping, get_color_brightness,
                              get_complementary_color, get_DeltaE2000, get_DeltaE_OK, get_gradient,
                              get_hue, get_mean_color, halve_color, HLS_to_RGB, HSI_to_RGB,
                              HSL_to_RGB, HSP_to_RGB, HSV_to_RGB, ICCRenderingIntent, Illuminant, IndependentSpace,
@@ -19,7 +19,7 @@ from color_utilities import (change_color_brightness, CMYK_to_RGB, CMYK_to_RGB_a
                              Observer, Oklab_to_RGB, RGB_to_CMYK, RGB_to_CMYK_approx, RGB_to_Hex,
                              RGB_to_HLS, RGB_to_HSI, RGB_to_HSL, RGB_to_HSP, RGB_to_HSV, RGB_to_Lab,
                              RGB_to_Oklab, RGB_to_OkLCh, RGB_to_WebSafe, RGBOut, saturate, ScaleOut, settings)
-from color_utilities.colorimetry import (CMYK_to_Lab, get_Luv_saturation, get_max_chroma, Lab_to_CMYK,
+from color_utilities.colorimetry import (CMYK_to_Lab, get_Luv_saturation, get_max_chroma, is_printable, Lab_to_CMYK,
                                          Lab_to_LChab, map_into_gamut, RGB_to_Luv, RGB_to_RGB, RGB_to_XYZ,
                                          RGB_to_Yxy, simulate_print)
 from color_utilities.research_models import HCL_to_RGB, IHLS_to_RGB, RGB_to_HCL, RGB_to_IHLS
@@ -434,6 +434,43 @@ class TestColor(unittest.TestCase):
                 color.simulate_print(Path("missing.icc"))
         with self.assertRaises(ValueError):
             Color(60, 10, 5, space=LAB, observer=Observer.DEG_10).simulate_print(press)
+
+    def test_is_printable(self):
+        """Test the check for printable colors, in any color space and with imaginary colors off"""
+        press, LAB = make_press_profile(), IndependentSpace.LAB
+        for color in (Color("c86432"), Color("0000ff"), Color(600, 500, 400, space=ColorSpace.ARRI_WIDE_GAMUT_3, depth=10,
+                                                             options={"EI": 1600})):
+            for arguments in ({}, {"profile": press}, {"tolerance": 30}):
+                with self.subTest(color=color, arguments=bool(arguments)):
+                    expected = is_printable(color.values, color_space=color.space, depth=color.depth,
+                                            options=color.options, **arguments)
+                    self.assertIs(color.is_printable(**arguments), expected)
+                    self.assertIs(color.convert_to(LAB).is_printable(**arguments), expected)
+                    self.assertIs(color.convert_to(IndependentSpace.OKLCH).is_printable(**arguments), expected)
+        imaginary = Color(50, -120, 120, space=LAB)
+        for method in ("is_printable", "simulate_print", "get_CMYK"):
+            with self.subTest(method=method):
+                getattr(imaginary, method)()
+                with self.assertRaises(ValueError):
+                    getattr(imaginary.change_settings(allow_imaginary_colors=False), method)()
+                getattr(Color("c86432", settings={"allow_imaginary_colors": False}).convert_to(LAB), method)()
+        for error, color, wrong in ((ValueError, Color(50, 0, 0, space=LAB), {"tolerance": -1}),
+                                    (TypeError, Color(50, 0, 0, space=LAB), {"profile": None}),
+                                    (ValueError, Color(50, 0, 0, space=LAB, observer=Observer.DEG_10), {})):
+            with self.subTest(wrong=wrong), self.assertRaises(error):
+                color.is_printable(**wrong)
+
+    def test_gamut_of_prints(self):
+        """Test that the printed colors outside the color space can be kept and mapped"""
+        outside = Color.from_CMYK(100, 0, 0, 0, gamut=Gamut.KEEP)
+        self.assertLess(outside.values[0], 0)
+        for arguments in ({"gamut": Gamut.CLIP}, {"gamut": Gamut.KEEP},
+                          *({"gamut": Gamut.MAP, "mapping": mapping} for mapping in GamutMapping)):
+            with self.subTest(**arguments):
+                color = Color.from_CMYK(100, 0, 0, 0, **arguments)
+                self.assertEqual(color.values, CMYK_to_RGB(100, 0, 0, 0, **arguments, output=RGBOut.NORMALIZED))
+                self.assertEqual(outside.simulate_print(**arguments).values,
+                                 simulate_print(outside.values, **arguments, output=RGBOut.NORMALIZED))
 
     def test_differences_and_gamut(self):
         """Test the color differences and the gamut methods"""

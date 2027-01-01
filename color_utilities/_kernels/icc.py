@@ -494,17 +494,18 @@ def _make_CLUT(clut: CLUT) -> Conversion:
         step *= points
     grid.reverse()
     channels = range(outputs)
+    # The 3 last channels. A table with fewer doesn't use them.
+    (last_1, step_1), (last_2, step_2), (last_3, step_3) = [(0, 0)] * (3 - len(grid)) + grid[-3:]
 
-    def interpolate_cube(offset: int, cell: Sequence[tuple[float, int]]) -> list[float]:
+    def interpolate_cube(offset: int, first: float, second: float, third: float) -> list[float]:
         # The 3 last channels at once, for speed: the weight of each of the 8 corners is the product of 3 fractions
-        (first, step_1), (second, step_2), (third, step_3) = cell
         both = first * second
         only_first, only_second, neither = first - both, second - both, 1 - first - second + both
         rest = 1 - third
         weight_0, weight_1, weight_2, weight_3 = neither * rest, only_first * rest, only_second * rest, both * rest
         weight_4, weight_5, weight_6, weight_7 = neither * third, only_first * third, only_second * third, both * third
         corner_1, corner_2, corner_3 = offset + step_1, offset + step_2, offset + step_1 + step_2
-        corner_4, corner_5, corner_6, corner_7 = (i + step_3 for i in (offset, corner_1, corner_2, corner_3))
+        corner_4, corner_5, corner_6, corner_7 = offset + step_3, corner_1 + step_3, corner_2 + step_3, corner_3 + step_3
         return [values[offset + i] * weight_0 + values[corner_1 + i] * weight_1
                 + values[corner_2 + i] * weight_2 + values[corner_3 + i] * weight_3
                 + values[corner_4 + i] * weight_4 + values[corner_5 + i] * weight_5
@@ -512,7 +513,8 @@ def _make_CLUT(clut: CLUT) -> Conversion:
 
     def interpolate(offset: int, cell: Sequence[tuple[float, int]]) -> Sequence[float]:
         if len(cell) == 3:
-            return interpolate_cube(offset, cell)
+            first, second, third = cell
+            return interpolate_cube(offset, first[0], second[0], third[0])
         if not cell:
             return values[offset:offset + outputs]
         (fraction, step), *others = cell
@@ -534,7 +536,39 @@ def _make_CLUT(clut: CLUT) -> Conversion:
             cell.append((position - index, step))
         return [value / maximum for value in interpolate(offset, cell)]
 
-    return look_up
+    # `look_up` written out for RGB, L*a*b* and XYZ, and for CMYK, which takes about 20% less time
+    def find_cube(first: float, second: float, third: float) -> tuple[int, float, float, float]:
+        first = 0.0 if first <= 0 else last_1 if first >= 1 else first * last_1
+        second = 0.0 if second <= 0 else last_2 if second >= 1 else second * last_2
+        third = 0.0 if third <= 0 else last_3 if third >= 1 else third * last_3
+        index_1, index_2, index_3 = int(first), int(second), int(third)
+        if index_1 == last_1:
+            index_1 -= 1
+        if index_2 == last_2:
+            index_2 -= 1
+        if index_3 == last_3:
+            index_3 -= 1
+        offset = index_1 * step_1 + index_2 * step_2 + index_3 * step_3
+        return offset, first - index_1, second - index_2, third - index_3
+
+    def look_up_3(color: Sequence[float]) -> list[float]:
+        return [value / maximum for value in interpolate_cube(*find_cube(*color))]
+
+    def look_up_4(color: Sequence[float]) -> list[float]:
+        value, first, second, third = color
+        offset, first, second, third = find_cube(first, second, third)
+        last, step = grid[0]
+        position = _clamp(value) * last
+        index = int(position)
+        fraction = position - index     # 0 at the last grid point, so the one after it isn't read
+        offset += index * step
+        low = interpolate_cube(offset, first, second, third)
+        if not fraction:
+            return [value / maximum for value in low]
+        high = interpolate_cube(offset + step, first, second, third)
+        return [(i + (j - i) * fraction) / maximum for i, j in zip(low, high)]
+
+    return {3: look_up_3, 4: look_up_4}.get(len(grid), look_up)
 
 
 def _get_parameters(curve: ParametricCurve) -> tuple[float, ...]:

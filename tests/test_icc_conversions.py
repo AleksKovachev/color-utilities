@@ -5,11 +5,14 @@ from itertools import product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from color_utilities import (CMYK_to_RGB, ColorSpace, ICCRenderingIntent, IndependentSpace, LStarOut, MatrixSource,
-                             RGB_to_CMYK, RGB_to_Lab, RGBOut, ScaleOut, settings)
+from color_utilities import (CMYK_to_RGB, Color, ColorModel, ColorSpace, convert, Gamut, GamutMapping,
+                             ICCRenderingIntent, IndependentSpace, LStarOut, MatrixSource, RGB_to_CMYK,
+                             RGB_to_Lab, RGBOut, ScaleOut, settings)
 from color_utilities._kernels import icc_conversions
 from color_utilities.colorimetry import (CMYK_to_Lab, Lab_to_CMYK, RGB_to_RGB, convert_with_device_link,
-                                         convert_with_profiles, get_named_colors, get_named_device_colors, simulate_print)
+                                         convert_with_profiles, get_named_colors, get_named_device_colors, get_profile_info,
+                                         is_printable, simulate_print)
+from color_utilities.data.constants import DEFAULT_CMYK_PROFILE
 
 from .helpers import all_close
 from .icc_profiles import (make_curve, make_link_profile, make_lut, make_named_colors, make_press_profile, make_profile,
@@ -157,6 +160,101 @@ class TestICCConversions(unittest.TestCase):
                 result = simulate_print("c86432", profile=printer, intent=intent, output=RGBOut.NORMALIZED)
                 self.assert_color(RGB_to_Lab(result), (60, 0, 0), 0.01)
 
+    def test_gamut(self):
+        """Test what printed colors outside the RGB color space get"""
+        N, cyan = {"output": RGBOut.NORMALIZED}, (100, 0, 0, 0)
+        outside = CMYK_to_RGB(cyan, gamut=Gamut.KEEP, **N)
+        inks = RGB_to_CMYK(outside, output=ScaleOut.NORMALIZED)
+        for arguments in ({"gamut": Gamut.CLIP}, {"gamut": Gamut.KEEP},
+                          *({"gamut": Gamut.MAP, "mapping": mapping} for mapping in GamutMapping)):
+            with self.subTest(**arguments):
+                result = convert_with_profiles(cyan, source=DEFAULT_CMYK_PROFILE, target=SRGB, **arguments, **N)
+                self.assertEqual(result, CMYK_to_RGB(cyan, **arguments, **N))
+                expected = CMYK_to_RGB(inks, black_point_compensation=False, **arguments, **N)
+                self.assert_color(simulate_print(outside, **arguments, **N), expected, 1e-9)
+        for call in (lambda **wrong: convert_with_profiles(cyan, source=PRESS, target=SRGB, **wrong),
+                     lambda **wrong: convert_with_profiles(cyan, source=PRESS, target=LAB, **wrong),
+                     lambda **wrong: simulate_print("c86432", **wrong)):
+            for wrong in ({"gamut": "clip"}, {"mapping": 1}):
+                with self.subTest(wrong=wrong), self.assertRaises(TypeError):
+                    call(**wrong)
+        with self.assertRaises(ValueError):
+            convert_with_profiles(cyan, source=DEFAULT_CMYK_PROFILE, target=SRGB, gamut=Gamut.KEEP)
+
+    def test_imaginary_colors(self):
+        """Test that the setting for imaginary colors holds for the conversions to inks as for the other ones"""
+        imaginary, RGB = (50, -120, 120), (-0.9, 0.2, 0.1)
+        calls = (lambda: Lab_to_CMYK(imaginary), lambda: convert_with_profiles(imaginary, source=LAB, target=PRESS),
+                 lambda: convert(imaginary, source=LAB, target=ColorModel.CMYK), lambda: RGB_to_CMYK(RGB),
+                 lambda: convert(RGB, source=SRGB, target=ColorModel.CMYK), lambda: simulate_print(RGB),
+                 lambda: convert_with_profiles(RGB, source=SRGB, target=PRESS), lambda: is_printable(RGB),
+                 lambda: convert(50, -150, 90, source=IndependentSpace.LUV, target=ColorModel.CMYK))
+        for index, call in enumerate(calls):
+            with self.subTest(index=index):
+                call()
+                with settings(allow_imaginary_colors=False), self.assertRaises(ValueError):
+                    call()
+        with settings(allow_imaginary_colors=False):
+            # Real colors, and the printed ones, which aren't the user's
+            self.assertEqual(Lab_to_CMYK(50, 20, -30), convert(50, 20, -30, source=LAB, target=ColorModel.CMYK))
+            for space in ColorSpace:
+                for color in ((0.0, 0.0, 0.0), (1.0, 1.0, 1.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)):
+                    with self.subTest(space=space, color=color):
+                        try:
+                            RGB_to_Lab(color, color_space=space)
+                        except ValueError:
+                            with self.assertRaises(ValueError):
+                                RGB_to_CMYK(color, color_space=space)
+                        else:
+                            RGB_to_CMYK(color, color_space=space)
+            self.assertEqual(CMYK_to_RGB(100, 0, 100, 0), convert(100, 0, 100, 0, source=ColorModel.CMYK, target=SRGB))
+
+    def test_is_printable(self):
+        """Test the check with colors that are known to be printable or not"""
+        printable = {"c86432": True, "808080": True, "ffffff": True, "0000ff": False, "00ff00": False, "000000": False}
+        for color, expected in printable.items():
+            with self.subTest(color=color):
+                self.assertIs(is_printable(color), expected)
+        # The colors of inks are printable, and the darkest print is the darkest printable color
+        options = {"black_point_compensation": False, "gamut": Gamut.KEEP, "output": RGBOut.NORMALIZED}
+        for inks, profile in product(((20, 5, 0, 0), (60, 40, 30, 20), (0, 90, 80, 0), (0, 0, 0, 60)),
+                                     (DEFAULT_CMYK_PROFILE, PRESS)):
+            with self.subTest(inks=inks, default=profile is DEFAULT_CMYK_PROFILE):
+                printed = CMYK_to_RGB(inks, profile=profile, **options)
+                self.assertTrue(is_printable(printed, profile=profile, tolerance=1))
+                self.assertFalse(is_printable(tuple(1.3 - 1.6 * value for value in printed), profile=profile, tolerance=0))
+        # The table of the default profile gives this pale blue inks that are more than 2 away
+        pale_blue = Color(89, -9, -9, space=LAB)
+        self.assertGreater(pale_blue.get_DeltaE2000(pale_blue.simulate_print()), 2.5)
+        self.assertTrue(pale_blue.is_printable(tolerance=0.5))
+        self.assertTrue(is_printable("0000ff", tolerance=20))
+        # Another press, color space and depth
+        self.assertNotEqual(is_printable("c86432", profile=PRESS, tolerance=0), is_printable("c86432"))
+        self.assertFalse(is_printable(0.0, 1.0, 0.0, color_space=ColorSpace.REC_2020))
+        self.assertTrue(is_printable(512, 512, 512, depth=10))
+        LogC3 = {"color_space": ColorSpace.ARRI_WIDE_GAMUT_3, "depth": 10}
+        self.assertNotEqual(*(is_printable(600, 600, 600, options={"EI": EI}, **LogC3) for EI in (160, 1600)))
+        for error, wrong in ((ValueError, {"tolerance": -1}), (TypeError, {"tolerance": "2"}), (ValueError, {"profile": LINK}),
+                             (TypeError, {"profile": None}), (TypeError, {"color_space": LAB})):
+            with self.subTest(wrong=wrong), self.assertRaises(error):
+                is_printable("c86432", **wrong)
+
+    def test_profile_info(self):
+        """Test what the function tells about profiles of several classes"""
+        info = get_profile_info(DEFAULT_CMYK_PROFILE)
+        self.assertEqual(info, {
+            "description": "FOGRA39L Coated", "profile_class": "Output", "color_space": "CMYK",
+            "connection_space": "Lab", "version": (2, 2), "intent": ICCRenderingIntent.RELATIVE_COLORIMETRIC,
+            "inks": ("Cyan", "Magenta", "Yellow", "Black"),
+            "copyright": "This profile is free of known copyright restrictions"})
+        self.assertEqual(get_profile_info(Path(DEFAULT_CMYK_PROFILE)), info)
+        link, spot = get_profile_info(LINK), get_profile_info(SPOT)
+        self.assertEqual((link["profile_class"], link["color_space"], link["connection_space"]), ("DeviceLink", "RGB", "CMYK"))
+        self.assertEqual((spot["profile_class"], spot["inks"]), ("NamedColor", ()))
+        for error, wrong in ((TypeError, None), (ValueError, b"abcd"), (OSError, "missing.icc")):
+            with self.subTest(wrong=wrong), self.assertRaises(error):
+                get_profile_info(wrong)
+
     def test_transfer_options(self):
         """Test the options and the bit depths of the transfer functions of the color spaces"""
         LogC3, options = ColorSpace.ARRI_WIDE_GAMUT_3, {"EI": 1600}
@@ -232,17 +330,17 @@ class TestICCConversions(unittest.TestCase):
 
     def test_kept_conversions(self):
         """Test that a conversion is prepared once, however the profile is given, and again for other options"""
-        get_conversion = icc_conversions.get_conversion
-        get_conversion.cache_clear()
+        get_ICC_conversion = icc_conversions.get_ICC_conversion
+        get_ICC_conversion.cache_clear()
         with TemporaryDirectory() as folder:
             path = Path(folder) / "press.icc"
             path.write_bytes(PRESS)
             expected = RGB_to_CMYK("c8785a", profile=PRESS)
             for profile in (path, str(path), Path(folder) / "." / "press.icc"):
                 self.assertEqual(RGB_to_CMYK("c8785a", profile=profile), expected)
-        self.assertEqual(get_conversion.cache_info().misses, 2)
+        self.assertEqual(get_ICC_conversion.cache_info().misses, 2)
         RGB_to_CMYK("c8785a", profile=PRESS, black_point_compensation=False)
-        self.assertEqual(get_conversion.cache_info().misses, 3)
+        self.assertEqual(get_ICC_conversion.cache_info().misses, 3)
         # The setting for the matrix of the color space counts too
         with settings(matrix_source=MatrixSource.PUBLISHED):
             result = convert_with_profiles("0000ff", source=SRGB, target=LAB)

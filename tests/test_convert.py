@@ -276,6 +276,14 @@ class TestConvert(unittest.TestCase):
         self.assert_same(convert(600, 500, 400, source=LogC3, target=CMYK, depth=10, source_options={"EI": 1600},
                                  **to_press), expected)
 
+    def test_gamut_of_inks(self):
+        """Test that printed colors outside the RGB color space get the same as in the named functions"""
+        for gamut, profile in product(cu.Gamut, ({}, {"profile": PRESS})):
+            with self.subTest(gamut=gamut, profile=bool(profile)):
+                self.assert_same(convert(100, 0, 0, 0, source=ColorModel.CMYK, target=ColorSpace.SRGB, gamut=gamut,
+                                         source_options=profile, output=RGBOut.NORMALIZED),
+                                 cu.CMYK_to_RGB(100, 0, 0, 0, gamut=gamut, output=RGBOut.NORMALIZED, **profile))
+
     def test_two_profiles(self):
         """Test CMYK from one press to another, and that the inks stay the same for the same press"""
         CMYK, inks = ColorModel.CMYK, (100, 90, 80, 70)

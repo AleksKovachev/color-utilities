@@ -15,6 +15,7 @@ The library stays functional: the class only calls its functions, so the results
 
 from collections.abc import Callable
 from functools import wraps
+from math import inf
 from os import PathLike
 
 from numpy import ndarray
@@ -36,6 +37,7 @@ from ._kernels import icc_conversions as conversion_kernels
 from ._kernels.transfer_functions import checks
 from .convert import convert
 from .data.color_spaces import COLOR_SPACES as CS
+from .data.constants import DEFAULT_CMYK_PROFILE
 from .options import (Adaptation, BrightnessChange, BrightnessMethod, CMYKFormula, ColorModel, ColorSpace, Gamut,
                       GamutMapping, HueOut, ICCRenderingIntent, Illuminant, IndependentSpace, MixSpace, Observer,
                       RGBOut, ScaleOut, YCbCrStandard)
@@ -267,17 +269,20 @@ class Color:
                                        depth, options, alpha, settings)
 
     @classmethod
-    def from_CMYK(cls, *CMYK, profile: str | PathLike | bytes = icc_profiles.DEFAULT_CMYK_PROFILE,
+    def from_CMYK(cls, *CMYK, profile: str | PathLike | bytes = DEFAULT_CMYK_PROFILE,
                   intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC, black_point_compensation: bool = True,
-                  space = ColorSpace.SRGB, depth: int | None = None, options: dict | None = None,
-                  alpha: float = 1.0, settings: dict | None = None) -> "Color":
+                  gamut = Gamut.CLIP, mapping = GamutMapping.BINARY_SEARCH, space = ColorSpace.SRGB,
+                  depth: int | None = None, options: dict | None = None, alpha: float = 1.0,
+                  settings: dict | None = None) -> "Color":
         """### Returns an RGB color from the C, M, Y, K values of a press, as `cmyk.CMYK_to_RGB` reads them, with its \
             arguments
 
-        Printed colors outside the color space of `space` are clipped to it: sRGB can't show pure cyan ink, for example.
+        `gamut` says what happens to printed colors outside the color space of `space`: sRGB can't show pure cyan ink, \
+            for example.
         """
         arguments = {"profile": profile, "color_space": space, "intent": intent,
-                     "black_point_compensation": black_point_compensation, "depth": depth, "options": options}
+                     "black_point_compensation": black_point_compensation, "gamut": gamut, "mapping": mapping,
+                     "depth": depth, "options": options}
         return cls._from_RGB_converter(cmyk.CMYK_to_RGB, CMYK, arguments, space, depth, options, alpha, settings)
 
     @classmethod
@@ -682,7 +687,7 @@ class Color:
     @_apply_own_settings
     def get_CMYK(
         self,
-        profile: str | PathLike | bytes = icc_profiles.DEFAULT_CMYK_PROFILE,
+        profile: str | PathLike | bytes = DEFAULT_CMYK_PROFILE,
         intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
         black_point_compensation: bool = True,
         output = ScaleOut.ROUND) -> tuple:
@@ -996,18 +1001,20 @@ class Color:
     @_apply_own_settings
     def simulate_print(
         self,
-        profile: str | PathLike | bytes = icc_profiles.DEFAULT_CMYK_PROFILE,
+        profile: str | PathLike | bytes = DEFAULT_CMYK_PROFILE,
         intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
         black_point_compensation: bool = True,
         simulate_paper_color: bool = False,
-        simulate_black_ink: bool = True) -> "Color":
+        simulate_black_ink: bool = True,
+        gamut = Gamut.CLIP,
+        mapping = GamutMapping.BINARY_SEARCH) -> "Color":
         """### Returns what the color looks like when it's printed, as `colorimetry.simulate_print` does, with its \
             arguments
 
         `color.get_DeltaE2000(color.simulate_print())` tells how far the print is from the color itself.
 
-        The result is in this color's own color space. Printed colors outside an RGB color space are clipped to it. \
-            An `IndependentSpace` clips none: convert the color to L*a*b* first for the exact color of the print.
+        The result is in this color's own color space. `gamut` and `mapping` are only for an RGB color: they say what \
+            happens to printed colors outside its color space.
 
         ### Raises:
             ValueError: For the 10° observer (ICC profiles are for the 2° observer), or as \
@@ -1017,14 +1024,16 @@ class Color:
             return self._make_RGB(colorimetry.simulate_print(
                 self._values, profile=profile, color_space=self._space, intent=intent,
                 black_point_compensation=black_point_compensation, simulate_paper_color=simulate_paper_color,
-                simulate_black_ink=simulate_black_ink, depth=self._depth, output=RGBOut.NORMALIZED,
-                options=self._options))
+                simulate_black_ink=simulate_black_ink, gamut=gamut, mapping=mapping, depth=self._depth,
+                output=RGBOut.NORMALIZED, options=self._options))
 
         if self._observer is not Observer.DEG_2:
             raise ValueError("ICC profiles are for the 2° observer!")
         profile = icc_profiles.check_ICC_profile(profile)
         if not isinstance(intent, ICCRenderingIntent):
             raise TypeError("intent must be an ICCRenderingIntent member!")
+        if not library_settings.allow_imaginary_colors:
+            self.convert_to(IndependentSpace.XYZ)   # Raises an error for an imaginary color
         # Profiles connect in the ICC D50 white
         lab = self.convert_to(IndependentSpace.LAB, white=Illuminant.ICC_D50)
         values = conversion_kernels.simulate_print(
@@ -1032,6 +1041,33 @@ class Color:
             simulate_black_ink, library_settings.matrix_source)
         lab = self._make_color(values, IndependentSpace.LAB, lab.white, Observer.DEG_2)
         return lab.convert_to(self._space, white=self._white)
+
+    @_apply_own_settings
+    def is_printable(
+        self, profile: str | PathLike | bytes = DEFAULT_CMYK_PROFILE, tolerance: int | float = 2) -> bool:
+        """### Checks whether a press can print the color, as `colorimetry.is_printable` does, with its arguments
+
+        It takes any color, also one outside the gamut or in an `IndependentSpace`.
+
+        ### Raises:
+            ValueError: For the 10° observer (ICC profiles are for the 2° observer), or as `colorimetry.is_printable` does
+        """
+        if isinstance(self._space, ColorSpace):
+            return colorimetry.is_printable(
+                self._values, profile=profile, tolerance=tolerance, color_space=self._space, depth=self._depth,
+                options=self._options)
+
+        if self._observer is not Observer.DEG_2:
+            raise ValueError("ICC profiles are for the 2° observer!")
+        profile = icc_profiles.check_ICC_profile(profile)
+        tolerance, = inputs.check_numbers((tolerance,), 1, "tolerance")
+        inputs.check_limits((tolerance,), ((0, inf),), ("tolerance",))
+        if not library_settings.allow_imaginary_colors:
+            self.convert_to(IndependentSpace.XYZ)   # Raises an error for an imaginary color
+        # Profiles connect in the ICC D50 white
+        lab = self.convert_to(IndependentSpace.LAB, white=Illuminant.ICC_D50)
+        return conversion_kernels.is_printable(
+            lab.values, IndependentSpace.LAB, profile, tolerance, library_settings.matrix_source)
 
     #* The color differences take the other color as a Color, or as a hex string or values in this color's color
     #* space, with its white, observer, bit depth and transfer function options

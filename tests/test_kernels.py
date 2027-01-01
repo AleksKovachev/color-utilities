@@ -7,13 +7,16 @@ from functools import partial
 from math import degrees, pi
 
 import color_utilities as cu
-from color_utilities import (Adaptation, CMYKFormula, ColorSpace, Gamut, GamutMapping, HueOut, Illuminant, LStarOut,
+from color_utilities import (Adaptation, CMYKFormula, ColorSpace, Gamut, GamutMapping, HueOut, ICCRenderingIntent,
+                             Illuminant, LStarOut,
                              MatrixSource, Observer, RGBOut, ScaleOut, YCbCrStandard, colorimetry, kernels, research_models,
                              video)
 from color_utilities.data.color_spaces import COLOR_SPACES
+from color_utilities.data.constants import DEFAULT_CMYK_PROFILE
 from color_utilities.data.illuminants import ILLUMINANTS
 
 from .helpers import all_close
+from .icc_profiles import make_press_profile
 
 # Grays, pure colors and colors in between, as R, G, B in range 0-1
 RGB_COLORS = tuple(itertools.product((0.0, 0.03, 0.2, 0.55, 0.9, 1.0), repeat=3))
@@ -37,6 +40,17 @@ class TestKernels(unittest.TestCase):
                 self.fail(f"{name}({color}): the kernel gives {result} and the public function {expected}")
         return results
 
+    def test_ICC_conversion(self):
+        """Test the prepared conversions with ICC profiles, in both directions"""
+        arguments = (ICCRenderingIntent.RELATIVE_COLORIMETRIC, True, MatrixSource.CALCULATED_XY_WHITE)
+        for profile in (DEFAULT_CMYK_PROFILE, make_press_profile()):
+            to_inks = kernels.get_ICC_conversion(ColorSpace.SRGB, profile, *arguments)
+            inks = self.compare("get_ICC_conversion", partial(
+                cu.RGB_to_CMYK, profile=profile, output=ScaleOut.NORMALIZED), RGB_COLORS, to_inks)
+            from_inks = kernels.get_ICC_conversion(profile, ColorSpace.SRGB, *arguments)
+            self.compare("get_ICC_conversion", partial(cu.CMYK_to_RGB, profile=profile, output=RGBOut.NORMALIZED),
+                         inks, lambda CMYK, kernel=from_inks: kernels.clip_RGB(kernel(CMYK)))
+
     def test_exports(self):
         """Test that the module exports exactly the functions that the tests below compare, with their input and \
             output described"""
@@ -45,7 +59,7 @@ class TestKernels(unittest.TestCase):
                  ("Lab", "LChab"), ("XYZ", "Luv"), ("Luv", "LChuv"), ("XYZ", "Yxy"), ("XYZ", "Oklab"), ("Oklab", "OkLCh"))
         names = {name for first, second in pairs for name in (f"{first}_to_{second}", f"{second}_to_{first}")}
         self.assertEqual(set(kernels.__all__), names | {
-            "RGB_to_CMYK_approx", "CMYK_to_RGB_approx", "get_hue", "apply_matrix", "clip_RGB"})
+            "RGB_to_CMYK_approx", "CMYK_to_RGB_approx", "get_ICC_conversion", "get_hue", "apply_matrix", "clip_RGB"})
         for name in kernels.__all__:
             with self.subTest(function=name):
                 self.assertIn("### Args:", getattr(kernels, name).__doc__)

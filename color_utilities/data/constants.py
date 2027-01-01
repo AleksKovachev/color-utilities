@@ -1,11 +1,12 @@
-"""The constants of CIELAB and the luma weights of the Y'CbCr standards"""
+"""The constants of CIELAB, the luma weights of the Y'CbCr standards and the path of the default CMYK profile"""
 from collections.abc import Mapping
+from os.path import abspath, dirname, join
 from types import MappingProxyType
 from typing import Final
 
 from ..options import YCbCrStandard
 
-__all__ = ["CIE_E", "CIE_K", "YCBCR_WEIGHTS"]
+__all__ = ["CIE_E", "CIE_K", "YCBCR_WEIGHTS", "DEFAULT_CMYK_PROFILE"]
 
 #= More info: http://www.brucelindbloom.com/index.html?Eqn_XYZ_to_Lab.html
 #= More info: https://en.wikipedia.org/wiki/CIELAB_color_space
@@ -40,3 +41,7 @@ YCBCR_WEIGHTS: Final[Mapping[YCbCrStandard, tuple[float, float, float]]] = Mappi
     YCbCrStandard.BT_470_6:   (0.299,  0.587,  0.114),
     YCbCrStandard.SMPTE_240M: (0.212,  0.701,  0.087)
 })
+
+# The CMYK profile that the functions use when none is given: offset printing on coated paper, by Fogra's measurements
+# FOGRA39. Its origin and license are in the file beside it.
+DEFAULT_CMYK_PROFILE: Final[str] = join(dirname(abspath(__file__)), "profiles", "FOGRA39L_coated.icc")

@@ -4,10 +4,11 @@ import unittest
 from pathlib import Path
 
 from color_utilities import (CMYK_to_RGB, CMYK_to_RGB_approx, CMYKFormula, Color, ColorModel, ColorSpace, convert,
-                             Gamut, get_DeltaE2000, ICCRenderingIntent, IndependentSpace, Lab_to_RGB, RGB_to_CMYK,
+                             Gamut, GamutMapping, get_DeltaE2000, ICCRenderingIntent, IndependentSpace, Lab_to_RGB, RGB_to_CMYK,
                              RGB_to_CMYK_approx, RGB_to_Lab, RGBOut, ScaleOut)
-from color_utilities._internal.icc_profiles import DEFAULT_CMYK_PROFILE, get_ICC_profile
-from color_utilities.colorimetry import CMYK_to_Lab, Lab_to_CMYK, RGB_to_RGB, simulate_print
+from color_utilities._internal.icc_profiles import get_ICC_profile
+from color_utilities.colorimetry import CMYK_to_Lab, Lab_to_CMYK, map_into_gamut, RGB_to_RGB, simulate_print
+from color_utilities.data.constants import DEFAULT_CMYK_PROFILE
 
 from .helpers import all_close
 from .icc_profiles import make_link_profile, make_lut, make_press_profile, make_profile, make_spot_profile, print_inks
@@ -88,6 +89,25 @@ class TestCMYKProfiles(unittest.TestCase):
             for function, values in ((RGB_to_CMYK, color), (CMYK_to_RGB, (0, 0, 0, 0))):
                 with self.subTest(wrong=wrong, function=function.__name__), self.assertRaises(TypeError):
                     function(values, profile=PRESS, **wrong)
+
+    def test_gamut(self):
+        """Test what printed colors outside the RGB color space get: the same as in the other conversions to RGB"""
+        cyan, N = (100, 0, 0, 0), {"output": RGBOut.NORMALIZED}
+        kept = CMYK_to_RGB(cyan, gamut=Gamut.KEEP, **N)
+        self.assertLess(kept[0], -0.1)
+        self.assertEqual(CMYK_to_RGB(cyan, **N), (0, *kept[1:]))
+        self.assertEqual(CMYK_to_RGB(cyan, gamut=Gamut.CLIP, **N), (0, *kept[1:]))
+        self.assertTrue(all_close(CMYK_to_Lab(cyan), RGB_to_Lab(kept), 1e-9))
+        for mapping in GamutMapping:
+            with self.subTest(mapping=mapping):
+                mapped = CMYK_to_RGB(cyan, gamut=Gamut.MAP, mapping=mapping, **N)
+                self.assertTrue(all_close(mapped, map_into_gamut(kept, mapping=mapping, **N), 1e-9), mapped)
+        self.assertEqual(CMYK_to_RGB(0, 0, 0, 0, gamut=Gamut.KEEP), (255, 255, 255))
+        with self.assertRaises(ValueError):
+            CMYK_to_RGB(cyan, gamut=Gamut.KEEP)
+        for wrong in ({"gamut": "keep"}, {"mapping": None}):
+            with self.subTest(wrong=wrong), self.assertRaises(TypeError):
+                CMYK_to_RGB(cyan, **wrong)
 
     def test_wrong_arguments(self):
         """Test the errors for profiles of other kinds and for the other arguments"""

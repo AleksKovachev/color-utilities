@@ -36,6 +36,17 @@ The functions have the names of the public ones, but they don't check, round or 
     >>> colors = ((1.0, 0.5, 0.25), (0.2, 0.4, 0.6))
     >>> XYZ = [kernels.apply_matrix(matrix, decode(RGB, decode=True)) for RGB in colors]
     >>> Lab = [kernels.XYZ_to_Lab(values, white) for values in XYZ]
+
+### CMYK and other conversions with ICC profiles:
+    `get_ICC_conversion` prepares a conversion and returns it as a function, which takes about half the time of \
+        `RGB_to_CMYK`. Each side is the path or the contents of a profile, a `ColorSpace`, or `IndependentSpace.LAB` \
+        or `XYZ` with the ICC D50 white. Inks are in range 0-1, L*a*b* has its usual values, and R, G, B can be \
+        above 1.
+    >>> from color_utilities import ICCRenderingIntent, MatrixSource
+    >>> from color_utilities.data.constants import DEFAULT_CMYK_PROFILE
+    >>> intent, matrix_source = ICCRenderingIntent.RELATIVE_COLORIMETRIC, MatrixSource.CALCULATED_XY_WHITE
+    >>> to_inks = kernels.get_ICC_conversion(ColorSpace.SRGB, DEFAULT_CMYK_PROFILE, intent, True, matrix_source)
+    >>> CMYK = [to_inks(RGB) for RGB in colors]
 """
 from ._internal.numeric import apply_matrix, clip_RGB
 from ._kernels.cie import (Lab_to_LChab, Lab_to_XYZ, LChab_to_Lab, LChuv_to_Luv, Luv_to_LChuv, Luv_to_XYZ,
@@ -43,6 +54,7 @@ from ._kernels.cie import (Lab_to_LChab, Lab_to_XYZ, LChab_to_Lab, LChuv_to_Luv,
 from ._kernels.cmyk import CMYK_to_RGB_approx, RGB_to_CMYK_approx
 from ._kernels.hue_models import (HLS_to_RGB, HSI_to_RGB, HSL_to_HSV, HSL_to_RGB, HSP_to_RGB, HSV_to_HSL,
                                   HSV_to_RGB, RGB_to_HLS, RGB_to_HSI, RGB_to_HSL, RGB_to_HSP, RGB_to_HSV, get_hue)
+from ._kernels.icc_conversions import get_ICC_conversion
 from ._kernels.oklab import OkLCh_to_Oklab, Oklab_to_OkLCh, Oklab_to_XYZ, XYZ_to_Oklab
 from ._kernels.research_models import HCL_to_RGB, IHLS_to_RGB, RGB_to_HCL, RGB_to_IHLS
 from ._kernels.rgb_xyz import RGB_to_XYZ, XYZ_to_RGB
@@ -53,7 +65,7 @@ __all__ = [
     "get_hue", "RGB_to_HSL", "HSL_to_RGB", "RGB_to_HLS", "HLS_to_RGB", "RGB_to_HSV", "HSV_to_RGB",
     "HSV_to_HSL", "HSL_to_HSV", "RGB_to_HSI", "HSI_to_RGB", "RGB_to_HSP", "HSP_to_RGB",
     "RGB_to_HCL", "HCL_to_RGB", "RGB_to_IHLS", "IHLS_to_RGB",
-    "RGB_to_CMYK_approx", "CMYK_to_RGB_approx", "RGB_to_YCbCr", "YCbCr_to_RGB",
+    "get_ICC_conversion", "RGB_to_CMYK_approx", "CMYK_to_RGB_approx", "RGB_to_YCbCr", "YCbCr_to_RGB",
     "RGB_to_XYZ", "XYZ_to_RGB",
     "XYZ_to_Lab", "Lab_to_XYZ", "Lab_to_LChab", "LChab_to_Lab", "XYZ_to_Luv", "Luv_to_XYZ", "Luv_to_LChuv",
     "LChuv_to_Luv", "XYZ_to_Yxy", "Yxy_to_XYZ",

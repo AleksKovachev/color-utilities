@@ -1,8 +1,9 @@
 """Color differences: CIEDE2000 and deltaEOK"""
 # pylint: disable=invalid-name, unpacking-non-sequence
-from math import cos, dist, exp, inf, radians, sin, sqrt
+from math import dist, inf
 
-from .._internal import inputs, numeric
+from .._internal import inputs
+from .._kernels import difference as difference_kernels
 from ..settings import settings
 from ..types import NumericColor
 
@@ -45,62 +46,12 @@ def get_DeltaE2000(
         - CSS Color 4, 14.2.1, a difference of 2 as just big enough to see: \
             https://www.w3.org/TR/css-color-4/#GMA-Binary-local-MINDE
     """
-    L1, A1, B1 = inputs.check_Lab(LAB1)
-    L2, A2, B2 = inputs.check_Lab(LAB2)
+    LAB1, LAB2 = inputs.check_Lab(LAB1), inputs.check_Lab(LAB2)
     weights = inputs.check_numbers((kL, kC, kH), 3, "kL, kC, kH")
     if not all(i > 0 for i in weights):
         raise ValueError(f"kL, kC and kH must be above 0, got {weights}!")
-    kL, kC, kH = weights
 
-    # a' = (1 + G) * a*, with G = 0.5 * (1 - (C^7 / (C^7 + 25^7))^(1/2)) for the mean C*ab of the two
-    # colors. It stretches the a* axis near gray. L' = L* and b' = b*.
-    mean_chroma = (sqrt(A1 ** 2 + B1 ** 2) + sqrt(A2 ** 2 + B2 ** 2)) / 2
-    G = 0.5 * (1 - sqrt(mean_chroma ** 7 / (mean_chroma ** 7 + 25 ** 7)))
-    A1, A2 = (1 + G) * A1, (1 + G) * A2
-    # C' and h' in degrees from 0 to 360, with h' = 0 for a chroma of 0
-    C1, H1 = numeric.rectangular_to_polar(A1, B1, powerless_chroma=0)
-    C2, H2 = numeric.rectangular_to_polar(A2, B2, powerless_chroma=0)
-
-    # The hue change dh' is h2' - h1' on the shorter arc (-180 to 180), and 0 when a chroma is 0.
-    # The hue difference dH' = 2 * (C1' * C2')^(1/2) * sin(dh' / 2)
-    hue_change = H2 - H1
-    if C1 * C2 == 0:
-        hue_change = 0.0
-    elif hue_change > 180:
-        hue_change -= 360
-    elif hue_change < -180:
-        hue_change += 360
-    delta_L, delta_C = L2 - L1, C2 - C1
-    delta_H = 2 * sqrt(C1 * C2) * sin(radians(hue_change) / 2)
-
-    # The means of L', C' and h'. The mean hue is on the shorter arc, and the sum of the hues when a chroma is 0.
-    mean_L, mean_C = (L1 + L2) / 2, (C1 + C2) / 2
-    if C1 * C2 == 0:
-        mean_H = H1 + H2
-    elif abs(H1 - H2) <= 180:
-        mean_H = (H1 + H2) / 2
-    elif H1 + H2 < 360:
-        mean_H = (H1 + H2 + 360) / 2
-    else:
-        mean_H = (H1 + H2 - 360) / 2
-
-    # The weighting functions:
-    # SL = 1 + 0.015 * (L' - 50)^2 / (20 + (L' - 50)^2)^(1/2), SC = 1 + 0.045 * C', SH = 1 + 0.015 * C' * T, with
-    # T = 1 - 0.17 * cos(h' - 30) + 0.24 * cos(2h') + 0.32 * cos(3h' + 6) - 0.20 * cos(4h' - 63)
-    T = (1 - 0.17 * cos(radians(mean_H - 30)) + 0.24 * cos(radians(2 * mean_H))
-         + 0.32 * cos(radians(3 * mean_H + 6)) - 0.20 * cos(radians(4 * mean_H - 63)))
-    S_L = 1 + 0.015 * (mean_L - 50) ** 2 / sqrt(20 + (mean_L - 50) ** 2)
-    S_C = 1 + 0.045 * mean_C
-    S_H = 1 + 0.015 * mean_C * T
-    # The rotation term for blues: RT = -sin(2 * d_theta) * RC, with d_theta = 30 * exp(-((h' - 275) / 25)^2)
-    # degrees and RC = 2 * (C'^7 / (C'^7 + 25^7))^(1/2)
-    rotation = 30 * exp(-((mean_H - 275) / 25) ** 2)
-    R_T = -sin(radians(2 * rotation)) * 2 * sqrt(mean_C ** 7 / (mean_C ** 7 + 25 ** 7))
-
-    # delta E00 = (l^2 + c^2 + h^2 + RT * c * h)^(1/2), with the weighted differences
-    # l = dL' / (kL * SL), c = dC' / (kC * SC) and h = dH' / (kH * SH)
-    lightness, chroma, hue = delta_L / (kL * S_L), delta_C / (kC * S_C), delta_H / (kH * S_H)
-    return sqrt(lightness ** 2 + chroma ** 2 + hue ** 2 + R_T * chroma * hue)
+    return difference_kernels.get_DeltaE2000(LAB1, LAB2, *weights)
 
 
 def get_DeltaE_OK(OKLAB1: NumericColor, OKLAB2: NumericColor) -> float:

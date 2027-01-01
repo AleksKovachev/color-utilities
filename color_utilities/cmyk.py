@@ -1,5 +1,6 @@
 """Conversions between RGB and CMYK: with the ICC profile of a press, and approximate ones with a formula"""
 # pylint: disable=invalid-name, unpacking-non-sequence
+from math import inf
 from os import PathLike
 
 from ._internal import icc_profiles, inputs, outputs
@@ -8,7 +9,9 @@ from ._kernels import colorimetry as colorimetry_kernels
 from ._kernels import icc_conversions as conversion_kernels
 from ._kernels.transfer_functions import checks
 from .data.color_spaces import COLOR_SPACES as CS
-from .options import CMYKFormula, ColorSpace, ICCRenderingIntent, RGBOut, ScaleOut
+from .data.constants import DEFAULT_CMYK_PROFILE
+from .options import (CMYKFormula, ColorSpace, Gamut, GamutMapping, ICCRenderingIntent, IndependentSpace, RGBOut,
+                      ScaleOut)
 from .settings import settings
 from .types import AnyColor, HexOrTuple, NumericColor, CMYKColor
 
@@ -17,7 +20,7 @@ __all__ = ["RGB_to_CMYK", "CMYK_to_RGB", "RGB_to_CMYK_approx", "CMYK_to_RGB_appr
 
 def RGB_to_CMYK(
     *color: AnyColor,
-    profile: str | PathLike | bytes = icc_profiles.DEFAULT_CMYK_PROFILE,
+    profile: str | PathLike | bytes = DEFAULT_CMYK_PROFILE,
     color_space = ColorSpace.SRGB,
     intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
     black_point_compensation: bool = True,
@@ -77,26 +80,34 @@ def RGB_to_CMYK(
         checks.check_options(CS[color_space].transfer_kernel, options)
     # Values outside 0-1 are colors outside the gamut (see Gamut.KEEP)
     RGB = inputs.check_color(color, depth=8 if depth is None else depth, normalized=True, limits=None)
+    options = tuple(sorted(options.items()))
+    # With imaginary colors off, the XYZ values in between can't be negative
+    if not settings.allow_imaginary_colors:
+        to_XYZ = conversion_kernels.get_ICC_conversion(
+            color_space, IndependentSpace.XYZ, intent, False, settings.matrix_source, source_options=options)
+        inputs.check_limits(to_XYZ(RGB), ((0, inf),) * 3, ("X", "Y", "Z"))
 
-    convert = conversion_kernels.get_conversion(
+    convert = conversion_kernels.get_ICC_conversion(
         color_space, profile, intent, black_point_compensation, settings.matrix_source,
-        source_options=tuple(sorted(options.items())))
+        source_options=options)
     return outputs.return_scale(convert(RGB), output)
 
 
 def CMYK_to_RGB(
     *CMYK: NumericColor,
-    profile: str | PathLike | bytes = icc_profiles.DEFAULT_CMYK_PROFILE,
+    profile: str | PathLike | bytes = DEFAULT_CMYK_PROFILE,
     color_space = ColorSpace.SRGB,
     intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
     black_point_compensation: bool = True,
+    gamut = Gamut.CLIP,
+    mapping = GamutMapping.BINARY_SEARCH,
     depth: int | None = None,
     output = RGBOut.ROUND,
     options: dict | None = None) -> HexOrTuple:
     """### Returns the RGB color that inks print, from the ICC profile of the press
 
-    With the same profile, the results match the ones of Adobe Photoshop closely. Printed colors outside the \
-        RGB color space, such as pure cyan for sRGB, are clipped to it.
+    With the same profile, the results match the ones of Adobe Photoshop closely. `gamut` says what happens to \
+        printed colors outside the RGB color space, such as pure cyan for sRGB.
 
     ### Usage:
         * `CMYK_to_RGB(0, 95, 91, 0, profile="USWebCoatedSWOP.icc", output=RGBOut.HEX)`
@@ -114,6 +125,10 @@ def CMYK_to_RGB(
         `black_point_compensation` (bool, optional): Whether the black of the press becomes the black of the screen. \
             False shows how dark the press can really print. All colors change a little with it, the dark ones the \
             most. `ABSOLUTE_COLORIMETRIC` doesn't use it. Defaults to True, as in Adobe's applications.
+        `gamut` (Gamut, optional): What a printed color outside the color space's range gets, see `Gamut`. \
+            Defaults to CLIP.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
+            BINARY_SEARCH.
         `depth` (int | None, optional): The bit depth of the output RGB values, also passed to the transfer function \
             of the color space. None gives 8-bit output. Defaults to None.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
@@ -123,7 +138,8 @@ def CMYK_to_RGB(
 
     ### Raises:
         OSError: If the file of the profile can't be read
-        ValueError: If the profile is damaged, isn't for CMYK colors, or has no data for this direction
+        ValueError: If the profile is damaged, isn't for CMYK colors, or has no data for this direction, or with \
+            `Gamut.KEEP`, if a color outside the range goes to a `HEX`, `HEXP` or `ROUND` output
 
     ### Returns:
         HexOrTuple: Red, Green, Blue
@@ -137,6 +153,10 @@ def CMYK_to_RGB(
     color_space = colorimetry_kernels.check_colorimetry(color_space=color_space)[2]
     if not isinstance(intent, ICCRenderingIntent):
         raise TypeError("intent must be an ICCRenderingIntent member!")
+    if not isinstance(gamut, Gamut):
+        raise TypeError("gamut must be a Gamut member!")
+    if not isinstance(mapping, GamutMapping):
+        raise TypeError("mapping must be a GamutMapping member!")
     options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None gives 8-bit output and leaves the transfer function its own default depth
     if depth is not None:
@@ -145,10 +165,11 @@ def CMYK_to_RGB(
     if options:
         checks.check_options(CS[color_space].transfer_kernel, options)
 
-    convert = conversion_kernels.get_conversion(
+    convert = conversion_kernels.get_ICC_conversion(
         profile, color_space, intent, black_point_compensation, settings.matrix_source,
-        target_options=tuple(sorted(options.items())))
-    return outputs.return_RGB(convert(CMYK), normalized_input=True, depth=8 if depth is None else depth, output=output)
+        target_options=tuple(sorted(options.items())), gamut=gamut, mapping=mapping)
+    RGB = outputs.apply_gamut(convert(CMYK), gamut, output, depth=8 if depth is None else depth)
+    return outputs.return_RGB(RGB, normalized_input=True, clamp=False, depth=8 if depth is None else depth, output=output)
 
 
 def RGB_to_CMYK_approx(*color: AnyColor, depth: int = 8, formula = CMYKFormula.MULTIPLICATIVE,

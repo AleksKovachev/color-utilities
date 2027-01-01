@@ -15,14 +15,9 @@ from collections.abc import Mapping, Sequence
 from functools import lru_cache
 from math import isfinite, prod
 from os import PathLike, fspath
-from os.path import abspath, dirname, join
+from os.path import abspath
 from types import MappingProxyType
 from typing import Final, NamedTuple
-
-# The CMYK profile that the functions use when none is given: offset printing on coated paper, by Fogra's measurements
-# FOGRA39. Its origin and license are in the file beside it.
-DEFAULT_CMYK_PROFILE: Final[str] = join(
-    dirname(dirname(abspath(__file__))), "data", "profiles", "FOGRA39L_coated.icc")
 
 # The number of channels of each color space (7.2.6). From 2CLR to FCLR, the first character is the number.
 CHANNELS: Final[Mapping[str, int]] = MappingProxyType(
@@ -38,12 +33,10 @@ PROFILE_CLASSES: Final[Mapping[str, str]] = MappingProxyType({
 # special conversions.
 DEVICE_CLASSES: Final[tuple[str, ...]] = ("Input", "Display", "Output", "ColorSpace")
 
-# The tags with a transform, by their signatures, and whether they go from the device to the connection space.
-# The gamut tag tells if a color of the connection space is printable: it has a single output channel.
+# The tags with a transform, by their signatures, and whether they go from the device to the connection space
 _TRANSFORM_TAGS: Final[Mapping[str, bool]] = MappingProxyType(
     {f"{direction}{intent}": direction in ("A2B", "D2B")
-     for direction, intents in (("A2B", 3), ("B2A", 3), ("D2B", 4), ("B2D", 4)) for intent in range(intents)}
-    | {"gamt": False})
+     for direction, intents in (("A2B", 3), ("B2A", 3), ("D2B", 4), ("B2D", 4)) for intent in range(intents)})
 
 # The number of parameters of each function type of a parametric curve (10.18) and of a formula segment (10.16.2.2)
 _PARAMETRIC_SIZES: Final[tuple[int, ...]] = (1, 3, 4, 5, 7)
@@ -239,7 +232,7 @@ def read_ICC_profile(data: bytes) -> ICCProfile:
         if signature in tags:
             transform = _read_tag(signature, tags[signature], _read_transform)
             sides = (CHANNELS[color_space], CHANNELS[connection_space])
-            channels = (sides[1], 1) if signature == "gamt" else sides if is_from_device else sides[::-1]
+            channels = sides if is_from_device else sides[::-1]
             if transform is None:
                 continue
             if (transform.inputs, transform.outputs) != channels:

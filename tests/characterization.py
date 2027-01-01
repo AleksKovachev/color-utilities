@@ -195,7 +195,9 @@ SPECIAL_FUNCTIONS = {
     "convert_with_profiles": {"options": {"source": ColorSpace.SRGB, "target": PROFILES["PRESS"]}},
     "convert_with_device_link": {"options": {"profile": PROFILES["LINK"]}},
     **{name: {"inputs": {"valid": ((PROFILES["SPOT"],),), "variations": ((PROFILES["SPOT"],),),
-                         "invalid": ((PROFILES["PRESS"],),)}} for name in ("get_named_colors", "get_named_device_colors")}}
+                         "invalid": ((PROFILES["PRESS"],),)}} for name in ("get_named_colors", "get_named_device_colors")},
+    "get_profile_info": {"inputs": {"valid": tuple((profile,) for profile in PROFILES.values()), "variations": (),
+                                    "invalid": ((5,),)}}}
 
 #* Colors of the Color class
 COLOR_RECEIVERS = (

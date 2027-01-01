@@ -201,8 +201,13 @@ color.get_DeltaE2000(printed)                    # 15.8, far from the input colo
 * **Other presses and papers**, such as SWOP in the US, newspapers and office printers, need their own. Printing companies
   give the ones of their presses, and many programs install some. Windows keeps them in
   `C:/Windows/System32/spool/drivers/color`: `RGB_to_CMYK("c86432", profile="C:/Windows/.../USWebCoatedSWOP.icc")`.
-* **Photoshop** gives almost the same values with the same profile and settings (the notebook shows both). With another profile, the inks differ,
-  even for the same kind of press: each one divides a color between the black and the other inks in its own way.
+  `get_profile_info` of `colorimetry` tells what a profile is for.
+* **Colors that can't be printed**, such as the blue above, get the nearest ones that the profile has. `is_printable` of
+  `colorimetry` finds them. The other way round, some printed colors, such as pure cyan, are outside sRGB: the `gamut`
+  argument of `CMYK_to_RGB` says whether they're clipped (the default), kept or mapped.
+* **Photoshop** gives almost the same values with the same profile and settings (the notebook shows both). With another
+  profile, the inks differ, even for the same kind of press: each one divides a color between the black and the other inks
+  in its own way.
 * **A real print** also depends on the press that day, the light and the screen it's compared with. A profile describes
   a press that follows its standard.
 
@@ -255,7 +260,7 @@ Contains the enums whose members are the options of the functions.
 
 | Enum | Description |
 | - | - |
-| `ColorModel` | the ways to describe the colors of an RGB color space (HSL, HLS, HSV, HSP, HSI, IHLS, HCL, CMYK, approximate CMYK, Y'CbCr), for `convert`. The functions that work in a color model take RGB, HSL, HSV, HSP or HSI. |
+| `ColorModel` | the ways to describe the colors of an RGB color space (HSL, HLS, HSV, HSP, HSI, IHLS, HCL, approximate CMYK, Y'CbCr), and the inks of a press (CMYK), for `convert`. The functions that work in a color model take RGB, HSL, HSV, HSP or HSI. |
 | `ColorSpace` | the RGB color spaces of `COLOR_SPACES`, with their other names as aliases |
 | `IndependentSpace` | the color spaces that don't depend on a device (XYZ, Yxy, L*a*b*, LCh(ab), L*u*v*, LCh(uv), Oklab, OkLCh), for `convert` and `Color` |
 | `RGBOut`, `HueOut` and `ScaleOut` | the output forms of different color values: **hex**, **rounded**, **normalized** or **direct**. |
@@ -362,7 +367,8 @@ This module consists of the following functions:
 Converts an RGB color in any color space to the inks that print it and vice-versa, with the ICC profile of the press
 (`profile`: the path of an .icc or .icm file, or its contents, by default the library's own, see
 [Printed colors](#printed-colors)). `intent` says what happens to the colors that can't be printed (`ICCRenderingIntent`),
-and `black_point_compensation` keeps the details in the shadows, as in Adobe's applications.
+and `black_point_compensation` keeps the details in the shadows, as in Adobe's applications. `gamut` is for the printed
+colors outside the RGB color space.
 
 #### **`RGB_to_CMYK_approx`** & **`CMYK_to_RGB_approx`**
 Converts an RGB color to its approximate CMYK (Cyan, Magenta, Yellow, Key) representation and vice-versa, with the
@@ -464,7 +470,7 @@ published = Color("ff8040", settings={"matrix_source": MatrixSource.PUBLISHED}) 
 * `get_CMYK`: the inks that print any color, with the ICC profile of the press as in `RGB_to_CMYK`, which `from_CMYK`
   takes too
 * `simulate_print`: what any color looks like when it's printed, so `color.get_DeltaE2000(color.simulate_print())`
-  tells how far the print is from the color itself
+  tells how far the print is from the color itself. `is_printable` tells whether a press can print it.
 * The functions for RGB colors, under their own names: `get_color_brightness`, `get_hue`,
   `saturate`, `desaturate`, `change_color_brightness`, `halve_color`, `get_complementary_color`, the five
   `make_..._scheme` functions, `interpolate_color`, `get_gradient`, `get_mean_color`, `composite_colors`,
@@ -536,8 +542,10 @@ Ray Trace.
 | **`Lab_to_CMYK`** & **`CMYK_to_Lab`** | `icc` | Converts a CIE L*ab color to the inks that print it and vice-versa, with the ICC profile of the press. |
 | **`convert_with_profiles`** | `icc` | Converts a color between any two devices, given by their ICC profiles (RGB, CMYK, gray, up to 15 inks, ...), by a `ColorSpace` or as L*a*b*. |
 | **`simulate_print`** | `icc` | Returns what an RGB color looks like when it's printed (a soft proof), with or without the color of the paper and the real black of the press. |
+| **`is_printable`** | `icc` | Checks whether a press can print an RGB color, like the gamut warning of Photoshop. |
 | **`convert_with_device_link`** | `icc` | Converts a color with a DeviceLink profile, which goes straight from one device to another. |
 | **`get_named_colors`** & **`get_named_device_colors`** | `icc` | Return the L*a*b* values and the inks of the colors in a NamedColor profile, such as a book of spot colors, by name. |
+| **`get_profile_info`** | `icc` | Returns what an ICC profile is and what it's for: its name, its class, its color space, the names of its inks, ... |
 ___
 #### Common conversions between RGB color spaces
 `RGB_to_RGB` converts between any two color spaces of `ColorSpace`, for example:
@@ -616,13 +624,15 @@ from color_utilities import kernels
 kernels.RGB_to_HSL((1.0, 0.5, 0.25))  # (0.0555..., 1.0, 0.625), with the hue in turns
 ```
 Every color is one tuple, and so are the results, so the result of one function can go straight into the next. The
-docstring of the module describes the ranges of the values and how to make a loop between RGB and XYZ even faster.
+docstring of the module describes the ranges of the values, how to make a loop between RGB and XYZ even faster, and how to
+convert many colors to CMYK.
 
 | Functions | Description |
 | --- | --- |
 | **`RGB_to_HSL`**, **`HLS`**, **`HSV`**, **`HSI`**, **`HSP`**, their inverses, **`HSV_to_HSL`**, **`HSL_to_HSV`** & **`get_hue`** | The hue models |
 | **`RGB_to_HCL`**, **`RGB_to_IHLS`** & their inverses | The research models |
-| **`RGB_to_CMYK_approx`**, **`RGB_to_YCbCr`** & their inverses | CMYK and Y'CbCr |
+| **`get_ICC_conversion`** | Prepares a conversion with ICC profiles, such as RGB to CMYK, and returns it as a function |
+| **`RGB_to_CMYK_approx`**, **`RGB_to_YCbCr`** & their inverses | Approximate CMYK and Y'CbCr |
 | **`RGB_to_XYZ`** & **`XYZ_to_RGB`** | RGB of any color space and XYZ |
 | **`XYZ_to_Lab`**, **`XYZ_to_Luv`**, **`XYZ_to_Yxy`**, **`Lab_to_LChab`**, **`Luv_to_LChuv`** & their inverses | The CIE color spaces |
 | **`XYZ_to_Oklab`**, **`Oklab_to_OkLCh`** & their inverses | Oklab |
@@ -642,6 +652,7 @@ This package contains the data tables, with the sources in comments. Each one is
 | **`OKLAB_MATRICES`** | `oklab` | A dictionary with the Oklab matrices of CSS Color 4: XYZ to LMS, LMS to Lab and their inverses. |
 | **`CIE_E`** & **`CIE_K`** | `constants` | Epsilon and kappa of CIELAB (CIE 015:2018). |
 | **`YCBCR_WEIGHTS`** | `constants` | A dictionary with the luma weights (Kr, Kg, Kb) of each `YCbCrStandard` member. |
+| **`DEFAULT_CMYK_PROFILE`** | `constants` | The path of the library's own ICC profile for CMYK. |
 | **`DATA_ALEXA_LOG_C_CURVE_CONVERSION`** | `arri_logc3` | The parameters of the ARRI LogC3 curve, per firmware version and exposure index. |
 
 The `profiles` folder holds the library's own ICC profile for CMYK, `FOGRA39L_coated.icc`, and its license.
@@ -671,7 +682,7 @@ The Jupyter notebooks in the `notebooks` directory. They aren't part of the pack
 
 ### **Printed colors: the notebook**
 `printing.ipynb` shows, when its cells are run, how colors look on paper, with color swatches: the inks for a color, the simulated print and its
-difference from the input color, a formula against an ICC profile, the color of the paper, the details in the shadows,
+difference from the input color, which colors can be printed, inks that a screen can't show, a formula against an ICC profile, the color of the paper, the details in the shadows,
 L\*a\*b\* colors, other presses and the rendering intents. Then it prints a whole photo with the same settings, and
 shows its four inks. The last part compares the library and its profile with Photoshop and PhotoCraft. The photo needs
 Pillow (`pip install pillow`).

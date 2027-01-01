@@ -388,7 +388,7 @@ def check_ICC_side(
         ValueError: If the profile can't be used, see `check_ICC_profile`
 
     ### Returns:
-        tuple: What identifies the side, for `get_conversion`, and the color space of its values, a key of `CHANNELS`
+        tuple: What identifies the side, for `get_ICC_conversion`, and the color space of its values, a key of `CHANNELS`
     """
     if isinstance(side, ColorSpace):
         return side, "RGB"

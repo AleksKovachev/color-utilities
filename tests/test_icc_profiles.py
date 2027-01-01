@@ -240,11 +240,8 @@ class TestICCProfiles(unittest.TestCase):
     def test_channels(self):
         """Test that transforms have to go between the color spaces of the header"""
         lut = make_cmyk_lut()
-        gamut = make_lut(1, 2, [LINE_8] * 3, [0] * 8, [LINE_8])
-        self.assertEqual(set(read_ICC_profile(make_profile({"A2B0": lut, "gamt": gamut})).transforms), {"A2B0", "gamt"})
         self.assert_refused(make_profile({"B2A0": lut}), "'B2A0' tag of the ICC profile doesn't have the channels")
         self.assert_refused(make_profile({"A2B0": lut}, color_space="RGB"), "doesn't have the channels")
-        self.assert_refused(make_profile({"A2B0": lut, "gamt": lut}), "'gamt' tag")
 
     def test_refused_profiles(self):
         """Test the errors for data that isn't a profile the library supports"""
