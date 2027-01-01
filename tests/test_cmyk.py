@@ -152,7 +152,7 @@ class TestDefaultProfile(unittest.TestCase):
                 self.assertLess(get_DeltaE2000(result, lab), 0.5)
 
     def test_inks(self):
-        """Test that white has no ink, and that a printable color prints as wanted"""
+        """Test that white has no ink, and that a printable color prints almost unchanged"""
         self.assertEqual(RGB_to_CMYK("ffffff"), (0, 0, 0, 0))
         color = Color("c86432")
         self.assertLess(color.get_DeltaE2000(color.simulate_print()), 2)

@@ -205,7 +205,7 @@ def simulate_print(
     """### Returns what an RGB color looks like when it's printed, from the ICC profile of the press (a soft proof)
 
     The color is converted to the inks and back, as with `Proof Colors` in Adobe Photoshop. `get_DeltaE2000` tells \
-        how far the result is from the wanted color.
+        how far the result is from the input color.
 
     By default, the paper stays the white of the screen, since the eye adapts to it, and black becomes the dark gray \
         that the press really prints. The two `simulate_` options are the ones of Photoshop's proof setup.
@@ -233,7 +233,7 @@ def simulate_print(
             print is held next to the screen. The black is then the printed one too, whatever `simulate_black_ink` \
             says. Defaults to False.
         `simulate_black_ink` (bool, optional): Whether the black of the press looks as light as it's printed. False \
-            shows it as the black of the screen, and hides how much darker the wanted color is. Defaults to True.
+            shows it as the black of the screen, and hides how much darker the input color is. Defaults to True.
         `depth` (int | None, optional): The bit depth of the input and output RGB values, also passed to the transfer \
             function of the color space. None reads ints as 8-bit and gives 8-bit output. Defaults to None.
         `output` (RGBOut, optional): The output format, see `RGBOut`.

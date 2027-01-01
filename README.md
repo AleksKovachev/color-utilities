@@ -13,7 +13,7 @@ If you spot any issues, please don't hesitate to contact me.
 ### **Installation**
 The only dependency is numpy (1.21.3 or later). From the project folder, `pip install -e .` installs the package
 in editable mode: other projects import it from this folder, and changes take effect without a new install. The
-notes don't need it: they add the project folder to the import path themselves.
+notebooks don't need it: the ones that use the package add the project folder to the import path themselves.
 
 ### **License**
 MIT, see the `LICENSE` file. The ICC profile for CMYK, `FOGRA39L_coated.icc`, comes from the
@@ -51,8 +51,9 @@ for special cases when those aren't enough. The words in *italics* are explained
   or changing colors, so they're in a module of their own, `research_models`. For the hue, chroma and lightness people
   see, use LCh(ab) or OkLCh below.
 * **CMYK**: the amounts of cyan, magenta, yellow and black (key) ink, for printing. How much a
-  color needs depends on the printer, the inks and the paper, which an ICC profile describes. The
-  library has one for European offset printing on coated paper, and takes those of other presses.
+  color needs depends on the printer, the inks and the paper, which an *ICC profile* describes. The
+  library has one for European offset printing on coated paper, and takes those of other presses
+  (see [Printed colors](#printed-colors)).
   There are also simple formulas that estimate the inks without a profile.
 
 **Other RGB color spaces** (the `color_space` argument, see `ColorSpace`)
@@ -140,6 +141,12 @@ for special cases when those aren't enough. The words in *italics* are explained
   and about 0.02 in `get_DeltaE_OK` is just big enough to see.
 * **HDR** (high dynamic range): video with much brighter highlights than standard video. The PQ curve
   gives absolute brightness up to 10000 cd/m^2, and the HLG curve gives brightness relative to the screen.
+* **ICC profile**: a file that says what the colors of a device look like: a screen, a printer, or a press with its
+  inks and paper. Programs use the profiles of two devices to show the same color on both.
+* **Rendering intent**: what happens to the colors that a device can't show (`ICCRenderingIntent`).
+* **Black point compensation**: making the black of one device the black of the other, so the details in the shadows
+  stay. The black of a press is a dark gray compared with the black of a screen.
+* **Soft proof**: a print simulated on a screen (`simulate_print`).
 
 ### **What to import**
 The top level has what most work needs: the functions of `rgb`, `hue_models`, `cmyk`, `perceptual`, `measure`, `adjust`,
@@ -175,6 +182,31 @@ with cu.settings(allow_imaginary_colors=False):         # Only inside the block,
 * `matrix_source`: where the RGB <-> XYZ matrices come from (`MatrixSource`, see below)
 * `allow_imaginary_colors`: whether values only colors outside the spectral locus have (negative XYZ, L*
   below 0, ...) are accepted. They are by default.
+
+### **Printed colors**
+`RGB_to_CMYK` gives the inks for a color, and `simulate_print` shows what they look like on paper. Both need to know the
+press, which its ICC profile describes:
+```python
+from color_utilities import CMYK_to_RGB, Color, RGB_to_CMYK, RGBOut
+
+RGB_to_CMYK("c86432")                            # (4, 64, 83, 19), with the library's own profile
+CMYK_to_RGB(0, 97, 99, 0, output=RGBOut.HEX)     # "e41b17", the red that these inks print
+
+color = Color("0000ff")
+printed = color.simulate_print()                 # "#3c4492": presses can't print the blue of a screen
+color.get_DeltaE2000(printed)                    # 15.8, far from the input color
+```
+* **The library's own profile** is for European offset printing on coated paper (FOGRA39). It's used when no `profile`
+  is given.
+* **Other presses and papers**, such as SWOP in the US, newspapers and office printers, need their own. Printing companies
+  give the ones of their presses, and many programs install some. Windows keeps them in
+  `C:/Windows/System32/spool/drivers/color`: `RGB_to_CMYK("c86432", profile="C:/Windows/.../USWebCoatedSWOP.icc")`.
+* **Photoshop** gives almost the same values with the same profile and settings. With another profile, the inks differ,
+  even for the same kind of press: each one divides a color between the black and the other inks in its own way.
+* **A real print** also depends on the press that day, the light and the screen it's compared with. A profile describes
+  a press that follows its standard.
+
+The notebook [`printing.ipynb`](#printed-colors-the-notebook) shows all of this with colors.
 
 ### **RGB <-> XYZ matrices are calculated**
 By default, every RGB color space's matrix is calculated from its primaries and white point at full
@@ -328,11 +360,9 @@ This module consists of the following functions:
 
 #### **`RGB_to_CMYK`** & **`CMYK_to_RGB`**
 Converts an RGB color in any color space to the inks that print it and vice-versa, with the ICC profile of the press
-(`profile`: the path of an .icc or .icm file, or its contents). Without one, the library uses its own profile, for European
-offset printing on coated paper (FOGRA39). Other presses and papers, such as SWOP in the US, newspapers and office printers,
-need their own: many programs and operating systems install some, and printing companies give the ones of their presses.
-With the same profile, the results match those of Adobe Photoshop closely. `intent` says what happens to the colors that can't be printed (`ICCRenderingIntent`), and
-`black_point_compensation` keeps the details in the shadows, as in Adobe's applications.
+(`profile`: the path of an .icc or .icm file, or its contents, by default the library's own, see
+[Printed colors](#printed-colors)). `intent` says what happens to the colors that can't be printed (`ICCRenderingIntent`),
+and `black_point_compensation` keeps the details in the shadows, as in Adobe's applications.
 
 #### **`RGB_to_CMYK_approx`** & **`CMYK_to_RGB_approx`**
 Converts an RGB color to its approximate CMYK (Cyan, Magenta, Yellow, Key) representation and vice-versa, with the
@@ -434,7 +464,7 @@ published = Color("ff8040", settings={"matrix_source": MatrixSource.PUBLISHED}) 
 * `get_CMYK`: the inks that print any color, with the ICC profile of the press as in `RGB_to_CMYK`, which `from_CMYK`
   takes too
 * `simulate_print`: what any color looks like when it's printed, so `color.get_DeltaE2000(color.simulate_print())`
-  tells how far the print is from the wanted color
+  tells how far the print is from the color itself
 * The functions for RGB colors, under their own names: `get_color_brightness`, `get_hue`,
   `saturate`, `desaturate`, `change_color_brightness`, `halve_color`, `get_complementary_color`, the five
   `make_..._scheme` functions, `interpolate_color`, `get_gradient`, `get_mean_color`, `composite_colors`,
@@ -614,6 +644,8 @@ This package contains the data tables, with the sources in comments. Each one is
 | **`YCBCR_WEIGHTS`** | `constants` | A dictionary with the luma weights (Kr, Kg, Kb) of each `YCbCrStandard` member. |
 | **`DATA_ALEXA_LOG_C_CURVE_CONVERSION`** | `arri_logc3` | The parameters of the ARRI LogC3 curve, per firmware version and exposure index. |
 
+The `profiles` folder holds the library's own ICC profile for CMYK, `FOGRA39L_coated.icc`, and its license.
+
 #### *Color spaces*
 The `COLOR_SPACES` dictionary is keyed by the members of the `ColorSpace` enum. Each value is an `RGBColorSpace`
 record, whose fields have names: `illuminant`, `primaries`, `whitepoint`, `transfer_function`, `transfer_kernel`
@@ -635,6 +667,13 @@ DCDM, which is X'Y'Z' rather than RGB, has its own functions, `XYZ_to_DCDM` and 
 
 ## **Notebooks**
 The Jupyter notebooks in the `notebooks` directory. They aren't part of the package.
+
+
+### **Printed colors: the notebook**
+`printing.ipynb` shows, when its cells are run, how colors look on paper, with color swatches: the inks for a color, the simulated print and its
+difference from the input color, a formula against an ICC profile, the color of the paper, the details in the shadows,
+L\*a\*b\* colors, other presses and the rendering intents. Then it prints a whole photo with the same settings, and
+shows its four inks. The photo needs Pillow (`pip install pillow`).
 
 
 ### **The notes**

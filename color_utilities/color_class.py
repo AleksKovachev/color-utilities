@@ -1004,7 +1004,7 @@ class Color:
         """### Returns what the color looks like when it's printed, as `colorimetry.simulate_print` does, with its \
             arguments
 
-        `color.get_DeltaE2000(color.simulate_print())` tells how far the print is from the wanted color.
+        `color.get_DeltaE2000(color.simulate_print())` tells how far the print is from the color itself.
 
         The result is in this color's own color space. Printed colors outside an RGB color space are clipped to it. \
             An `IndependentSpace` clips none: convert the color to L*a*b* first for the exact color of the print.

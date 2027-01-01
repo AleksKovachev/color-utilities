@@ -487,6 +487,9 @@ class ICCRenderingIntent(Enum):
     * `ABSOLUTE_COLORIMETRIC`: like `RELATIVE_COLORIMETRIC`, but white keeps its color too, so a print also shows \
                                the paper of the source. For proofs of another print.
 
+    The profile decides how much the first three differ. The library's own CMYK profile has one table for them, so \
+        there they give almost the same inks.
+
     ### References:
         - ICC.1:2022, 6.2 and 7.2.15 (the values): https://www.color.org/specification/ICC.1-2022-05.pdf
     """
