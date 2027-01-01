@@ -122,7 +122,13 @@ def _return_RGB_array(
         case RGBOut.HEX | RGBOut.HEXP | RGBOut.ROUND:
             scale = max_value if normalized_input else 1
             codes = [i if i.dtype.kind == "i" else numeric.round_half_up_array(i * scale) for i in RGB]
-            inputs.check_array_limits(codes, ((0, max_value),) * 3, ("R", "G", "B"))
+            # Neither hex digits nor the unsigned ints can hold values outside the depth's range
+            is_outside = numpy.any([(i < 0) | (i > max_value) for i in codes], axis=0)
+            if is_outside.any():
+                index = int(is_outside.argmax())
+                raise ArrayValueError(
+                    f"{tuple(int(i[index]) for i in codes)} is outside the {depth}-bit range 0-{max_value}, so "
+                    f"an array can't hold it as {output.name}. Use the NORMALIZED or DIRECT output.", index)
             if output != RGBOut.ROUND:
                 return format_Hex_array(codes, depth=depth, pound=output == RGBOut.HEXP)
             return numpy.stack(codes, axis=-1).astype(numpy.min_scalar_type(max_value))

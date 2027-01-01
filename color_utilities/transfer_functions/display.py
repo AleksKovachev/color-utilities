@@ -1,6 +1,8 @@
 """The transfer functions of displays, SDR video and computer graphics, the power curve and the linear one"""
 # pylint: disable=invalid-name
-from .._internal import inputs, outputs
+from numpy import ndarray
+
+from .._internal import arrays, inputs, outputs
 from .._kernels.transfer_functions import checks
 from .._kernels.transfer_functions import display as display_kernels
 # The kernels hold the constants, next to the formulas that use them
@@ -14,23 +16,24 @@ __all__ = [
 
 
 def sRGB(
-    RGB: Triplet,
+    RGB: Triplet | ndarray,
     decode: bool = False,
     depth: int = 8,
     output = RGBOut.NORMALIZED,
     *,
     pure_gamma: bool = False,
-    negatives = Negatives.MIRROR) -> HexOrTuple:
+    negatives = Negatives.MIRROR) -> HexOrTuple | ndarray:
     """### Converts between Linear and Gamma-corrected sRGB values. \
         This is the sRGB electro-optical transfer function (EOTF) and its inverse.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
         `pure_gamma` (bool, optional): Use a pure 2.2 power instead of the piecewise sRGB curve. \
             IEC 61966-2-1 defines the piecewise curve, while the 1996 sRGB proposal pairs it with a reference \
             CRT of gamma 2.2, and many displays decode sRGB that way. The two differ mostly in the shadows: \
@@ -43,13 +46,16 @@ def sRGB(
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats, in range 0-1 for encoded values in range 0-1. \
+        HexOrTuple | ndarray: When decoding, linear values as floats, in range 0-1 for encoded values in range 0-1. \
             When encoding, the encoded values in the form set by `output`
 
     ### References:
         - IEC 61966-2-1, as quoted by the ICC: https://registry.color.org/rgb-registry/files/sRGB.pdf
         - The 1996 sRGB proposal, Stokes et al.: https://www.w3.org/Graphics/Color/sRGB.html
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(
+            sRGB, RGB, decode=decode, depth=depth, output=output, pure_gamma=pure_gamma, negatives=negatives)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     checks.check_negatives(negatives)
     RGB = display_kernels.sRGB(RGB, decode=decode, depth=depth, pure_gamma=pure_gamma, negatives=negatives)
@@ -59,25 +65,26 @@ def sRGB(
 
 
 def Rec709(
-    RGB: Triplet,
+    RGB: Triplet | ndarray,
     decode: bool = False,
     depth: int = 8,
     output = RGBOut.NORMALIZED,
     *,
     negatives = Negatives.MIRROR,
-    **kwargs) -> HexOrTuple:
+    **kwargs) -> HexOrTuple | ndarray:
     """### Converts between Linear and Gamma-corrected Rec. 709 / Rec. 601 values \
         This is the Rec. 709 opto-electronic transfer function (OETF) and its inverse. \
         Rec. 601 defines the same OETF (BT.601-7 item 2.6.4), so this function covers both. \
         With `bt1886=True`, it's the reference display EOTF of ITU-R BT.1886 and its inverse instead.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
         `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
             With `bt1886`, the curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
 
@@ -104,7 +111,7 @@ def Rec709(
         white at 235. This function uses full-range values (0-(2^depth - 1)) and doesn't apply that mapping.
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats, in range 0-1 for encoded values in range 0-1 \
+        HexOrTuple | ndarray: When decoding, linear values as floats, in range 0-1 for encoded values in range 0-1 \
             (`LB`-`LW` with `bt1886`). When encoding, the encoded values in the form set by `output`
 
     ### References:
@@ -116,6 +123,9 @@ def Rec709(
         - ITU-R BT.2020-2, Table 4, note 4, its reference monitor: \
             https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2020-2-201510-I!!PDF-E.pdf
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(
+            Rec709, RGB, decode=decode, depth=depth, output=output, negatives=negatives, **kwargs)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     checks.check_BT1886("Rec709", kwargs)
     checks.check_negatives(negatives)
@@ -126,25 +136,26 @@ def Rec709(
 
 
 def Rec2020(
-    RGB: Triplet,
+    RGB: Triplet | ndarray,
     decode: bool = False,
     depth: int = 10,
     output = RGBOut.NORMALIZED,
     *,
     negatives = Negatives.MIRROR,
-    **kwargs) -> HexOrTuple:
+    **kwargs) -> HexOrTuple | ndarray:
     """### Converts between Linear and Gamma-corrected Rec.2020 SDR values \
         This is the Rec. 2020 opto-electronic transfer function (OETF) and its inverse. \
         With `bt1886=True`, it's the reference display EOTF of ITU-R BT.1886 and its inverse instead. \
         For HDR, use PQ (SMPTE ST 2084) or HLG (BT.2100).
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
         `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
             With `bt1886`, the curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
 
@@ -169,7 +180,7 @@ def Rec2020(
         a 2.0 power (the inverse OETF) to match a direct camera output (case #2).
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats, in range 0-1 for encoded values in range 0-1 \
+        HexOrTuple | ndarray: When decoding, linear values as floats, in range 0-1 for encoded values in range 0-1 \
             (`LB`-`LW` with `bt1886`). When encoding, the encoded values in the form set by `output`
 
     ### References:
@@ -180,6 +191,9 @@ def Rec2020(
         - BT.1886: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.1886-0-201103-I!!PDF-E.pdf
         - BT.2087: https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.2087-0-201510-I!!PDF-E.pdf
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(
+            Rec2020, RGB, decode=decode, depth=depth, output=output, negatives=negatives, **kwargs)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     inputs.check_depth(depth, allowed=checks.SUPPORTED_DEPTHS["Rec2020"])
     checks.check_BT1886("Rec2020", kwargs)
@@ -191,22 +205,23 @@ def Rec2020(
 
 
 def SMPTE_240M(
-    RGB: Triplet,
+    RGB: Triplet | ndarray,
     decode: bool = False,
     depth: int = 8,
     output = RGBOut.NORMALIZED,
     *,
-    negatives = Negatives.MIRROR) -> HexOrTuple:
+    negatives = Negatives.MIRROR) -> HexOrTuple | ndarray:
     """### Converts between Linear and SMPTE240M values \
         This is the SMPTE 240M opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
         `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
             Defaults to MIRROR.
 
@@ -215,12 +230,15 @@ def SMPTE_240M(
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats, in range 0-1 for encoded values in range 0-1. \
+        HexOrTuple | ndarray: When decoding, linear values as floats, in range 0-1 for encoded values in range 0-1. \
             When encoding, the encoded values in the form set by `output`
 
     ### References:
         - http://car.france3.mars.free.fr/HD/INA-%2026%20jan%2006/SMPTE%20normes%20et%20confs/s240m.pdf
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(
+            SMPTE_240M, RGB, decode=decode, depth=depth, output=output, negatives=negatives)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     checks.check_negatives(negatives)
     RGB = display_kernels.SMPTE_240M(RGB, decode=decode, depth=depth, negatives=negatives)
@@ -229,25 +247,32 @@ def SMPTE_240M(
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def linear(RGB: Triplet, decode: bool = False, depth: int = 8, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def linear(
+    RGB: Triplet | ndarray,
+    decode: bool = False,
+    depth: int = 8,
+    output = RGBOut.NORMALIZED) -> HexOrTuple | ndarray:
     """### Identity transfer function for color spaces with linear encoding (no transfer function)
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     ### Returns:
-        HexOrTuple: When decoding, the values as floats. They can exceed 1 in scene-referred \
+        HexOrTuple | ndarray: When decoding, the values as floats. They can exceed 1 in scene-referred \
             spaces like ACES2065-1. When encoding, the same values in the form set by `output`
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(linear, RGB, decode=decode, depth=depth, output=output)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     RGB = display_kernels.linear(RGB, decode=decode, depth=depth)
     if decode:
@@ -255,14 +280,19 @@ def linear(RGB: Triplet, decode: bool = False, depth: int = 8, output = RGBOut.N
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def scRGB(RGB: Triplet, decode: bool = False, depth: int = 16, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def scRGB(
+    RGB: Triplet | ndarray,
+    decode: bool = False,
+    depth: int = 16,
+    output = RGBOut.NORMALIZED) -> HexOrTuple | ndarray:
     """### Converts between linear and encoded scRGB values \
         This is the 16-bit encoding of scRGB (IEC 61966-2-2), which is linear: a code is 8192 x + 4096, so the \
         codes 0-65535 hold linear values from -0.5 to 7.4999, with white (1.0) at 12288.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted: encoded values as 16-bit codes or floats in range \
-            0-1 (the codes divided by 65535), linear values as floats
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted: encoded values as 16-bit codes or floats in range \
+            0-1 (the codes divided by 65535), linear values as floats, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the encoded values. Only 16 is allowed, the only depth the \
             standard defines. Defaults to 16.
@@ -276,13 +306,15 @@ def scRGB(RGB: Triplet, decode: bool = False, depth: int = 16, output = RGBOut.N
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-65535
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats in range -0.5 to 7.4999. \
+        HexOrTuple | ndarray: When decoding, linear values as floats in range -0.5 to 7.4999. \
             When encoding, the encoded values in the form set by `output`
 
     ### References:
         - IEC 61966-2-2:2003, 4.2 and 4.3, read in the free preview: \
             https://cdn.standards.iteh.ai/samples/35876/24e0310d04e54233abf5d067e49a8eb7/IEC-61966-2-2-2003.pdf
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(scRGB, RGB, decode=decode, depth=depth, output=output)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     inputs.check_depth(depth, allowed=checks.SUPPORTED_DEPTHS["scRGB"])
     RGB = display_kernels.scRGB(RGB, decode=decode, depth=depth)
@@ -292,24 +324,25 @@ def scRGB(RGB: Triplet, decode: bool = False, depth: int = 16, output = RGBOut.N
 
 
 def gamma_function(
-    RGB: Triplet,
+    RGB: Triplet | ndarray,
     decode: bool = False,
     depth: int = 8,
     output = RGBOut.NORMALIZED,
     *,
     gamma: int | float,
-    negatives = Negatives.MIRROR) -> HexOrTuple:
+    negatives = Negatives.MIRROR) -> HexOrTuple | ndarray:
     """### Converts between Linear and Gamma-corrected RGB values. \
         This is a pure power-law transfer function. Decoding raises the values to the power `gamma`, which is \
         the electro-optical transfer function (EOTF) of spaces like Adobe RGB, and encoding applies its inverse.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
         `gamma` (int | float): Required, keyword only. The gamma exponent of the RGB value's color space, above 0.
         `negatives` (Negatives, optional): What values below 0 encode and decode to, see `Negatives`. \
             The curve has no linear segment, so `LINEAR` mirrors. Defaults to MIRROR.
@@ -320,13 +353,16 @@ def gamma_function(
             outside 0-(2^depth - 1)
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats, in range 0-1 for encoded values in range 0-1. \
+        HexOrTuple | ndarray: When decoding, linear values as floats, in range 0-1 for encoded values in range 0-1. \
             When encoding, the encoded values in the form set by `output`
 
     ### References:
         - Adobe RGB (1998) Color Image Encoding, 4.3.1, a pure power curve: \
             https://www.adobe.com/digitalimag/pdfs/AdobeRGB1998.pdf
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(
+            gamma_function, RGB, decode=decode, depth=depth, output=output, gamma=gamma, negatives=negatives)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     checks.check_gamma(gamma)
     checks.check_negatives(negatives)

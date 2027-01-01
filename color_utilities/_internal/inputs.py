@@ -147,7 +147,7 @@ def check_array_limits(values: Sequence[ndarray], limits: tuple, names: tuple) -
 
     ### Args:
         `values` (Sequence[ndarray]): One array for each value of a color
-        `limits` (tuple): One (lowest, highest) pair for each value
+        `limits` (tuple): One (lowest, highest) pair for each value. -inf or inf leaves an end open.
         `names` (tuple): The name of each value, for the error message
     """
     found = []
@@ -155,7 +155,7 @@ def check_array_limits(values: Sequence[ndarray], limits: tuple, names: tuple) -
         is_outside = (value < lowest) | (value > highest)
         if is_outside.any():
             index = int(is_outside.argmax())
-            found.append((index, f"{name} = {value[index]} is outside {lowest}-{highest}!"))
+            found.append((index, _describe_limits(name, value[index], lowest, highest)))
     if found:
         index, message = min(found, key=lambda item: item[0])
         raise ArrayValueError(message, index)
@@ -174,11 +174,16 @@ def check_limits(values: tuple, limits: tuple, names: tuple) -> None:
     """
     for value, (lowest, highest), name in zip(values, limits, names):
         if not lowest <= value <= highest:
-            if highest == inf:
-                raise ValueError(f"{name} = {value} must be {lowest} or more!")
-            if lowest == -inf:
-                raise ValueError(f"{name} = {value} must be {highest} or less!")
-            raise ValueError(f"{name} = {value} is outside {lowest}-{highest}!")
+            raise ValueError(_describe_limits(name, value, lowest, highest))
+
+
+def _describe_limits(name: str, value: float, lowest: float, highest: float) -> str:
+    """Returns the error message for a value outside its limits"""
+    if highest == inf:
+        return f"{name} = {value} must be {lowest} or more!"
+    if lowest == -inf:
+        return f"{name} = {value} must be {highest} or less!"
+    return f"{name} = {value} is outside {lowest}-{highest}!"
 
 
 def read_Hex_digits(hex_digits: str, digits: int) -> list[int]:

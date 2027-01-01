@@ -1,7 +1,10 @@
 """The transfer functions of displays, SDR video and computer graphics, the power curve and the linear one"""
 # Every kernel takes the depth, see the docstring of the package
-# pylint: disable=invalid-name, unused-argument
+# The results are built as lists, since a generator takes longer for 3 values
+# pylint: disable=invalid-name, unused-argument, consider-using-generator
 from typing import Final
+
+from numpy import where
 
 from ..._internal import curves
 from ...options import Negatives
@@ -40,13 +43,15 @@ def sRGB(
             # Encoded V to linear L: L = V ** 2.2
             return curves.apply_curve(RGB, lambda i: i ** 2.2, negatives, False)
         return curves.apply_curve(
-            RGB, lambda i: ((i + 0.055) / 1.055) ** 2.4 if i > SRGB_ENCODED_THRESHOLD else i / SRGB_SLOPE, negatives)
+            RGB, lambda i: ((i + 0.055) / 1.055) ** 2.4 if i > SRGB_ENCODED_THRESHOLD else i / SRGB_SLOPE, negatives,
+            array_curve=lambda i: where(i > SRGB_ENCODED_THRESHOLD, ((i + 0.055) / 1.055) ** 2.4, i / SRGB_SLOPE))
     # Inverse EOTF
     if pure_gamma:
         # Linear L to encoded V: V = L ** (1 / 2.2)
         return curves.apply_curve(RGB, lambda i: i ** (1 / 2.2), negatives, False)
     return curves.apply_curve(
-        RGB, lambda i: 1.055 * (i ** (1 / 2.4)) - 0.055 if i > SRGB_LINEAR_THRESHOLD else i * SRGB_SLOPE, negatives)
+        RGB, lambda i: 1.055 * (i ** (1 / 2.4)) - 0.055 if i > SRGB_LINEAR_THRESHOLD else i * SRGB_SLOPE, negatives,
+        array_curve=lambda i: where(i > SRGB_LINEAR_THRESHOLD, 1.055 * (i ** (1 / 2.4)) - 0.055, i * SRGB_SLOPE))
 
 
 def Rec709(
@@ -62,10 +67,13 @@ def Rec709(
     if decode: # Inverse OETF
         # 0.08124794403514046 = Rec709((0.018, 0.018, 0.018))[0], the encoded breakpoint
         return curves.apply_curve(
-            RGB, lambda i: i / 4.5 if i < 0.08124794403514046 else ((i + 0.099) / 1.099) ** (1 / 0.45), negatives)
+            RGB, lambda i: i / 4.5 if i < 0.08124794403514046 else ((i + 0.099) / 1.099) ** (1 / 0.45), negatives,
+            array_curve=lambda i: where(i < 0.08124794403514046, i / 4.5, ((i + 0.099) / 1.099) ** (1 / 0.45)))
     # OETF
     # Full range: BT.709's narrow-range codes, D = INT[(219 * E' + 16) * 2^(n - 8)], aren't applied
-    return curves.apply_curve(RGB, lambda i: i * 4.5 if i < 0.018 else 1.099 * i ** 0.45 - 0.099, negatives)
+    return curves.apply_curve(
+        RGB, lambda i: i * 4.5 if i < 0.018 else 1.099 * i ** 0.45 - 0.099, negatives,
+        array_curve=lambda i: where(i < 0.018, i * 4.5, 1.099 * i ** 0.45 - 0.099))
 
 
 def Rec2020(
@@ -86,19 +94,25 @@ def Rec2020(
     if decode: # Inverse OETF
         # 0.0812428582986352 = Rec2020((beta, beta, beta))[0], the encoded breakpoint
         return curves.apply_curve(
-            RGB, lambda E: E / 4.5 if E < 0.0812428582986352 else ((E + (alpha - 1)) / alpha) ** (1 / 0.45), negatives)
+            RGB, lambda E: E / 4.5 if E < 0.0812428582986352 else ((E + (alpha - 1)) / alpha) ** (1 / 0.45), negatives,
+            array_curve=lambda E: where(E < 0.0812428582986352, E / 4.5, ((E + (alpha - 1)) / alpha) ** (1 / 0.45)))
     # OETF
-    return curves.apply_curve(RGB, lambda E: E * 4.5 if E < beta else alpha * (E ** 0.45) - (alpha - 1), negatives)
+    return curves.apply_curve(
+        RGB, lambda E: E * 4.5 if E < beta else alpha * (E ** 0.45) - (alpha - 1), negatives,
+        array_curve=lambda E: where(E < beta, E * 4.5, alpha * (E ** 0.45) - (alpha - 1)))
 
 
 def SMPTE_240M(RGB: Triplet, decode: bool = False, depth: int = 8, *, negatives = Negatives.MIRROR) -> TupleTriplet:
     """Encodes to SMPTE 240M, or decodes from it"""
     if decode:  # Decoding: inverse OETF; 0.0913 = SMPTE_240M((0.0228, 0.0228, 0.0228))[0]
         return curves.apply_curve(
-            RGB, lambda V: V / 4. if V < 0.0913 else ((V + 0.1115) / 1.1115) ** (1 / 0.45), negatives)
+            RGB, lambda V: V / 4. if V < 0.0913 else ((V + 0.1115) / 1.1115) ** (1 / 0.45), negatives,
+            array_curve=lambda V: where(V < 0.0913, V / 4., ((V + 0.1115) / 1.1115) ** (1 / 0.45)))
 
     # Encoding: OETF
-    return curves.apply_curve(RGB, lambda L: 4. * L if L < 0.0228 else 1.1115 * (L** 0.45) - 0.1115, negatives)
+    return curves.apply_curve(
+        RGB, lambda L: 4. * L if L < 0.0228 else 1.1115 * (L** 0.45) - 0.1115, negatives,
+        array_curve=lambda L: where(L < 0.0228, 4. * L, 1.1115 * (L** 0.45) - 0.1115))
 
 
 def linear(RGB: Triplet, decode: bool = False, depth: int = 8) -> TupleTriplet:
@@ -112,8 +126,8 @@ def scRGB(RGB: Triplet, decode: bool = False, depth: int = 16) -> TupleTriplet:
 
     # The standard's codes are 8192 x + 4096; the values here are those codes divided by 65535
     if decode:
-        return tuple(i * max_value / 8192 - 0.5 for i in RGB)
-    return tuple((i + 0.5) * 8192 / max_value for i in RGB)
+        return tuple([i * max_value / 8192 - 0.5 for i in RGB])
+    return tuple([(i + 0.5) * 8192 / max_value for i in RGB])
 
 
 def gamma_function(

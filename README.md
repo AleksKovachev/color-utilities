@@ -186,8 +186,8 @@ with cu.settings(allow_imaginary_colors=False):         # Only inside the block,
 * `threads`: how many threads convert an array of many colors, 1 by default
 
 ### **Many colors at once**
-The functions of `rgb` and `hue_models` also take numpy arrays of many colors, such as images. That's 30 to 140 times
-faster than calling them for each color, with the same results:
+The functions of `rgb`, `hue_models` and `transfer_functions` also take numpy arrays of many colors, such as images. That's
+25 to 140 times faster than calling them for each color, with the same results:
 ```python
 import numpy
 from color_utilities import HSL_to_RGB, HueOut, RGB_to_Hex, RGB_to_HSL
@@ -202,6 +202,8 @@ hexes = RGB_to_Hex(image)                           # An array of strings: (1080
   from the type of the array: a 16-bit image needs `depth=16`.
 * Rounded R, G, B values come back in the smallest type that holds the depth, such as `uint8`. Calculating with them can
   overflow: 200 + 100 is 44 in `uint8`. Float results are `float32` if the array is, and `float64` otherwise.
+* The transfer functions don't clamp, and these types can't hold a value outside the range of the depth. `RGBOut.ROUND`
+  raises an error for it, as the hex formats do. `NORMALIZED` and `DIRECT` keep it.
 * For only a few colors, calling a function for each one is faster.
 
 ### **Printed colors**

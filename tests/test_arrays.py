@@ -15,9 +15,11 @@ from unittest import mock
 import numpy
 
 import color_utilities as cu
-from color_utilities import (ColorSpace, Gamut, GamutMapping, Hex_to_RGB, HSI_to_RGB, HSL_to_RGB, HueOut, RGB_to_Hex,
-                             RGB_to_HSL, RGBOut, convert_bit_depth, convert_range, settings)
+from color_utilities import (ColorSpace, Gamut, GamutMapping, Hex_to_RGB, HSI_to_RGB, HSL_to_RGB, HueOut, Negatives,
+                             RGB_to_Hex, RGB_to_HSL, RGBOut, convert_bit_depth, convert_range, settings)
+from color_utilities import transfer_functions as tf
 from color_utilities._internal import arrays
+from color_utilities._kernels.transfer_functions.checks import SUPPORTED_DEPTHS
 from color_utilities.colorimetry import RGB_to_Lab
 
 # Colors at the edges of the formulas: black, white, grays, the corners between the regions of the hue, and two and
@@ -47,6 +49,32 @@ FUNCTIONS: dict[Callable, dict[str, tuple]] = {
     cu.HSI_to_HSP: {}, cu.HSP_to_HSV: {}, cu.HSP_to_HSL: {}, cu.HSP_to_HSI: {}}
 # The functions whose arrays hold single values instead of colors, which have tests of their own
 SINGLE_VALUES = (cu.Hex_to_RGB, cu.convert_range)
+
+# The sets of options to test for each transfer function, besides the direction, the depth and the output format
+NEGATIVES = tuple({"negatives": member} for member in Negatives)
+BT1886 = (*NEGATIVES, *({"bt1886": True, **i} for i in NEGATIVES), {"bt1886": True, "LW": 100, "LB": 0.1})
+CAMERA = tuple({"reflection": i, "norm_range": j} for i in (True, False) for j in (True, False))
+TRANSFER_FUNCTIONS: dict[Callable, tuple[dict, ...]] = {
+    tf.sRGB: tuple({"pure_gamma": i, **j} for i in (False, True) for j in NEGATIVES), tf.Rec709: BT1886,
+    tf.Rec2020: BT1886, tf.SMPTE_240M: NEGATIVES, tf.linear: ({},), tf.scRGB: ({},),
+    tf.gamma_function: tuple({"gamma": i, **j} for i in (1.8, 2) for j in NEGATIVES),
+    tf.PQ: NEGATIVES, tf.HLG: NEGATIVES, tf.DCDM: ({},), tf.ROMM: NEGATIVES, tf.ECI: NEGATIVES,
+    tf.RIMM: ({}, {"exposure": 0.5}), tf.ERIMM: ({}, {"exp_min": 0.01, "exp_max": 2}),
+    tf.ACEScc: ({},), tf.ACEScct: ({},), tf.ACESproxy: ({},),
+    tf.BlackmagicFilmGen5: ({},), tf.DaVinciIntermediate: ({},), tf.SLog: CAMERA, tf.SLog2: CAMERA, tf.SLog3: CAMERA,
+    tf.VLog: CAMERA, tf.FLog: CAMERA, tf.NLog: CAMERA, tf.DJI_DLog: ({},),
+    tf.FilmLight_TLog: ({}, {"w": 64, "g": 8, "o": 0.1}),
+    tf.ARRI_LogC3: ({}, {"firmware": 2, "linear": False, "EI": 400}), tf.ARRI_LogC4: ({},),
+    tf.REDlog: ({}, {"black_offset": 0.02}), tf.REDlogFilm: ({}, {"black_offset": 0.02}),
+    tf.Log3G10: tuple({"method": i} for i in (1, 2, 3)), tf.Log3G12: ({},), tf.Protune: ({},)}
+# The values where one segment of a curve meets the next
+BREAKPOINTS = (
+    0, 0.04045, 0.0031308, 0.018, 0.08124794403514046, 0.018053968510807, 0.0812428582986352, 0.0913, 0.0228, 1 / 512,
+    16 / 512, 216 / 24389, 0.08, 0.5, 1 / 12, 0.001 * numpy.e, 2 ** -15, (9.72 - 15) / 17.52, 0.155251141552511,
+    0.0078125, 2 ** -9.72, 0.005, 8.283605932402494 * 0.005 + 0.09246575342465753, 0.00262409, 0.02740668,
+    0.030001222851889303, 171.2102946929 / 1023, 0.01125, 0.181, 0.01, 0.100537775223865, 0.00089, 452 / 1023, 0.328,
+    0.0078, 0.14, 0.075, 0.010591, 5.367655 * 0.010591 + 0.092809, -0.018, 95 / 1023, -0.01, -0.0075,
+    (numpy.log2(65504) + 9.72) / 17.52)
 
 
 class TestArrays(unittest.TestCase):
@@ -88,7 +116,7 @@ class TestArrays(unittest.TestCase):
 
     def test_all_covered(self):
         """Test that the tests cover every function that takes arrays, and that each one passes all its arguments on"""
-        covered = {function.__name__ for function in (*FUNCTIONS, *SINGLE_VALUES)}
+        covered = {function.__name__ for function in (*FUNCTIONS, *SINGLE_VALUES, *TRANSFER_FUNCTIONS)}
         found = set()
         package = Path(cu.__file__).parent
         for path in package.rglob("*.py"):
@@ -104,8 +132,68 @@ class TestArrays(unittest.TestCase):
                     call, = calls
                     self.assertEqual(ast.unparse(call.args[0]), node.name)
                     arguments = [i.arg for i in (*node.args.args[0 if node.args.vararg else 1:], *node.args.kwonlyargs)]
-                    self.assertEqual({i.arg: ast.unparse(i.value) for i in call.keywords}, {i: i for i in arguments})
+                    expected = {i: i for i in arguments}
+                    if node.args.kwarg:     # **kwargs is a keyword without a name
+                        expected[None] = node.args.kwarg.arg
+                    self.assertEqual({i.arg: ast.unparse(i.value) for i in call.keywords}, expected)
         self.assertEqual(found, covered)
+
+    def test_transfer_functions(self):
+        """Test every transfer function in both directions with every option, around the ends of its segments"""
+        points = [numpy.nextafter(i, end) for i in BREAKPOINTS for end in (-1, 2)]
+        points += [i * factor for i in BREAKPOINTS for factor in (0.9995, 1.0005)]
+        values = numpy.array([*BREAKPOINTS, *points, *numpy.linspace(-0.3, 1.5, 120)])
+        values = numpy.append(values, numpy.zeros(-len(values) % 3)).reshape(-1, 3)
+        codes = numpy.arange(256, dtype=numpy.uint8).repeat(3).reshape(16, 16, 3)
+        for function, option_sets in TRANSFER_FUNCTIONS.items():
+            depths = SUPPORTED_DEPTHS.get(function.__name__, (8, 10))
+            # These two have no values for some of the input
+            colors = numpy.abs(values) if function is tf.DCDM else values
+            for options, decode, depth in itertools.product(option_sets, (False, True), depths):
+                inputs = numpy.clip(colors, 0, 1) if function is tf.RIMM and decode else colors
+                options = {**options, "decode": decode, "depth": depth}
+                with self.subTest(function=function.__name__, **options):
+                    for output in (RGBOut.NORMALIZED, RGBOut.DIRECT):
+                        chosen = {**options, "output": output}
+                        self.assert_same(function(inputs, **chosen), function, inputs, chosen)
+                    self.assert_same(function(codes, **options), function, codes, options)
+
+    def test_rounded_transfer_functions(self):
+        """Test the rounded outputs: a value outside the range of the depth raises an error, as hex does"""
+        colors = make_colors()[0]
+        for output in (RGBOut.ROUND, RGBOut.HEX, RGBOut.HEXP):
+            for depth in (8, 10):
+                options = {"output": output, "depth": depth}
+                self.assert_same(tf.sRGB(colors, **options), tf.sRGB, colors, options)
+            for value in (1.01, -0.01):
+                wrong = colors.copy()
+                wrong[2, 3, 1] = value
+                with self.assertRaisesRegex(ValueError, r"outside the 8-bit range 0-255.*\(2, 3\)"):
+                    tf.sRGB(wrong, output=output)
+
+    def test_wrong_transfer_values(self):
+        """Test that values without a result raise an error for an array, as they do for a single color"""
+        for function, value, options in (
+                (tf.DCDM, -0.1, {}), (tf.DCDM, -0.1, {"decode": True}), (tf.RIMM, 1.1, {"decode": True}),
+                (tf.RIMM, -0.1, {"decode": True}), (tf.PQ, 2, {"decode": True}), (tf.PQ, -2, {"decode": True}),
+                *((i, 1e6, {"decode": True}) for i in (
+                    tf.HLG, tf.ERIMM, tf.ACEScct, tf.ACESproxy, tf.BlackmagicFilmGen5, tf.DaVinciIntermediate, tf.SLog,
+                    tf.SLog2, tf.SLog3, tf.VLog, tf.FLog, tf.NLog, tf.DJI_DLog, tf.FilmLight_TLog, tf.ARRI_LogC3,
+                    tf.ARRI_LogC4, tf.REDlog, tf.REDlogFilm, tf.Log3G10, tf.Log3G12, tf.Protune)),
+                (tf.sRGB, 1e200, {"decode": True}), (tf.gamma_function, 1e200, {"decode": True, "gamma": 2.2})):
+            with self.subTest(function=function.__name__, value=value, **options):
+                colors = numpy.full((2, 4, 3), 0.5)
+                colors[1, 2, 0] = value
+                with self.assertRaises(ValueError):
+                    function(colors[1, 2], **options)
+                with self.assertRaisesRegex(ValueError, r"\(1, 2\)"):
+                    function(colors, **options)
+        # ACEScc has a highest linear value
+        self.assertEqual(tf.ACEScc(numpy.full((2, 3), 1e6), decode=True).tolist(), [[65504.0] * 3] * 2)
+        with self.assertRaises(ValueError):
+            tf.Rec2020(numpy.zeros((2, 3)), depth=8)
+        with self.assertRaises(TypeError):
+            tf.Rec709(numpy.zeros((2, 3)), LW=100)
 
     def test_keep_gamut(self):
         """Test Gamut.KEEP: values outside 0-1 in the float outputs, and an error for the rounded ones"""

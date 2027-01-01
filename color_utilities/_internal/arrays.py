@@ -42,7 +42,7 @@ def convert_array(function: Callable, colors: numpy.ndarray, **options) -> tuple
 
     ### Args:
         `function` (Callable): The public function, which returns an array with one row or one value for each color \
-            of its `Channels`
+            of its `Channels`, or a tuple of one array for each value of a color
         `colors` (numpy.ndarray): The colors, with the values of each one on the last axis
         `options`: The other arguments of the function
 
@@ -113,6 +113,8 @@ def _convert_rows(function: Callable, rows: numpy.ndarray, options: dict) -> num
         rows = numpy.where(is_nan[:, None], 0, rows)
 
     results = function(Channels(rows.T), **options)
+    if isinstance(results, tuple):
+        results = numpy.stack(results, axis=-1)
     if is_nan is not None:
         if results.dtype.kind != "f":
             raise ArrayValueError("A color with NaN needs an output of floats!", int(is_nan.argmax()))

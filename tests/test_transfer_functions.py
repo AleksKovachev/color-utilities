@@ -8,6 +8,8 @@ from functools import partial
 from inspect import getmembers, isfunction, signature
 from unittest.mock import patch
 
+from numpy import ndarray
+
 from color_utilities import (Color, ColorModel, colorimetry, ColorSpace, convert, Gamut, Illuminant, IndependentSpace,
                              Negatives, RGBOut, ScaleOut, transfer_functions)
 from color_utilities._internal.inputs import check_XYZ
@@ -23,6 +25,7 @@ from color_utilities.transfer_functions import (ACEScc, ACESproxy, ARRI_LogC3, A
                                                 Log3G10, Log3G12, NLog, PQ, Protune, Rec2020, Rec709, REDlog,
                                                 REDlogFilm, RIMM, ROMM, scRGB, SLog, SLog2, SLog3,
                                                 SMPTE_240M, sRGB, VLog)
+from color_utilities.types import Triplet
 
 from .helpers import all_close
 
@@ -232,7 +235,9 @@ class TestTransferKernels(unittest.TestCase):
         for name, kernel in kernels.items():
             with self.subTest(function=name):
                 expected = [i for i in signature(functions[name]).parameters.values() if i.name != "output"]
-                # The hints are the same too
+                # The hints are the same too, except that only the public functions take one array of many colors
+                self.assertEqual(expected[0].annotation, Triplet | ndarray)
+                expected[0] = expected[0].replace(annotation=Triplet)
                 self.assertEqual(list(signature(kernel).parameters.values()), expected)
 
     def test_color_spaces(self):

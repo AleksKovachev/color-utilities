@@ -1,6 +1,8 @@
 """The logarithmic transfer functions of cameras and grading systems"""
 # pylint: disable=invalid-name
-from .._internal import inputs, outputs
+from numpy import ndarray
+
+from .._internal import arrays, inputs, outputs
 from .._kernels.transfer_functions import checks
 from .._kernels.transfer_functions import camera as camera_kernels
 # The kernels hold the constants, next to the formulas that use them
@@ -14,30 +16,37 @@ __all__ = [
     "Log3G12", "Protune", "REDLOG_BLACK_OFFSET", "REDLOGFILM_BLACK_OFFSET"]
 
 
-def BlackmagicFilmGen5(RGB: Triplet, decode: bool = False, depth: int = 12, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def BlackmagicFilmGen5(
+    RGB: Triplet | ndarray,
+    decode: bool = False,
+    depth: int = 12,
+    output = RGBOut.NORMALIZED) -> HexOrTuple | ndarray:
     """### Converts between Linear and log-encoded Blackmagic Film Gen 5 values \
         This is the Blackmagic Film Gen 5 opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 12-bit (range 0-4095)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats. They are scene-referred, so they can \
+        HexOrTuple | ndarray: When decoding, linear values as floats. They are scene-referred, so they can \
             exceed 1. When encoding, the encoded values in the form set by `output`
 
     ### References:
         - Blackmagic Design, "Blackmagic Generation 5 Color Science", Technical Reference, May 2021: \
             https://drive.google.com/file/d/1FF5WO2nvI9GEWb4_EntrBoV9ZIuFToZd/view
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(BlackmagicFilmGen5, RGB, decode=decode, depth=depth, output=output)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     RGB = camera_kernels.BlackmagicFilmGen5(RGB, decode=decode, depth=depth)
     if decode:
@@ -45,29 +54,36 @@ def BlackmagicFilmGen5(RGB: Triplet, decode: bool = False, depth: int = 12, outp
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def DaVinciIntermediate(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def DaVinciIntermediate(
+    RGB: Triplet | ndarray,
+    decode: bool = False,
+    depth: int = 10,
+    output = RGBOut.NORMALIZED) -> HexOrTuple | ndarray:
     """### Converts between Linear and log-encoded DaVinci Intermediate values \
         This is the DaVinci Intermediate opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple | ndarray: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
 
     ### References:
         - https://documents.blackmagicdesign.com/InformationNotes/DaVinci_Resolve_17_Wide_Gamut_Intermediate.pdf?_v=1607414410000
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(DaVinciIntermediate, RGB, decode=decode, depth=depth, output=output)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     RGB = camera_kernels.DaVinciIntermediate(RGB, decode=decode, depth=depth)
     if decode:
@@ -76,23 +92,24 @@ def DaVinciIntermediate(RGB: Triplet, decode: bool = False, depth: int = 10, out
 
 
 def SLog(
-    RGB: Triplet,
+    RGB: Triplet | ndarray,
     decode: bool = False,
     depth: int = 10,
     output = RGBOut.NORMALIZED,
     *,
     reflection: bool = True,
-    norm_range: bool = True) -> HexOrTuple:
+    norm_range: bool = True) -> HexOrTuple | ndarray:
     """### Converts between Linear and log-encoded S-Log values \
         This is the Sony S-Log opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
         `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
 
@@ -101,7 +118,7 @@ def SLog(
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple | ndarray: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
 
     ### References:
@@ -110,6 +127,9 @@ def SLog(
         - Sony, "S-Log Whitepaper" revision 1.110, 2008, in Japanese: \
             https://www.sony.jp/hdcam-sr/whats/pdf/SonyLogWhitepaperJpn1110.pdf
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(
+            SLog, RGB, decode=decode, depth=depth, output=output, reflection=reflection, norm_range=norm_range)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     RGB = camera_kernels.SLog(RGB, reflection=reflection, decode=decode, depth=depth, norm_range=norm_range)
     if decode:
@@ -118,23 +138,24 @@ def SLog(
 
 
 def SLog2(
-    RGB: Triplet,
+    RGB: Triplet | ndarray,
     decode: bool = False,
     depth: int = 10,
     output = RGBOut.NORMALIZED,
     *,
     reflection: bool = True,
-    norm_range: bool = True) -> HexOrTuple:
+    norm_range: bool = True) -> HexOrTuple | ndarray:
     """### Converts between Linear and log-encoded S-Log2 values \
         This is the Sony S-Log2 opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
         `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
 
@@ -143,7 +164,7 @@ def SLog2(
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple | ndarray: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
 
     ### References:
@@ -152,6 +173,9 @@ def SLog2(
         - Sony, "S-Log Whitepaper" revision 1.110, 2008, in Japanese: \
             https://www.sony.jp/hdcam-sr/whats/pdf/SonyLogWhitepaperJpn1110.pdf
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(
+            SLog2, RGB, decode=decode, depth=depth, output=output, reflection=reflection, norm_range=norm_range)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     RGB = camera_kernels.SLog2(RGB, reflection=reflection, decode=decode, depth=depth, norm_range=norm_range)
     if decode:
@@ -160,23 +184,24 @@ def SLog2(
 
 
 def SLog3(
-    RGB: Triplet,
+    RGB: Triplet | ndarray,
     decode: bool = False,
     depth: int = 10,
     output = RGBOut.NORMALIZED,
     *,
     reflection: bool = True,
-    norm_range: bool = True) -> HexOrTuple:
+    norm_range: bool = True) -> HexOrTuple | ndarray:
     """### Converts between Linear and log-encoded S-Log3 values \
         This is the Sony S-Log3 opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
         `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
 
@@ -185,12 +210,15 @@ def SLog3(
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple | ndarray: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
 
     ### References:
         - http://www.starcentral.ca/forums/TechnicalSummary_for_S-Gamut3Cine_S-Gamut3_S-Log3_V1_00.pdf
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(
+            SLog3, RGB, decode=decode, depth=depth, output=output, reflection=reflection, norm_range=norm_range)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     RGB = camera_kernels.SLog3(RGB, reflection=reflection, decode=decode, depth=depth, norm_range=norm_range)
     if decode:
@@ -199,23 +227,24 @@ def SLog3(
 
 
 def VLog(
-    RGB: Triplet,
+    RGB: Triplet | ndarray,
     decode: bool = False,
     depth: int = 10,
     output = RGBOut.NORMALIZED,
     *,
     reflection: bool = True,
-    norm_range: bool = True) -> HexOrTuple:
+    norm_range: bool = True) -> HexOrTuple | ndarray:
     """### Converts between Linear and log-encoded V-Log values \
         This is the Panasonic V-Log opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
         `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
 
@@ -224,12 +253,15 @@ def VLog(
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple | ndarray: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
 
     ### References:
         - https://pro-av.panasonic.net/en/cinema_camera_varicam_eva/support/pdf/VARICAM_V-Log_V-Gamut.pdf
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(
+            VLog, RGB, decode=decode, depth=depth, output=output, reflection=reflection, norm_range=norm_range)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     RGB = camera_kernels.VLog(RGB, reflection=reflection, decode=decode, depth=depth, norm_range=norm_range)
     if decode:
@@ -238,23 +270,24 @@ def VLog(
 
 
 def FLog(
-    RGB: Triplet,
+    RGB: Triplet | ndarray,
     decode: bool = False,
     depth: int = 10,
     output = RGBOut.NORMALIZED,
     *,
     reflection: bool = True,
-    norm_range: bool = True) -> HexOrTuple:
+    norm_range: bool = True) -> HexOrTuple | ndarray:
     """### Converts between Linear and log-encoded F-Log values \
         This is the Fujifilm F-Log opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
         `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
 
@@ -263,12 +296,15 @@ def FLog(
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple | ndarray: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
 
     ### References:
         - Fujifilm, "F-Log Data Sheet" Ver.1.2: https://dl.fujifilm-x.com/technical-data/F-Log_DataSheet_E_Ver.1.2.pdf
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(
+            FLog, RGB, decode=decode, depth=depth, output=output, reflection=reflection, norm_range=norm_range)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     RGB = camera_kernels.FLog(RGB, reflection=reflection, decode=decode, depth=depth, norm_range=norm_range)
     if decode:
@@ -277,23 +313,24 @@ def FLog(
 
 
 def NLog(
-    RGB: Triplet,
+    RGB: Triplet | ndarray,
     decode: bool = False,
     depth: int = 10,
     output = RGBOut.NORMALIZED,
     *,
     reflection: bool = True,
-    norm_range: bool = True) -> HexOrTuple:
+    norm_range: bool = True) -> HexOrTuple | ndarray:
     """### Converts between Linear and log-encoded N-Log values \
         This is the Nikon N-Log opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
         `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
         `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
 
@@ -302,12 +339,15 @@ def NLog(
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple | ndarray: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
 
     ### References:
         - http://download.nikonimglib.com/archive3/hDCmK00m9JDI03RPruD74xpoU905/N-Log_Specification_(En)01.pdf
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(
+            NLog, RGB, decode=decode, depth=depth, output=output, reflection=reflection, norm_range=norm_range)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     RGB = camera_kernels.NLog(RGB, reflection=reflection, decode=decode, depth=depth, norm_range=norm_range)
     if decode:
@@ -315,29 +355,36 @@ def NLog(
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def DJI_DLog(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def DJI_DLog(
+    RGB: Triplet | ndarray,
+    decode: bool = False,
+    depth: int = 10,
+    output = RGBOut.NORMALIZED) -> HexOrTuple | ndarray:
     """### Converts between Linear and log-encoded DJI D-Log values \
         This is the DJI D-Log opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple | ndarray: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
 
     ### References:
         - https://dl.djicdn.com/downloads/zenmuse+x7/20171010/D-Log_D-Gamut_Whitepaper.pdf
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(DJI_DLog, RGB, decode=decode, depth=depth, output=output)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     RGB = camera_kernels.DJI_DLog(RGB, decode=decode, depth=depth)
     if decode:
@@ -346,24 +393,25 @@ def DJI_DLog(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOu
 
 
 def FilmLight_TLog(
-    RGB: Triplet,
+    RGB: Triplet | ndarray,
     decode: bool = False,
     depth: int = 10,
     output = RGBOut.NORMALIZED,
     *,
     w: int = 128,
     g: int = 16,
-    o: float = 0.075) -> HexOrTuple:
+    o: float = 0.075) -> HexOrTuple | ndarray:
     """### Converts between Linear and log-encoded FilmLight T-Log values \
         This is the FilmLight T-Log logarithmic encoding of a working color space and its inverse.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
         `w` (int, optional): x value for y = 1.0, above 0. `w` x `g` must be above 0.5627, where the formula of the \
             curve stops working. Defaults to 128.
         `g` (int, optional): The gradient at x = 0, above 0. Defaults to 16.
@@ -384,13 +432,16 @@ def FilmLight_TLog(
         private discussion with FilmLight (2018).
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple | ndarray: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
 
     ### References:
         - colour-science 0.4.7, FilmLight T-Log: \
             https://github.com/colour-science/colour/blob/v0.4.7/colour/models/rgb/transfer_functions/filmlight_t_log.py
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(
+            FilmLight_TLog, RGB, decode=decode, depth=depth, output=output, w=w, g=g, o=o)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     checks.check_TLog(w, g, o)
     RGB = camera_kernels.FilmLight_TLog(RGB, w=w, g=g, o=o, decode=decode, depth=depth)
@@ -400,24 +451,25 @@ def FilmLight_TLog(
 
 
 def ARRI_LogC3(
-    RGB: Triplet,
+    RGB: Triplet | ndarray,
     decode: bool = False,
     depth: int = 10,
     output = RGBOut.NORMALIZED,
     *,
     firmware: int = 3,
     linear: bool = True,
-    EI: int = 800) -> HexOrTuple:
+    EI: int = 800) -> HexOrTuple | ndarray:
     """### Converts between Linear and ARRI LogC3 values \
         This is the ARRI LogC3 opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values [10 or 12]. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
         `firmware` (int, optional): Alexa firmware version. Either 2 ("SUP 2.x") or 3 ("SUP 3.x"). Defaults to 3.
         `linear` (bool, optional): Conversion method. Either True ("Linear Scene Exposure Factor") or \
                                                 False ("Normalised Sensor Signal"). Defaults to True.
@@ -429,7 +481,7 @@ def ARRI_LogC3(
             outside 0-(2^depth - 1)
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple | ndarray: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
 
     ### References:
@@ -438,6 +490,9 @@ def ARRI_LogC3(
         - The 2012 edition, the last one with SUP 2.x: \
             https://drive.google.com/open?id=1t73fAG_QpV7hJxoQPYZDWvOojYkYDgvn
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(
+            ARRI_LogC3, RGB, decode=decode, depth=depth, output=output, firmware=firmware, linear=linear, EI=EI)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     checks.check_LogC3(firmware, EI)
     RGB = camera_kernels.ARRI_LogC3(RGB, firmware=firmware, linear=linear, EI=EI, decode=decode, depth=depth)
@@ -446,29 +501,36 @@ def ARRI_LogC3(
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def ARRI_LogC4(RGB: Triplet, decode: bool = False, depth: int = 12, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def ARRI_LogC4(
+    RGB: Triplet | ndarray,
+    decode: bool = False,
+    depth: int = 12,
+    output = RGBOut.NORMALIZED) -> HexOrTuple | ndarray:
     """### Converts between Linear and ARRI LogC4 values \
         This is the ARRI LogC4 opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values [10 or 12]. Defaults to 12-bit (range 0-4095)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple | ndarray: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
 
     ### References:
         - https://www.arri.com/resource/blob/278790/bea879ac0d041a925bed27a096ab3ec2/2022-05-arri-logc4-specification-data.pdf
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(ARRI_LogC4, RGB, decode=decode, depth=depth, output=output)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     RGB = camera_kernels.ARRI_LogC4(RGB, decode=decode, depth=depth)
     if decode:
@@ -477,23 +539,24 @@ def ARRI_LogC4(RGB: Triplet, decode: bool = False, depth: int = 12, output = RGB
 
 
 def REDlog(
-    RGB: Triplet,
+    RGB: Triplet | ndarray,
     decode: bool = False,
     depth: int = 10,
     output = RGBOut.NORMALIZED,
     *,
-    black_offset: float = REDLOG_BLACK_OFFSET) -> HexOrTuple:
+    black_offset: float = REDLOG_BLACK_OFFSET) -> HexOrTuple | ndarray:
     """### Converts between Linear and Red Log values \
         This is the REDlog opto-electronic transfer function (OETF) and its inverse.
     #### This is an older RED curve, different from Cineon. For Cineon, use `REDlogFilm`
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
         `black_offset` (float, optional): Black offset, above 0 and below 1. Defaults to ~0.009955041
 
     ### Raises:
@@ -510,7 +573,7 @@ def REDlog(
         the gamut stay exact with `Gamut.KEEP`.
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple | ndarray: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
 
     ### References:
@@ -519,6 +582,9 @@ def REDlog(
         - colour-science 0.4.7, the RED curves: \
             https://github.com/colour-science/colour/blob/v0.4.7/colour/models/rgb/transfer_functions/red.py
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(
+            REDlog, RGB, decode=decode, depth=depth, output=output, black_offset=black_offset)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     checks.check_black_offset(black_offset)
     RGB = camera_kernels.REDlog(RGB, black_offset=black_offset, decode=decode, depth=depth)
@@ -528,23 +594,24 @@ def REDlog(
 
 
 def REDlogFilm(
-    RGB: Triplet,
+    RGB: Triplet | ndarray,
     decode: bool = False,
     depth: int = 10,
     output = RGBOut.NORMALIZED,
     *,
-    black_offset: float = REDLOGFILM_BLACK_OFFSET) -> HexOrTuple:
+    black_offset: float = REDLOGFILM_BLACK_OFFSET) -> HexOrTuple | ndarray:
     """### Converts between Linear and Red Log Film values \
         This is the REDlogFilm opto-electronic transfer function (OETF) and its inverse.
     #### This is the same curve as Cineon log
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
         `black_offset` (float, optional): Black offset, above 0 and below 1. Defaults to ~0.01079775
 
     ### Raises:
@@ -566,7 +633,7 @@ def REDlogFilm(
         with `Gamut.KEEP`.
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple | ndarray: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
 
     ### References:
@@ -575,6 +642,9 @@ def REDlogFilm(
         - colour-science 0.4.7, the RED curves: \
             https://github.com/colour-science/colour/blob/v0.4.7/colour/models/rgb/transfer_functions/red.py
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(
+            REDlogFilm, RGB, decode=decode, depth=depth, output=output, black_offset=black_offset)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     checks.check_black_offset(black_offset)
     RGB = camera_kernels.REDlogFilm(RGB, black_offset=black_offset, decode=decode, depth=depth)
@@ -583,17 +653,25 @@ def REDlogFilm(
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def Log3G10(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED, *, method: int = 3) -> HexOrTuple:
+def Log3G10(
+    RGB: Triplet | ndarray,
+    decode: bool = False,
+    depth: int = 10,
+    output = RGBOut.NORMALIZED,
+    *,
+    method: int = 3) -> HexOrTuple | ndarray:
     """### Converts between Linear and Log3G10 values \
         This is the RED Log3G10 opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value \
-            outside 0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            outside 0-1 gives a value outside their range, or an error for `ROUND` with an array. \
+            Defaults to RGBOut.NORMALIZED.
         `method` (int, optional): Computation method. Either 1, 2 or 3 (version). Defaults to 3.
 
     ### Raises:
@@ -617,12 +695,14 @@ def Log3G10(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut
         Methods 2 and 3 usually give the same results!
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple | ndarray: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
 
     ### References:
         - https://www.red.com/download/white-paper-on-redwidegamutrgb-and-log3g10
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(Log3G10, RGB, decode=decode, depth=depth, output=output, method=method)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     checks.check_method(method)
     RGB = camera_kernels.Log3G10(RGB, method=method, decode=decode, depth=depth)
@@ -631,17 +711,22 @@ def Log3G10(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def Log3G12(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def Log3G12(
+    RGB: Triplet | ndarray,
+    decode: bool = False,
+    depth: int = 10,
+    output = RGBOut.NORMALIZED) -> HexOrTuple | ndarray:
     """### Converts between Linear and Log3G12 values \
         This is the RED Log3G12 opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -651,13 +736,15 @@ def Log3G12(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut
         values match colour-science 0.4.7, which cites a private discussion with RED (2016).
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple | ndarray: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
 
     ### References:
         - colour-science 0.4.7, the RED curves: \
             https://github.com/colour-science/colour/blob/v0.4.7/colour/models/rgb/transfer_functions/red.py
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(Log3G12, RGB, decode=decode, depth=depth, output=output)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     RGB = camera_kernels.Log3G12(RGB, decode=decode, depth=depth)
     if decode:
@@ -665,17 +752,22 @@ def Log3G12(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut
     return outputs.return_RGB(RGB, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def Protune(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut.NORMALIZED) -> HexOrTuple:
+def Protune(
+    RGB: Triplet | ndarray,
+    decode: bool = False,
+    depth: int = 10,
+    output = RGBOut.NORMALIZED) -> HexOrTuple | ndarray:
     """### Converts between Linear and Protune values \
         This is the GoPro Protune opto-electronic transfer function (OETF) and its inverse.
 
     ### Args:
-        `RGB` (Triplet): The R, G, B values to be converted
+        `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded RGB values [10 or 12]. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
-            0-1 gives a value outside their range. Defaults to RGBOut.NORMALIZED.
+            0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -689,7 +781,7 @@ def Protune(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut
         has one too), so colors outside the gamut stay exact with `Gamut.KEEP`.
 
     ### Returns:
-        HexOrTuple: When decoding, linear values as floats. They are scene-referred, \
+        HexOrTuple | ndarray: When decoding, linear values as floats. They are scene-referred, \
             so they can exceed 1. When encoding, the encoded values in the form set by `output`
 
     ### References:
@@ -698,6 +790,8 @@ def Protune(RGB: Triplet, decode: bool = False, depth: int = 10, output = RGBOut
         - colour-science 0.4.7, Protune: \
             https://github.com/colour-science/colour/blob/v0.4.7/colour/models/rgb/transfer_functions/gopro.py
     """
+    if isinstance(RGB, ndarray):
+        return arrays.convert_array(Protune, RGB, decode=decode, depth=depth, output=output)
     RGB = inputs.check_color(RGB, depth=depth, normalized=True, limits=None)
     RGB = camera_kernels.Protune(RGB, decode=decode, depth=depth)
     if decode:
