@@ -187,8 +187,8 @@ with cu.settings(allow_imaginary_colors=False):         # Only inside the block,
 
 ### **Many colors at once**
 The functions of `rgb`, `hue_models` and `transfer_functions`, and the conversions of `colorimetry` between RGB, XYZ and
-the CIE and Oklab color spaces, also take numpy arrays of many colors, such as images. That's 25 to 140 times faster than
-calling them for each color, with the same results:
+the CIE and Oklab color spaces with its gamut functions, also take numpy arrays of many colors, such as images. That's
+usually 25 to 140 times faster than calling them for each color, with the same results:
 ```python
 import numpy
 from color_utilities import HSL_to_RGB, HueOut, RGB_to_Hex, RGB_to_HSL
@@ -205,7 +205,9 @@ hexes = RGB_to_Hex(image)                           # An array of strings: (1080
   overflow: 200 + 100 is 44 in `uint8`. Float results are `float32` if the array is, and `float64` otherwise.
 * The transfer functions don't clamp, and these types can't hold a value outside the range of the depth. `RGBOut.ROUND`
   raises an error for it, as the hex formats do. `NORMALIZED` and `DIRECT` keep it.
-* `Gamut.MAP` maps one color at a time, so it's as slow for an array as a loop.
+* `Gamut.MAP` takes longer the more colors are outside the gamut. With many of them, `GamutMapping.RAY_TRACE` is about
+  3 times and `EDGE_SEEKER` about 5 times faster than the default `BINARY_SEARCH`.
+* `get_max_chroma` takes the lightness and the hue as two arrays, or as an array and a number.
 * For only a few colors, calling a function for each one is faster.
 
 ### **Printed colors**

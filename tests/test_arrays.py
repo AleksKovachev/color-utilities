@@ -21,6 +21,7 @@ from color_utilities import (Adaptation, ColorSpace, Gamut, GamutMapping, Hex_to
 from color_utilities import colorimetry as cm
 from color_utilities import transfer_functions as tf
 from color_utilities._internal import arrays
+from color_utilities._kernels import gamut as gamut_kernels
 from color_utilities._kernels.transfer_functions.checks import SUPPORTED_DEPTHS
 
 # Colors at the edges of the formulas: black, white, grays, the corners between the regions of the hue, two and three
@@ -165,7 +166,7 @@ class TestArrays(unittest.TestCase):
     def test_all_covered(self):
         """Test that the tests cover every function that takes arrays, and that each one passes all its arguments on"""
         covered = {function.__name__ for function in (*FUNCTIONS, *SINGLE_VALUES, *TRANSFER_FUNCTIONS, *COLORIMETRY)}
-        covered.add("apply_chromatic_adaptation")
+        covered |= {"apply_chromatic_adaptation", "is_in_gamut", "map_into_gamut", "get_max_chroma"}
         found = set()
         package = Path(cu.__file__).parent
         for path in package.rglob("*.py"):
@@ -179,8 +180,12 @@ class TestArrays(unittest.TestCase):
                 found.add(node.name)
                 with self.subTest(function=node.name):
                     call, = calls
-                    self.assertEqual(ast.unparse(call.args[0]), node.name)
-                    arguments = [i.arg for i in (*node.args.args[0 if node.args.vararg else 1:], *node.args.kwonlyargs)]
+                    # get_max_chroma takes two arrays and gets their blocks as one value
+                    is_pair = node.name == "get_max_chroma"
+                    expected = f"partial({node.name}, h=None)" if is_pair else node.name
+                    self.assertEqual(ast.unparse(call.args[0]), expected)
+                    first = 0 if node.args.vararg else 2 if is_pair else 1
+                    arguments = [i.arg for i in (*node.args.args[first:], *node.args.kwonlyargs)]
                     expected = {i: i for i in arguments}
                     if node.args.kwarg:     # **kwargs is a keyword without a name
                         expected[None] = node.args.kwarg.arg
@@ -279,6 +284,116 @@ class TestArrays(unittest.TestCase):
                 result = cm.apply_chromatic_adaptation(values, **options)
                 self.assertEqual(result.dtype, "float64")
                 self.assert_same(result, cm.apply_chromatic_adaptation, values, options)
+
+    def test_gamut_mapping(self):
+        """Test the three algorithms of the gamut mapping with colors far outside, at the edge of and inside the gamut, \
+            in color spaces with different cubes"""
+        colors = numpy.random.default_rng(11).random((300, 3)) * 2.5 - 0.75
+        # Above white, below black, rays along an axis, and just inside and outside the tolerance of the edge
+        edges = ((1.5, 1.5, 1.5), (3, 2, -0.1), (-0.1, -0.1, -0.1), (-0.5, 0.1, -0.5), (2, 0.5, 0.5), (0.5, 0.5, -1),
+                 (1 + 5e-13, 0.5, 0), (1 + 2e-12, 0.5, 0), (1, 1, 1 + 2e-12), (0, -5e-13, 0), (0, -2e-12, 0.5), (1, 0, 0))
+        colors = numpy.reshape(numpy.concatenate([colors, edges]), (3, 104, 3))
+        for space, options in ((ColorSpace.SRGB, {}), (ColorSpace.SRGB_LINEAR, {}), (ColorSpace.SCRGB, {}),
+                               (ColorSpace.PROPHOTO, {}), (ColorSpace.ACESCCT, {"depth": 10}),
+                               (ColorSpace.REC_709, {"options": {"bt1886": True}})):
+            for mapping in GamutMapping:
+                if space is ColorSpace.PROPHOTO and mapping is GamutMapping.EDGE_SEEKER:
+                    # Every array raises, also one without a color to map
+                    with self.assertRaisesRegex(ValueError, "can't map into PROPHOTO"):
+                        cm.map_into_gamut(numpy.full((2, 3), 0.5), color_space=space, mapping=mapping)
+                    continue
+                with self.subTest(space=space, mapping=mapping):
+                    chosen = {"color_space": space, "mapping": mapping, "output": RGBOut.NORMALIZED, **options}
+                    result = cm.map_into_gamut(colors, **chosen)
+                    self.assert_same(result, cm.map_into_gamut, colors, chosen)
+                    self.assertTrue(((result >= 0) & (result <= 1)).all())
+        for output in RGBOut:
+            self.assert_same(cm.map_into_gamut(colors[:, :20], output=output), cm.map_into_gamut, colors[:, :20],
+                             {"output": output})
+        with self.assertRaises(TypeError):
+            cm.map_into_gamut(numpy.zeros((2, 3), int))
+        # The sum of the matrix product is above the largest float
+        colors[2, 5] = 1.7e308
+        for mapping in GamutMapping:
+            with self.assertRaisesRegex(ValueError, r"too large.*\(2, 5\)"):
+                cm.map_into_gamut(colors, color_space=ColorSpace.SRGB_LINEAR, mapping=mapping)
+
+        # The hue models give encoded values, and the ones inside the gamut stay exact
+        HSI = cu.RGB_to_HSI(make_colors()[0], output=HueOut.NORMALIZED) * (1, 0.5, 0.5)
+        kept, mapped = (HSI_to_RGB(HSI, gamut=i, output=RGBOut.NORMALIZED) for i in (Gamut.KEEP, Gamut.MAP))
+        self.assertTrue(((kept >= 0) & (kept <= 1)).all())
+        self.assertEqual(mapped.tolist(), kept.tolist())
+
+    def test_edge_seeker_table(self):
+        """Test find_max_chroma with hues exactly at the cusps of the table and lightnesses at and outside its ends"""
+        space = gamut_kernels.get_RGB_gamut(ColorSpace.SRGB, Adaptation.BRADFORD, (), settings.matrix_source)
+        lut, white = space.edge_seeker_lut, space.white_lightness
+        cusps = [(cusp[0], hue) for cusp, hue in zip(*lut)][::100]
+        pairs = [*cusps, *((i, j) for i in (-0.1, 0.0, 0.3, 0.7, white, 1.2) for j in (0.0, 360.0, -90.0, 29.2, 400.0))]
+        L, hues = numpy.array(pairs).T
+        result = gamut_kernels.find_max_chroma(lut, L, hues, white)
+        expected = [gamut_kernels.find_max_chroma(lut, *pair, white) for pair in pairs]
+        numpy.testing.assert_allclose(result, expected, rtol=1e-12, atol=1e-12)
+
+    def test_rays(self):
+        """Test intersect_rays_with_cube with rays along the axes, and ones that miss the cube or are too short"""
+        points = ((0.5, 0.5, 0.5), (0.5, 0.5, 2), (2, 0.5, 0.5), (-1, 0.5, 0.2), (0.5, 1.5, 0.5), (0.5, 1.5, 2), (1, 1, 1),
+                  (0, 0, 0), (0.5, 0.5, 0.5 + 1e-13), (0, 0.5, 0), (1.5, 1.5, 0.5), (2, 3, 4), (0.2, -0.1, 0.5), (0.5, -1, 2))
+        pairs = list(itertools.product(points, points))
+        start, end = numpy.array(pairs, float).transpose(1, 2, 0)
+        result, is_hit = gamut_kernels.intersect_rays_with_cube(start, end, 0.0, 1.0)
+        for pair, intersection, hit in zip(pairs, numpy.transpose(result).tolist(), is_hit.tolist()):
+            with self.subTest(pair=pair):
+                expected = gamut_kernels.intersect_ray_with_cube(*pair, 0.0, 1.0)
+                self.assertEqual(hit, expected is not None)
+                self.assertEqual(tuple(intersection), pair[0] if expected is None else expected)
+
+    def test_is_in_gamut(self):
+        """Test is_in_gamut, which gives one bool for each color"""
+        colors = make_independent_colors("XYZ")
+        for options in (*FROM_RGB, *ONE_WHITE, {"color_space": ColorSpace.SCRGB}):
+            options = {i: j for i, j in options.items() if i != "depth"}
+            for values, chosen in ((colors, options), (colors.astype(int), options),
+                                   (colors / 100, {**options, "big_float": False})):
+                with self.subTest(type=values.dtype, **chosen):
+                    result = cm.is_in_gamut(numpy.reshape(values, (5, 11, 3)), **chosen)
+                    self.assertEqual((result.dtype, result.shape), (bool, (5, 11)))
+                    expected = [cm.is_in_gamut(tuple(color), **chosen) for color in values.tolist()]
+                    self.assertEqual(result.ravel().tolist(), expected)
+        # The tolerance at both ends of the range
+        linear = {"color_space": ColorSpace.SRGB_LINEAR}
+        for colors in ([(1, 1, 1 + i) for i in (0, 5e-13, 2e-12)], [(0, 0, -i) for i in (0, 5e-13, 2e-12)]):
+            XYZ = cm.RGB_to_XYZ(numpy.array(colors), output=cu.ScaleOut.NORMALIZED, **linear)
+            self.assertEqual(cm.is_in_gamut(XYZ, big_float=False, **linear).tolist(), [True, True, False])
+
+    def test_max_chroma(self):
+        """Test get_max_chroma with two arrays, with an array and a number, and with shapes that are broadcast"""
+        random = numpy.random.default_rng(13)
+        # The first hue has chromas outside the gamut below its largest one
+        L = numpy.array([0.407, 0.0, 1.0, -0.1, 1.5, *random.random(55)]).reshape(3, 20)
+        H = numpy.array([264.0708, 30, 30, 30, 30, *random.random(55) * 1000 - 500]).reshape(3, 20)
+        for options in ({}, {"color_space": ColorSpace.PROPHOTO, "adaptation": Adaptation.CAT16},
+                        {"color_space": ColorSpace.ARRI_WIDE_GAMUT_3, "options": {"EI": 400}}):
+            with self.subTest(**options):
+                expected = [cm.get_max_chroma(i, j, **options) for i, j in zip(L.ravel().tolist(), H.ravel().tolist())]
+                result = cm.get_max_chroma(L, H, **options)
+                self.assertEqual(result.shape, L.shape)
+                numpy.testing.assert_allclose(result.ravel(), expected, rtol=1e-12, atol=1e-12)
+        for lightness, hue in ((L, 40), (0.6, H), (L[:, :1], H[0])):
+            result = cm.get_max_chroma(lightness, hue)
+            pairs = numpy.broadcast_arrays(lightness, hue)
+            self.assertEqual(result.tolist(), cm.get_max_chroma(*pairs).tolist())
+            self.assertEqual(result.shape, (3, 20))
+        self.assertEqual(cm.get_max_chroma(L.astype("float32"), 40.5).dtype, "float32")
+        self.assertEqual(cm.get_max_chroma(numpy.array([0, 1]), 40).tolist(), [0.0, 0.0])
+        self.assertEqual(cm.get_max_chroma(numpy.empty(0), 40).shape, (0,))
+        H[1, 2] = numpy.inf
+        with self.assertRaisesRegex(ValueError, r"infinite.*\(1, 2\)"):
+            cm.get_max_chroma(L, H)
+        with self.assertRaises(ValueError):
+            cm.get_max_chroma(L, H[:, :3])
+        with self.assertRaises(TypeError):
+            cm.get_max_chroma(L, "30")
 
     def test_wrong_colorimetry_values(self):
         """Test the errors for colors that can't be converted, in an array and alone"""

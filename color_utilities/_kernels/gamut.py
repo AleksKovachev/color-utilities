@@ -1,11 +1,15 @@
-"""The gamuts of the RGB color spaces and the gamut mapping, on linear values"""
-# pylint: disable=invalid-name
+"""The gamuts of the RGB color spaces and the gamut mapping, on linear values
+
+Most functions also take one array for each value of a color, for many colors at once, and return the same form.
+"""
+# pylint: disable=invalid-name, consider-using-generator
 from bisect import bisect_left
 from functools import cached_property, lru_cache
 from itertools import product
 from math import atan2, cos, dist, inf, isfinite, pi, sin, sqrt
 
-from numpy import array, matmul, maximum, ndarray, zeros
+import numpy
+from numpy import array, matmul, maximum, ndarray, where, zeros
 from numpy.linalg import eigvals
 
 from . import colorimetry as colorimetry_kernels
@@ -21,6 +25,8 @@ from ..types import Triplet, TupleTriplet
 class RGBGamut:
     """### The gamut of an RGB color space, as `Gamut.CLIP` sees it, and the OkLCh conversions the \
         gamut mapping works in
+
+    The methods also take one array for each value of a color, for many colors at once.
 
     Get one with `get_RGB_gamut`, which keeps them, so the matrices and the EdgeSeeker table are built once.
 
@@ -70,37 +76,51 @@ class RGBGamut:
     def to_OkLCh(self, linear: Triplet) -> TupleTriplet:
         """Converts linear values to OkLCh L, C, h, with the hue in radians"""
         L, A, B = self.to_Oklab(linear)
+        if isinstance(L, ndarray):
+            return L, numpy.sqrt(A ** 2 + B ** 2), numpy.arctan2(B, A)
         return L, sqrt(A ** 2 + B ** 2), atan2(B, A)
 
     def to_linear(self, oklch: Triplet) -> TupleTriplet:
         """Converts OkLCh L, C, h, with the hue in radians, to linear values"""
         # a = C * cos(h) and b = C * sin(h), then the inverse of to_Oklab
         L, C, H = oklch
-        XYZ = oklab_kernels.Oklab_to_XYZ((L, C * cos(H), C * sin(H)))
+        if isinstance(H, ndarray):
+            XYZ = oklab_kernels.Oklab_to_XYZ((L, C * numpy.cos(H), C * numpy.sin(H)))
+        else:
+            XYZ = oklab_kernels.Oklab_to_XYZ((L, C * cos(H), C * sin(H)))
         return numeric.apply_matrix(self.from_xyz, XYZ)
 
-    def is_in_gamut(self, linear: Triplet) -> bool:
-        """Whether linear values are inside the gamut"""
+    def is_in_gamut(self, linear: Triplet) -> bool | ndarray:
+        """Whether linear values are inside the gamut: one bool, or an array with one for each color"""
         # As Gamut.CLIP sees it: linear values from the lowest one up, encoded inside 0-1. The tolerance lets
         # the float noise of the matrices through: R = 1.0000000000000004 is in the gamut. Below the lowest
         # value it's checked in linear light, since a power curve turns 4e-17 below 0 into 5e-7 below 0.
+        if isinstance(linear[0], ndarray):
+            encoded = self.encode([maximum(i, self.lowest) for i in linear])
+            return numpy.all([i >= self.lowest - 1e-12 for i in linear]
+                             + [(i >= -1e-12) & (i <= 1 + 1e-12) for i in encoded], axis=0)
         if not all(i >= self.lowest - 1e-12 for i in linear):
             return False
-        return all(-1e-12 <= i <= 1 + 1e-12 for i in self.encode(tuple(max(i, self.lowest) for i in linear)))
+        return all(-1e-12 <= i <= 1 + 1e-12 for i in self.encode(tuple([max(i, self.lowest) for i in linear])))
 
     def clip(self, linear: Triplet) -> TupleTriplet:
         """Clips linear values as `Gamut.CLIP` does and returns them encoded"""
         # Gamut.CLIP's steps: linear values raised to the lowest one, then encoded values clipped to 0-1
-        encoded = self.encode(tuple(max(i, self.lowest) for i in linear))
-        return tuple(min(max(i, 0.0), 1.0) for i in encoded)
+        if isinstance(linear[0], ndarray):
+            return numeric.clip_RGB(self.encode([maximum(i, self.lowest) for i in linear]))
+        return numeric.clip_RGB(self.encode(tuple([max(i, self.lowest) for i in linear])))
 
-    def get_delta(self, encoded: Triplet, oklch: Triplet) -> float:
+    def get_delta(self, encoded: Triplet, oklch: Triplet) -> float | ndarray:
         """Returns the deltaEOK between encoded values and an OkLCh color with the hue in radians"""
         # deltaEOK: the Euclidean distance in Oklab
         L, C, H = oklch
-        return dist(self.to_Oklab(self.decode(encoded)), (L, C * cos(H), C * sin(H)))
+        OKLAB = self.to_Oklab(self.decode(encoded))
+        if isinstance(H, ndarray):
+            expected = (L, C * numpy.cos(H), C * numpy.sin(H))
+            return numpy.sqrt(sum((i - j) ** 2 for i, j in zip(OKLAB, expected)))
+        return dist(OKLAB, (L, C * cos(H), C * sin(H)))
 
-    def find_edge_chroma(self, L: float, H: float) -> float:
+    def find_edge_chroma(self, L: float | ndarray, H: float | ndarray) -> float | ndarray:
         """Finds the largest chroma inside the gamut at an OkLCh lightness and hue (in radians), exactly. \
             Near some hues, a few chromas below it are outside the gamut.
 
@@ -108,6 +128,8 @@ class RGBGamut:
             - Ottosson, "sRGB gamut clipping", 2021, the gamut edges as cubic polynomials: \
                 https://bottosson.github.io/posts/gamutclipping/
         """
+        if isinstance(L, ndarray):
+            return self._find_edge_chromas(L, H)
         # At a fixed L and h, LMS = L * column 0 + C * (cos(h) * column 1 + sin(h) * column 2) of "Lab to LMS".
         # The cubes of LMS go through a 3x3 matrix to linear RGB, so each linear value is a cubic in C. The
         # chroma leaves or enters the gamut where one of them crosses the low or the high end of the cube.
@@ -130,6 +152,34 @@ class RGBGamut:
             if self.is_in_gamut(self.to_linear((L, (low + high) / 2, H))):
                 return high
         return 0.0
+
+    def _find_edge_chromas(self, L: ndarray, H: ndarray) -> ndarray:
+        """Returns one chroma for each lightness and hue of two arrays, for `find_edge_chroma`, \
+            whose comments explain the steps"""
+        matrix = array(OKLAB_MATRICES["Lab to LMS"])
+        starts = numpy.outer(L, matrix[:, 0])
+        steps = numpy.outer(numpy.cos(H), matrix[:, 1]) + numpy.outer(numpy.sin(H), matrix[:, 2])
+        # The shapes start with the number of colors: (n, 3, 4), then (n, 6, 4) with each cubic once for each end
+        cubes = numpy.stack([steps ** 3, 3 * starts * steps ** 2, 3 * starts ** 2 * steps, starts ** 3], axis=-1)
+        polynomials = (matmul(self.from_xyz, OKLAB_MATRICES["LMS to XYZ"]) @ cubes).repeat(2, axis=1)
+        polynomials[:, :, 3] -= self.cube * 3
+        companions = zeros((len(L), 6, 3, 3))
+        companions[:, :, 1, 0] = companions[:, :, 2, 1] = 1
+        companions[:, :, 0] = -polynomials[:, :, 1:] / polynomials[:, :, :1]
+        roots = eigvals(companions).reshape(len(L), 18)
+        # Infinity takes the place of the roots that aren't crossings, so they come last
+        crossings = where((abs(roots.imag) < 1e-9) & (roots.real > 0), roots.real, inf)
+        crossings = numpy.column_stack([zeros(len(L)), numpy.sort(crossings, axis=1)])
+        chromas = zeros(len(L))
+        for column in range(18, 0, -1):
+            low, high = crossings[:, column - 1], crossings[:, column]
+            # The colors without an edge yet that have a stretch here
+            rest = ((chromas == 0) & (low < high) & (high < inf)).nonzero()[0]
+            if rest.size:
+                low, high = low[rest], high[rest]
+                is_edge = self.is_in_gamut(self.to_linear((L[rest], (low + high) / 2, H[rest])))
+                chromas[rest[is_edge]] = high[is_edge]
+        return chromas
 
     @cached_property
     def edge_seeker_lut(self) -> tuple[tuple, tuple]:
@@ -329,7 +379,7 @@ def find_curvature(cusp: tuple, curve_point: tuple, white_lightness: float) -> f
     return -curvature if center_x < center_y else curvature
 
 
-def find_arc_chroma(position: float, curvature: float) -> float:
+def find_arc_chroma(position: float | ndarray, curvature: float | ndarray) -> float | ndarray:
     """### Finds the normalized chroma on the upper edge of the gamut, between white and the cusp
 
     ### Args:
@@ -337,7 +387,7 @@ def find_arc_chroma(position: float, curvature: float) -> float:
         `curvature` (float): The curvature of the edge, between -1 and 1
 
     ### Returns:
-        float: The normalized chroma: 0 at white, 1 at the cusp
+        float | ndarray: The normalized chroma: 0 at white, 1 at the cusp
 
     ### References:
         - CSS Color 4, 14.2.4: https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
@@ -349,30 +399,35 @@ def find_arc_chroma(position: float, curvature: float) -> float:
     # CSS's names: t=center_term, b=linear_coefficient, d=constant_term, disc=discriminant.
     # center_term: sqrt(2 - curvature^2), the curvature times twice the center's offset from the
     # midpoint of the chord, on each axis
-    center_term = sqrt(2 - curvature ** 2)
+    is_array = isinstance(position, ndarray)
+    center_term = numpy.sqrt(2 - curvature ** 2) if is_array else sqrt(2 - curvature ** 2)
     linear_coefficient = center_term - curvature
     constant_term = position * (center_term + curvature * (1 - position))
-    discriminant = max(0.0, linear_coefficient ** 2 + 4 * curvature * constant_term)
+    discriminant = linear_coefficient ** 2 + 4 * curvature * constant_term
+    root = numpy.sqrt(maximum(0.0, discriminant)) if is_array else sqrt(max(0.0, discriminant))
     # The root of the quadratic in the form that stays exact for a curvature of 0, where the usual
     # (-b + sqrt(disc)) / (2 * curvature) divides by 0
-    return 2 * constant_term / (linear_coefficient + sqrt(discriminant))
+    return 2 * constant_term / (linear_coefficient + root)
 
 
-def find_max_chroma(lut: tuple[tuple, tuple], L: float, hue: float, white_lightness: float) -> float:
+def find_max_chroma(
+    lut: tuple[tuple, tuple], L: float | ndarray, hue: float | ndarray, white_lightness: float) -> float | ndarray:
     """### Finds the largest chroma inside the gamut at an OkLCh lightness and hue, from an EdgeSeeker table
 
     ### Args:
         `lut` (tuple[tuple, tuple]): The table and its hues, from `RGBGamut.edge_seeker_lut`
-        `L` (float): The OkLCh lightness
-        `hue` (float): The OkLCh hue in degrees
+        `L` (float | ndarray): The OkLCh lightness, or an array of them
+        `hue` (float | ndarray): The OkLCh hue in degrees, or an array of them
         `white_lightness` (float): The Oklab lightness of the space's white
 
     ### Returns:
-        float: The chroma. Black, white and anything outside them give 0.
+        float | ndarray: The chroma. Black, white and anything outside them give 0.
 
     ### References:
         - CSS Color 4, 14.2.4: https://www.w3.org/TR/css-color-4/#pseudo-edgeseeker
     """
+    if isinstance(L, ndarray):
+        return _find_max_chromas(lut, L, hue, white_lightness)
     if not 0 < L < white_lightness:
         return 0.0
     cusps, hues = lut
@@ -389,6 +444,22 @@ def find_max_chroma(lut: tuple[tuple, tuple], L: float, hue: float, white_lightn
     if L <= cusp_lightness:
         return L / cusp_lightness * cusp_chroma
     return cusp_chroma * find_arc_chroma((white_lightness - L) / (white_lightness - cusp_lightness), curvature)
+
+
+def _find_max_chromas(
+    lut: tuple[tuple, tuple], L: ndarray, hue: ndarray, white_lightness: float) -> ndarray:
+    """Returns one chroma for each lightness and hue of two arrays, for `find_max_chroma`"""
+    cusps, hues = array(lut[0]), array(lut[1])
+    hue = hue % 360
+    # The two cusps around each hue, and the hue's place between them. The first cusp, at 0, is never the upper one.
+    index = maximum(numpy.searchsorted(hues, hue), 1)
+    upper, lower = cusps[index].T, cusps[index - 1].T
+    factor = (hue - lower[2]) / (upper[2] - lower[2])
+    cusp_lightness, cusp_chroma, _, curvature = lower + factor * (upper - lower)
+    # Below the cusp, the edge is a straight line to black. Above it, an arc to white.
+    line = L / cusp_lightness * cusp_chroma
+    arc = cusp_chroma * find_arc_chroma((white_lightness - L) / (white_lightness - cusp_lightness), curvature)
+    return where((L > 0) & (L < white_lightness), where(L <= cusp_lightness, line, arc), 0.0)
 
 
 def intersect_ray_with_cube(start: Triplet, end: Triplet, low: float, high: float) -> TupleTriplet | None:
@@ -428,6 +499,42 @@ def intersect_ray_with_cube(start: Triplet, end: Triplet, low: float, high: floa
     if not isfinite(near):
         return None
     return tuple(origin + step * near for origin, step in zip(start, direction))
+
+
+def intersect_rays_with_cube(
+    start: Triplet, end: Triplet, low: float, high: float) -> tuple[tuple[ndarray, ...], ndarray]:
+    """### Finds where many rays meet the surface of a cube, as `intersect_ray_with_cube` does for one ray
+
+    ### Args:
+        `start` (Triplet): The starts of the rays, inside the cube, as one array for each axis
+        `end` (Triplet): A point that each ray goes through, in the same form
+        `low` (float): The lowest value of the cube on each axis
+        `high` (float): The highest value of the cube on each axis
+
+    ### Returns:
+        tuple[tuple[ndarray, ...], ndarray]: The intersections in the same form, and an array that \
+            tells which rays have one. The others get their start.
+
+    ### References:
+        - CSS Color 4, 14.2.6: https://www.w3.org/TR/css-color-4/#pseudo-raytrace
+    """
+    near, far = numpy.full(len(start[0]), -inf), numpy.full(len(start[0]), inf)
+    is_hit = numpy.ones(len(start[0]), bool)
+    direction = [b - a for a, b in zip(start, end)]
+    length = numpy.max(numpy.abs(direction), axis=0)
+    magnitude = numpy.max(numpy.abs([*start, *end]), axis=0)
+    for origin, step in zip(start, direction):
+        is_parallel = step == 0
+        divisor = where(is_parallel, 1.0, step)
+        first, second = (low - origin) / divisor, (high - origin) / divisor
+        near = where(is_parallel, near, maximum(numpy.minimum(first, second), near))
+        far = where(is_parallel, far, numpy.minimum(maximum(first, second), far))
+        is_hit &= ~is_parallel | ((low <= origin) & (origin <= high))
+    is_hit &= (length > magnitude * 1e-12) & (near <= far) & (far >= 0)
+    near = where(near < 0, far, near)
+    is_hit &= numpy.isfinite(near)
+    near = where(is_hit, near, 0.0)
+    return tuple([origin + step * near for origin, step in zip(start, direction)]), is_hit
 
 
 def map_by_binary_search(space: RGBGamut, L: float, C: float, H: float) -> TupleTriplet:
@@ -471,13 +578,55 @@ def map_by_binary_search(space: RGBGamut, L: float, C: float, H: float) -> Tuple
     return clipped
 
 
+def map_array_by_binary_search(space: RGBGamut, L: ndarray, C: ndarray, H: ndarray) -> ndarray:
+    """### Maps many OkLCh colors outside the gamut, as `map_by_binary_search` does with one
+
+    ### Args:
+        `space` (RGBGamut): The gamut to map into
+        `L`, `C`, `H` (ndarray): The OkLCh colors, with the hues in radians and L between black's and white's
+
+    ### Returns:
+        ndarray: The encoded R, G, B on the 0-1 scale, one row for each of them
+
+    ### References:
+        - CSS Color 4, 14.2.2: https://www.w3.org/TR/css-color-4/#pseudo-binsearch
+    """
+    jnd, epsilon = 0.02, 0.0001
+    results = array(space.clip(space.to_linear((L, C, H))))
+    # Each color takes a different number of steps, so these arrays hold only the ones that aren't finished.
+    # `index` has their places in the results.
+    index = (space.get_delta(results, (L, C, H)) >= jnd).nonzero()[0]
+    L, H, low, high, low_in_gamut = L[index], H[index], zeros(index.size), C[index], numpy.ones(index.size, bool)
+    while True:
+        is_searching = high - low > epsilon
+        if not is_searching.any():
+            return results
+        index, L, H, low, high, low_in_gamut = [
+            i[is_searching] for i in (index, L, H, low, high, low_in_gamut)]
+        chroma = (low + high) / 2
+        linear = space.to_linear((L, chroma, H))
+        is_inside = low_in_gamut & space.is_in_gamut(linear)
+        rest = (~is_inside).nonzero()[0]
+        clipped = array(space.clip([i[rest] for i in linear]))
+        results[:, index[rest]] = clipped
+        # A color inside the gamut has the difference 0, so its search goes on with more chroma too
+        difference = zeros(index.size)
+        difference[rest] = space.get_delta(clipped, (L[rest], chroma[rest], H[rest]))
+        is_close = difference < jnd
+        low_in_gamut &= is_inside | ~is_close
+        low, high = where(is_close, chroma, low), where(is_close, high, chroma)
+        # Close enough to the JND: an empty range ends the search
+        high = where(is_close & (jnd - difference < epsilon), low, high)
+
+
 def map_by_edge_seeker(space: RGBGamut, lut: tuple[tuple, tuple], L: float, C: float, H: float) -> TupleTriplet:
     """### Maps an OkLCh color outside the gamut with CSS Color 4's EdgeSeeker, see `GamutMapping.EDGE_SEEKER`
 
     ### Args:
         `space` (RGBGamut): The gamut to map into
         `lut` (tuple[tuple, tuple]): The space's table, from `RGBGamut.edge_seeker_lut`
-        `L`, `C`, `H` (float): The OkLCh color, with the hue in radians and L between black's and white's
+        `L`, `C`, `H` (float): The OkLCh color, with the hue in radians and L between black's and \
+            white's, or one array for each of them
 
     ### Returns:
         TupleTriplet: The encoded R, G, B on the 0-1 scale
@@ -487,8 +636,9 @@ def map_by_edge_seeker(space: RGBGamut, lut: tuple[tuple, tuple], L: float, C: f
     """
     # The table's hues are in degrees
     max_chroma = find_max_chroma(lut, L, H * 180 / pi, space.white_lightness)
+    chroma = numpy.minimum(C, max_chroma) if isinstance(C, ndarray) else min(C, max_chroma)
     # The table is an approximation, so the clipping removes what's left outside the gamut
-    return space.clip(space.to_linear((L, min(C, max_chroma), H)))
+    return space.clip(space.to_linear((L, chroma, H)))
 
 
 def map_by_ray_trace(space: RGBGamut, L: float, C: float, H: float) -> TupleTriplet:
@@ -526,6 +676,35 @@ def map_by_ray_trace(space: RGBGamut, L: float, C: float, H: float) -> TupleTrip
     return space.clip(linear)
 
 
+def map_array_by_ray_trace(space: RGBGamut, L: ndarray, C: ndarray, H: ndarray) -> TupleTriplet:
+    """### Maps many OkLCh colors outside the gamut, as `map_by_ray_trace` does with one
+
+    ### Args:
+        `space` (RGBGamut): The gamut to map into
+        `L`, `C`, `H` (ndarray): The OkLCh colors, with the hues in radians and L between black's and white's
+
+    ### Returns:
+        TupleTriplet: The encoded R, G, B on the 0-1 scale, as one array for each of them
+
+    ### References:
+        - CSS Color 4, 14.2.6: https://www.w3.org/TR/css-color-4/#pseudo-raytrace
+    """
+    low, high = space.cube
+    anchor = [numpy.clip(i, low, high) for i in space.to_linear((L, 0.0, H))]
+    linear = space.to_linear((L, C, H))
+    # A color whose ray got too short is finished. It keeps its last intersection.
+    is_active = numpy.ones(len(L), bool)
+    for attempt in range(4):
+        end = space.to_linear((L, space.to_OkLCh(linear)[1], H)) if attempt else linear
+        intersection, is_hit = intersect_rays_with_cube(anchor, end, low, high)
+        is_active &= is_hit
+        if attempt:
+            is_inside = numpy.all([(low + 1e-12 < i) & (i < high - 1e-12) for i in end], axis=0)
+            anchor = [where(is_inside, i, j) for i, j in zip(end, anchor)]
+        linear = [where(is_active, i, j) for i, j in zip(intersection, linear)]
+    return space.clip(linear)
+
+
 def map_gamut(
     RGB: Triplet,
     color_space: ColorSpace,
@@ -540,7 +719,7 @@ def map_gamut(
         (encoded 1, 1, 1) gives that white, and one of Oklab lightness 0 or less gives black (linear 0, 0, 0).
 
     ### Args:
-        `RGB` (Triplet): Linear R, G, B of `color_space`, possibly outside its gamut
+        `RGB` (Triplet): Linear R, G, B of `color_space`, possibly outside its gamut, or one array for each of them
         `color_space` (ColorSpace): The color space of the values
         `adaptation` (Adaptation): The adaptation method from the white of `color_space` to Oklab's white
         `mapping` (GamutMapping): The algorithm, see `GamutMapping`
@@ -556,20 +735,17 @@ def map_gamut(
     ### References:
         - CSS Color 4, 14.2: https://www.w3.org/TR/css-color-4/#css-gamut-mapping
     """
-    if isinstance(RGB[0], ndarray):
-        # One color at a time: the mapping has no formulas for arrays
-        colors = [map_gamut(color, color_space, adaptation, mapping, matrix_source, **kwargs)
-                  for color in zip(*(i.tolist() for i in RGB))]
-        return tuple(array(colors, float).reshape(len(colors), 3).T)
     space = get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items())), matrix_source)
     # EdgeSeeker's table is found or built first, so a color space it can't map into raises for every color
     lut = space.edge_seeker_lut if mapping == GamutMapping.EDGE_SEEKER else None
 
-    linear = tuple(float(i) for i in RGB)
+    if isinstance(RGB[0], ndarray):
+        return _map_gamut_arrays(RGB, space, lut, mapping)
+    linear = tuple([float(i) for i in RGB])
     # CSS checks the lightness first, but colors inside the gamut must not change (Color.js checks them first
     # too). Near white, Oklab L can be a little above the white's.
     if space.is_in_gamut(linear):
-        return space.encode(tuple(max(i, space.lowest) for i in linear))
+        return space.encode(tuple([max(i, space.lowest) for i in linear]))
     L, C, H = space.to_OkLCh(linear)
     if L >= space.white_lightness:
         return 1.0, 1.0, 1.0
@@ -581,6 +757,29 @@ def map_gamut(
     if mapping == GamutMapping.RAY_TRACE:
         return map_by_ray_trace(space, L, C, H)
     return map_by_binary_search(space, L, C, H)
+
+
+def _map_gamut_arrays(
+    RGB: Triplet, space: RGBGamut, lut: tuple[tuple, tuple] | None, mapping: GamutMapping) -> tuple[ndarray, ...]:
+    """Returns one array for each of the encoded R, G and B of many colors, for `map_gamut`"""
+    results = array(space.encode([maximum(i, space.lowest) for i in RGB]))
+    outside = (~space.is_in_gamut(RGB)).nonzero()[0]
+    L, C, H = space.to_OkLCh([i[outside] for i in RGB])
+    # Values near the largest float can give a NaN lightness, which none of the next steps replaces
+    results[:, outside] = numpy.nan
+    results[:, outside[L >= space.white_lightness]] = 1.0
+    results[:, outside[L <= 0]] = array(space.encode((0.0, 0.0, 0.0)))[:, None]
+
+    rest = (L > 0) & (L < space.white_lightness)
+    L, C, H = L[rest], C[rest], H[rest]
+    if mapping == GamutMapping.EDGE_SEEKER:
+        mapped = map_by_edge_seeker(space, lut, L, C, H)
+    elif mapping == GamutMapping.RAY_TRACE:
+        mapped = map_array_by_ray_trace(space, L, C, H)
+    else:
+        mapped = map_array_by_binary_search(space, L, C, H)
+    results[:, outside[rest]] = mapped
+    return tuple(results)
 
 
 def encode_linear_RGB(
@@ -644,10 +843,12 @@ def map_encoded_RGB(
         TupleTriplet: R, G, B on the 0-1 scale
     """
     if isinstance(RGB[0], ndarray):
-        # One color at a time: the mapping has no formulas for arrays
-        colors = [map_encoded_RGB(color, color_space, adaptation, mapping, matrix_source, **kwargs)
-                  for color in zip(*(i.tolist() for i in RGB))]
-        return tuple(array(colors, float).reshape(len(colors), 3).T)
+        is_outside = numpy.any([(i < 0) | (i > 1) for i in RGB], axis=0)
+        linear = CS[color_space].transfer_kernel(RGB, decode=True, **kwargs)
+        mapped = map_gamut([i[is_outside] for i in linear], color_space, adaptation, mapping, matrix_source, **kwargs)
+        results = array(RGB, float)
+        results[:, is_outside] = mapped
+        return tuple(results)
     RGB = tuple(float(i) for i in RGB)
     if all(0 <= i <= 1 for i in RGB):
         return RGB
