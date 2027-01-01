@@ -17,7 +17,8 @@ from .options import MatrixSource
 
 __all__ = ["settings"]
 
-_DEFAULTS = {"matrix_source": MatrixSource.CALCULATED_XY_WHITE, "allow_imaginary_colors": True}
+_DEFAULTS = {"matrix_source": MatrixSource.CALCULATED_XY_WHITE, "allow_imaginary_colors": True,
+             "allow_nan": False, "threads": 1}
 
 
 def _check(name: str, value) -> None:
@@ -25,8 +26,13 @@ def _check(name: str, value) -> None:
         raise TypeError(f"There's no setting named {name!r}! The settings: {', '.join(_DEFAULTS)}")
     if name == "matrix_source" and not isinstance(value, MatrixSource):
         raise TypeError(f"matrix_source must be a MatrixSource member, got {value!r}!")
-    if name == "allow_imaginary_colors" and not isinstance(value, bool):
-        raise TypeError(f"allow_imaginary_colors must be True or False, got {value!r}!")
+    if name in ("allow_imaginary_colors", "allow_nan") and not isinstance(value, bool):
+        raise TypeError(f"{name} must be True or False, got {value!r}!")
+    if name == "threads":
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise TypeError(f"threads must be an int, got {value!r}!")
+        if value < 1:
+            raise ValueError(f"threads must be 1 or more, got {value}!")
 
 
 class Settings:
@@ -47,9 +53,15 @@ class Settings:
         also refuse an X, Y or Z below 0 there. Results aren't checked: `RGB_to_XYZ` can still give them for \
         a color space with imaginary primaries, and `Lab_to_XYZ` for some a*, b*. a*, b*, u*, v* and \
         Oklab a, b are signed either way. Defaults to True.
+    * `allow_nan` (bool): whether an array of many colors can hold NaN, as some HDR images do. A color with a NaN \
+        gets only NaN in the result, which needs an output of floats. A single color can never hold NaN. \
+        Defaults to False.
+    * `threads` (int): how many threads convert an array of many colors, 1 or more. They only help with large \
+        arrays, from about 200,000 colors on. Defaults to 1.
 
     ### Raises:
         TypeError: For a setting that doesn't exist, a value of the wrong type, or a second `Settings` object
+        ValueError: If `threads` is below 1
     """
 
     # The library reads only `settings`, so another object's values would quietly do nothing
@@ -91,6 +103,24 @@ class Settings:
     @allow_imaginary_colors.setter
     def allow_imaginary_colors(self, value: bool) -> None:
         self._set("allow_imaginary_colors", value)
+
+    @property
+    def allow_nan(self) -> bool:
+        """Whether an array of many colors can hold NaN"""
+        return self._get("allow_nan")
+
+    @allow_nan.setter
+    def allow_nan(self, value: bool) -> None:
+        self._set("allow_nan", value)
+
+    @property
+    def threads(self) -> int:
+        """How many threads convert an array of many colors"""
+        return self._get("threads")
+
+    @threads.setter
+    def threads(self, value: int) -> None:
+        self._set("threads", value)
 
     def __call__(self, **values) -> "SettingsBlock":
         return SettingsBlock(values)

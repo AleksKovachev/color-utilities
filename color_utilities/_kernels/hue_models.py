@@ -1,7 +1,14 @@
-"""The math of the hue models on normalized floats, with no checks and no formatting"""
+"""The math of the hue models on normalized floats, with no checks and no formatting
+
+The conversions also take one array for each value of a color, for many colors at once, and return the same form. Each \
+    formula for arrays is right after the one for a single color.
+"""
 # pylint: disable=invalid-name
 from collections.abc import Callable
 from typing import Final
+
+import numpy
+from numpy import ndarray
 
 from .._internal import numeric
 from ..data.constants import YCBCR_WEIGHTS
@@ -42,6 +49,33 @@ def get_hue(RGB: Triplet) -> float:
     return numeric.wrap_hue(numeric.wrap_hue(H) / 360, 1)
 
 
+def _get_hue_array(RGB: tuple[ndarray, ...], Cmax: ndarray, delta: ndarray) -> ndarray:
+    """Returns the hues of many colors in turns, as `get_hue` does, from their largest values and the differences \
+        between the largest and the smallest ones"""
+    R, G, B = RGB
+    is_gray = delta == 0
+    delta = numpy.where(is_gray, 1.0, delta)
+    H = numpy.where(
+        R == Cmax, 60 * (((G - B) / delta) % 6),
+        numpy.where(G == Cmax, 60 * (((B - R) / delta) + 2), 60 * (((R - G) / delta) + 4)))
+    H = numpy.where(is_gray, 0.0, H)
+    return numeric.wrap_hue_array(numeric.wrap_hue_array(H) / 360, 1)
+
+
+def _get_extremes(RGB: tuple[ndarray, ...]) -> tuple[ndarray, ndarray]:
+    """Returns the largest and the smallest of R, G and B of many colors"""
+    R, G, B = RGB
+    return numpy.maximum(numpy.maximum(R, G), B), numpy.minimum(numpy.minimum(R, G), B)
+
+
+def _order_channels(region: ndarray, largest: ndarray, middle: ndarray, smallest: ndarray) -> tuple[ndarray, ...]:
+    """Returns the R, G, B of many colors from their sorted values and the 60-degree region of their hues (0-5)"""
+    R = numpy.choose(region, (largest, middle, smallest, smallest, middle, largest))
+    G = numpy.choose(region, (middle, largest, largest, middle, smallest, smallest))
+    B = numpy.choose(region, (smallest, smallest, middle, largest, largest, middle))
+    return R, G, B
+
+
 def RGB_to_HSL(RGB: Triplet) -> tuple[float, float, float]:
     """### Returns the HSL values of an RGB color
 
@@ -57,6 +91,8 @@ def RGB_to_HSL(RGB: Triplet) -> tuple[float, float, float]:
         - CSS Color 4, 7.2 (rgbToHsl): https://www.w3.org/TR/css-color-4/#rgb-to-hsl
     """
     R, G, B = RGB
+    if isinstance(R, ndarray):
+        return _RGB_to_HSL_arrays(RGB)
     Cmax = max(R, G, B)
     Cmin = min(R, G, B)
     L = (Cmax + Cmin) / 2
@@ -68,6 +104,15 @@ def RGB_to_HSL(RGB: Triplet) -> tuple[float, float, float]:
     sum_ = Cmax + Cmin
     S = (Cmax - Cmin) / (sum_ if sum_ <= 1 else (1 - Cmax) + (1 - Cmin))
     return get_hue(RGB), S, L
+
+
+def _RGB_to_HSL_arrays(RGB: tuple[ndarray, ...]) -> tuple[ndarray, ndarray, ndarray]:
+    """Returns the HSL values of many colors, as `RGB_to_HSL` does"""
+    Cmax, Cmin = _get_extremes(RGB)
+    sum_, delta = Cmax + Cmin, Cmax - Cmin
+    # 1 takes the place of the divisor for the grays, whose saturation is 0
+    divisor = numpy.where(delta == 0, 1.0, numpy.where(sum_ <= 1, sum_, (1 - Cmax) + (1 - Cmin)))
+    return _get_hue_array(RGB, Cmax, delta), delta / divisor, sum_ / 2
 
 
 def HSL_to_RGB(HSL: Triplet) -> tuple[float, float, float]:
@@ -89,11 +134,14 @@ def HSL_to_RGB(HSL: Triplet) -> tuple[float, float, float]:
     # The smallest and the largest of R, G and B are half the chroma below and above the lightness,
     # and the hue sets where the middle one is between them. Adding to L directly rounds less than
     # building the color from 0 and shifting it to match the lightness.
-    half_chroma = S * min(L, 1 - L)
+    is_array = isinstance(H, ndarray)
+    half_chroma = S * (numpy.minimum(L, 1 - L) if is_array else min(L, 1 - L))
     smallest = L - half_chroma
     largest = L + half_chroma
     middle = L + half_chroma * (1 - 2 * abs(H6 % 2 - 1))
 
+    if is_array:
+        return _order_channels(H6.astype(numpy.intp), largest, middle, smallest)
     if H6 < 1:
         return largest, middle, smallest
     if H6 < 2:
@@ -139,10 +187,15 @@ def HLS_to_RGB(HLS: Triplet) -> tuple[float, float, float]:
         - Wikipedia, HSL and HSV, HSL to RGB: https://en.wikipedia.org/wiki/HSL_and_HSV#HSL_to_RGB
     """
     H, L, S = HLS
+    # m1 and m2 are the smallest and the largest of R, G and B. For a gray, where S = 0, both are L.
+    if isinstance(H, ndarray):
+        m2 = numpy.where(L < 0.5, L * (1 + S), L + S - (L * S))
+        m1 = 2 * L - m2
+        return (_get_HLS_channel_array(m1, m2, H + 1/3), _get_HLS_channel_array(m1, m2, H),
+                _get_HLS_channel_array(m1, m2, H - 1/3))
     if S == 0:
         return L, L, L
 
-    # m1 and m2 are the smallest and the largest of R, G and B
     m2 = L * (1 + S) if L < 0.5 else L + S - (L * S)
     m1 = 2 * L - m2
     return (_get_HLS_channel(m1, m2, H + 1/3), _get_HLS_channel(m1, m2, H),
@@ -161,6 +214,14 @@ def _get_HLS_channel(m1: float, m2: float, H: float) -> float:
     return m1
 
 
+def _get_HLS_channel_array(m1: ndarray, m2: ndarray, H: ndarray) -> ndarray:
+    """Returns one of R, G and B of many colors, as `_get_HLS_channel` does"""
+    H = H % 1
+    return numpy.where(
+        H < 1/6, m1 + (m2 - m1) * H * 6,
+        numpy.where(H < 0.5, m2, numpy.where(H < 2/3, m1 + (m2 - m1) * (2/3 - H) * 6, m1)))
+
+
 def RGB_to_HSV(RGB: Triplet) -> tuple[float, float, float]:
     """### Returns the HSV values of an RGB color
 
@@ -176,6 +237,11 @@ def RGB_to_HSV(RGB: Triplet) -> tuple[float, float, float]:
         - Wikipedia, HSL and HSV, from RGB: https://en.wikipedia.org/wiki/HSL_and_HSV#From_RGB
     """
     R, G, B = RGB
+    if isinstance(R, ndarray):
+        Cmax, Cmin = _get_extremes(RGB)
+        delta = Cmax - Cmin
+        # 1 takes the place of a Cmax of 0, which black has
+        return _get_hue_array(RGB, Cmax, delta), delta / numpy.where(Cmax == 0, 1.0, Cmax), Cmax
     Cmax = max(R, G, B)
     Cmin = min(R, G, B)
     if Cmin == Cmax:
@@ -198,6 +264,8 @@ def HSV_to_RGB(HSV: Triplet) -> tuple[float, float, float]:
         - Smith & Lyons, "HWB", JGT 1996: http://alvyray.com/Papers/CG/HWB_JGTv208.pdf
     """
     H, S, V = HSV
+    if isinstance(H, ndarray):
+        return _HSV_to_RGB_arrays(HSV)
     if S == 0:
         return V, V, V
 
@@ -221,6 +289,18 @@ def HSV_to_RGB(HSV: Triplet) -> tuple[float, float, float]:
     return V, a, b  # Magenta, primary_color == 5 (% 6 allows no other value)
 
 
+def _HSV_to_RGB_arrays(HSV: tuple[ndarray, ...]) -> tuple[ndarray, ...]:
+    """Returns the R, G, B values of many HSV colors, as `HSV_to_RGB` does"""
+    H, S, V = HSV
+    primary_color = (H * 6).astype(numpy.intp) % 6
+    secondary_color = H * 6 - primary_color
+    # V is the largest value and a the smallest one. The middle one is b in the odd regions and c in the even ones.
+    a = (1 - S) * V
+    b = (1 - S * secondary_color) * V
+    c = (1 - S * (1 - secondary_color)) * V
+    return _order_channels(primary_color, V, numpy.where(primary_color % 2 == 1, b, c), a)
+
+
 def HSV_to_HSL(HSV: Triplet) -> tuple[float, float, float]:
     """### Returns the HSL values of an HSV color
 
@@ -239,6 +319,11 @@ def HSV_to_HSL(HSV: Triplet) -> tuple[float, float, float]:
     L = ((1/2) * V) * (2 - S)
     # Black and white are gray. Joblove & Greenberg leave their saturation undefined.
     # CSS Color 4, 7.2 (rgbToHsl) sets it to 0.
+    if isinstance(H, ndarray):
+        is_gray = (V == 0) | (S == 0)
+        chroma = V * S
+        divisor = numpy.where(is_gray, 1.0, 2 * (1 - V) + chroma)
+        return H, numpy.where(is_gray, 0.0, numpy.where(L <= 0.5, S / (2 - S), chroma / divisor)), L
     if V == 0 or S == 0:
         return H, 0.0, L
 
@@ -265,6 +350,8 @@ def HSL_to_HSV(HSL: Triplet) -> tuple[float, float, float]:
     # Not through RGB, which would lose the hue of a gray
     V = ((2 * L) + S * (1 - abs(2 * L - 1))) / 2
     # Black (V = 0) is gray, so its saturation is 0, as in Smith & Lyons' RGB_to_HSV (see HSV_to_RGB)
+    if isinstance(H, ndarray):
+        return H, (2 * (V - L)) / numpy.where(V == 0, 1.0, V), V
     S = 0.0 if V == 0 else (2 * (V - L)) / V
     return H, S, V
 
@@ -285,6 +372,10 @@ def RGB_to_HSI(RGB: Triplet) -> tuple[float, float, float]:
     """
     R, G, B = RGB
     sum_ = R + G + B
+    if isinstance(R, ndarray):
+        Cmax, Cmin = _get_extremes(RGB)
+        S = ((R - Cmin) + (G - Cmin) + (B - Cmin)) / numpy.where(sum_ > 0, sum_, 1.0)
+        return _get_hue_array(RGB, Cmax, Cmax - Cmin), S, sum_ / 3
     Cmin = min(R, G, B)
     # The same as 1 - Cmin / I, but that can round to a negative saturation for a gray
     S = ((R - Cmin) + (G - Cmin) + (B - Cmin)) / sum_ if sum_ > 0 else 0.0
@@ -311,6 +402,8 @@ def HSI_to_RGB(HSI: Triplet) -> tuple[float, float, float]:
     X = C * Z
     m = I * (1 - S)
 
+    if isinstance(H, ndarray):
+        return _order_channels(H6.astype(numpy.intp), C + m, X + m, m)
     if H6 < 1:
         return C + m, X + m, m
     if H6 < 2:
@@ -362,6 +455,8 @@ def HSP_to_RGB(HSP: Triplet) -> tuple[float, float, float]:
             https://www.itu.int/dms_pubrec/itu-r/rec/bt/R-REC-BT.601-7-201103-I!!PDF-E.pdf
     """
     H, S, P = HSP
+    if isinstance(H, ndarray):
+        return _HSP_to_RGB_arrays(HSP)
     Pr, Pg, Pb = YCBCR_WEIGHTS[YCbCrStandard.BT_601]
 
     if H < 1 / 6:  # R > G > B
@@ -397,6 +492,30 @@ def _get_HSP_channels(
     smallest = P / (largest_weight / min_over_max ** 2 + middle_weight * part ** 2 + smallest_weight) ** 0.5
     largest = smallest / min_over_max
     return smallest, largest, smallest + position * (largest - smallest)
+
+
+def _HSP_to_RGB_arrays(HSP: tuple[ndarray, ...]) -> tuple[ndarray, ...]:
+    """Returns the R, G, B values of many HSP colors, as `HSP_to_RGB` does"""
+    H, S, P = HSP
+    Pr, Pg, Pb = YCBCR_WEIGHTS[YCbCrStandard.BT_601]
+    region = numpy.searchsorted((1 / 6, 2 / 6, 3 / 6, 4 / 6, 5 / 6), H, side="right")
+    # The weights of the largest, the middle and the smallest of R, G and B in each region
+    largest_weight = numpy.array((Pr, Pg, Pg, Pb, Pb, Pr))[region]
+    middle_weight = numpy.array((Pg, Pr, Pb, Pg, Pr, Pb))[region]
+    smallest_weight = numpy.array((Pb, Pb, Pr, Pr, Pg, Pg))[region]
+    # The middle one is at the position 0 at the hues 0, 1/3 and 2/3, and nears 1 halfway between them
+    position = 6 * abs(H - numpy.array((0, 2 / 6, 2 / 6, 4 / 6, 4 / 6, 1))[region])
+
+    # The two formulas of _get_HSP_channels. 1 takes the place of a min_over_max of 0 in the second one.
+    is_full = S >= 1
+    full = (P ** 2 / (largest_weight + middle_weight * position ** 2)) ** 0.5
+    min_over_max = numpy.where(is_full, 1.0, 1 - S)
+    part = 1 + position * (1 / min_over_max - 1)
+    smallest = P / (largest_weight / min_over_max ** 2 + middle_weight * part ** 2 + smallest_weight) ** 0.5
+    largest = smallest / min_over_max
+    middle = smallest + position * (largest - smallest)
+    return _order_channels(region, numpy.where(is_full, full, largest), numpy.where(is_full, full * position, middle),
+                           numpy.where(is_full, 0.0, smallest))
 
 
 def get_max_brightness(H: float, S: float, model: ColorModel) -> float:

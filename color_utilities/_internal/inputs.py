@@ -7,15 +7,23 @@ from os import PathLike
 from string import hexdigits
 from typing import Final
 
+import numpy
 from numpy import bool_, ndarray
 
 from . import numeric
+from .arrays import ArrayValueError, Channels
 from .icc_profiles import CHANNELS, check_ICC_profile, get_ICC_profile
 from ..options import ColorModel, ColorSpace, HueOut, IndependentSpace
 from ..settings import settings
 from ..types import CMYKColor, ColorSeq, HueTriplet, Triplet, TupleTriplet
 
 _HEX_DIGITS: Final[frozenset[str]] = frozenset(hexdigits)
+# The number that each of the first 128 characters holds as a hex digit, or -1
+_HEX_VALUES: Final[ndarray] = numpy.array(
+    [int(chr(i), 16) if chr(i) in _HEX_DIGITS else -1 for i in range(128)], numpy.int64)
+
+# The highest bit depth of an array of many colors. A float64 holds every whole number up to this many bits.
+MAX_ARRAY_DEPTH: Final[int] = 53
 
 # The names of the values in the spaces with a lightness, for the error messages
 _LIGHTNESS_SPACES: Final[dict[IndependentSpace, tuple[str, str, str]]] = {
@@ -70,12 +78,13 @@ def check_depth(depth: int, allowed: tuple | None = None) -> int:
 def check_numbers(values, count: int, name: str) -> tuple:
     """### Checks the values of a color and returns them as a tuple of Python ints and floats
 
-    The values come as `count` separate values or as one sequence (a tuple, a list or a 1-D numpy array) of \
-        `count` values. Integral numbers (Python and numpy ints) become ints, the other real numbers (Python \
-        and numpy floats) become floats.
+    The values come as `count` separate values or as one sequence (a tuple, a list or a 1-D numpy \
+        array) of `count` values. Integral numbers (Python and numpy ints) become ints, the other \
+        real numbers (Python and numpy floats) become floats.
 
     ### Args:
-        `values` (tuple | list): The values as a function received them
+        `values` (tuple | list): The values as a function received them, or the `Channels` of many \
+            colors, which come back as one int64 or float64 array for each value
         `count` (int): How many values the color has
         `name` (str): The names of the values for the error messages, "R, G, B"
 
@@ -95,6 +104,8 @@ def check_numbers(values, count: int, name: str) -> tuple:
         else:
             return tuple(sequence)
 
+    if isinstance(sequence, Channels):
+        return _check_channels(sequence, count, name)
     if isinstance(values, (tuple, list)) and len(values) == 1 and isinstance(values[0], (Sequence, ndarray)):
         values = values[0]
     if isinstance(values, ndarray):
@@ -112,6 +123,42 @@ def check_numbers(values, count: int, name: str) -> tuple:
         if not isinstance(value, Integral) and not isfinite(value):
             raise ValueError(f"{name} can't be NaN or infinite, got {float(value)}!")
     return tuple(int(value) if isinstance(value, Integral) else float(value) for value in values)
+
+
+def _check_channels(channels: Channels, count: int, name: str) -> tuple[ndarray, ...]:
+    """Returns the values of many colors as one int64 or float64 array for each value, for `check_numbers`"""
+    if len(channels) != count:
+        raise ValueError(f"The last axis of the array must hold {count} values, {name}, got {len(channels)}!")
+    kind = channels[0].dtype.kind
+    if kind not in "iuf":
+        raise TypeError(f"{name} must be ints or floats, got an array of {channels[0].dtype}!")
+    return tuple(values.astype(numpy.float64 if kind == "f" else numpy.int64) for values in channels)
+
+
+def check_array_depth(depth: int) -> None:
+    """### Raises a ValueError if a bit depth is too high for the code values of an array of many colors"""
+    if depth > MAX_ARRAY_DEPTH:
+        raise ValueError(f"An array of colors can have up to {MAX_ARRAY_DEPTH} bits, got {depth}!")
+
+
+def check_array_limits(values: Sequence[ndarray], limits: tuple, names: tuple) -> None:
+    """### Raises an ArrayValueError for the first color with a value outside its limits, as `check_limits` does \
+        for a single color
+
+    ### Args:
+        `values` (Sequence[ndarray]): One array for each value of a color
+        `limits` (tuple): One (lowest, highest) pair for each value
+        `names` (tuple): The name of each value, for the error message
+    """
+    found = []
+    for value, (lowest, highest), name in zip(values, limits, names):
+        is_outside = (value < lowest) | (value > highest)
+        if is_outside.any():
+            index = int(is_outside.argmax())
+            found.append((index, f"{name} = {value[index]} is outside {lowest}-{highest}!"))
+    if found:
+        index, message = min(found, key=lambda item: item[0])
+        raise ArrayValueError(message, index)
 
 
 def check_limits(values: tuple, limits: tuple, names: tuple) -> None:
@@ -175,6 +222,36 @@ def parse_Hex(color: str, depth: int = 8) -> list[int]:
     return read_Hex_digits(color, digits)
 
 
+def parse_Hex_array(colors: ndarray, depth: int = 8) -> tuple[ndarray, ndarray, ndarray]:
+    """### Reads a 1-D array of hex colors and returns one int64 array for each of R, G and B, as `parse_Hex` does
+
+    ### Raises:
+        TypeError: If the array doesn't hold strings
+        ValueError: If the depth is too high for an array, or a string isn't 3 hex numbers of the depth's length
+    """
+    if colors.dtype.kind != "U":
+        raise TypeError(f"Hex colors must be strings, got an array of {colors.dtype}!")
+    check_array_depth(depth)
+    digits = len(f"{(2 ** depth) - 1:x}")
+    length = digits * 3     # 3 channels (R, G, B)
+
+    colors = numpy.char.strip(numpy.char.strip(numpy.char.strip(colors), "#"))
+    is_wrong = numpy.char.str_len(colors) != length
+    if is_wrong.any():
+        raise ArrayValueError(
+            f"Input color should be of length {length} for {depth}-bit color!", int(is_wrong.argmax()))
+
+    # numpy stores every character as a 32-bit number. Those above 127 count as 127, which isn't a hex digit either.
+    characters = colors.astype(f"U{length}").view(numpy.uint32).reshape(len(colors), length)
+    values = _HEX_VALUES[numpy.minimum(characters, 127)]
+    is_wrong = (values < 0).any(axis=1)
+    if is_wrong.any():
+        index = int(is_wrong.argmax())
+        raise ArrayValueError(f"{str(colors[index])!r} isn't a valid hex color!", index)
+    codes = values.reshape(len(colors), 3, digits) @ (16 ** numpy.arange(digits - 1, -1, -1, dtype=numpy.int64))
+    return tuple(codes.T)
+
+
 def check_color(
     color: ColorSeq,
     depth: int = 8,
@@ -187,7 +264,8 @@ def check_color(
 
     ### Args:
         `color` (ColorSeq): String "c0ffee", "#decaff", or a tuple/list/1-D numpy array (R, G, B) \
-            where the values should be either int in range 0-255 or float in range 0-1.
+            where the values should be either int in range 0-255 or float in range 0-1. The `Channels` of many \
+            colors come back as one array for each of R, G and B.
         `depth` (int): The bit depth of the input RGB values, with ints in range 0-(2^depth - 1). \
             Defaults to 8-bit (range 0-255).
         `normalized` (bool | None, optional): True returns R, G, B as floats in range 0-1. False returns them \
@@ -230,7 +308,23 @@ def check_color(
             return R, G, B
         return R * max_value, G * max_value, B * max_value
 
+    if isinstance(R, ndarray):
+        return _read_RGB_arrays((R, G, B), depth, normalized, limits)
     raise TypeError(f"R, G and B must all be ints (code values) or all floats (range 0-1), got {(R, G, B)}!")
+
+
+def _read_RGB_arrays(
+    RGB: tuple[ndarray, ...], depth: int, normalized: bool | None, limits: tuple | None) -> tuple[ndarray, ...]:
+    """Returns the R, G, B of many colors in the form `normalized` asks for, for `check_color`"""
+    check_array_depth(depth)
+    max_value = (2 ** depth) - 1
+    is_int = RGB[0].dtype.kind == "i"
+    if limits is not None:
+        scale = max_value if is_int else 1
+        check_array_limits(RGB, ((limits[0] * scale, limits[1] * scale),) * 3, ("R", "G", "B"))
+    if is_int:
+        return tuple(i / max_value for i in RGB) if normalized else RGB
+    return tuple(i * max_value for i in RGB) if normalized is False else RGB
 
 
 def check_RGBA(color: ColorSeq, depth: int = 8) -> tuple[float, float, float, float]:
@@ -286,7 +380,8 @@ def check_HSW(vals: tuple | list, output = HueOut.ROUND) -> HueTriplet:
     ### Args:
         `vals` (tuple | list): Tuple/list of 3 values or tuple/list containing 1 tuple/list with 3 values: \
             all ints (H in degrees, S and W in range 0-100), all floats in range 0-1, or an int H in degrees \
-            with S and W as floats in range 0-1
+            with S and W as floats in range 0-1. The `Channels` of many colors are all ints or all floats, and \
+            work only with the output `NORMALIZED`.
         `output` (HueOut, optional): The ranges of the returned values, see `HueOut`. Nothing is rounded, \
             so `ROUND` returns the same as `DIRECT`.
 
@@ -329,7 +424,18 @@ def check_HSW(vals: tuple | list, output = HueOut.ROUND) -> HueTriplet:
             case _:
                 return degrees_, S * 100, W * 100
 
+    if isinstance(H, ndarray) and output == HueOut.NORMALIZED:
+        return _read_HSW_arrays(H, S, W)
     raise TypeError(f"H, S and W must be all ints, all floats, or an int H with float S and W, got {(H, S, W)}!")
+
+
+def _read_HSW_arrays(H: ndarray, S: ndarray, W: ndarray) -> tuple[ndarray, ndarray, ndarray]:
+    """Returns the H, S, W of many colors in range 0-1, for `check_HSW`"""
+    if H.dtype.kind == "i":
+        check_array_limits((S, W), ((0, 100),) * 2, ("S", "W"))
+        return numeric.wrap_hue_array(H) / 360, S / 100, W / 100
+    check_array_limits((S, W), ((0, 1),) * 2, ("S", "W"))
+    return numeric.wrap_hue_array(H, 1), S, W
 
 
 def check_CMYK(CMYK: tuple | list) -> CMYKColor:

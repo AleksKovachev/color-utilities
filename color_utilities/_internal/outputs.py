@@ -2,10 +2,18 @@
 # pylint: disable=invalid-name
 from collections.abc import Sequence
 from math import degrees
+from typing import Final
+
+import numpy
+from numpy import ndarray
 
 from . import inputs, numeric
+from .arrays import ArrayValueError
 from ..options import Gamut, HueOut, LStarOut, RGBOut, ScaleOut
 from ..types import HexOrTuple, HueTriplet, Triplet, TupleTriplet
+
+# The 16 hex digits as character codes, the form in which numpy stores strings
+_HEX_CHARACTERS: Final[ndarray] = numpy.array([ord(digit) for digit in "0123456789abcdef"], numpy.uint32)
 
 
 def format_Hex(codes: tuple[int, ...], depth: int = 8, pound: bool = True) -> str:
@@ -29,12 +37,26 @@ def format_Hex(codes: tuple[int, ...], depth: int = 8, pound: bool = True) -> st
     return f"{pound_sign}{hexed}"
 
 
+def format_Hex_array(codes: Sequence[ndarray], depth: int = 8, pound: bool = True) -> ndarray:
+    """### Writes the R, G, B code values of many colors, one int64 array for each of R, G and B, as an array of hex \
+        colors, as `format_Hex` does"""
+    digits = len(f"{(2 ** depth) - 1:x}")
+    start = 1 if pound else 0
+    characters = numpy.full((len(codes[0]), start + 3 * digits), ord("#"), numpy.uint32)
+    # A hex digit holds 4 bits
+    shifts = 4 * numpy.arange(digits - 1, -1, -1)
+    for channel in codes:
+        characters[:, start:start + digits] = _HEX_CHARACTERS[(channel[:, None] >> shifts) & 15]
+        start += digits
+    return characters.view(f"U{characters.shape[1]}")[:, 0]
+
+
 def return_RGB(
     RGB: Triplet, output: RGBOut, depth: int = 8, clamp: bool = True, normalized_input: bool = False) -> HexOrTuple:
     """### Returns R, G, B values in the output format `output` asks for
 
     ### Args:
-        `RGB` (Triplet): The input color
+        `RGB` (Triplet): The input color, or one array for each of R, G and B, which gives one array
         `output` (RGBOut): The output format, see `RGBOut`
         `depth` (int): The bit depth of the input and the output RGB values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
@@ -51,6 +73,8 @@ def return_RGB(
 
     max_value = (2 ** depth) - 1   # The largest code value per channel for the given bit depth
     R, G, B = RGB
+    if isinstance(R, ndarray):
+        return _return_RGB_array(RGB, output, depth, clamp, normalized_input)
     # Int code values stay ints, since floats hold every int only up to 53 bits. The other values become
     # Python floats, numpy floats (from the matrix functions) included
     if normalized_input or not (isinstance(R, int) and isinstance(G, int) and isinstance(B, int)):
@@ -85,11 +109,36 @@ def return_RGB(
             raise TypeError("Wrong output type!")
 
 
+def _return_RGB_array(
+    RGB: Sequence[ndarray], output: RGBOut, depth: int, clamp: bool, normalized_input: bool) -> ndarray:
+    """Returns the R, G, B of many colors as one array with a color in each row, for `return_RGB`. `ROUND` gives the \
+        smallest type of unsigned ints that holds the depth."""
+    inputs.check_array_depth(depth)
+    max_value = (2 ** depth) - 1
+    if clamp:
+        RGB = [numpy.clip(i, 0, 1 if normalized_input else max_value) for i in RGB]
+
+    match output:
+        case RGBOut.HEX | RGBOut.HEXP | RGBOut.ROUND:
+            scale = max_value if normalized_input else 1
+            codes = [i if i.dtype.kind == "i" else numeric.round_half_up_array(i * scale) for i in RGB]
+            inputs.check_array_limits(codes, ((0, max_value),) * 3, ("R", "G", "B"))
+            if output != RGBOut.ROUND:
+                return format_Hex_array(codes, depth=depth, pound=output == RGBOut.HEXP)
+            return numpy.stack(codes, axis=-1).astype(numpy.min_scalar_type(max_value))
+        case RGBOut.NORMALIZED:
+            return numpy.stack(RGB if normalized_input else [i / max_value for i in RGB], axis=-1)
+        case RGBOut.DIRECT:
+            return numpy.stack([i * max_value for i in RGB] if normalized_input else RGB, axis=-1).astype(numpy.float64)
+        case _:
+            raise TypeError("Wrong output type!")
+
+
 def apply_gamut(RGB: Triplet, gamut: Gamut, output: RGBOut, depth: int = 8) -> TupleTriplet:
     """### Applies a `Gamut` member to normalized R, G, B values before `return_RGB` (with `clamp=False`)
 
     ### Args:
-        `RGB` (Triplet): R, G, B on the 0-1 scale, possibly outside it
+        `RGB` (Triplet): R, G, B on the 0-1 scale, possibly outside it, or one array for each of them
         `gamut` (Gamut): `CLIP` clips each value to 0-1, `KEEP` keeps them. `MAP` clips like \
             `CLIP`, for values `map_gamut` has mapped.
         `output` (RGBOut): The output format the values go to
@@ -109,6 +158,8 @@ def apply_gamut(RGB: Triplet, gamut: Gamut, output: RGBOut, depth: int = 8) -> T
     """
     if not isinstance(gamut, Gamut):
         raise TypeError("gamut must be a Gamut member!")
+    if isinstance(RGB[0], ndarray):
+        return _apply_gamut_arrays(RGB, gamut, output, depth)
     RGB = tuple(float(i) for i in RGB)
     # MAP: map_gamut has already mapped the values, so this only removes float noise at 0 and 1
     if gamut in (Gamut.CLIP, Gamut.MAP):
@@ -120,6 +171,23 @@ def apply_gamut(RGB: Triplet, gamut: Gamut, output: RGBOut, depth: int = 8) -> T
             raise ValueError(f"{RGB} is outside the RGB range 0-1, so it can't be given as {output.name}. "
                              "Use Gamut.CLIP, or the NORMALIZED or DIRECT output.")
         return tuple(min(max(i, 0.0), 1.0) for i in RGB)
+    return RGB
+
+
+def _apply_gamut_arrays(RGB: tuple[ndarray, ...], gamut: Gamut, output: RGBOut, depth: int) -> tuple[ndarray, ...]:
+    """Returns one array for each of R, G and B of many colors, for `apply_gamut`"""
+    if gamut in (Gamut.CLIP, Gamut.MAP):
+        return numeric.clip_RGB(RGB)
+    if output in (RGBOut.HEX, RGBOut.HEXP, RGBOut.ROUND):
+        max_value = (2 ** inputs.check_depth(depth)) - 1
+        # The same limits as for a single color
+        is_outside = numpy.any([(i * max_value < -0.5) | (i * max_value >= max_value + 0.5) for i in RGB], axis=0)
+        if is_outside.any():
+            index = int(is_outside.argmax())
+            raise ArrayValueError(
+                f"{tuple(float(i[index]) for i in RGB)} is outside the RGB range 0-1, so it can't be given as "
+                f"{output.name}. Use Gamut.CLIP, or the NORMALIZED or DIRECT output.", index)
+        return numeric.clip_RGB(RGB)
     return RGB
 
 
@@ -164,7 +232,8 @@ def return_HSW(HSW: tuple | list, output: HueOut, normalized_input: bool = False
     """### Returns H, S, W values in the output format `output` asks for
 
     ### Args:
-        `HSW` (tuple | list): Hue, Saturation, Wildcard (Either Value, Lightness or Intensity)
+        `HSW` (tuple | list): Hue, Saturation, Wildcard (Either Value, Lightness or Intensity), or one array for \
+            each of them, which gives one array
         `output` (HueOut): The output format, see `HueOut`
         `normalized_input` (bool): Whether the H, S, W values are in range 0-1 or the default range 0-100
 
@@ -174,6 +243,8 @@ def return_HSW(HSW: tuple | list, output: HueOut, normalized_input: bool = False
     ### References:
         - CSS Color 4, 4.3: https://www.w3.org/TR/css-color-4/#hue-syntax
     """
+    if isinstance(HSW[0], ndarray):
+        return _return_HSW_array(HSW, output, normalized_input)
     H, S, W = (float(i) for i in HSW)
     if not normalized_input:
         H, S, W = H / 360, S / 100, W / 100
@@ -192,6 +263,28 @@ def return_HSW(HSW: tuple | list, output: HueOut, normalized_input: bool = False
             return H * 360, S * 100, W * 100
         case _:
             raise TypeError("Wrong output type!")
+
+
+def _return_HSW_array(HSW: Sequence[ndarray], output: HueOut, normalized_input: bool) -> ndarray:
+    """Returns the H, S, W of many colors as one array with a color in each row, for `return_HSW`: int64 for `ROUND` \
+        and float64 for the others, where the hue of `HALF_NORMALIZED` is a whole number"""
+    H, S, W = HSW if normalized_input else (HSW[0] / 360, HSW[1] / 100, HSW[2] / 100)
+    H = numeric.wrap_hue_array(H, 1)
+    # Float noise can put S or W a hair above 1
+    S, W = numpy.minimum(S, 1.0), numpy.minimum(W, 1.0)
+    match output:
+        case HueOut.ROUND:
+            values = (numeric.round_half_up_array(H * 360) % 360, numeric.round_half_up_array(S * 100),
+                      numeric.round_half_up_array(W * 100))
+        case HueOut.NORMALIZED:
+            values = H, S, W
+        case HueOut.HALF_NORMALIZED:
+            values = numeric.round_half_up_array(H * 360) % 360, S, W
+        case HueOut.DIRECT:
+            values = H * 360, S * 100, W * 100
+        case _:
+            raise TypeError("Wrong output type!")
+    return numpy.stack(values, axis=-1)
 
 
 def return_HCL(HCL: Triplet, output: HueOut) -> TupleTriplet:

@@ -182,6 +182,27 @@ with cu.settings(allow_imaginary_colors=False):         # Only inside the block,
 * `matrix_source`: where the RGB <-> XYZ matrices come from (`MatrixSource`, see below)
 * `allow_imaginary_colors`: whether values only colors outside the spectral locus have (negative XYZ, L*
   below 0, ...) are accepted. They are by default.
+* `allow_nan`: whether an array of many colors can hold NaN, as some HDR images do. It can't by default.
+* `threads`: how many threads convert an array of many colors, 1 by default
+
+### **Many colors at once**
+The functions of `rgb` and `hue_models` also take numpy arrays of many colors, such as images. That's 30 to 140 times
+faster than calling them for each color, with the same results:
+```python
+import numpy
+from color_utilities import HSL_to_RGB, HueOut, RGB_to_Hex, RGB_to_HSL
+
+image = numpy.zeros((1080, 1920, 3), numpy.uint8)   # Or numpy.asarray(...) of an image from Pillow
+HSL = RGB_to_HSL(image, output=HueOut.NORMALIZED)   # The same shape: (1080, 1920, 3)
+back = HSL_to_RGB(HSL)                              # uint8 again
+hexes = RGB_to_Hex(image)                           # An array of strings: (1080, 1920)
+```
+* The last axis holds the values of each color. An array with only one axis is a single color.
+* Arrays of ints hold code values and arrays of floats values in range 0-1, as for a single color. The `depth` isn't taken
+  from the type of the array: a 16-bit image needs `depth=16`.
+* Rounded R, G, B values come back in the smallest type that holds the depth, such as `uint8`. Calculating with them can
+  overflow: 200 + 100 is 44 in `uint8`. Float results are `float32` if the array is, and `float64` otherwise.
+* For only a few colors, calling a function for each one is faster.
 
 ### **Printed colors**
 `RGB_to_CMYK` gives the inks for a color, and `simulate_print` shows what they look like on paper. Both need to know the

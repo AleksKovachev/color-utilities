@@ -5,7 +5,7 @@ from functools import cached_property, lru_cache
 from itertools import product
 from math import atan2, cos, dist, inf, isfinite, pi, sin, sqrt
 
-from numpy import array, matmul, zeros
+from numpy import array, matmul, ndarray, zeros
 from numpy.linalg import eigvals
 
 from . import colorimetry as colorimetry_kernels
@@ -625,7 +625,7 @@ def map_encoded_RGB(
     The values are decoded and mapped in linear light. Values inside 0-1 come back as they are, so they stay exact.
 
     ### Args:
-        `RGB` (Triplet): Encoded R, G, B on the 0-1 scale, possibly outside it
+        `RGB` (Triplet): Encoded R, G, B on the 0-1 scale, possibly outside it, or one array for each of them
         `color_space` (ColorSpace): The color space of the values
         `adaptation` (Adaptation): The adaptation method from the white of `color_space` to Oklab's white
         `mapping` (GamutMapping): The algorithm, see `GamutMapping`
@@ -635,6 +635,11 @@ def map_encoded_RGB(
     ### Returns:
         TupleTriplet: R, G, B on the 0-1 scale
     """
+    if isinstance(RGB[0], ndarray):
+        # One color at a time: the mapping has no formulas for arrays
+        colors = [map_encoded_RGB(color, color_space, adaptation, mapping, matrix_source, **kwargs)
+                  for color in zip(*(i.tolist() for i in RGB))]
+        return tuple(array(colors, float).reshape(len(colors), 3).T)
     RGB = tuple(float(i) for i in RGB)
     if all(0 <= i <= 1 for i in RGB):
         return RGB

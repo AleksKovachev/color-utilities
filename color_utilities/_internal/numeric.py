@@ -2,9 +2,22 @@
 # pylint: disable=invalid-name
 from collections.abc import Sequence
 from math import atan2, cos, degrees, floor, radians, sin, sqrt
+from typing import Final
+
+import numpy
+from numpy import ndarray
 
 from ..options import HueInterpolation
 from ..types import Triplet, TupleTriplet
+
+# How far below a half still rounds up: float noise moves exact halves, like the hue 123.5 of
+# (0, 120, 7), a hair below .5. The noise grows with the value (about 5e-13 for hues and 3e-6 for
+# 32-bit code values), so the margin is the value times MARGIN_SCALE, at least MIN_MARGIN and at
+# most MAX_MARGIN, its size at 32-bit code values. A hue or saturation from int code values that
+# isn't a half is farther from one than the margin up to about 35 bits.
+MIN_MARGIN:   Final[float] = 1e-11
+MARGIN_SCALE: Final[float] = 2 ** -46
+MAX_MARGIN:   Final[float] = 2 ** -14
 
 
 def apply_matrix(matrix: Sequence, values: Triplet) -> TupleTriplet:
@@ -27,12 +40,14 @@ def clip_RGB(RGB: Triplet) -> TupleTriplet:
     """### Clips each of R, G and B to range 0-1, as `Gamut.CLIP` does
 
     ### Args:
-        `RGB` (Triplet): R, G, B on the 0-1 scale, possibly outside it
+        `RGB` (Triplet): R, G, B on the 0-1 scale, possibly outside it, or one array for each of them
 
     ### Returns:
         TupleTriplet: R, G, B in range 0-1
     """
     R, G, B = RGB
+    if isinstance(R, ndarray):
+        return numpy.clip(R, 0.0, 1.0), numpy.clip(G, 0.0, 1.0), numpy.clip(B, 0.0, 1.0)
     return min(max(R, 0.0), 1.0), min(max(G, 0.0), 1.0), min(max(B, 0.0), 1.0)
 
 
@@ -84,6 +99,12 @@ def wrap_hue(H: int | float, full_turn: int | float = 360) -> int | float:
     H %= full_turn
     # A tiny negative float wraps to full_turn itself (-1e-17 % 360 is 360.0), which is 0
     return H if H < full_turn else H - full_turn
+
+
+def wrap_hue_array(H: ndarray, full_turn: int = 360) -> ndarray:
+    """### Wraps the hues of an array, as `wrap_hue` does"""
+    H = H % full_turn
+    return numpy.where(H < full_turn, H, H - full_turn)
 
 
 def interpolate_hue(H1: float, H2: float, factor: float, method: HueInterpolation) -> float:
@@ -149,14 +170,15 @@ def round_half_up(value: int | float) -> int:
     if fraction < 0.4999:
         return whole
 
-    # How far below a half still rounds up: float noise moves exact halves, like the hue 123.5 of
-    # (0, 120, 7), a hair below .5. The noise grows with the value (about 5e-13 for hues and 3e-6 for
-    # 32-bit code values), so the margin is the value times margin_scale, at least min_margin and at
-    # most max_margin, its size at 32-bit code values. A hue or saturation from int code values that
-    # isn't a half is farther from one than the margin up to about 35 bits.
-    min_margin, margin_scale, max_margin = 1e-11, 2 ** -46, 2 ** -14
-    margin = min(max(abs(value) * margin_scale, min_margin), max_margin)
+    margin = min(max(abs(value) * MARGIN_SCALE, MIN_MARGIN), MAX_MARGIN)
     return whole + 1 if fraction >= 0.5 - margin else whole
+
+
+def round_half_up_array(values: ndarray) -> ndarray:
+    """### Rounds the values of an array to int64, as `round_half_up` does"""
+    whole = numpy.floor(values)
+    margin = numpy.clip(numpy.abs(values) * MARGIN_SCALE, MIN_MARGIN, MAX_MARGIN)
+    return (whole + (values - whole >= 0.5 - margin)).astype(numpy.int64)
 
 
 def bisect_largest(fits) -> float:

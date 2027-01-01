@@ -29,6 +29,8 @@ class TestSettings(unittest.TestCase):
         """Test the default values and that the object is the one the package exports"""
         self.assertIs(settings.matrix_source, MatrixSource.CALCULATED_XY_WHITE)
         self.assertIs(settings.allow_imaginary_colors, True)
+        self.assertIs(settings.allow_nan, False)
+        self.assertEqual(settings.threads, 1)
         self.assertIs(cu.settings, settings)
         self.assertIn("settings", cu.__all__)
         self.assertIn("MatrixSource", cu.__all__)
@@ -102,6 +104,9 @@ class TestSettings(unittest.TestCase):
         for call in (lambda: settings(matrix_sorce=MatrixSource.PUBLISHED),
                      lambda: settings(matrix_source="PUBLISHED"),
                      lambda: settings(allow_imaginary_colors=1),
+                     lambda: settings(allow_nan=1),
+                     lambda: settings(threads=2.0),
+                     lambda: settings(threads=True),
                      lambda: setattr(settings, "matrix_source", 0),
                      lambda: setattr(settings, "allow_imaginary", False),
                      lambda: SettingsBlock({"matrix_source": "nonsense"}),
@@ -109,6 +114,8 @@ class TestSettings(unittest.TestCase):
                      Settings):
             with self.subTest(call=call), self.assertRaises(TypeError):
                 call()
+        with self.assertRaises(ValueError):
+            settings(threads=0)
         self.assertIs(settings.matrix_source, MatrixSource.CALCULATED_XY_WHITE)
         with SettingsBlock({"matrix_source": MatrixSource.PUBLISHED}):
             self.assertIs(settings.matrix_source, MatrixSource.PUBLISHED)
