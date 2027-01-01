@@ -20,7 +20,7 @@ __all__ = ["Lab_to_CMYK", "CMYK_to_Lab", "convert_with_profiles", "simulate_prin
 
 def Lab_to_CMYK(
     *LAB: NumericColor,
-    profile: str | PathLike | bytes,
+    profile: str | PathLike | bytes = icc_profiles.DEFAULT_CMYK_PROFILE,
     intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
     black_point_compensation: bool = True,
     output = ScaleOut.ROUND) -> CMYKColor:
@@ -29,8 +29,10 @@ def Lab_to_CMYK(
     ### Args:
         `LAB` (NumericColor): L*a*b* color with the ICC D50 white in 3 consecutive int or float values, or list/tuple \
             containing the same values. L* = 100 is the white of the paper.
-        `profile` (str | PathLike | bytes): The CMYK profile of the press and the paper: the path of an .icc or .icm \
-            file, or its contents. It's read once, so a file that changes later isn't read again.
+        `profile` (str | PathLike | bytes, optional): The CMYK profile of the press and the paper: the path of an .icc \
+            or .icm file, or its contents. It's read once, so a file that changes later isn't read again. The \
+            profiles installed on Windows are in C:/Windows/System32/spool/drivers/color. Defaults to the library's \
+            own, for European offset printing on coated paper (FOGRA39).
         `intent` (ICCRenderingIntent, optional): What happens to the colors that the press can't print, see \
             `ICCRenderingIntent`. Defaults to RELATIVE_COLORIMETRIC.
         `black_point_compensation` (bool, optional): Whether the black of the source becomes the black of the \
@@ -62,7 +64,7 @@ def Lab_to_CMYK(
 
 def CMYK_to_Lab(
     *CMYK: NumericColor,
-    profile: str | PathLike | bytes,
+    profile: str | PathLike | bytes = icc_profiles.DEFAULT_CMYK_PROFILE,
     intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
     black_point_compensation: bool = True,
     output = LStarOut.DIRECT) -> TupleTriplet:
@@ -71,8 +73,10 @@ def CMYK_to_Lab(
     ### Args:
         `CMYK` (NumericColor): Consecutive values either int in range 0-100 or float in range 0-1 \
             or a CMYK list/tuple(C, M, Y, K) with the same values.
-        `profile` (str | PathLike | bytes): The CMYK profile of the press and the paper: the path of an .icc or .icm \
-            file, or its contents. It's read once, so a file that changes later isn't read again.
+        `profile` (str | PathLike | bytes, optional): The CMYK profile of the press and the paper: the path of an .icc \
+            or .icm file, or its contents. It's read once, so a file that changes later isn't read again. The \
+            profiles installed on Windows are in C:/Windows/System32/spool/drivers/color. Defaults to the library's \
+            own, for European offset printing on coated paper (FOGRA39).
         `intent` (ICCRenderingIntent, optional): Which table of the profile is used, see `ICCRenderingIntent`. \
             `ABSOLUTE_COLORIMETRIC` gives the measured color of the print, with the color of the paper. The others \
             are relative to the paper, whose L* is 100. Defaults to RELATIVE_COLORIMETRIC.
@@ -128,7 +132,8 @@ def convert_with_profiles(
         `source` (str | PathLike | bytes | ColorSpace | IndependentSpace): What the color is converted from: the path \
             of an ICC profile of the class Input, Display, Output or ColorSpace, or its contents, an RGB `ColorSpace` \
             of the library, or `IndependentSpace.LAB` for L*a*b* with the ICC D50 white. A file is read once, so one \
-            that changes later isn't read again.
+            that changes later isn't read again. The profiles installed on Windows are in \
+            C:/Windows/System32/spool/drivers/color.
         `target` (str | PathLike | bytes | ColorSpace | IndependentSpace): What to convert the color to, as for `source`
         `intent` (ICCRenderingIntent, optional): What happens to the colors that the target can't show, see \
             `ICCRenderingIntent`. Defaults to RELATIVE_COLORIMETRIC.
@@ -188,7 +193,7 @@ def convert_with_profiles(
 
 def simulate_print(
     *color: AnyColor,
-    profile: str | PathLike | bytes,
+    profile: str | PathLike | bytes = icc_profiles.DEFAULT_CMYK_PROFILE,
     color_space = ColorSpace.SRGB,
     intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
     black_point_compensation: bool = True,
@@ -206,15 +211,17 @@ def simulate_print(
         that the press really prints. The two `simulate_` options are the ones of Photoshop's proof setup.
 
     ### Usage:
-        * `simulate_print("0000ff", profile="CoatedFOGRA39.icc")`
+        * `simulate_print("0000ff")`
         * `simulate_print("ffffff", profile="USNewsprintSNAP2007.icc", simulate_paper_color=True)`
 
     ### Args:
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either \
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `profile` (str | PathLike | bytes): The profile of the press or the printer and its paper, for CMYK, RGB or \
-            other colors: the path of an .icc or .icm file, or its contents. It's read once, so a file that changes \
-            later isn't read again.
+        `profile` (str | PathLike | bytes, optional): The profile of the press or the printer and its paper, for CMYK, \
+            RGB or other colors: the path of an .icc or .icm file, or its contents. It's read once, so a file that \
+            changes later isn't read again. The profiles installed on Windows are in \
+            C:/Windows/System32/spool/drivers/color. Defaults to the library's own, for European offset printing on \
+            coated paper (FOGRA39).
         `color_space` (ColorSpace, optional): The color space of the color and of the result. Printed colors outside \
             it, such as pure cyan for sRGB, are clipped to it. Defaults to SRGB.
         `intent` (ICCRenderingIntent, optional): What happens to the colors that the press can't print, see \

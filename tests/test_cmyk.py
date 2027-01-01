@@ -1,10 +1,13 @@
 """Tests for the `cmyk` module"""
 # pylint: disable=invalid-name
 import unittest
+from pathlib import Path
 
-from color_utilities import (CMYK_to_RGB, CMYK_to_RGB_approx, CMYKFormula, ColorSpace, Gamut, ICCRenderingIntent,
-                             Lab_to_RGB, RGB_to_CMYK, RGB_to_CMYK_approx, RGB_to_Lab, RGBOut, ScaleOut)
-from color_utilities.colorimetry import CMYK_to_Lab, Lab_to_CMYK, RGB_to_RGB
+from color_utilities import (CMYK_to_RGB, CMYK_to_RGB_approx, CMYKFormula, Color, ColorModel, ColorSpace, convert,
+                             Gamut, get_DeltaE2000, ICCRenderingIntent, IndependentSpace, Lab_to_RGB, RGB_to_CMYK,
+                             RGB_to_CMYK_approx, RGB_to_Lab, RGBOut, ScaleOut)
+from color_utilities._internal.icc_profiles import DEFAULT_CMYK_PROFILE, get_ICC_profile
+from color_utilities.colorimetry import CMYK_to_Lab, Lab_to_CMYK, RGB_to_RGB, simulate_print
 
 from .helpers import all_close
 from .icc_profiles import make_link_profile, make_lut, make_press_profile, make_profile, make_spot_profile, print_inks
@@ -91,7 +94,7 @@ class TestCMYKProfiles(unittest.TestCase):
         for function, color in ((RGB_to_CMYK, (10, 20, 30)), (CMYK_to_RGB, (10, 20, 30, 40))):
             with self.subTest(function=function.__name__):
                 with self.assertRaisesRegex(TypeError, "profile"):
-                    function(color)     # pylint: disable=missing-kwoa
+                    function(color, profile=5)
                 for profile in (make_link_profile(), make_spot_profile(), b"abcd"):
                     with self.assertRaises(ValueError):
                         function(color, profile=profile)
@@ -104,6 +107,63 @@ class TestCMYKProfiles(unittest.TestCase):
         tag = make_lut(2, 2, [(0, 65535)] * 4, [0] * 48, [(0, 65535)] * 3)
         with self.assertRaisesRegex(ValueError, "to its color space, CMYK"):
             RGB_to_CMYK(10, 20, 30, profile=make_profile({"A2B0": tag}))
+
+
+class TestDefaultProfile(unittest.TestCase):
+    """Tests for the ICC profile that the functions use when none is given"""
+
+    def test_functions(self):
+        """Test that every function without a profile gives what it gives with the default one"""
+        given, CMYK, LAB = {"profile": DEFAULT_CMYK_PROFILE}, ColorModel.CMYK, IndependentSpace.LAB
+        color, lab = Color("c86432"), Color(50, 20, -30, space=LAB)
+        for function, values in ((RGB_to_CMYK, "c86432"), (CMYK_to_RGB, (10, 40, 30, 0)), (Lab_to_CMYK, (50, 20, -30)),
+                                 (CMYK_to_Lab, (10, 40, 30, 0)), (simulate_print, "0000ff"),
+                                 (Color.from_CMYK, (10, 40, 30, 0))):
+            with self.subTest(function=function.__name__):
+                self.assertEqual(function(values), function(values, **given))
+                with self.assertRaises(TypeError):
+                    function(values, profile=None)
+                self.assertNotEqual(function(values), function(values, profile=PRESS))
+        with self.assertRaises(TypeError):
+            convert("c86432", source=ColorSpace.SRGB, target=CMYK, target_options={"profile": None})
+        for source in (color, lab):
+            for method in (source.get_CMYK, source.simulate_print):
+                with self.subTest(method=method), self.assertRaises(TypeError):
+                    method(None)
+            self.assertEqual(source.get_CMYK(), source.get_CMYK(**given))
+            self.assertEqual(source.simulate_print(), source.simulate_print(**given))
+        self.assertEqual(convert("c86432", source=ColorSpace.SRGB, target=CMYK), RGB_to_CMYK("c86432"))
+        self.assertEqual(convert(10, 40, 30, 0, source=CMYK, target=LAB), CMYK_to_Lab(10, 40, 30, 0))
+        # One side with a profile, and the other one without
+        self.assertEqual(convert(10, 40, 30, 0, source=CMYK, target=CMYK), (10, 40, 30, 0))
+        self.assertEqual(convert(10, 40, 30, 0, source=CMYK, target=CMYK, target_options={"profile": PRESS}),
+                         convert(10, 40, 30, 0, source=CMYK, target=CMYK, source_options=given,
+                                 target_options={"profile": PRESS}))
+
+    def test_measurements(self):
+        """Test the profile against measured colors of the characterisation data FOGRA39 (source: Fogra, www.fogra.org)"""
+        measured = {(0, 0, 0, 0): (95, 0, -2), (100, 0, 0, 0): (55, -37, -50), (0, 100, 0, 0): (48, 74, -3),
+                    (0, 0, 100, 0): (89, -5, 93), (0, 0, 0, 100): (16, 0, 0), (0, 100, 100, 0): (47, 68, 48),
+                    (100, 0, 100, 0): (50, -65, 27), (100, 100, 0, 0): (24, 22, -46),
+                    (40, 40, 40, 0): (61.53, 5.42, 3.75), (0, 0, 0, 40): (69.28, 0, -1.35)}
+        for inks, lab in measured.items():
+            with self.subTest(inks=inks):
+                result = CMYK_to_Lab(inks, intent=ICCRenderingIntent.ABSOLUTE_COLORIMETRIC)
+                self.assertLess(get_DeltaE2000(result, lab), 0.5)
+
+    def test_inks(self):
+        """Test that white has no ink, and that a printable color prints as wanted"""
+        self.assertEqual(RGB_to_CMYK("ffffff"), (0, 0, 0, 0))
+        color = Color("c86432")
+        self.assertLess(color.get_DeltaE2000(color.simulate_print()), 2)
+
+    def test_files(self):
+        """Test that the profile is the one its license is for"""
+        self.assertEqual(get_ICC_profile(DEFAULT_CMYK_PROFILE).copyright,
+                         "This profile is free of known copyright restrictions")
+        text = (Path(DEFAULT_CMYK_PROFILE).parent / "LICENSE-FOGRA39L_coated").read_text(encoding="utf-8")
+        self.assertIn("The zlib/libpng License", text)
+        self.assertIn("Fogra, www.fogra.org", text)
 
 
 class TestCMYKConverters(unittest.TestCase):

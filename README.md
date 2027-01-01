@@ -16,7 +16,10 @@ in editable mode: other projects import it from this folder, and changes take ef
 notes don't need it: they add the project folder to the import path themselves.
 
 ### **License**
-MIT, see the `LICENSE` file. The notebooks quote and link material by others, which stays under its own terms.
+MIT, see the `LICENSE` file. The ICC profile for CMYK, `FOGRA39L_coated.icc`, comes from the
+[colorprofiles](https://ctan.org/tex-archive/support/colorprofiles) package of CTAN, under the zlib license (the file beside
+it in `color_utilities/data/profiles`). It's made from the characterisation data FOGRA39 by [Fogra](https://www.fogra.org),
+which doesn't endorse it. The notebooks quote and link material by others, which stays under its own terms.
 
 The Jupyter notebook `notebooks/notes.ipynb`, called "the notes" in this file, keeps reference material,
 alternative values and formulas, and older versions of functions. It isn't part of the package (see
@@ -48,8 +51,9 @@ for special cases when those aren't enough. The words in *italics* are explained
   or changing colors, so they're in a module of their own, `research_models`. For the hue, chroma and lightness people
   see, use LCh(ab) or OkLCh below.
 * **CMYK**: the amounts of cyan, magenta, yellow and black (key) ink, for printing. How much a
-  color needs depends on the printer, the inks and the paper, which an ICC profile describes. Without a profile, there
-  are simple formulas that estimate it.
+  color needs depends on the printer, the inks and the paper, which an ICC profile describes. The
+  library has one for European offset printing on coated paper, and takes those of other presses.
+  There are also simple formulas that estimate the inks without a profile.
 
 **Other RGB color spaces** (the `color_space` argument, see `ColorSpace`)
 * **Display P3**: more saturated colors than sRGB. Apple's devices and other wide-gamut screens use it.
@@ -324,9 +328,10 @@ This module consists of the following functions:
 
 #### **`RGB_to_CMYK`** & **`CMYK_to_RGB`**
 Converts an RGB color in any color space to the inks that print it and vice-versa, with the ICC profile of the press
-(`profile`: the path of an .icc or .icm file, or its contents). The library has no profiles of its own: many programs and
-operating systems install some, and printing companies give the ones of their presses. The results match those of Adobe
-Photoshop closely. `intent` says what happens to the colors that can't be printed (`ICCRenderingIntent`), and
+(`profile`: the path of an .icc or .icm file, or its contents). Without one, the library uses its own profile, for European
+offset printing on coated paper (FOGRA39). Other presses and papers, such as SWOP in the US, newspapers and office printers,
+need their own: many programs and operating systems install some, and printing companies give the ones of their presses.
+With the same profile, the results match those of Adobe Photoshop closely. `intent` says what happens to the colors that can't be printed (`ICCRenderingIntent`), and
 `black_point_compensation` keeps the details in the shadows, as in Adobe's applications.
 
 #### **`RGB_to_CMYK_approx`** & **`CMYK_to_RGB_approx`**
@@ -397,8 +402,8 @@ convert("ff8040", source=ColorSpace.SRGB, target=ColorSpace.DISPLAY_P3, output=R
 convert("ff8040", source=ColorSpace.REC_709, target=ColorModel.YCBCR,                          # (145, 87, 186)
         target_options={"standard": YCbCrStandard.BT_709})
 ```
-* `ColorModel.CMYK` stands for the inks of a press, and needs its ICC profile:
-  `target_options={"profile": "CoatedFOGRA39.icc"}`. `intent` and `black_point_compensation` work as in `RGB_to_CMYK`.
+* `ColorModel.CMYK` stands for the inks of a press, by default the one of the library's own ICC profile. Another one is
+  given with `target_options={"profile": "USWebCoatedSWOP.icc"}`. `intent` and `black_point_compensation` work as in `RGB_to_CMYK`.
 * A color model describes the R, G, B values of an RGB color space: the one on the other side, or sRGB. The
   `color_space` argument chooses another one.
 * Every setting has the default of the named functions: the whites, the output format and the options in
@@ -426,8 +431,9 @@ published = Color("ff8040", settings={"matrix_source": MatrixSource.PUBLISHED}) 
   `from_CMYK_approx`, `from_YCbCr` and `from_DCDM`: new colors from the values of other color models
 * `get_RGB`, `get_hex`, `get_HSL`, `get_HLS`, `get_HSV`, `get_HSI`, `get_HSP`, `get_HCL`,
   `get_IHLS`, `get_CMYK_approx`, `get_YCbCr` and `get_WebSafe_color`: an RGB color's values in other forms
-* `get_CMYK`: the inks that print any color, with the ICC profile of the press, which `from_CMYK` takes too
-* `simulate_print`: what any color looks like when it's printed, so `color.get_DeltaE2000(color.simulate_print(profile))`
+* `get_CMYK`: the inks that print any color, with the ICC profile of the press as in `RGB_to_CMYK`, which `from_CMYK`
+  takes too
+* `simulate_print`: what any color looks like when it's printed, so `color.get_DeltaE2000(color.simulate_print())`
   tells how far the print is from the wanted color
 * The functions for RGB colors, under their own names: `get_color_brightness`, `get_hue`,
   `saturate`, `desaturate`, `change_color_brightness`, `halve_color`, `get_complementary_color`, the five

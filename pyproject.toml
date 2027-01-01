@@ -8,8 +8,9 @@ name = "color-utilities"
 version = "0.1.0"
 description = "Conversions between color models and color spaces, color schemes and other color utilities"
 readme = "README.md"
-license = "MIT"
-license-files = ["LICENSE"]
+# Zlib is for the ICC profile
+license = "MIT AND Zlib"
+license-files = ["LICENSE", "color_utilities/data/profiles/LICENSE-FOGRA39L_coated"]
 authors = [{ name = "Aleksandar Kovachev" }]
 # 3.10: the code uses match statements and X | Y unions at run time
 requires-python = ">=3.10"
@@ -19,3 +20,6 @@ dependencies = ["numpy>=1.21.3"]
 [tool.setuptools.packages.find]
 # The package and its subpackages only: tests/ and notebooks/ stay in the repository
 include = ["color_utilities", "color_utilities.*"]
+
+[tool.setuptools.package-data]
+color_utilities = ["data/profiles/*"]

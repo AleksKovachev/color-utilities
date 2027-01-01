@@ -17,7 +17,7 @@ __all__ = ["RGB_to_CMYK", "CMYK_to_RGB", "RGB_to_CMYK_approx", "CMYK_to_RGB_appr
 
 def RGB_to_CMYK(
     *color: AnyColor,
-    profile: str | PathLike | bytes,
+    profile: str | PathLike | bytes = icc_profiles.DEFAULT_CMYK_PROFILE,
     color_space = ColorSpace.SRGB,
     intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
     black_point_compensation: bool = True,
@@ -26,17 +26,20 @@ def RGB_to_CMYK(
     options: dict | None = None) -> CMYKColor:
     """### Returns the inks that print an RGB color, from the ICC profile of the press
 
-    The results match the ones of Adobe Photoshop closely. Presses can't print the most vivid colors of a \
+    With the same profile, the results match the ones of Adobe Photoshop closely. Presses can't print the most vivid colors of a \
         screen. `CMYK_to_RGB` with the same profile shows what comes out.
 
     ### Usage:
-        * `RGB_to_CMYK("c86432", profile="CoatedFOGRA39.icc")`
+        * `RGB_to_CMYK("c86432")`
+        * `RGB_to_CMYK("c86432", profile="USWebCoatedSWOP.icc")`
 
     ### Args:
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either \
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
-        `profile` (str | PathLike | bytes): The CMYK profile of the press and the paper: the path of an .icc or .icm \
-            file, or its contents. It's read once, so a file that changes later isn't read again.
+        `profile` (str | PathLike | bytes, optional): The CMYK profile of the press and the paper: the path of an .icc \
+            or .icm file, or its contents. It's read once, so a file that changes later isn't read again. The \
+            profiles installed on Windows are in C:/Windows/System32/spool/drivers/color. Defaults to the library's \
+            own, for European offset printing on coated paper (FOGRA39).
         `color_space` (ColorSpace, optional): The color space of the RGB color. Defaults to SRGB.
         `intent` (ICCRenderingIntent, optional): What happens to the colors that the press can't print, see \
             `ICCRenderingIntent`. Defaults to RELATIVE_COLORIMETRIC.
@@ -83,7 +86,7 @@ def RGB_to_CMYK(
 
 def CMYK_to_RGB(
     *CMYK: NumericColor,
-    profile: str | PathLike | bytes,
+    profile: str | PathLike | bytes = icc_profiles.DEFAULT_CMYK_PROFILE,
     color_space = ColorSpace.SRGB,
     intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
     black_point_compensation: bool = True,
@@ -92,17 +95,19 @@ def CMYK_to_RGB(
     options: dict | None = None) -> HexOrTuple:
     """### Returns the RGB color that inks print, from the ICC profile of the press
 
-    The results match the ones of Adobe Photoshop closely. Printed colors outside the RGB color space, \
-        such as pure cyan for sRGB, are clipped to it.
+    With the same profile, the results match the ones of Adobe Photoshop closely. Printed colors outside the \
+        RGB color space, such as pure cyan for sRGB, are clipped to it.
 
     ### Usage:
-        * `CMYK_to_RGB(0, 95, 91, 0, profile="CoatedFOGRA39.icc", output=RGBOut.HEX)`
+        * `CMYK_to_RGB(0, 95, 91, 0, profile="USWebCoatedSWOP.icc", output=RGBOut.HEX)`
 
     ### Args:
         `CMYK` (NumericColor): Consecutive values either int in range 0-100 or float in range 0-1 \
             or a CMYK list/tuple(C, M, Y, K) with the same values.
-        `profile` (str | PathLike | bytes): The CMYK profile of the press and the paper: the path of an .icc or .icm \
-            file, or its contents. It's read once, so a file that changes later isn't read again.
+        `profile` (str | PathLike | bytes, optional): The CMYK profile of the press and the paper: the path of an .icc \
+            or .icm file, or its contents. It's read once, so a file that changes later isn't read again. The \
+            profiles installed on Windows are in C:/Windows/System32/spool/drivers/color. Defaults to the library's \
+            own, for European offset printing on coated paper (FOGRA39).
         `color_space` (ColorSpace, optional): The color space of the RGB color. Defaults to SRGB.
         `intent` (ICCRenderingIntent, optional): Which table of the profile is used, see `ICCRenderingIntent`. \
             `ABSOLUTE_COLORIMETRIC` shows the color of the paper too. Defaults to RELATIVE_COLORIMETRIC.

@@ -30,8 +30,9 @@ class ColorModel(Enum):
     * `HLS`  : hue, lightness and saturation, the values of HSL in another order
     * `IHLS` : hue, luminance and saturation, by Hanbury and Serra
     * `HCL`  : hue, chroma and luminance, by Sarifuddin and Missaoui. It isn't CIE LCh.
-    * `CMYK` : cyan, magenta, yellow and key (black), the inks of a real press, which an ICC profile describes. \
-        Unlike the others, it doesn't describe an RGB color space.
+    * `CMYK` : cyan, magenta, yellow and key (black), the inks of a real press, which an ICC profile describes: \
+        by default, one for European offset printing on coated paper. Unlike the others, it doesn't describe an RGB \
+        color space.
     * `CMYK_APPROX`: cyan, magenta, yellow and key (black) from a formula, without color management. It only \
         approximates the inks of a real press.
     * `YCBCR`: Y'CbCr, luma and two color differences

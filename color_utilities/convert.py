@@ -48,9 +48,9 @@ _MODELS: Final[dict[ColorModel, tuple[Callable, Callable]]] = {
     ColorModel.CMYK_APPROX: (cmyk_kernels.RGB_to_CMYK_approx, cmyk_kernels.CMYK_to_RGB_approx),
     ColorModel.YCBCR: (lambda RGB, standard, legal: ycbcr_kernels.RGB_to_YCbCr(RGB, standard),
                        lambda YCbCr, standard, legal: ycbcr_kernels.YCbCr_to_RGB(YCbCr, standard))}
-# The options of the color models that have some, with their defaults. CMYK always needs a profile.
+# The options of the color models that have some, with their defaults
 _MODEL_OPTIONS: Final[dict[ColorModel, dict]] = {
-    ColorModel.CMYK: {"profile": None},
+    ColorModel.CMYK: {"profile": icc_profiles.DEFAULT_CMYK_PROFILE},
     ColorModel.HCL: {"gamma": 3, "Y0": 100, "exact": True},
     ColorModel.CMYK_APPROX: {"formula": CMYKFormula.MULTIPLICATIVE},
     ColorModel.YCBCR: {"standard": YCbCrStandard.BT_601, "legal": True}}
@@ -104,7 +104,7 @@ def convert(
         * `convert("ff8040", source=ColorSpace.REC_709, target=ColorModel.YCBCR, \
             target_options={"standard": YCbCrStandard.BT_709})`
         * `convert("ff8040", source=ColorSpace.SRGB, target=ColorModel.CMYK, \
-            target_options={"profile": "CoatedFOGRA39.icc"})`
+            target_options={"profile": "USWebCoatedSWOP.icc"})`
 
     ### Args:
         `color` (AnyColor): The values of the color, consecutive or as a list/tuple, in the ranges that the \
@@ -139,7 +139,7 @@ def convert(
             (0-100 for XYZ and Y, 0-255 for C and L) rather than on the 0-1 scale. Defaults to True.
         `source_options` (dict | None, optional): The options of the source: those of the transfer function for a \
             `ColorSpace` (listed in its docstring), `gamma`, `Y0` and `exact` for HCL, `profile` for CMYK (as in \
-            `RGB_to_CMYK`, always needed), `formula` for CMYK_APPROX, `standard` and `legal` for Y'CbCr. The other \
+            `RGB_to_CMYK`, with the same default), `formula` for CMYK_APPROX, `standard` and `legal` for Y'CbCr. The other \
             forms have none. Defaults to None.
         `target_options` (dict | None, optional): The same for the target. Defaults to None.
         `output` (RGBOut | HueOut | ScaleOut | LStarOut | None, optional): The output format, from the enum that \
@@ -149,8 +149,8 @@ def convert(
             unrounded floats for the rest. Defaults to None.
 
     ### Raises:
-        TypeError: If an argument isn't a member of its enum, is given for a form that doesn't take it, CMYK has no \
-            profile, or the values have the wrong type
+        TypeError: If an argument isn't a member of its enum, is given for a form that doesn't take it, or the \
+            values have the wrong type
         OSError: If the file of a profile can't be read
         ValueError: If the values are out of range for the source, Oklab, OkLCh or CMYK get another white or \
             observer, a profile is damaged, isn't for CMYK colors or has no data for this direction, or with \
@@ -302,8 +302,6 @@ def _get_options(form: ColorForm, options: dict | None, name: str) -> dict:
         if isinstance(default, Enum) and not isinstance(options[option], type(default)):
             raise TypeError(f"{option} must be a {type(default).__name__} member!")
     if form is ColorModel.CMYK:
-        if options["profile"] is None:
-            raise TypeError(f'CMYK needs the ICC profile of its press: {name}={{"profile": ...}}!')
         options["profile"] = icc_profiles.check_ICC_profile(options["profile"], color_space="CMYK")
     if form is ColorModel.HCL:
         options["gamma"], options["Y0"] = inputs.check_HCL_options(options["gamma"], options["Y0"])

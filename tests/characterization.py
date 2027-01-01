@@ -151,7 +151,7 @@ ENUM_OPTIONS = {"white": (*Illuminant, *WHITES), "target": tuple(ColorSpace)}
 PROFILES = {"PRESS": make_press_profile(), "LINK": make_link_profile(), "SPOT": make_spot_profile()}
 SRGB_MATRIX = ((0.4124, 0.3576, 0.1805), (0.2126, 0.7152, 0.0722), (0.0193, 0.1192, 0.9505))
 
-# The functions with inputs of their own, and the options they always need
+# The functions with inputs of their own, and the options of all their calls
 SPECIAL_FUNCTIONS = {
     "get_mean_color": {"inputs": {"valid": COLOR_LISTS, "variations": COLOR_LISTS[1:2], "invalid": ((), ("zz",))}},
     "get_gradient": {"inputs": {"valid": COLOR_LISTS, "variations": COLOR_LISTS[1:2], "invalid": ((), ("zz",))}},
@@ -221,7 +221,7 @@ METHOD_INPUTS = {
     "get_mean_color": (("0000ff",), ("0000ff", (10, 20, 30)), ()),
     "convert_to": tuple((space,) for space in (*IndependentSpace, *ColorSpace)),
     "change_settings": ()}
-# The options that some Color methods always need
+# The options of all calls of some Color methods
 METHOD_OPTIONS = {name: {"profile": PROFILES["PRESS"]} for name in ("from_CMYK", "get_CMYK", "simulate_print")}
 # Calls run inside settings blocks, with the functions they apply to
 SETTINGS_BLOCKS = (
@@ -420,6 +420,11 @@ def add_function_calls(call_list: CallList) -> None:
         if inputs is RGB_INPUTS and "depth" in get_options(function):
             for values, depth in DEEP_RGB_INPUTS:
                 add(values, {**get_fixed_options(function, special.get("options", {})), "depth": depth})
+    # The functions that work without a profile, with the default one
+    for name, function in LIBRARY_FUNCTIONS.items():
+        if "profile" in get_options(function):
+            for args in get_inputs(function)["valid"]:
+                call_list.add_function(name, args, {})
     for settings, names in SETTINGS_BLOCKS:
         for name in names:
             special = SPECIAL_FUNCTIONS.get(name, {})
@@ -467,6 +472,12 @@ def add_color_calls(call_list: CallList) -> None:
             # Every receiver gets the inputs in every output form; the first two get the option variations
             inputs = {"valid": given, "variations": given[:1] if index < 2 else (), "invalid": ()}
             add_expanded_calls(add_method_call, method, inputs, METHOD_OPTIONS.get(name, {}))
+    # The methods that work without a profile, with the default one
+    for args in get_inputs(Color.from_CMYK)["valid"]:
+        call_list.add_method(None, "from_CMYK", args, {})
+    for receiver in receivers:
+        for name in ("get_CMYK", "simulate_print"):
+            call_list.add_method(receiver, name, (), {})
     for receiver in receivers[:2]:
         for values in ({"matrix_source": MatrixSource.PUBLISHED}, {"allow_imaginary_colors": False}, {"bad": 1}):
             call_list.add_method(receiver, "change_settings", (), values)

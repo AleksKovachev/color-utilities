@@ -15,9 +15,14 @@ from collections.abc import Mapping, Sequence
 from functools import lru_cache
 from math import isfinite, prod
 from os import PathLike, fspath
-from os.path import abspath
+from os.path import abspath, dirname, join
 from types import MappingProxyType
 from typing import Final, NamedTuple
+
+# The CMYK profile that the functions use when none is given: offset printing on coated paper, by Fogra's measurements
+# FOGRA39. Its origin and license are in the file beside it.
+DEFAULT_CMYK_PROFILE: Final[str] = join(
+    dirname(dirname(abspath(__file__))), "data", "profiles", "FOGRA39L_coated.icc")
 
 # The number of channels of each color space (7.2.6). From 2CLR to FCLR, the first character is the number.
 CHANNELS: Final[Mapping[str, int]] = MappingProxyType(

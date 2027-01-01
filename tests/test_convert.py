@@ -96,7 +96,7 @@ class TestConvert(unittest.TestCase):
     def compare(self, source: str, target: str, color: tuple, named_options: dict, options: dict) -> None:
         """Checks that convert gives the results of a named function, or raises the same type of error"""
         function = NAMED_FUNCTIONS[source, target]
-        if "CMYK" in (source, target):  # Only CMYK has a profile, and it's always needed
+        if "CMYK" in (source, target):  # Only CMYK has a profile
             named_options = {**named_options, "profile": PRESS}
             side = "source" if source == "CMYK" else "target"
             options = {**options, f"{side}_options": {"profile": PRESS}}
@@ -291,12 +291,10 @@ class TestConvert(unittest.TestCase):
                                          target_options={"profile": PRESS}, **options), inks)
 
     def test_profile_errors(self):
-        """Test the errors of CMYK without a profile and with arguments that it doesn't take"""
+        """Test the errors of CMYK with a wrong profile and with arguments that it doesn't take"""
         sRGB, CMYK, profile = ColorSpace.SRGB, ColorModel.CMYK, {"profile": PRESS}
         line = (0, 65535)
         for_RGB = make_profile({"B2A0": make_lut(2, 2, [line] * 3, (0, 0, 0) * 8, [line] * 3)}, color_space="RGB")
-        with self.assertRaisesRegex(TypeError, "target_options={\"profile\""):
-            convert("ff8040", source=sRGB, target=CMYK)
         for error, kwargs in ((TypeError, {"target_options": {"profile": 5}}),
                               (TypeError, {"target_options": {**profile, "formula": CMYKFormula.POSTSCRIPT}}),
                               (TypeError, {"intent": "perceptual"}), (TypeError, {"target_white": Illuminant.D50}),

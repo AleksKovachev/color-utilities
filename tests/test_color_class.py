@@ -335,6 +335,16 @@ class TestColor(unittest.TestCase):
                          DCDM_to_XYZ(3031, 2704, 1594, output=ScaleOut.NORMALIZED))
         self.assertEqual(Color.from_DCDM(color.get_DCDM()).convert_to(ColorSpace.SRGB).get_hex(), "#ff8040")
 
+    def test_default_alpha(self):
+        """Test that the colors from the values of other color models are opaque when no alpha is given"""
+        converters = [name for name in vars(Color) if name.startswith("from_")]
+        self.assertIn("from_HSL", converters)
+        for name in converters:
+            values = (20, 30, 40, 10) if "CMYK" in name else (20, 30, 40)
+            with self.subTest(method=name):
+                self.assertEqual(getattr(Color, name)(values).alpha, 1)
+                self.assertEqual(getattr(Color, name)(values, alpha=0.5).alpha, 0.5)
+
     def test_profiles(self):
         """Test the inks of a press from a color, and a color from the inks"""
         press, P3 = make_press_profile(), ColorSpace.DISPLAY_P3

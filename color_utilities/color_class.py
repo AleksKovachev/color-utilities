@@ -117,7 +117,8 @@ class Color:
             transfer function, listed in the `ColorSpace` docstring. Defaults to None.
         `alpha` (float | None, optional): The alpha (opacity) on the 0-1 scale, 0 fully transparent. An RGB \
             color can also get it as a 4th value, in the same form as R, G and B, or as one more group of hex \
-            digits ("ff804080"). None makes the color fully opaque. Defaults to None.
+            digits ("ff804080"). None takes that one, and makes the color fully opaque if it isn't there. \
+            Defaults to None.
         `settings` (dict | None, optional): The color's own settings, by the names of `color_utilities.settings` \
             (`matrix_source`, `allow_imaginary_colors`). Defaults to None, the library's settings.
 
@@ -216,25 +217,25 @@ class Color:
 
     @classmethod
     def from_HSL(cls, *HSL, space = ColorSpace.SRGB, depth: int | None = None, options: dict | None = None,
-                 alpha: float | None = None, settings: dict | None = None) -> "Color":
+                 alpha: float = 1.0, settings: dict | None = None) -> "Color":
         """### Returns an RGB color from HSL values, as `hue_models.HSL_to_RGB` reads them"""
         return cls._from_RGB_converter(hue_models.HSL_to_RGB, HSL, {}, space, depth, options, alpha, settings)
 
     @classmethod
     def from_HLS(cls, *HLS, space = ColorSpace.SRGB, depth: int | None = None, options: dict | None = None,
-                 alpha: float | None = None, settings: dict | None = None) -> "Color":
+                 alpha: float = 1.0, settings: dict | None = None) -> "Color":
         """### Returns an RGB color from HLS values, as `hue_models.HLS_to_RGB` reads them"""
         return cls._from_RGB_converter(hue_models.HLS_to_RGB, HLS, {}, space, depth, options, alpha, settings)
 
     @classmethod
     def from_HSV(cls, *HSV, space = ColorSpace.SRGB, depth: int | None = None, options: dict | None = None,
-                 alpha: float | None = None, settings: dict | None = None) -> "Color":
+                 alpha: float = 1.0, settings: dict | None = None) -> "Color":
         """### Returns an RGB color from HSV values, as `hue_models.HSV_to_RGB` reads them"""
         return cls._from_RGB_converter(hue_models.HSV_to_RGB, HSV, {}, space, depth, options, alpha, settings)
 
     @classmethod
     def from_HSI(cls, *HSI, gamut = Gamut.CLIP, mapping = GamutMapping.BINARY_SEARCH, space = ColorSpace.SRGB,
-                 depth: int | None = None, options: dict | None = None, alpha: float | None = None,
+                 depth: int | None = None, options: dict | None = None, alpha: float = 1.0,
                  settings: dict | None = None) -> "Color":
         """### Returns an RGB color from HSI values, as `hue_models.HSI_to_RGB` reads them, with its arguments"""
         return cls._from_RGB_converter(hue_models.HSI_to_RGB, HSI, {"gamut": gamut, "mapping": mapping}, space, depth,
@@ -242,7 +243,7 @@ class Color:
 
     @classmethod
     def from_HSP(cls, *HSP, gamut = Gamut.CLIP, mapping = GamutMapping.BINARY_SEARCH, space = ColorSpace.SRGB,
-                 depth: int | None = None, options: dict | None = None, alpha: float | None = None,
+                 depth: int | None = None, options: dict | None = None, alpha: float = 1.0,
                  settings: dict | None = None) -> "Color":
         """### Returns an RGB color from HSP values, as `hue_models.HSP_to_RGB` reads them, with its arguments"""
         return cls._from_RGB_converter(hue_models.HSP_to_RGB, HSP, {"gamut": gamut, "mapping": mapping}, space, depth,
@@ -251,7 +252,7 @@ class Color:
     @classmethod
     def from_HCL(cls, *HCL, gamma: int | float = 3, Y0: int | float = 100, exact: bool = True,
                  gamut = Gamut.CLIP, mapping = GamutMapping.BINARY_SEARCH, space = ColorSpace.SRGB,
-                 depth: int | None = None, options: dict | None = None, alpha: float | None = None,
+                 depth: int | None = None, options: dict | None = None, alpha: float = 1.0,
                  settings: dict | None = None) -> "Color":
         """### Returns an RGB color from HCL values, as `research_models.HCL_to_RGB` reads them, with its arguments"""
         arguments = {"gamma": gamma, "Y0": Y0, "exact": exact, "gamut": gamut, "mapping": mapping}
@@ -259,16 +260,17 @@ class Color:
 
     @classmethod
     def from_IHLS(cls, *IHLS, gamut = Gamut.CLIP, mapping = GamutMapping.BINARY_SEARCH, space = ColorSpace.SRGB,
-                  depth: int | None = None, options: dict | None = None, alpha: float | None = None,
+                  depth: int | None = None, options: dict | None = None, alpha: float = 1.0,
                   settings: dict | None = None) -> "Color":
         """### Returns an RGB color from IHLS values, as `research_models.IHLS_to_RGB` reads them, with its arguments"""
         return cls._from_RGB_converter(research_models.IHLS_to_RGB, IHLS, {"gamut": gamut, "mapping": mapping}, space,
                                        depth, options, alpha, settings)
 
     @classmethod
-    def from_CMYK(cls, *CMYK, profile: str | PathLike | bytes, intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
-                  black_point_compensation: bool = True, space = ColorSpace.SRGB, depth: int | None = None,
-                  options: dict | None = None, alpha: float | None = None, settings: dict | None = None) -> "Color":
+    def from_CMYK(cls, *CMYK, profile: str | PathLike | bytes = icc_profiles.DEFAULT_CMYK_PROFILE,
+                  intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC, black_point_compensation: bool = True,
+                  space = ColorSpace.SRGB, depth: int | None = None, options: dict | None = None,
+                  alpha: float = 1.0, settings: dict | None = None) -> "Color":
         """### Returns an RGB color from the C, M, Y, K values of a press, as `cmyk.CMYK_to_RGB` reads them, with its \
             arguments
 
@@ -280,7 +282,7 @@ class Color:
 
     @classmethod
     def from_CMYK_approx(cls, *CMYK, formula = CMYKFormula.MULTIPLICATIVE, space = ColorSpace.SRGB,
-                         depth: int | None = None, options: dict | None = None, alpha: float | None = None,
+                         depth: int | None = None, options: dict | None = None, alpha: float = 1.0,
                          settings: dict | None = None) -> "Color":
         """### Returns an RGB color from C, M, Y, K values, as `cmyk.CMYK_to_RGB_approx` reads them, with its \
             arguments"""
@@ -290,7 +292,7 @@ class Color:
     @classmethod
     def from_YCbCr(cls, *YCbCr, standard = YCbCrStandard.BT_601, legal: bool = True, gamut = Gamut.CLIP,
                    mapping = GamutMapping.BINARY_SEARCH, space = ColorSpace.SRGB, depth: int | None = None,
-                   options: dict | None = None, alpha: float | None = None, settings: dict | None = None) -> "Color":
+                   options: dict | None = None, alpha: float = 1.0, settings: dict | None = None) -> "Color":
         """### Returns an RGB color from Y'CbCr values, as `video.YCbCr_to_RGB` reads them, with its \
             arguments
 
@@ -301,8 +303,8 @@ class Color:
         return cls._from_RGB_converter(video.YCbCr_to_RGB, YCbCr, arguments, space, depth, options, alpha, settings)
 
     @classmethod
-    def from_DCDM(cls, *encoded, depth: int = 12, white: Illuminant | Triplet | None = None,
-                  alpha: float | None = None, settings: dict | None = None) -> "Color":
+    def from_DCDM(cls, *encoded, depth: int = 12, white: Illuminant | Triplet = Illuminant.D65,
+                  alpha: float = 1.0, settings: dict | None = None) -> "Color":
         """### Returns an XYZ color from the DCDM X'Y'Z' values of digital cinema, as `video.DCDM_to_XYZ` \
             reads them, with its arguments
 
@@ -680,7 +682,7 @@ class Color:
     @_apply_own_settings
     def get_CMYK(
         self,
-        profile: str | PathLike | bytes,
+        profile: str | PathLike | bytes = icc_profiles.DEFAULT_CMYK_PROFILE,
         intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
         black_point_compensation: bool = True,
         output = ScaleOut.ROUND) -> tuple:
@@ -994,7 +996,7 @@ class Color:
     @_apply_own_settings
     def simulate_print(
         self,
-        profile: str | PathLike | bytes,
+        profile: str | PathLike | bytes = icc_profiles.DEFAULT_CMYK_PROFILE,
         intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
         black_point_compensation: bool = True,
         simulate_paper_color: bool = False,
@@ -1002,7 +1004,7 @@ class Color:
         """### Returns what the color looks like when it's printed, as `colorimetry.simulate_print` does, with its \
             arguments
 
-        `color.get_DeltaE2000(color.simulate_print(profile))` tells how far the print is from the wanted color.
+        `color.get_DeltaE2000(color.simulate_print())` tells how far the print is from the wanted color.
 
         The result is in this color's own color space. Printed colors outside an RGB color space are clipped to it. \
             An `IndependentSpace` clips none: convert the color to L*a*b* first for the exact color of the print.
