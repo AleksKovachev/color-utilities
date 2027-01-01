@@ -471,7 +471,7 @@ def check_percentages(values: tuple | list, count: int, names: str, space: str) 
 
     ### Args:
         `values` (tuple | list): The values or a tuple/list containing 1 tuple/list with the same: all ints in range \
-            0-100 or all floats in range 0-1
+            0-100 or all floats in range 0-1. The `Channels` of many colors come back as one array for each value.
         `count` (int): How many values the color has
         `names` (str): The names of the values for the error messages, "C, M, Y, K"
         `space` (str): The name of the color space for the error messages
@@ -481,6 +481,13 @@ def check_percentages(values: tuple | list, count: int, names: str, space: str) 
         ValueError: If there aren't `count` values or a value is out of range
     """
     values = check_numbers(values, count, names)
+    if isinstance(values[0], ndarray):
+        values = tuple(i / 100 for i in values) if values[0].dtype.kind == "i" else values
+        is_outside = numpy.any([(i < 0) | (i > 1) for i in values], axis=0)
+        if is_outside.any():
+            raise ArrayValueError(
+                f"{space} values must be in range 0-100 (int) or 0-1 (float)!", int(is_outside.argmax()))
+        return values
 
     # Normalized values: ints are percentages (0-100), floats are already normalized (0-1)
     if all(isinstance(i, int) for i in values):

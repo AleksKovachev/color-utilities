@@ -16,13 +16,16 @@ import numpy
 
 import color_utilities as cu
 from color_utilities import (Adaptation, ColorSpace, Gamut, GamutMapping, Hex_to_RGB, HSI_to_RGB, HSL_to_RGB, HueOut,
-                             Illuminant, Negatives, Observer, RGB_to_Hex, RGB_to_HSL, RGBOut, convert_bit_depth,
+                             ICCRenderingIntent, Illuminant, Negatives, Observer, RGB_to_Hex, RGB_to_HSL, RGBOut, convert_bit_depth,
                              convert_range, settings)
 from color_utilities import colorimetry as cm
 from color_utilities import transfer_functions as tf
+from color_utilities.data.constants import DEFAULT_CMYK_PROFILE
 from color_utilities._internal import arrays
 from color_utilities._kernels import gamut as gamut_kernels
 from color_utilities._kernels.transfer_functions.checks import SUPPORTED_DEPTHS
+
+from .icc_profiles import make_link_profile, make_press_profile
 
 # Colors at the edges of the formulas: black, white, grays, the corners between the regions of the hue, two and three
 # equal values, and a hue that rounds to 360. The random ones come after them.
@@ -107,6 +110,25 @@ COLORIMETRY: dict[Callable, tuple[dict, ...]] = {
     **dict.fromkeys((cm.Lab_to_RGB, cm.LChab_to_RGB, cm.Luv_to_RGB, cm.LChuv_to_RGB), (*TO_RGB, *ONE_WHITE)),
     cm.Yxy_to_RGB: (*TO_RGB, *ONE_WHITE, *BIG_FLOAT)}
 
+# The same for the conversions with CMYK and with ICC profiles, and the color space that each one takes
+PRESS, LINK = make_press_profile(), make_link_profile()
+INTENTS = ({}, *({"profile": PRESS, "intent": i, "black_point_compensation": j} for i, j in zip(
+    ICCRenderingIntent, (True, False, False, True))))
+GAMUTS = ({"gamut": Gamut.KEEP}, *({"gamut": Gamut.MAP, "mapping": i} for i in GamutMapping))
+SPACES = FROM_RGB[1:2] + ({"color_space": ColorSpace.REC_709, "options": {"bt1886": True}},)
+APPROX = tuple({"formula": i} for i in cu.CMYKFormula)
+WITH_PROFILES: dict[Callable, tuple[str, tuple[dict, ...]]] = {
+    cu.RGB_to_CMYK: ("RGB", (*INTENTS, *SPACES)), cu.CMYK_to_RGB: ("CMYK", (*INTENTS, *GAMUTS, *SPACES)),
+    cu.RGB_to_CMYK_approx: ("RGB", APPROX), cu.CMYK_to_RGB_approx: ("CMYK", (*APPROX, {"depth": 10})),
+    cm.Lab_to_CMYK: ("Lab", INTENTS), cm.CMYK_to_Lab: ("CMYK", INTENTS),
+    cm.simulate_print: ("RGB", (*INTENTS, *GAMUTS, *SPACES, {"simulate_paper_color": True}, {"simulate_black_ink": False})),
+    cm.is_printable: ("RGB", ({}, {"profile": PRESS, "tolerance": 0.5}, *SPACES)),
+    cm.convert_with_device_link: ("RGB", ({"profile": LINK},)),
+    cm.convert_with_profiles: ("CMYK", tuple({"source": PRESS, **i} for i in (
+        {"target": cu.IndependentSpace.LAB}, {"target": DEFAULT_CMYK_PROFILE, "intent": ICCRenderingIntent.PERCEPTUAL},
+        {"target": ColorSpace.DISPLAY_P3, "target_depth": 10},
+        *({"target": ColorSpace.SRGB, "output": RGBOut.NORMALIZED, **i} for i in GAMUTS))))}
+
 
 def make_independent_colors(space: str) -> numpy.ndarray:
     """Returns colors of the space that a name in `colorimetry` starts with: many inside and a few outside sRGB, black, \
@@ -166,6 +188,7 @@ class TestArrays(unittest.TestCase):
     def test_all_covered(self):
         """Test that the tests cover every function that takes arrays, and that each one passes all its arguments on"""
         covered = {function.__name__ for function in (*FUNCTIONS, *SINGLE_VALUES, *TRANSFER_FUNCTIONS, *COLORIMETRY)}
+        covered |= {function.__name__ for function in WITH_PROFILES}
         covered |= {"apply_chromatic_adaptation", "is_in_gamut", "map_into_gamut", "get_max_chroma"}
         found = set()
         package = Path(cu.__file__).parent
@@ -274,6 +297,61 @@ class TestArrays(unittest.TestCase):
                         result = function(colors.reshape(5, -1, 3) if len(colors) == 55 else colors, **options)
                         self.assert_same(result.reshape(len(colors), *result.shape[1 + (len(colors) == 55):]),
                                          function, colors, options)
+
+    def test_profiles(self):
+        """Test every conversion with CMYK and with ICC profiles, for arrays of floats and of ints"""
+        CMYK = numpy.concatenate([list(itertools.product((0, 1), repeat=4)), numpy.random.default_rng(8).random((24, 4))])
+        for function, (space, option_sets) in WITH_PROFILES.items():
+            floats = CMYK if space == "CMYK" else make_independent_colors(space)
+            if function in (cu.RGB_to_CMYK_approx, cm.convert_with_device_link):    # No colors outside 0-1
+                floats = numpy.clip(floats, 0, 1)
+            scale = {"CMYK": 100, "RGB": 255, "Lab": 1}[space]
+            ints = numpy.round((numpy.clip(floats, 0, 1) if scale > 1 else floats) * scale).astype(int)
+            output = inspect.signature(function).parameters.get("output")
+            outputs = [{}] if output is None or output.default is None else [
+                {"output": i} for i in type(output.default)]
+            for options, chosen in itertools.product(option_sets, outputs):
+                options = {**options, **chosen}
+                # KEEP raises for the rounded outputs, and MAP needs no more than one output to be compared
+                if "gamut" in options and options["output"] is not RGBOut.NORMALIZED:
+                    continue
+                for colors in (floats, ints):
+                    name = {i: j if i not in ("profile", "source") else len(j) for i, j in options.items()}
+                    with self.subTest(function=function.__name__, type=colors.dtype, **name):
+                        self.assert_same(function(colors, **options), function, colors, options)
+
+    def test_printable_colors(self):
+        """Test is_printable with colors for which the last steps of the search and its details decide"""
+        colors = numpy.array([(122, 101, 2), (103, 18, 43), (166, 18, 133), (121, 84, 13), (96, 15, 53), (120, 141, 11),
+                              (50, 151, 221), (49, 158, 224), (200, 219, 51), (234, 40, 26), (238, 50, 21), (53, 199, 247)])
+        result = cm.is_printable(colors)
+        self.assert_same(result, cm.is_printable, colors, {})
+        self.assertEqual((result.any(), result.all()), (True, False))
+
+    def test_wrong_profile_values(self):
+        """Test the errors for inks and colors that can't be converted, with their position"""
+        for function in (cu.CMYK_to_RGB, cu.CMYK_to_RGB_approx, cm.CMYK_to_Lab):
+            for value, type_ in ((1.01, float), (-0.01, float), (101, int), (-1, int)):
+                CMYK = numpy.zeros((2, 3, 4), type_)
+                CMYK[1, 2, 3] = value
+                with self.subTest(function=function.__name__, value=value), \
+                        self.assertRaisesRegex(ValueError, r"CMYK values must be in range.*\(1, 2\)"):
+                    function(CMYK)
+            with self.assertRaises(ValueError):
+                function(numpy.zeros((2, 3)))
+        colors = numpy.full((2, 3, 3), 0.25)
+        colors[1, 2] = (-2, 0, 0)
+        for function, options in ((cu.RGB_to_CMYK, {}), (cm.simulate_print, {}), (cm.is_printable, {}),
+                                  (cm.convert_with_profiles, {"source": ColorSpace.SRGB, "target": PRESS}),
+                                  (cm.Lab_to_CMYK, {})):
+            with self.subTest(function=function.__name__):
+                function(colors, **options)
+                with settings(allow_imaginary_colors=False), self.assertRaisesRegex(ValueError, r"\(1, 2\)"):
+                    function(colors, **options)
+        colors[0, 1, 1] = numpy.nan
+        with settings(allow_nan=True):
+            result = cu.RGB_to_CMYK(colors, output=cu.ScaleOut.NORMALIZED)
+        self.assertEqual(numpy.argwhere(numpy.isnan(result[..., 0])).tolist(), [[0, 1]])
 
     def test_adaptation(self):
         """Test apply_chromatic_adaptation, which takes the colors as its first of several arguments"""

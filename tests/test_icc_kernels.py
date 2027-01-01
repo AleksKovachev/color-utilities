@@ -3,9 +3,12 @@
 import random
 import struct
 import unittest
+from array import array
 from collections.abc import Callable, Sequence
 from itertools import product
-from math import log10, prod
+from math import log10, nextafter, prod
+
+import numpy
 
 from color_utilities import ICCRenderingIntent, MatrixSource
 from color_utilities._internal.icc_profiles import (CLUT, FormulaSegment, ICCProfile, ParametricCurve, SampledCurve,
@@ -13,6 +16,7 @@ from color_utilities._internal.icc_profiles import (CLUT, FormulaSegment, ICCPro
 from color_utilities._kernels import icc
 from color_utilities._kernels.icc_conversions import make_ICC_conversion
 from color_utilities._kernels.cie import Lab_to_XYZ, XYZ_to_Lab
+from color_utilities._kernels.difference import get_DeltaE2000
 
 from .icc_profiles import (make_curve, make_element, make_floats, make_lut, make_lut_with_offsets,
                            make_multi_process_elements, make_named_colors, make_parametric_curve, make_profile,
@@ -67,6 +71,98 @@ class TestICCKernels(unittest.TestCase):
         self.assertEqual(len(color), len(expected))
         for value, wanted in zip(color, expected):
             self.assertAlmostEqual(value, wanted, delta=delta)
+
+    def assert_arrays(self, convert: icc.Conversion, colors: Sequence[Sequence[float]]) -> None:
+        """Checks that a conversion gives the same results for one array of each channel as for single colors"""
+        # The formulas avoid the divisions by 0 that numpy only warns about
+        with numpy.errstate(all="raise", under="ignore", over="ignore"):
+            result = numpy.transpose(convert(tuple(numpy.transpose(colors))))
+        expected = [convert(tuple(color)) for color in numpy.asarray(colors, float).tolist()]
+        numpy.testing.assert_allclose(result, expected, rtol=1e-12, atol=1e-12)
+
+    def test_arrays_in_curves(self):
+        """Test that every kind of curve and its inverse give the same for an array as for single values"""
+        parametric = [(0, (2.2,)), (1, (2.0, 1.25, -0.25)), (2, (2.0, 1.0, -0.25, 0.125)), (3, SRGB_CURVE),
+                      (4, (3.0, 0.75, 0.125, 0.25, 0.25, 0.0625, 0.0)), (2, (1.0, 1.0, 0.0, 0.5)),
+                      (4, (3.0, 0.75, 0.125, 0.25, 0.25, 0.0625, 0.03)),
+                      (3, (2.5, 1.0, -0.5, 1.0, 0.125)), (3, (1.0, -1.0, 1.0, 0.0, 0.0)),
+                      (3, (1.0, 0.5, 0.5, 0.5, 0.5)), (3, (1.0, 1.0, 0.0, 0.0, 0.5)), (0, (-1.0,)), (0, (0.0,))]
+        samples = ((0, 100, 400), (400, 300, 0), (50, 60, 390), (40, 40, 200, 400, 400), (0, 200, 100, 400), (7, 7, 7))
+        segmented = [
+            SegmentedCurve((0, 1, 2), (FormulaSegment(0, (1, 2, 0, 1)), SampledSegment((2, 5)),
+                                       FormulaSegment(1, (2, 3, 4, 5, 6)), FormulaSegment(2, (2, 3, 0.5, 1, -4)))),
+            SegmentedCurve((), (FormulaSegment(0, (2.5, 1, 0, 0.25)),)),
+            *(SegmentedCurve((), (FormulaSegment(1, (1, 1, 1, c, 0.5)),)) for c in (-5, -0.25)),
+            SegmentedCurve((0.5,), (FormulaSegment(2, (2, -3, 0.5, 1, -4)), FormulaSegment(0, (0.5, 2, -1.5, 1))))]
+        curves = [ParametricCurve(*curve) for curve in parametric] + [SampledCurve(values, 400) for values in samples]
+        curves += [SampledCurve(bytes((0, 30, 255)), 255), *segmented]
+        points = {0, 1, 0.1, 0.25, 0.5, 2, *(i / 400 for values in samples for i in values), 0.04045, 0.04045 / 12.92}
+        values = [float(i) for point in points for i in (point, nextafter(point, -1), nextafter(point, 9))]
+        values += [i / 97 - 0.5 for i in range(300)]
+        for curve in curves:
+            with self.subTest(curve=curve):
+                self.assert_arrays(lambda color, function=icc.make_curve(curve): (function(color[0]),),
+                                   [(value,) for value in values])
+                if not isinstance(curve, SegmentedCurve):
+                    self.assert_arrays(lambda color, function=icc.invert_curve(curve): (function(color[0]),),
+                                       [(value,) for value in values])
+
+    def test_arrays_in_tables(self):
+        """Test that tables with every number of inputs and every type of values give the same for arrays"""
+        generator = numpy.random.default_rng(3)
+        for inputs in range(1, 7):
+            grid_points = tuple(2 + i % 3 for i in range(inputs))
+            codes = generator.integers(0, 256, 3 * prod(grid_points)).tolist()
+            colors = numpy.concatenate([generator.random((50, inputs)) * 1.2 - 0.1,
+                                        list(product((0, 1), repeat=inputs)), [[0.5] * inputs]])
+            for values, maximum in ((bytes(codes), 255), (array("H", [i * 257 for i in codes]), 65535),
+                                    (tuple(i / 255 for i in codes), 1)):
+                with self.subTest(inputs=inputs, type=type(values)):
+                    table = CLUT(grid_points, 3, values, maximum)
+                    self.assert_arrays(icc._make_CLUT(table), colors)   # pylint: disable=protected-access
+
+    def test_arrays_in_profiles(self):
+        """Test that profiles of every kind convert arrays as they convert single colors, in both directions"""
+        # The first color has the largest codes, which a lut16Type clips for L*a*b*
+        codes = [65535] * 3 + numpy.random.default_rng(4).integers(0, 65536, 3 * 7).tolist()
+        line_8 = [range(256)] * 3
+        luts = {"lut8Type": make_lut(1, 2, line_8, [i // 257 for i in codes], line_8),
+                "lut16Type": make_lut(2, 2, [LINE] * 3, codes, [LINE] * 3),
+                "mpet": make_multi_process_elements((3, 3), make_element("matf", (3, 3), make_floats(
+                    1, 0.25, 0, -0.5, 1, 0, 0, 0.25, 1, 0.125, 0, -0.25)))}
+        profiles = [read(MONITOR, "mntr", "RGB", "XYZ"), read(make_gray_tags(20, lambda L: L / 100), "prtr", "GRAY"),
+                    *(read({"kTRC": make_curve(563)}, "mntr", "GRAY", space) for space in ("XYZ", "Lab"))]
+        for (name, lut), space, version in product(luts.items(), ("Lab", "XYZ"), ((2, 1), (4, 3))):
+            if name == "lut8Type" and space == "XYZ":   # It can't hold XYZ values
+                continue
+            # Tables with floats serve only their own intent
+            signatures = [f"{i}{j}" for i in ("D2B", "B2D") for j in range(4)] if name == "mpet" else ["A2B0", "B2A0"]
+            tags = {**dict.fromkeys(signatures, lut), "wtpt": make_xyz(0.8, 0.85, 0.65)}
+            profiles.append(read(tags, "prtr", "RGB", space, version=version))
+        generator = numpy.random.default_rng(5)
+        XYZ = [*(generator.random((40, 3)) * 1.2 - 0.1), (0, 0, 0), icc.D50, (1, 1, 1)]
+        for index, (profile, intent) in enumerate(product(profiles, ICCRenderingIntent)):
+            with self.subTest(index=index // 4, intent=intent):
+                channels = 1 if profile.color_space == "GRAY" else 3
+                colors = [*generator.random((40, channels)), (0,) * channels, (1,) * channels]
+                self.assert_arrays(icc.make_device_to_XYZ(profile, intent), colors)
+                self.assert_arrays(icc.make_XYZ_to_device(profile, intent), XYZ)
+
+    def test_arrays_in_differences(self):
+        """Test the CIEDE2000 difference of many colors, with every case of the hues, and of many colors from one"""
+        generator = numpy.random.default_rng(6)
+        LAB1, LAB2 = (generator.random((3, 400)) * 100 - ((0,), (50,), (50,)) for _ in range(2))
+        # Grays, equal colors, and opposite hues
+        LAB1[1:, :20] = LAB2[1:, 10:30] = 0
+        LAB2[:, 30:40] = LAB1[:, 30:40]
+        LAB2[1:, 40:50] = -LAB1[1:, 40:50]
+        pairs = [(tuple(i), tuple(j)) for i, j in zip(LAB1.T.tolist(), LAB2.T.tolist())]
+        for weights in ((1, 1, 1), (2, 0.5, 3)):
+            expected = [get_DeltaE2000(*pair, *weights) for pair in pairs]
+            numpy.testing.assert_allclose(get_DeltaE2000(LAB1, LAB2, *weights), expected, rtol=1e-11, atol=1e-7)
+            expected = [get_DeltaE2000(color, pairs[50][1], *weights) for color, _ in pairs]
+            result = get_DeltaE2000(LAB1, pairs[50][1], *weights)
+            numpy.testing.assert_allclose(result, expected, rtol=1e-11, atol=1e-7)
 
     def test_parametric_curves(self):
         """Test every function type of the parametric curves against its formula, and the inverses"""

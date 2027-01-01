@@ -4,7 +4,9 @@
 from math import inf
 from os import PathLike
 
-from .._internal import icc_profiles, inputs, outputs
+from numpy import ndarray
+
+from .._internal import arrays, icc_profiles, inputs, outputs
 from .._kernels import colorimetry as colorimetry_kernels
 from .._kernels import icc as icc_kernels
 from .._kernels import icc_conversions as conversion_kernels
@@ -26,16 +28,17 @@ def Lab_to_CMYK(
     profile: str | PathLike | bytes = DEFAULT_CMYK_PROFILE,
     intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
     black_point_compensation: bool = True,
-    output = ScaleOut.ROUND) -> CMYKColor:
+    output = ScaleOut.ROUND) -> CMYKColor | ndarray:
     """### Returns the inks that print a CIE L*a*b* color, from the ICC profile of the press
 
     ### Args:
-        `LAB` (NumericColor): L*a*b* color with the ICC D50 white in 3 consecutive int or float values, or list/tuple \
-            containing the same values. L* = 100 is the white of the paper.
-        `profile` (str | PathLike | bytes, optional): The CMYK profile of the press and the paper: the path of an .icc \
-            or .icm file, or its contents. It's read once, so a file that changes later isn't read again. The \
-            profiles installed on Windows are in C:/Windows/System32/spool/drivers/color. Defaults to the library's \
-            own, for European offset printing on coated paper (FOGRA39).
+        `LAB` (NumericColor): L*a*b* color with the ICC D50 white in 3 consecutive int or float \
+            values, or list/tuple containing the same values, or a numpy array of many colors, \
+            which gives an array with 4 values for each color. L* = 100 is the white of the paper.
+        `profile` (str | PathLike | bytes, optional): The CMYK profile of the press and the paper: the \
+            path of an .icc or .icm file, or its contents. It's read once, so a file that changes later \
+            isn't read again. The profiles installed on Windows are in C:/Windows/System32/spool/drivers/color. \
+            Defaults to the library's own, for European offset printing on coated paper (FOGRA39).
         `intent` (ICCRenderingIntent, optional): What happens to the colors that the press can't print, see \
             `ICCRenderingIntent`. Defaults to RELATIVE_COLORIMETRIC.
         `black_point_compensation` (bool, optional): Whether the black of the source becomes the black of the \
@@ -49,12 +52,16 @@ def Lab_to_CMYK(
         ValueError: If the profile is damaged, isn't for CMYK colors, or has no data for this direction
 
     ### Returns:
-        CMYKColor: Cyan, Magenta, Yellow, Key
+        CMYKColor | ndarray: Cyan, Magenta, Yellow, Key
 
     ### References:
         - ICC.1:2022: https://www.color.org/specification/ICC.1-2022-05.pdf
         - Adobe Systems' Implementation of Black Point Compensation: https://archive.color.org/files/AdobeBPC.pdf
     """
+    if len(LAB) == 1 and isinstance(LAB[0], ndarray):
+        return arrays.convert_array(
+            Lab_to_CMYK, LAB[0], profile=profile, intent=intent,
+            black_point_compensation=black_point_compensation, output=output)
     LAB = inputs.check_Lab(LAB)
     profile = icc_profiles.check_ICC_profile(profile, color_space="CMYK")
     if not isinstance(intent, ICCRenderingIntent):
@@ -75,16 +82,17 @@ def CMYK_to_Lab(
     profile: str | PathLike | bytes = DEFAULT_CMYK_PROFILE,
     intent = ICCRenderingIntent.RELATIVE_COLORIMETRIC,
     black_point_compensation: bool = True,
-    output = LStarOut.DIRECT) -> TupleTriplet:
+    output = LStarOut.DIRECT) -> TupleTriplet | ndarray:
     """### Returns the CIE L*a*b* values of printed inks, from the ICC profile of the press
 
     ### Args:
         `CMYK` (NumericColor): Consecutive values either int in range 0-100 or float in range 0-1 \
-            or a CMYK list/tuple(C, M, Y, K) with the same values.
-        `profile` (str | PathLike | bytes, optional): The CMYK profile of the press and the paper: the path of an .icc \
-            or .icm file, or its contents. It's read once, so a file that changes later isn't read again. The \
-            profiles installed on Windows are in C:/Windows/System32/spool/drivers/color. Defaults to the library's \
-            own, for European offset printing on coated paper (FOGRA39).
+            or a CMYK list/tuple(C, M, Y, K) with the same values, or a numpy array of many colors, \
+            such as an image, which gives an array with 3 values for each color
+        `profile` (str | PathLike | bytes, optional): The CMYK profile of the press and the paper: the path \
+            of an .icc or .icm file, or its contents. It's read once, so a file that changes later isn't \
+            read again. The profiles installed on Windows are in C:/Windows/System32/spool/drivers/color. \
+            Defaults to the library's own, for European offset printing on coated paper (FOGRA39).
         `intent` (ICCRenderingIntent, optional): Which table of the profile is used, see `ICCRenderingIntent`. \
             `ABSOLUTE_COLORIMETRIC` gives the measured color of the print, with the color of the paper. The others \
             are relative to the paper, whose L* is 100. Defaults to RELATIVE_COLORIMETRIC.
@@ -98,12 +106,16 @@ def CMYK_to_Lab(
         ValueError: If the profile is damaged, isn't for CMYK colors, or has no data for this direction
 
     ### Returns:
-        TupleTriplet: L*, a*, b* with the ICC D50 white
+        TupleTriplet | ndarray: L*, a*, b* with the ICC D50 white
 
     ### References:
         - ICC.1:2022: https://www.color.org/specification/ICC.1-2022-05.pdf
         - Adobe Systems' Implementation of Black Point Compensation: https://archive.color.org/files/AdobeBPC.pdf
     """
+    if len(CMYK) == 1 and isinstance(CMYK[0], ndarray):
+        return arrays.convert_array(
+            CMYK_to_Lab, CMYK[0], profile=profile, intent=intent,
+            black_point_compensation=black_point_compensation, output=output)
     CMYK = inputs.check_CMYK(CMYK)
     profile = icc_profiles.check_ICC_profile(profile, color_space="CMYK")
     if not isinstance(intent, ICCRenderingIntent):
@@ -127,7 +139,7 @@ def convert_with_profiles(
     target_depth: int | None = None,
     source_options: dict | None = None,
     target_options: dict | None = None,
-    output: RGBOut | ScaleOut | LStarOut | None = None) -> HexOrTuple:
+    output: RGBOut | ScaleOut | LStarOut | None = None) -> HexOrTuple | ndarray:
     """### Converts a color between any two devices, each given by its ICC profile or by a color space of the library
 
     ### Usage:
@@ -138,7 +150,8 @@ def convert_with_profiles(
         `color` (AnyColor): The values of the color in the color space of the source, consecutive or as a list/tuple: \
             R, G, B as ints in range 0-255, floats in range 0-1 or a hex string, L*, a*, b* or X, Y, Z in their usual \
             ranges, and for all other color spaces (gray, CMYK, up to 15 inks, ...) ints in range 0-100 or floats in \
-            range 0-1. A gray of 0 is black.
+            range 0-1. A gray of 0 is black. A numpy array holds the values of many colors on its last axis, such as \
+            an image, and the result has the values of the target there.
         `source` (str | PathLike | bytes | ColorSpace | IndependentSpace): What the color is converted from: the path \
             of an ICC profile of the class Input, Display, Output or ColorSpace, or its contents, an RGB `ColorSpace` \
             of the library, or `IndependentSpace.LAB` for L*a*b* with the ICC D50 white. A file is read once, so one \
@@ -172,12 +185,18 @@ def convert_with_profiles(
             or with `Gamut.KEEP`, if a color outside the range goes to a `HEX`, `HEXP` or `ROUND` output
 
     ### Returns:
-        HexOrTuple: The color in the color space of the target
+        HexOrTuple | ndarray: The color in the color space of the target
 
     ### References:
         - ICC.1:2022: https://www.color.org/specification/ICC.1-2022-05.pdf
         - Adobe Systems' Implementation of Black Point Compensation: https://archive.color.org/files/AdobeBPC.pdf
     """
+    if len(color) == 1 and isinstance(color[0], ndarray):
+        return arrays.convert_array(
+            convert_with_profiles, color[0], source=source, target=target, intent=intent,
+            black_point_compensation=black_point_compensation, abstract_profile=abstract_profile, gamut=gamut,
+            mapping=mapping, depth=depth, target_depth=target_depth, source_options=source_options,
+            target_options=target_options, output=output)
     depth = None if depth is None else inputs.check_depth(depth)
     target_depth = depth if target_depth is None else inputs.check_depth(target_depth)
     source, source_space = inputs.check_ICC_side(source, "source")
@@ -232,7 +251,7 @@ def simulate_print(
     mapping = GamutMapping.BINARY_SEARCH,
     depth: int | None = None,
     output = RGBOut.ROUND,
-    options: dict | None = None) -> HexOrTuple:
+    options: dict | None = None) -> HexOrTuple | ndarray:
     """### Returns what an RGB color looks like when it's printed, from the ICC profile of the press (a soft proof)
 
     The color is converted to the inks and back, as with `Proof Colors` in Adobe Photoshop. `get_DeltaE2000` tells \
@@ -247,7 +266,8 @@ def simulate_print(
 
     ### Args:
         `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either \
-                int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+                int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values, \
+                or a numpy array of many colors, such as an image, which gives an array of the same shape
         `profile` (str | PathLike | bytes, optional): The profile of the press or the printer and its paper, for CMYK, \
             RGB or other colors: the path of an .icc or .icm file, or its contents. It's read once, so a file that \
             changes later isn't read again. The profiles installed on Windows are in \
@@ -281,13 +301,19 @@ def simulate_print(
             directions, or with `Gamut.KEEP`, if a color outside the range goes to a `HEX`, `HEXP` or `ROUND` output
 
     ### Returns:
-        HexOrTuple: Red, Green, Blue
+        HexOrTuple | ndarray: Red, Green, Blue
 
     ### References:
         - ICC.1:2022: https://www.color.org/specification/ICC.1-2022-05.pdf
         - Adobe Systems' Implementation of Black Point Compensation: https://archive.color.org/files/AdobeBPC.pdf
         - Photoshop's proofing options: https://helpx.adobe.com/ca/photoshop/using/proofing-colors.html
     """
+    if len(color) == 1 and isinstance(color[0], ndarray):
+        return arrays.convert_array(
+            simulate_print, color[0], profile=profile, color_space=color_space, intent=intent,
+            black_point_compensation=black_point_compensation, simulate_paper_color=simulate_paper_color,
+            simulate_black_ink=simulate_black_ink, gamut=gamut, mapping=mapping, depth=depth, output=output,
+            options=options)
     profile = icc_profiles.check_ICC_profile(profile)
     color_space = colorimetry_kernels.check_colorimetry(color_space=color_space)[2]
     if not isinstance(intent, ICCRenderingIntent):
@@ -325,44 +351,49 @@ def is_printable(
     tolerance: int | float = 2,
     color_space = ColorSpace.SRGB,
     depth: int | None = None,
-    options: dict | None = None) -> bool:
+    options: dict | None = None) -> bool | ndarray:
     """### Checks whether a press can print an RGB color, from its ICC profile, like the gamut warning of Adobe Photoshop
 
-    It looks for inks that print nearly the same color. That can succeed where `RGB_to_CMYK` doesn't get as close: the \
-        tables of a profile are coarse for some colors. The black of a screen isn't printable: even the darkest inks \
-        reflect some light.
+    It looks for inks that print nearly the same color. That can succeed where `RGB_to_CMYK` \
+        doesn't get as close: the tables of a profile are coarse for some colors. The black of a \
+        screen isn't printable: even the darkest inks reflect some light.
 
     ### Usage:
         * `is_printable("c86432")`      # True
         * `is_printable("0000ff")`      # False: presses can't print the blue of a screen
 
     ### Args:
-        `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either \
-                int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `color` (AnyColor): String "c0ffee", "#decaff", consecutive values either int in range 0-255 \
+                or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values, or a numpy array \
+                of many colors, such as an image, which gives an array with one value for each color
         `profile` (str | PathLike | bytes, optional): The profile of the press or the printer, as for `simulate_print`. \
             Defaults to the library's own, for European offset printing on coated paper (FOGRA39).
-        `tolerance` (int | float, optional): The largest difference from the color that still counts as the same, as \
-            `get_DeltaE2000` gives it. Defaults to 2, a difference just big enough to see.
+        `tolerance` (int | float, optional): The largest difference from the color that still counts as \
+            the same, as `get_DeltaE2000` gives it. Defaults to 2, a difference just big enough to see.
         `color_space` (ColorSpace, optional): The color space of the color. Defaults to SRGB.
-        `depth` (int | None, optional): The bit depth of the input RGB values, also passed to the transfer function \
-            of the color space. None reads ints as 8-bit. Defaults to None.
+        `depth` (int | None, optional): The bit depth of the input RGB values, also passed to the \
+            transfer function of the color space. None reads ints as 8-bit. Defaults to None.
         `options` (dict | None, optional): The options of the color space's transfer function, \
             such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
             and any other raises a TypeError. Defaults to None.
 
     ### Raises:
         OSError: If the file of the profile can't be read
-        ValueError: If the profile is damaged, is of another class, or has no data for one of the two directions, or \
-            if `tolerance` is below 0
+        ValueError: If the profile is damaged, is of another class, or has no data for one of the \
+            two directions, or if `tolerance` is below 0
 
     ### Returns:
-        bool: Whether the press can print the color
+        bool | ndarray: Whether the press can print the color
 
     ### References:
         - ICC.1:2022: https://www.color.org/specification/ICC.1-2022-05.pdf
         - CSS Color 4, 14.2.1, a difference of 2 as just big enough to see: \
             https://www.w3.org/TR/css-color-4/#GMA-Binary-local-MINDE
     """
+    if len(color) == 1 and isinstance(color[0], ndarray):
+        return arrays.convert_array(
+            is_printable, color[0], profile=profile, tolerance=tolerance, color_space=color_space,
+            depth=depth, options=options)
     profile = icc_profiles.check_ICC_profile(profile)
     color_space = colorimetry_kernels.check_colorimetry(color_space=color_space)[2]
     tolerance, = inputs.check_numbers((tolerance,), 1, "tolerance")
@@ -392,16 +423,16 @@ def convert_with_device_link(
     profile: str | PathLike | bytes,
     depth: int = 8,
     target_depth: int | None = None,
-    output: RGBOut | ScaleOut | LStarOut | None = None) -> HexOrTuple:
+    output: RGBOut | ScaleOut | LStarOut | None = None) -> HexOrTuple | ndarray:
     """### Converts a color with a DeviceLink profile, which goes straight from one device to another
 
     The maker of the profile has chosen the rendering intent and whether the black point is compensated.
 
     ### Args:
         `color` (AnyColor): The values of the color in the first color space of the profile, as for \
-            `convert_with_profiles`
-        `profile` (str | PathLike | bytes): The path of an ICC profile of the class DeviceLink, or its contents. It's \
-            read once, so a file that changes later isn't read again.
+            `convert_with_profiles`, or a numpy array of many colors
+        `profile` (str | PathLike | bytes): The path of an ICC profile of the class DeviceLink, \
+            or its contents. It's read once, so a file that changes later isn't read again.
         `depth` (int): The bit depth of int and hex R, G, B values of the first device. Defaults to 8-bit (range 0-255)
         `target_depth` (int | None, optional): The same for the second device. None uses `depth`. Defaults to None.
         `output` (RGBOut | ScaleOut | LStarOut | None, optional): The output format, as for `convert_with_profiles`. \
@@ -412,11 +443,15 @@ def convert_with_device_link(
         ValueError: If the profile is damaged or of another class
 
     ### Returns:
-        HexOrTuple: The color in the second color space of the profile
+        HexOrTuple | ndarray: The color in the second color space of the profile
 
     ### References:
         - ICC.1:2022, 8.6: https://www.color.org/specification/ICC.1-2022-05.pdf
     """
+    if len(color) == 1 and isinstance(color[0], ndarray):
+        return arrays.convert_array(
+            convert_with_device_link, color[0], profile=profile, depth=depth, target_depth=target_depth,
+            output=output)
     depth = inputs.check_depth(depth)
     target_depth = depth if target_depth is None else inputs.check_depth(target_depth)
     profile = icc_profiles.check_ICC_profile(profile, ("DeviceLink",))
@@ -438,8 +473,8 @@ def get_named_colors(
         * `get_named_colors("spot_colors.icc")["Reflex Blue C"]`
 
     ### Args:
-        `profile` (str | PathLike | bytes): The path of an ICC profile of the class NamedColor, or its contents. It's \
-            read once, so a file that changes later isn't read again.
+        `profile` (str | PathLike | bytes): The path of an ICC profile of the class NamedColor, or \
+            its contents. It's read once, so a file that changes later isn't read again.
         `intent` (ICCRenderingIntent, optional): `ABSOLUTE_COLORIMETRIC` gives the measured colors, with the color of \
             the paper. The others are all relative to the paper, whose L* is 100. Defaults to RELATIVE_COLORIMETRIC.
         `output` (LStarOut, optional): The output format, see `LStarOut`.
@@ -472,8 +507,8 @@ def get_named_device_colors(
         `get_named_colors` with its profile: `Lab_to_CMYK`.
 
     ### Args:
-        `profile` (str | PathLike | bytes): The path of an ICC profile of the class NamedColor, or its contents. It's \
-            read once, so a file that changes later isn't read again.
+        `profile` (str | PathLike | bytes): The path of an ICC profile of the class NamedColor, \
+            or its contents. It's read once, so a file that changes later isn't read again.
         `depth` (int): The bit depth of R, G, B. Defaults to 8-bit (range 0-255)
         `output` (RGBOut | ScaleOut | LStarOut | None, optional): The output format, as for `convert_with_profiles`. \
             Defaults to None.
@@ -505,8 +540,8 @@ def get_profile_info(profile: str | PathLike | bytes) -> dict[str, object]:
             if get_profile_info(path)["color_space"] == "CMYK"]`
 
     ### Args:
-        `profile` (str | PathLike | bytes): The path of an ICC profile of any class, or its contents. It's read once, \
-            so a file that changes later isn't read again.
+        `profile` (str | PathLike | bytes): The path of an ICC profile of any class, or its \
+            contents. It's read once, so a file that changes later isn't read again.
 
     ### Raises:
         OSError: If the file of the profile can't be read

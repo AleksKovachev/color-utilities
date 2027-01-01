@@ -1,23 +1,26 @@
 """The math of the color differences, with no checks and no formatting"""
 # pylint: disable=invalid-name
-from math import cos, exp, radians, sin, sqrt
+import math
+
+import numpy
+from numpy import ndarray, where
 
 from .._internal.numeric import rectangular_to_polar
 from ..types import Triplet
 
 
-def get_DeltaE2000(LAB1: Triplet, LAB2: Triplet, kL: float, kC: float, kH: float) -> float:
+def get_DeltaE2000(LAB1: Triplet, LAB2: Triplet, kL: float, kC: float, kH: float) -> float | ndarray:
     """### Returns the CIEDE2000 color difference (delta E00) of two L*a*b* colors with the same white and observer
 
     ### Args:
-        `LAB1` (Triplet): The first L*a*b* color
-        `LAB2` (Triplet): The second L*a*b* color
+        `LAB1` (Triplet): The first L*a*b* color, or one array for each of its values, for many colors at once
+        `LAB2` (Triplet): The second L*a*b* color, in either form too
         `kL` (float): The weight of the lightness difference, above 0
         `kC` (float): The same for the chroma difference
         `kH` (float): The same for the hue difference
 
     ### Returns:
-        float: The difference, 0 or more
+        float | ndarray: The difference, 0 or more
 
     ### References:
         - CIE 015:2018, 8.3.1: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
@@ -26,6 +29,10 @@ def get_DeltaE2000(LAB1: Triplet, LAB2: Triplet, kL: float, kC: float, kH: float
     """
     L1, A1, B1 = LAB1
     L2, A2, B2 = LAB2
+    is_array = isinstance(L1, ndarray) or isinstance(L2, ndarray)
+    # The functions have the same names in both modules
+    module = numpy if is_array else math
+    sqrt, sin, cos, exp, radians = module.sqrt, module.sin, module.cos, module.exp, module.radians
 
     # a' = (1 + G) * a*, with G = 0.5 * (1 - (C^7 / (C^7 + 25^7))^(1/2)) for the mean C*ab of the two
     # colors. It stretches the a* axis near gray. L' = L* and b' = b*.
@@ -39,7 +46,10 @@ def get_DeltaE2000(LAB1: Triplet, LAB2: Triplet, kL: float, kC: float, kH: float
     # The hue change dh' is h2' - h1' on the shorter arc (-180 to 180), and 0 when a chroma is 0.
     # The hue difference dH' = 2 * (C1' * C2')^(1/2) * sin(dh' / 2)
     hue_change = H2 - H1
-    if C1 * C2 == 0:
+    if is_array:
+        hue_change = hue_change + where(hue_change > 180, -360, where(hue_change < -180, 360, 0))
+        hue_change = where(C1 * C2 == 0, 0.0, hue_change)
+    elif C1 * C2 == 0:
         hue_change = 0.0
     elif hue_change > 180:
         hue_change -= 360
@@ -50,7 +60,10 @@ def get_DeltaE2000(LAB1: Triplet, LAB2: Triplet, kL: float, kC: float, kH: float
 
     # The means of L', C' and h'. The mean hue is on the shorter arc, and the sum of the hues when a chroma is 0.
     mean_L, mean_C = (L1 + L2) / 2, (C1 + C2) / 2
-    if C1 * C2 == 0:
+    if is_array:
+        turn = where(abs(H1 - H2) <= 180, 0, where(H1 + H2 < 360, 360, -360))
+        mean_H = where(C1 * C2 == 0, H1 + H2, (H1 + H2 + turn) / 2)
+    elif C1 * C2 == 0:
         mean_H = H1 + H2
     elif abs(H1 - H2) <= 180:
         mean_H = (H1 + H2) / 2

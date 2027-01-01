@@ -1,7 +1,8 @@
 """The math of the conversions with ICC profiles, with no checks and no formatting
 
 The functions `make_...` prepare a conversion for one profile and one rendering intent, and return a function that \
-    converts single colors. Preparing takes much longer than a conversion, so it's done once per profile.
+    converts a color, or one array for each value of a color, for many colors at once. Preparing takes much longer \
+    than a conversion, so it's done once per profile.
 
 The colors of a device are on the 0-1 scale, whatever its color space, except L*a*b* and XYZ, which have their usual \
     values. Between two profiles, colors are X, Y, Z with Y = 1 at the white, relative to the ICC D50 white. The names \
@@ -17,7 +18,8 @@ from math import inf, log10, sqrt
 from types import MappingProxyType
 from typing import Final
 
-from numpy import polyfit
+import numpy
+from numpy import ndarray, polyfit, where
 from numpy.linalg import pinv
 
 from .._internal.icc_profiles import (CLUT, Curve, Element, FormulaSegment, ICCProfile, Matrix, NamedColor,
@@ -28,7 +30,8 @@ from ..options import ICCRenderingIntent, Illuminant, Observer
 from ..types import Triplet
 from .cie import Lab_to_XYZ, XYZ_to_Lab
 
-# A prepared conversion of a color with any number of channels
+# A prepared conversion of a color with any number of channels, or of one array for each channel.
+# A curve takes one value or one array.
 Conversion = Callable[[Sequence[float]], Sequence[float]]
 CurveFunction = Callable[[float], float]
 
@@ -260,8 +263,8 @@ def make_abstract_conversion(profile: ICCProfile) -> Conversion:
 
 
 def get_named_color_XYZ(profile: ICCProfile, color: NamedColor, intent: ICCRenderingIntent) -> tuple[float, float, float]:
-    """### Returns the XYZ values of a color of a NamedColor profile, relative to the same white as those of \
-        `make_device_to_XYZ`
+    """### Returns the XYZ values of a color of a NamedColor profile, relative to the same white \
+        as those of `make_device_to_XYZ`
     """
     values = tuple(code / 0xFFFF for code in color.connection_codes)
     if profile.connection_space == "Lab":
@@ -294,8 +297,13 @@ def make_curve(curve: Curve) -> CurveFunction:
 
     values, maximum = curve
     last = len(values) - 1
+    table = _make_table(values).astype(float)
 
     def interpolate(value: float) -> float:
+        if isinstance(value, ndarray):
+            position = numpy.clip(value, 0, 1) * last
+            index = numpy.minimum(position.astype(int), last - 1)
+            return (table[index] + (table[index + 1] - table[index]) * (position - index)) / maximum
         position = _clamp(value) * last
         index = int(position)
         if index == last:
@@ -324,8 +332,11 @@ def invert_curve(curve: SampledCurve | ParametricCurve) -> CurveFunction:
     is_falling = values[0] > values[last]
     # Curves should only rise or only fall. In one that doesn't, the running maximum skips the parts that turn back.
     values = tuple(accumulate(values[::-1] if is_falling else values, max))
+    table = numpy.array(values, float)
 
     def find(value: float) -> float:
+        if isinstance(value, ndarray):
+            return find_array(value * maximum)
         value *= maximum
         if value <= values[0]:
             position = 0.0
@@ -335,6 +346,14 @@ def invert_curve(curve: SampledCurve | ParametricCurve) -> CurveFunction:
             index = bisect_right(values, value)     # values[index - 1] <= value < values[index]
             low = values[index - 1]
             position = (index - 1 + (value - low) / (values[index] - low)) / last
+        return 1 - position if is_falling else position
+
+    def find_array(value: ndarray) -> ndarray:
+        index = numpy.minimum(numpy.searchsorted(table, value, "right"), last)
+        low = table[index - 1]
+        width = table[index] - low      # Only 0 for values at the ends of the curve or outside them
+        position = (index - 1 + (value - low) / where(width == 0, 1, width)) / last
+        position = where(value <= table[0], 0.0, where(value >= table[last], 1.0, position))
         return 1 - position if is_falling else position
 
     return find
@@ -360,8 +379,8 @@ def _has_black_point(profile: ICCProfile) -> bool:
 def _has_reference_black(profile: ICCProfile, intent: ICCRenderingIntent) -> bool:
     """Returns whether the tables of a profile for an intent have the black of the reference medium instead of L* = 0
 
-    6.3.4.3: version 4 prescribes that black, and the scaling between it and the black of version 2. Photoshop scales \
-        too, whether the black point compensation is on or off."""
+    6.3.4.3: version 4 prescribes that black, and the scaling between it and the black of version 2. \
+        Photoshop scales too, whether the black point compensation is on or off."""
     return profile.version[0] >= 4 and intent in (ICCRenderingIntent.PERCEPTUAL, ICCRenderingIntent.SATURATION)
 
 
@@ -402,7 +421,7 @@ def _make_transform(profile: ICCProfile, transform: Transform, is_from_device: b
     steps = [_make_element(element) for element in transform.elements]
     if transform.type == "multiProcessElementsType":    # Its elements take and give the values themselves
         if output_space not in ("Lab", "XYZ"):
-            steps.append(lambda color: [_clamp(value) for value in color])
+            steps.append(_clamp_color)
         return steps
     if input_space == "Lab":
         L_scale = AB_scale = LEGACY_LAB if is_legacy_input else 1.0
@@ -434,6 +453,8 @@ def _decode_legacy_Lab(color: Sequence[float]) -> tuple[float, float, float]:
     """Returns the L*a*b* values of the codes of version 2 on the 0-1 scale
 
     10.10: the codes above FF00h stand for values above the largest ones, L* = 100 and a* = b* = 127, and are clipped."""
+    if isinstance(color[0], ndarray):
+        return _decode_Lab([numpy.minimum(value / LEGACY_LAB, 1.0) for value in color])
     return _decode_Lab([min(value / LEGACY_LAB, 1.0) for value in color])
 
 
@@ -445,6 +466,18 @@ def _multiply(color: Triplet, factors: Triplet) -> tuple[float, float, float]:
 def _clamp(value: float) -> float:
     """Returns the value in range 0-1 nearest to a value"""
     return 0.0 if value <= 0 else 1.0 if value >= 1 else value
+
+
+def _clamp_color(color: Sequence[float]) -> list[float]:
+    """Returns each value of a color clamped to range 0-1"""
+    if isinstance(color[0], ndarray):
+        return [numpy.clip(value, 0, 1) for value in color]
+    return [_clamp(value) for value in color]
+
+
+def _make_table(values: Sequence[float]) -> ndarray:
+    """Returns the values of a curve or a CLUT as an array, without copying the codes of a CLUT"""
+    return numpy.frombuffer(values, numpy.uint8) if isinstance(values, bytes) else numpy.asarray(values)
 
 
 def _make_element(element: Element) -> Conversion:
@@ -486,6 +519,7 @@ def _make_CLUT(clut: CLUT) -> Conversion:
     The specification doesn't name a method. Photoshop interpolates like this: CMYK tables give its colors to 0.1 of
     255. LittleCMS uses tetrahedra, except for L*a*b*, which can be a few units of 255 off from Photoshop."""
     values, outputs, maximum = clut.values, clut.outputs, clut.maximum
+    table = _make_table(values)
     # The last grid point of each channel, and how far apart two neighbors are in `values`
     grid = []
     step = outputs
@@ -497,7 +531,8 @@ def _make_CLUT(clut: CLUT) -> Conversion:
     # The 3 last channels. A table with fewer doesn't use them.
     (last_1, step_1), (last_2, step_2), (last_3, step_3) = [(0, 0)] * (3 - len(grid)) + grid[-3:]
 
-    def interpolate_cube(offset: int, first: float, second: float, third: float) -> list[float]:
+    def interpolate_cube(
+        values: Sequence[float], offset: int, first: float, second: float, third: float) -> list[float]:
         # The 3 last channels at once, for speed: the weight of each of the 8 corners is the product of 3 fractions
         both = first * second
         only_first, only_second, neither = first - both, second - both, 1 - first - second + both
@@ -514,7 +549,7 @@ def _make_CLUT(clut: CLUT) -> Conversion:
     def interpolate(offset: int, cell: Sequence[tuple[float, int]]) -> Sequence[float]:
         if len(cell) == 3:
             first, second, third = cell
-            return interpolate_cube(offset, first[0], second[0], third[0])
+            return interpolate_cube(values, offset, first[0], second[0], third[0])
         if not cell:
             return values[offset:offset + outputs]
         (fraction, step), *others = cell
@@ -524,7 +559,27 @@ def _make_CLUT(clut: CLUT) -> Conversion:
         high = interpolate(offset + step, others)
         return [i + (j - i) * fraction for i, j in zip(low, high)]
 
+    def interpolate_arrays(offset: ndarray, cell: Sequence[tuple[ndarray, int]]) -> list[ndarray]:
+        if len(cell) == 3:
+            return interpolate_cube(table, offset, *[fraction for fraction, _ in cell])
+        if not cell:
+            return [table[offset + i].astype(float) for i in channels]
+        (fraction, step), *others = cell
+        low, high = interpolate_arrays(offset, others), interpolate_arrays(offset + step, others)
+        return [i + (j - i) * fraction for i, j in zip(low, high)]
+
+    def look_up_arrays(color: Sequence[ndarray]) -> list[ndarray]:
+        offset, cell = 0, []
+        for value, (last, step) in zip(color, grid):
+            position = numpy.clip(value, 0, 1) * last
+            index = numpy.minimum(position.astype(int), last - 1)
+            offset = offset + index * step
+            cell.append((position - index, step))
+        return [value / maximum for value in interpolate_arrays(offset, cell)]
+
     def look_up(color: Sequence[float]) -> list[float]:
+        if isinstance(color[0], ndarray):
+            return look_up_arrays(color)
         offset = 0
         cell = []   # How far the color is from the corner of its cell in each channel, 0-1, and the step
         for value, (last, step) in zip(color, grid):
@@ -552,20 +607,24 @@ def _make_CLUT(clut: CLUT) -> Conversion:
         return offset, first - index_1, second - index_2, third - index_3
 
     def look_up_3(color: Sequence[float]) -> list[float]:
-        return [value / maximum for value in interpolate_cube(*find_cube(*color))]
+        if isinstance(color[0], ndarray):
+            return look_up_arrays(color)
+        return [value / maximum for value in interpolate_cube(values, *find_cube(*color))]
 
     def look_up_4(color: Sequence[float]) -> list[float]:
         value, first, second, third = color
+        if isinstance(value, ndarray):
+            return look_up_arrays(color)
         offset, first, second, third = find_cube(first, second, third)
         last, step = grid[0]
         position = _clamp(value) * last
         index = int(position)
         fraction = position - index     # 0 at the last grid point, so the one after it isn't read
         offset += index * step
-        low = interpolate_cube(offset, first, second, third)
+        low = interpolate_cube(values, offset, first, second, third)
         if not fraction:
             return [value / maximum for value in low]
-        high = interpolate_cube(offset + step, first, second, third)
+        high = interpolate_cube(values, offset + step, first, second, third)
         return [(i + (j - i) * fraction) / maximum for i, j in zip(low, high)]
 
     return {3: look_up_3, 4: look_up_4}.get(len(grid), look_up)
@@ -597,11 +656,20 @@ def _raise(base: float, exponent: float) -> float:
         return inf
 
 
+def _raise_array(base: float | ndarray, exponent: float | ndarray) -> ndarray:
+    """Returns the powers of an array or to an array of exponents, as `_raise` does for one number"""
+    is_positive = base > 0
+    return where(is_positive, where(is_positive, base, 1.0) ** exponent, 0.0)
+
+
 def _make_parametric_curve(curve: ParametricCurve) -> CurveFunction:
     """Returns the function of a parametric curve"""
     g, a, b, c, d, e, f = _get_parameters(curve)
 
     def apply(value: float) -> float:
+        if isinstance(value, ndarray):
+            value = numpy.clip(value, 0, 1)
+            return numpy.clip(where(value >= d, _raise_array(a * value + b, g) + e, c * value + f), 0, 1)
         value = _clamp(value)
         return _clamp(_raise(a * value + b, g) + e if value >= d else c * value + f)
 
@@ -618,6 +686,10 @@ def _invert_parametric_curve(curve: ParametricCurve) -> CurveFunction | None:
     limit = _raise(a * d + b, g) + e if d > 0 else -inf
 
     def invert(value: float) -> float:
+        if isinstance(value, ndarray):
+            upper = numpy.clip((_raise_array(value - e, 1 / g) - b) / a, 0, 1)
+            lower = numpy.minimum(numpy.clip((value - f) / c, 0, 1) if c else 1.0, d)
+            return where(value <= lowest, 0.0, where(value >= limit, upper, lower))
         if value <= lowest:
             return 0.0
         if value >= limit:
@@ -638,7 +710,16 @@ def _make_segmented_curve(curve: SegmentedCurve) -> CurveFunction:
             start, end = break_points[index - 1:index + 1]
             # The sample at the start isn't stored: it's what the segment before gives there
             functions.append(_make_sampled_segment(segment, start, end, functions[-1](start)))
-    return lambda value: functions[bisect_left(break_points, value)](value)
+
+    def apply(value: float) -> float:
+        if isinstance(value, ndarray):
+            results, index = numpy.empty(len(value)), numpy.searchsorted(break_points, value)
+            for i, function in enumerate(functions):
+                results[index == i] = function(value[index == i])
+            return results
+        return functions[bisect_left(break_points, value)](value)
+
+    return apply
 
 
 def _make_formula(segment: FormulaSegment) -> CurveFunction:
@@ -646,28 +727,37 @@ def _make_formula(segment: FormulaSegment) -> CurveFunction:
     if segment.function_type == 0:      # Y = (a * X + b) ** g + c
         g, a, b, c = segment.parameters
         # Any base has the power 1, so the negative ones stay
-        return (lambda value: a * value + b + c) if g == 1 else lambda value: _raise(a * value + b, g) + c
+        if g == 1:
+            return lambda value: a * value + b + c
+        return lambda value: (_raise_array if isinstance(value, ndarray) else _raise)(a * value + b, g) + c
 
     if segment.function_type == 1:      # Y = a * log10(b * X ** g + c) + d
         g, a, b, c, d = segment.parameters
 
         def apply_logarithm(value: float) -> float:
+            if isinstance(value, ndarray):
+                base = b * _raise_array(value, g) + c
+                return where(base > 0, a * numpy.log10(where(base > 0, base, 1.0)) + d, d)
             base = b * _raise(value, g) + c
             return a * log10(base) + d if base > 0 else d
 
         return apply_logarithm
 
     a, b, c, d, e = segment.parameters  # Y = a * b ** (c * X + d) + e
-    return lambda value: a * _raise(b, c * value + d) + e
+    return lambda value: a * (_raise_array if isinstance(value, ndarray) else _raise)(b, c * value + d) + e
 
 
 def _make_sampled_segment(segment: SampledSegment, start: float, end: float, first: float) -> CurveFunction:
     """Returns the function of a sampled segment, for inputs above `start` and up to `end`"""
     values = (first, *segment.values)
     last = len(segment.values)
+    table = numpy.array(values)
 
     def interpolate(value: float) -> float:
         position = (value - start) / (end - start) * last
+        if isinstance(value, ndarray):
+            index = numpy.minimum(position.astype(int), last - 1)
+            return table[index] + (table[index + 1] - table[index]) * (position - index)
         index = min(int(position), last - 1)
         return values[index] + (values[index + 1] - values[index]) * (position - index)
 

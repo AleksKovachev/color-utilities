@@ -186,9 +186,9 @@ with cu.settings(allow_imaginary_colors=False):         # Only inside the block,
 * `threads`: how many threads convert an array of many colors, 1 by default
 
 ### **Many colors at once**
-The functions of `rgb`, `hue_models` and `transfer_functions`, and the conversions of `colorimetry` between RGB, XYZ and
-the CIE and Oklab color spaces with its gamut functions, also take numpy arrays of many colors, such as images. That's
-usually 25 to 140 times faster than calling them for each color, with the same results:
+The functions of `rgb`, `hue_models`, `cmyk` and `transfer_functions`, and those of `colorimetry` for the conversions,
+the gamuts and ICC profiles, also take numpy arrays of many colors, such as images. That's usually 25 to 140 times faster
+than calling them for each color, with the same results:
 ```python
 import numpy
 from color_utilities import HSL_to_RGB, HueOut, RGB_to_Hex, RGB_to_HSL
@@ -201,6 +201,8 @@ hexes = RGB_to_Hex(image)                           # An array of strings: (1080
 * The last axis holds the values of each color. An array with only one axis is a single color.
 * Arrays of ints hold code values and arrays of floats values in range 0-1, as for a single color. The `depth` isn't taken
   from the type of the array: a 16-bit image needs `depth=16`.
+* Ints of C, M, Y, K are percentages. The CMYK images of Pillow have values in range 0-255, so they need to be divided
+  first: `CMYK_to_RGB(image / 255)`.
 * Rounded R, G, B values come back in the smallest type that holds the depth, such as `uint8`. Calculating with them can
   overflow: 200 + 100 is 44 in `uint8`. Float results are `float32` if the array is, and `float64` otherwise.
 * The transfer functions don't clamp, and these types can't hold a value outside the range of the depth. `RGBOut.ROUND`

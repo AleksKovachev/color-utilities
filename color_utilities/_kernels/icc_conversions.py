@@ -6,8 +6,9 @@ Preparing a conversion takes up to 10 ms, so the functions `get_...` keep the pr
 from functools import lru_cache
 from typing import Final
 
-from numpy import array
-from numpy.linalg import lstsq
+import numpy
+from numpy import array, ndarray, where
+from numpy.linalg import lstsq, pinv
 
 from . import icc
 from .cie import Lab_to_XYZ, XYZ_to_Lab
@@ -58,7 +59,8 @@ def get_ICC_conversion(
     The other arguments are those of `make_ICC_conversion`.
 
     ### Returns:
-        Conversion: A function that takes a color as one tuple and returns the converted one
+        Conversion: A function that takes a color as one tuple and returns the converted one. \
+            Arrays in the tuple, one for each value of a color, convert many colors at once.
 
     ### Raises:
         ValueError: If a profile has no data for its side of the conversion
@@ -127,7 +129,7 @@ def is_printable(
     profile: str | bytes,
     tolerance: float,
     matrix_source: MatrixSource,
-    options: TransferOptions = ()) -> bool:
+    options: TransferOptions = ()) -> bool | ndarray:
     """### Returns whether any inks of a press print a color, relative to the white of the paper
 
     The black point isn't compensated, so a color that the press can print stays as it is.
@@ -148,6 +150,8 @@ def is_printable(
     LAB = get_ICC_conversion(space, LAB_space, intent, False, matrix_source, source_options=options)(color)
     inks = get_ICC_conversion(LAB_space, profile, intent, False, matrix_source)(LAB)
     view_print = get_ICC_conversion(profile, LAB_space, intent, False, matrix_source)
+    if isinstance(LAB[0], ndarray):
+        return _are_printable(array(LAB), array(inks), view_print, tolerance)
     printed = view_print(inks)
     # The tables of the inks are coarse: some printable colors, such as pale blues, get inks that are 3 or more away. The
     # tables of the printed colors are exact, so the inks are improved with them (the Gauss-Newton method).
@@ -164,6 +168,30 @@ def is_printable(
         inks = tuple(min(max(ink + step, 0.0), 1.0) for ink, step in zip(inks, steps))
         printed = view_print(inks)
     return get_DeltaE2000(LAB, printed, 1, 1, 1) <= tolerance
+
+
+def _are_printable(LAB: ndarray, inks: ndarray, view_print: icc.Conversion, tolerance: float) -> ndarray:
+    """Returns whether any inks print each of many L*a*b* colors, for `is_printable`, whose comments explain the steps.
+    The arrays have one row for each value of a color."""
+    results = numpy.zeros(LAB.shape[1], bool)
+    index = numpy.arange(LAB.shape[1])      # The places of the colors that aren't found yet
+    for step in range(MAX_INK_STEPS + 1):
+        printed = array(view_print(inks))
+        is_found = get_DeltaE2000(LAB, printed, 1, 1, 1) <= tolerance
+        results[index[is_found]] = True
+        if step == MAX_INK_STEPS or is_found.all():
+            break
+        index, LAB, inks, printed = index[~is_found], LAB[:, ~is_found], inks[:, ~is_found], printed[:, ~is_found]
+        slopes = []
+        for row, ink in enumerate(inks):
+            change = where(ink < 0.5, INK_CHANGE, -INK_CHANGE)
+            changed = array(view_print((*inks[:row], ink + change, *inks[row + 1:])))
+            slopes.append((changed - printed) / change)
+        # One matrix for each color, with a column for each ink. pinv takes many at once, which lstsq doesn't.
+        inverses = pinv(numpy.transpose(slopes, (2, 1, 0)), rcond=0.02)
+        steps = numpy.matmul(inverses, (LAB - printed).T[:, :, None])[:, :, 0].T
+        inks = numpy.clip(inks + steps, 0.0, 1.0)
+    return results
 
 
 def make_ICC_conversion(
@@ -216,9 +244,16 @@ def make_ICC_conversion(
     elif target is not IndependentSpace.LAB and isinstance(source, ICCProfile) and source.connection_space == "Lab":
         # 6.4: tables can hold L*a*b* values that no color has, such as a black with a large chroma. Their X, Y and Z are
         # clipped. Photoshop doesn't clip them with the compensation.
-        steps.append(lambda color: [max(value, 0.0) for value in color])
+        steps.append(_clip_negatives)
     steps.append(_make_XYZ_to_space(target, intent, matrix_source, dict(target_options), gamut, mapping))
     return icc.chain(steps)
+
+
+def _clip_negatives(XYZ: Triplet) -> list[float]:
+    """Returns X, Y, Z with the negative ones raised to 0"""
+    if isinstance(XYZ[0], ndarray):
+        return [numpy.maximum(value, 0.0) for value in XYZ]
+    return [max(value, 0.0) for value in XYZ]
 
 
 def _make_space_to_XYZ(
