@@ -1,6 +1,8 @@
 """Conversions between RGB and XYZ, and from one RGB color space to another"""
 # pylint: disable=invalid-name, unpacking-non-sequence
-from .._internal import inputs, numeric, outputs
+from numpy import ndarray
+
+from .._internal import arrays, inputs, numeric, outputs
 from .._kernels import colorimetry as colorimetry_kernels
 from .._kernels import gamut as gamut_kernels
 from .._kernels import rgb_xyz as rgb_xyz_kernels
@@ -21,7 +23,7 @@ def RGB_to_XYZ(
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
     output = ScaleOut.DIRECT,
-    options: dict | None = None) -> TupleTriplet:
+    options: dict | None = None) -> TupleTriplet | ndarray:
     """### Takes an RGB color in any color space and returns its XYZ values (where Y is Luminance)
 
     #### `white` can also be the X, Y, Z values of a white that isn't an `Illuminant` member, such as a measured \
@@ -29,7 +31,8 @@ def RGB_to_XYZ(
 
     ### Args:
         `color` (AnyColor): String "decade", "#facade", consecutive values either \
-                in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
+                in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges, or \
+                a numpy array of many colors, such as an image, which gives an array of the same shape
         `depth` (int | None, optional): The bit depth of the input RGB values, also passed to the transfer \
             function. None reads ints as 8-bit and leaves the transfer function its own default depth. \
             Defaults to None.
@@ -49,7 +52,7 @@ def RGB_to_XYZ(
     The adaptation methods are described in the Adaptation enum.
 
     ### Returns:
-        TupleTriplet: X, Y, Z
+        TupleTriplet | ndarray: X, Y, Z
 
     ### References:
         - Bruce Lindbloom, the RGB to XYZ matrix: http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
@@ -58,7 +61,10 @@ def RGB_to_XYZ(
             https://color.org/whitepapers/ICC_White_Paper_55_Profiling_with_D65_+_10deg.pdf
         - The references of the color space's transfer function, in the `transfer_functions` package
     """
-
+    if len(color) == 1 and isinstance(color[0], ndarray):
+        return arrays.convert_array(
+            RGB_to_XYZ, color[0], depth=depth, white=white, observer=observer,
+            adaptation=adaptation, color_space=color_space, output=output, options=options)
     white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         white=white, observer=observer, color_space=color_space, adaptation=adaptation)
     options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
@@ -88,27 +94,28 @@ def XYZ_to_RGB(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    options: dict | None = None) -> HexOrTuple:
+    options: dict | None = None) -> HexOrTuple | ndarray:
     """### Takes XYZ color and returns its RGB values in any color space
 
     #### `white` can also be the X, Y, Z values of a white that isn't an `Illuminant` member, such as a measured \
         one. `white` then always gives exactly RGB white, so even the color space's own white is adapted from.
 
     ### Args:
-        `XYZ` (NumericColor): XYZ value in 3 consecutive int(0, 100), float(0, 100) or float(0, 1)  \
-            or list/tuple containing the same
+        `XYZ` (NumericColor): XYZ value in 3 consecutive int(0, 100), float(0, 100) or float(0, 1) \
+            or list/tuple containing the same, or a numpy array of many colors, such as an image, \
+            which gives an array of the same shape
         `big_float` (bool, optional): Whether the input XYZ values are floats in range 0-100. Defaults to True.
-        `depth` (int | None, optional): The bit depth of the output RGB values, also passed to the transfer \
-            function. None gives 8-bit output and leaves the transfer function its own default depth. \
-            Defaults to None.
+        `depth` (int | None, optional): The bit depth of the output RGB values, also passed to the \
+            transfer function. None gives 8-bit output and leaves the transfer function its own \
+            default depth. Defaults to None.
         `white` (Illuminant | Triplet, optional): The white of the input XYZ color, see `Illuminant`. Defaults to D65.
         `observer` (Observer, optional): The observer of the input XYZ color. Defaults to DEG_2.
         `adaptation` (Adaptation): The adaptation method to be used between whites. Defaults to BRADFORD
         `color_space` (ColorSpace, optional): The target color space of the RGB color. Defaults to SRGB.
         `gamut` (Gamut, optional): What a color outside the color space's range gets, see `Gamut`. \
             Defaults to CLIP.
-        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
-            BINARY_SEARCH.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. \
+            Defaults to BINARY_SEARCH.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
         `options` (dict | None, optional): The options of the color space's transfer function, \
             such as {"EI": 1600}. The `ColorSpace` docstring lists the ones of each color space, \
@@ -122,11 +129,11 @@ def XYZ_to_RGB(
 
     ### Raises:
         TypeError: If `gamut` isn't a Gamut member or `mapping` isn't a GamutMapping member
-        ValueError: With `Gamut.KEEP`, for a color outside the color space's range and a `HEX`, `HEXP` or \
-            `ROUND` output. With `GamutMapping.EDGE_SEEKER`, for a color space it can't map into.
+        ValueError: With `Gamut.KEEP`, for a color outside the color space's range and a `HEX`, `HEXP` \
+            or `ROUND` output. With `GamutMapping.EDGE_SEEKER`, for a color space it can't map into.
 
     ### Returns:
-        HexOrTuple: Red, Green, Blue
+        HexOrTuple | ndarray: Red, Green, Blue
 
     ### References:
         - Bruce Lindbloom, the RGB to XYZ matrix: http://www.brucelindbloom.com/index.html?Eqn_RGB_XYZ_Matrix.html
@@ -136,6 +143,11 @@ def XYZ_to_RGB(
         - The references of the color space's transfer function, in the `transfer_functions` package
         - The references of `GamutMapping`, for `Gamut.MAP`
     """
+    if len(XYZ) == 1 and isinstance(XYZ[0], ndarray):
+        return arrays.convert_array(
+            XYZ_to_RGB, XYZ[0], big_float=big_float, depth=depth, white=white, observer=observer,
+            adaptation=adaptation, color_space=color_space, gamut=gamut, mapping=mapping,
+            output=output, options=options)
     # Refine arguments to be the correct type and form
     white, observer, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(
         white=white, observer=observer, color_space=color_space, adaptation=adaptation)
@@ -172,7 +184,7 @@ def RGB_to_RGB(
     mapping = GamutMapping.BINARY_SEARCH,
     source_options: dict | None = None,
     target_options: dict | None = None,
-    output = RGBOut.ROUND) -> HexOrTuple:
+    output = RGBOut.ROUND) -> HexOrTuple | ndarray:
     """### Converts an RGB color from one color space to another, for example sRGB to Adobe RGB or \
         Rec. 709 to Rec. 2020
 
@@ -184,36 +196,42 @@ def RGB_to_RGB(
 
     ### Args:
         `color` (AnyColor): String "decade", "#facade", consecutive values either \
-                in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
+                in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges, or \
+                a numpy array of many colors, such as an image, which gives an array of the same shape
         `source` (ColorSpace): The color space of the input values
         `target` (ColorSpace): The color space of the output values
-        `depth` (int | None, optional): The bit depth of the input RGB values, also passed to the source's transfer \
-            function. None reads ints as 8-bit and leaves the transfer function its own default depth. \
-            Defaults to None.
-        `target_depth` (int | None, optional): The bit depth of the output RGB values, also passed to the target's \
-            transfer function. None uses `depth`. Defaults to None.
-        `adaptation` (Adaptation, optional): The adaptation method from the source's white to the target's, also \
-            used by `Gamut.MAP`. Defaults to BRADFORD.
+        `depth` (int | None, optional): The bit depth of the input RGB values, also passed to the \
+            source's transfer function. None reads ints as 8-bit and leaves the transfer function \
+            its own default depth. Defaults to None.
+        `target_depth` (int | None, optional): The bit depth of the output RGB values, also passed \
+            to the target's transfer function. None uses `depth`. Defaults to None.
+        `adaptation` (Adaptation, optional): The adaptation method from the source's white to the \
+            target's, also used by `Gamut.MAP`. Defaults to BRADFORD.
         `gamut` (Gamut, optional): What a color outside the target's range gets, see `Gamut`. Defaults to CLIP.
-        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. Defaults to \
-            BINARY_SEARCH.
-        `source_options` (dict | None, optional): The options of the source's transfer function, as the \
-            `options` of `RGB_to_XYZ` (listed in the `ColorSpace` docstring). Defaults to None.
-        `target_options` (dict | None, optional): The options of the target's transfer function, as the \
-            `options` of `XYZ_to_RGB`. Defaults to None.
+        `mapping` (GamutMapping, optional): The algorithm of `Gamut.MAP`, see `GamutMapping`. \
+            Defaults to BINARY_SEARCH.
+        `source_options` (dict | None, optional): The options of the source's transfer function, \
+            as the `options` of `RGB_to_XYZ` (listed in the `ColorSpace` docstring). Defaults to None.
+        `target_options` (dict | None, optional): The options of the target's transfer function, \
+            as the `options` of `XYZ_to_RGB`. Defaults to None.
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Raises:
         TypeError: If an argument isn't a member of its enum, or a transfer function doesn't take an option
 
     ### Returns:
-        HexOrTuple: Red, Green, Blue
+        HexOrTuple | ndarray: Red, Green, Blue
 
     ### References:
         - The references of `colorimetry.get_conversion_matrix`
         - The references of the two color spaces' transfer functions, in the `transfer_functions` package
         - The references of `GamutMapping`, for `Gamut.MAP`
     """
+    if len(color) == 1 and isinstance(color[0], ndarray):
+        return arrays.convert_array(
+            RGB_to_RGB, color[0], source=source, target=target, depth=depth,
+            target_depth=target_depth, adaptation=adaptation, gamut=gamut, mapping=mapping,
+            source_options=source_options, target_options=target_options, output=output)
     _, _, source, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=source, adaptation=adaptation)
     target = colorimetry_kernels.check_colorimetry(color_space=target)[2]
     if not isinstance(gamut, Gamut):

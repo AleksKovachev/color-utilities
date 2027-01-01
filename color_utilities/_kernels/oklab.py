@@ -1,10 +1,15 @@
 """The math of Oklab and OkLCh, with no checks and no formatting
 
 X, Y, Z are on the 0-1 scale, relative to Oklab's white, `Illuminant.CSS_D65`. L is 0 at black and 1 at that white.
+
+The conversions also take one array for each value of a color, for many colors at once, and return the same form.
 """
 # pylint: disable=invalid-name
 from math import copysign
 from typing import Final
+
+import numpy
+from numpy import ndarray
 
 from .._internal import numeric
 from ..data.oklab import OKLAB_MATRICES
@@ -31,7 +36,10 @@ def XYZ_to_Oklab(XYZ: Triplet) -> tuple[float, float, float]:
     # The cone responses (LMS) and their cube roots. The roots keep the sign, as CSS's Math.cbrt does:
     # XYZ values outside the spectral locus can give a negative response.
     LMS = numeric.apply_matrix(OKLAB_MATRICES["XYZ to LMS"], XYZ)
-    LMS = [copysign(abs(i) ** (1 / 3), i) for i in LMS]
+    if isinstance(LMS[0], ndarray):
+        LMS = [numpy.copysign(abs(i) ** (1 / 3), i) for i in LMS]
+    else:
+        LMS = [copysign(abs(i) ** (1 / 3), i) for i in LMS]
     return numeric.apply_matrix(OKLAB_MATRICES["LMS to Lab"], LMS)
 
 

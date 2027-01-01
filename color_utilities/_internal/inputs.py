@@ -165,13 +165,22 @@ def check_limits(values: tuple, limits: tuple, names: tuple) -> None:
     """### Raises a ValueError for the first value outside its limits
 
     ### Args:
-        `values` (tuple): The values
+        `values` (tuple): The values, or one array for each of them
         `limits` (tuple): One (lowest, highest) pair for each value. -inf or inf leaves an end open.
         `names` (tuple): The name of each value, for the error message
 
     ### Raises:
         ValueError: "S = 120 is outside 0-100!"
     """
+    if isinstance(values[0], ndarray):
+        check_array_limits(values, limits, names)
+    else:
+        _check_color_limits(values, limits, names)
+
+
+def _check_color_limits(values: tuple, limits: tuple, names: tuple) -> None:
+    """Checks the limits of a single color. The checks of R, G, B and of the hue models call it \
+        directly, since they already know that they have one."""
     for value, (lowest, highest), name in zip(values, limits, names):
         if not lowest <= value <= highest:
             raise ValueError(_describe_limits(name, value, lowest, highest))
@@ -301,14 +310,14 @@ def check_color(
     if isinstance(R, int) and isinstance(G, int) and isinstance(B, int):
         if limits is not None:
             code_limits = (limits[0] * max_value, limits[1] * max_value)
-            check_limits((R, G, B), (code_limits,) * 3, ("R", "G", "B"))
+            _check_color_limits((R, G, B), (code_limits,) * 3, ("R", "G", "B"))
         if normalized:
             return R / max_value, G / max_value, B / max_value
         return R, G, B
 
     if isinstance(R, float) and isinstance(G, float) and isinstance(B, float):
         if limits is not None:
-            check_limits((R, G, B), (limits,) * 3, ("R", "G", "B"))
+            _check_color_limits((R, G, B), (limits,) * 3, ("R", "G", "B"))
         if normalized or normalized is None:
             return R, G, B
         return R * max_value, G * max_value, B * max_value
@@ -402,7 +411,7 @@ def check_HSW(vals: tuple | list, output = HueOut.ROUND) -> HueTriplet:
         raise TypeError("Wrong output type!")
 
     if all(isinstance(i, int) for i in (H, S, W)):
-        check_limits((S, W), ((0, 100),) * 2, ("S", "W"))
+        _check_color_limits((S, W), ((0, 100),) * 2, ("S", "W"))
         H = numeric.wrap_hue(H)
         match output:
             case HueOut.NORMALIZED:
@@ -413,7 +422,7 @@ def check_HSW(vals: tuple | list, output = HueOut.ROUND) -> HueTriplet:
                 return H, S, W
 
     if isinstance(S, float) and isinstance(W, float):
-        check_limits((S, W), ((0, 1),) * 2, ("S", "W"))
+        _check_color_limits((S, W), ((0, 1),) * 2, ("S", "W"))
         # An int H is in degrees, a float H in revolutions (0-1)
         if isinstance(H, int):
             degrees_ = numeric.wrap_hue(H)
@@ -628,7 +637,7 @@ def check_XYZ(XYZ, normalized: bool = False, big_float: bool = True) -> TupleTri
 
     ### Args:
         `XYZ` (tuple | list): X, Y, Z as 3 values or a tuple/list containing 1 tuple/list with the same, \
-            all ints (on the 0-100 scale) or all floats
+            all ints (on the 0-100 scale) or all floats. The `Channels` of many colors come back as 3 arrays.
         `normalized` (bool, optional): Whether to return the result on the 0-1 scale rather than the default 0-100
         `big_float` (bool, optional): Whether the input XYZ values are floats on the 0-100 scale
 
@@ -650,6 +659,8 @@ def check_XYZ(XYZ, normalized: bool = False, big_float: bool = True) -> TupleTri
         scale = 100
     elif all(isinstance(i, float) for i in (X, Y, Z)):
         scale = 1
+    elif isinstance(X, ndarray):
+        scale = 100 if big_float or X.dtype.kind == "i" else 1
     else:
         raise TypeError(f"X, Y and Z must be all ints or all floats, got {(X, Y, Z)}!")
 
@@ -698,7 +709,8 @@ def check_Lab(LAB) -> TupleTriplet:
         Lab has no normalized form, so ints and floats are on the same scale and can be mixed.
 
     ### Args:
-        `LAB` (tuple | list): L*, a*, b* as 3 values or a tuple/list containing 1 tuple/list with the same
+        `LAB` (tuple | list): L*, a*, b* as 3 values or a tuple/list containing 1 tuple/list with \
+            the same. The `Channels` of many colors come back as 3 arrays.
 
     ### Raises:
         TypeError: If a value isn't a number
@@ -714,6 +726,8 @@ def check_Lab(LAB) -> TupleTriplet:
     L, A, B = check_numbers(LAB, 3, "L*, a*, b*")
     if not settings.allow_imaginary_colors:
         check_limits((L,), ((0, inf),), ("L*",))
+    if isinstance(L, ndarray):
+        return tuple(i.astype(numpy.float64) for i in (L, A, B))
     return float(L), float(A), float(B)
 
 
@@ -724,7 +738,7 @@ def check_Yxy(Yxy, big_float: bool = True) -> TupleTriplet:
         `Yxy` (tuple | list): Y as an int or a float on the 0-100 scale or a float on the 0-1 scale (100 or 1 \
             at the white, and higher for colors brighter than it), and x, y as chromaticity coordinates in \
             range 0-1, or a tuple/list containing 1 tuple/list with the same. Imaginary colors can have Y below \
-            0, x and y outside 0-1, and x + y above 1.
+            0, x and y outside 0-1, and x + y above 1. The `Channels` of many colors come back as 3 arrays.
         `big_float` (bool, optional): Whether a float Y is on the 0-100 scale (an int Y always is). Defaults to True.
 
     ### Raises:
@@ -736,6 +750,8 @@ def check_Yxy(Yxy, big_float: bool = True) -> TupleTriplet:
         TupleTriplet: Y, x, y as floats, Y on the 0-1 scale
     """
     Y, x, y = check_numbers(Yxy, 3, "Y, x, y")
+    if isinstance(Y, ndarray):
+        return _read_Yxy_arrays(Y, x, y, big_float)
     if isinstance(Y, int) or big_float:
         Y /= 100
     if not settings.allow_imaginary_colors and not (0 <= Y and 0 <= x <= 1 and 0 <= y <= 1 and x + y <= 1):
@@ -745,6 +761,21 @@ def check_Yxy(Yxy, big_float: bool = True) -> TupleTriplet:
         raise ValueError("y can only be 0 for black (Y = 0)")
 
     return Y, x, y
+
+
+def _read_Yxy_arrays(Y: ndarray, x: ndarray, y: ndarray, big_float: bool) -> tuple[ndarray, ndarray, ndarray]:
+    """Returns the Y, x, y of many colors as floats, Y on the 0-1 scale, for `check_Yxy`"""
+    if big_float or Y.dtype.kind == "i":
+        Y = Y / 100
+    if not settings.allow_imaginary_colors:
+        is_wrong = (Y < 0) | (x < 0) | (x > 1) | (y < 0) | (y > 1) | (x + y > 1)
+        if is_wrong.any():
+            raise ArrayValueError("Y must be 0 or more, x and y in range 0-1 with x + y <= 1 (imaginary colors are "
+                                  "off in settings.allow_imaginary_colors)!", int(is_wrong.argmax()))
+    is_wrong = (y == 0) & (Y != 0)
+    if is_wrong.any():
+        raise ArrayValueError("y can only be 0 for black (Y = 0)!", int(is_wrong.argmax()))
+    return Y, x.astype(numpy.float64), y.astype(numpy.float64)
 
 
 def check_independent(values, space: IndependentSpace, big_float: bool = True) -> tuple:

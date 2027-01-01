@@ -1,5 +1,6 @@
 """The helpers that format the results of the public functions"""
-# pylint: disable=invalid-name
+# A list inside tuple() takes less time than a generator for 3 values
+# pylint: disable=invalid-name, consider-using-generator
 from collections.abc import Sequence
 from math import degrees
 from typing import Final
@@ -38,8 +39,8 @@ def format_Hex(codes: tuple[int, ...], depth: int = 8, pound: bool = True) -> st
 
 
 def format_Hex_array(codes: Sequence[ndarray], depth: int = 8, pound: bool = True) -> ndarray:
-    """### Writes the R, G, B code values of many colors, one int64 array for each of R, G and B, as an array of hex \
-        colors, as `format_Hex` does"""
+    """### Writes the R, G, B code values of many colors, one int64 array for each of R, G and B, \
+        as an array of hex colors, as `format_Hex` does"""
     digits = len(f"{(2 ** depth) - 1:x}")
     start = 1 if pound else 0
     characters = numpy.full((len(codes[0]), start + 3 * digits), ord("#"), numpy.uint32)
@@ -150,14 +151,14 @@ def apply_gamut(RGB: Triplet, gamut: Gamut, output: RGBOut, depth: int = 8) -> T
         `output` (RGBOut): The output format the values go to
         `depth` (int): The bit depth of the output. Defaults to 8-bit (range 0-255).
 
-    With `KEEP` and a `HEX`, `HEXP` or `ROUND` output, a value that rounds to a code inside the range is \
-        clipped instead of raising: a D65 white comes out of the sRGB matrix with G = 1.0000097, which is \
-        255.0025 at 8 bits and rounds to 255.
+    With `KEEP` and a `HEX`, `HEXP` or `ROUND` output, a value that rounds to a code inside the \
+        range is clipped instead of raising: a D65 white comes out of the sRGB matrix with \
+        G = 1.0000097, which is 255.0025 at 8 bits and rounds to 255.
 
     ### Raises:
         TypeError: If `gamut` isn't a Gamut member
-        ValueError: With `KEEP`, if `output` is `HEX`, `HEXP` or `ROUND` and a value rounds to a code outside \
-            0-(2^depth - 1)
+        ValueError: With `KEEP`, if `output` is `HEX`, `HEXP` or `ROUND` and a value rounds to a \
+            code outside 0-(2^depth - 1)
 
     ### Returns:
         TupleTriplet: R, G, B as Python floats
@@ -198,14 +199,14 @@ def _apply_gamut_arrays(RGB: tuple[ndarray, ...], gamut: Gamut, output: RGBOut, 
 
 
 def return_RGBA(RGBA: tuple | list, output: RGBOut, depth: int = 8) -> HexOrTuple:
-    """### Returns R, G, B and the alpha in the output format `output` asks for, the alpha in the same form \
-        as each of R, G and B
+    """### Returns R, G, B and the alpha in the output format `output` asks for, the alpha in the \
+        same form as each of R, G and B
 
     ### Args:
         `RGBA` (tuple | list): R, G, B and the alpha in range 0-1. Values outside it are clamped.
-        `output` (RGBOut): The output format, see `RGBOut`. `HEX` and `HEXP` add the alpha's hex digits at \
-            the end, "ff800080". The others give a tuple of 4 values, the alpha in range 0-255 for `ROUND` \
-            and `DIRECT` and 0-1 for `NORMALIZED`.
+        `output` (RGBOut): The output format, see `RGBOut`. `HEX` and `HEXP` add the alpha's hex \
+            digits at the end, "ff800080". The others give a tuple of 4 values, the alpha in \
+            range 0-255 for `ROUND` and `DIRECT` and 0-1 for `NORMALIZED`.
         `depth` (int): The bit depth of the output. Defaults to 8-bit (range 0-255)
 
     ### Raises:
@@ -238,8 +239,8 @@ def return_HSW(HSW: tuple | list, output: HueOut, normalized_input: bool = False
     """### Returns H, S, W values in the output format `output` asks for
 
     ### Args:
-        `HSW` (tuple | list): Hue, Saturation, Wildcard (Either Value, Lightness or Intensity), or one array for \
-            each of them, which gives one array
+        `HSW` (tuple | list): Hue, Saturation, Wildcard (Either Value, Lightness or Intensity), \
+            or one array for each of them, which gives one array
         `output` (HueOut): The output format, see `HueOut`
         `normalized_input` (bool): Whether the H, S, W values are in range 0-1 or the default range 0-100
 
@@ -272,8 +273,8 @@ def return_HSW(HSW: tuple | list, output: HueOut, normalized_input: bool = False
 
 
 def _return_HSW_array(HSW: Sequence[ndarray], output: HueOut, normalized_input: bool) -> ndarray:
-    """Returns the H, S, W of many colors as one array with a color in each row, for `return_HSW`: int64 for `ROUND` \
-        and float64 for the others, where the hue of `HALF_NORMALIZED` is a whole number"""
+    """Returns the H, S, W of many colors as one array with a color in each row, for `return_HSW`: int64 \
+        for `ROUND` and float64 for the others, where the hue of `HALF_NORMALIZED` is a whole number"""
     H, S, W = HSW if normalized_input else (HSW[0] / 360, HSW[1] / 100, HSW[2] / 100)
     H = numeric.wrap_hue_array(H, 1)
     # Float noise can put S or W a hair above 1
@@ -327,8 +328,8 @@ def return_YCbCr(YCbCr: Triplet, output: ScaleOut, depth: int = 8, legal: bool =
 
     ### Args:
         `YCbCr` (Triplet): E'Y in range 0-1 and E'CB, E'CR in range -0.5 to 0.5
-        `output` (ScaleOut): `NORMALIZED` returns the signals, `DIRECT` the code values as floats, not clipped, \
-            and `ROUND` the int code values
+        `output` (ScaleOut): `NORMALIZED` returns the signals, `DIRECT` the code values as floats, \
+            not clipped, and `ROUND` the int code values
         `depth` (int, optional): The bit depth of the code values, already checked. Defaults to 8.
         `legal` (bool, optional): Legal (narrow) range codes or full range codes. Defaults to True.
 
@@ -348,10 +349,10 @@ def return_YCbCr(YCbCr: Triplet, output: ScaleOut, depth: int = 8, legal: bool =
         return Y, Cb, Cr
 
     # Quantization (ITU-T H.273, 8.3, eq. 30 to 32 and 36 to 38):
-    # * Legal (narrow) range: D = (219 E'Y + 16) * 2^(n - 8) and D = (224 E'C + 128) * 2^(n - 8), as in
-    #   BT.601-7 2.5.3 and BT.709-6 item 3.4
-    # * Full range: D = (2^n - 1) E'Y and D = (2^n - 1) E'C + 2^(n - 1). With the BT.601 weights at 8 bits,
-    #   this is JPEG's Y'CbCr (ITU-T T.871, 7)
+    # * Legal (narrow) range: D = (219 E'Y + 16) * 2^(n - 8) and D = (224 E'C + 128) * 2^(n - 8), as
+    #   in BT.601-7 2.5.3 and BT.709-6 item 3.4
+    # * Full range: D = (2^n - 1) E'Y and D = (2^n - 1) E'C + 2^(n - 1). With the BT.601 weights at
+    #   8 bits, this is JPEG's Y'CbCr (ITU-T T.871, 7)
     max_value = (2 ** depth) - 1
     if legal:
         scale = 2 ** (depth - 8)
@@ -363,8 +364,8 @@ def return_YCbCr(YCbCr: Triplet, output: ScaleOut, depth: int = 8, legal: bool =
         return Y, Cb, Cr
 
     # The standards round halves up, Round(x) = Floor(x + 0.5) (H.273 eq. 8, T.871 7, BT.601-7 2.5.3),
-    # unlike Python's round(), and clip to the code range (H.273 Clip1, T.871 7): at 8 bits the full
-    # range Cb and Cr reach 255.5. round_half_up also rounds up an exact half that float noise put a hair below .5.
+    # unlike Python's round(), and clip to the code range (H.273 Clip1, T.871 7): at 8 bits the full range
+    # Cb and Cr reach 255.5. round_half_up also rounds up an exact half that float noise put a hair below .5.
     return tuple(min(max(numeric.round_half_up(i), 0), max_value) for i in (Y, Cb, Cr))
 
 
@@ -372,10 +373,10 @@ def return_LStar(values: Triplet, output: LStarOut, has_hue: bool = False) -> Tu
     """### Returns L*a*b*, L*u*v*, LCh(ab) or LCh(uv) values in the output format `output` asks for
 
     ### Args:
-        `values` (Triplet): The 3 values, L* on the 0-100 scale
+        `values` (Triplet): The 3 values, L* on the 0-100 scale, or one array for each of them, which gives one array
         `output` (LStarOut): The output format, see `LStarOut`
-        `has_hue` (bool, optional): Whether the third value is a hue in degrees, which `ROUND` gives in range \
-            0-359. Defaults to False.
+        `has_hue` (bool, optional): Whether the third value is a hue in degrees, which `ROUND` \
+            gives in range 0-359. Defaults to False.
 
     ### Raises:
         TypeError: If `output` isn't an LStarOut member
@@ -386,8 +387,13 @@ def return_LStar(values: Triplet, output: LStarOut, has_hue: bool = False) -> Tu
     if not isinstance(output, LStarOut):
         raise TypeError("Wrong output type!")
     # These spaces have no normalized form, so the values are never scaled
+    if isinstance(values[0], ndarray):
+        if output == LStarOut.DIRECT:
+            return numpy.stack(values, axis=-1).astype(numpy.float64)
+        first, second, third = (numeric.round_half_up_array(i) for i in values)
+        return numpy.stack((first, second, third % 360 if has_hue else third), axis=-1)
     if output == LStarOut.DIRECT:
-        return tuple(float(i) for i in values)
+        return tuple([float(i) for i in values])
     first, second, third = (numeric.round_half_up(float(i)) for i in values)
     # 359.6 rounds to 360, which is 0
     return first, second, numeric.wrap_hue(third) if has_hue else third
@@ -400,8 +406,8 @@ def return_ICC_color(
     ### Args:
         `values` (Sequence[float]): The values as the kernels give them
         `space` (str): The color space, a key of `CHANNELS`
-        `output` (RGBOut | ScaleOut | LStarOut | None): The output format: `RGBOut` for RGB, `LStarOut` for L*a*b* and \
-            `ScaleOut` for the others. None gives rounded values, but unrounded ones for L*a*b* and XYZ.
+        `output` (RGBOut | ScaleOut | LStarOut | None): The output format: `RGBOut` for RGB, `LStarOut` for L*a*b* \
+            and `ScaleOut` for the others. None gives rounded values, but unrounded ones for L*a*b* and XYZ.
         `depth` (int): The bit depth of R, G, B. Defaults to 8-bit (range 0-255).
 
     ### Raises:
@@ -427,7 +433,8 @@ def return_scale(
     """### Returns normalized values on their scales, in the output format `output` asks for
 
     ### Args:
-        `values` (tuple | list): The values, each divided by its scale (XYZ in range 0-1 for a 0-100 scale)
+        `values` (tuple | list): The values, each divided by its scale (XYZ in range 0-1 for \
+            a 0-100 scale), or one array for each of them, which gives one array
         `output` (ScaleOut): The output format, see `ScaleOut`. `NORMALIZED` returns the values as \
             they are, `DIRECT` multiplies them by their scale and `ROUND` also rounds them (halves up).
         `scales` (int | float | tuple, optional): What a normalized 1 becomes in the `DIRECT` and \
@@ -448,8 +455,16 @@ def return_scale(
     scales = scales if isinstance(scales, tuple) else (scales,) * count
     rounded = rounded if isinstance(rounded, tuple) else (rounded,) * count
 
+    if isinstance(values[0], ndarray):
+        if output == ScaleOut.NORMALIZED:
+            return numpy.stack(values, axis=-1).astype(numpy.float64)
+        scaled = [value * scale for value, scale in zip(values, scales)]
+        if output == ScaleOut.ROUND:
+            scaled = [numeric.round_half_up_array(value) if rounds else value
+                      for value, rounds in zip(scaled, rounded)]
+        return numpy.stack(scaled, axis=-1)
     if output == ScaleOut.NORMALIZED:
-        return tuple(float(value) for value in values)
-    scaled = (float(value) * scale for value, scale in zip(values, scales))
-    return tuple(numeric.round_half_up(value) if output == ScaleOut.ROUND and rounds else value
-                 for value, rounds in zip(scaled, rounded))
+        return tuple([float(value) for value in values])
+    scaled = [float(value) * scale for value, scale in zip(values, scales)]
+    return tuple([numeric.round_half_up(value) if output == ScaleOut.ROUND and rounds else value
+                  for value, rounds in zip(scaled, rounded)])

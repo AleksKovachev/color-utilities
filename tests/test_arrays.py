@@ -15,17 +15,19 @@ from unittest import mock
 import numpy
 
 import color_utilities as cu
-from color_utilities import (ColorSpace, Gamut, GamutMapping, Hex_to_RGB, HSI_to_RGB, HSL_to_RGB, HueOut, Negatives,
-                             RGB_to_Hex, RGB_to_HSL, RGBOut, convert_bit_depth, convert_range, settings)
+from color_utilities import (Adaptation, ColorSpace, Gamut, GamutMapping, Hex_to_RGB, HSI_to_RGB, HSL_to_RGB, HueOut,
+                             Illuminant, Negatives, Observer, RGB_to_Hex, RGB_to_HSL, RGBOut, convert_bit_depth,
+                             convert_range, settings)
+from color_utilities import colorimetry as cm
 from color_utilities import transfer_functions as tf
 from color_utilities._internal import arrays
 from color_utilities._kernels.transfer_functions.checks import SUPPORTED_DEPTHS
-from color_utilities.colorimetry import RGB_to_Lab
 
-# Colors at the edges of the formulas: black, white, grays, the corners between the regions of the hue, and two and
-# three equal values. The random ones come after them.
+# Colors at the edges of the formulas: black, white, grays, the corners between the regions of the hue, two and three
+# equal values, and a hue that rounds to 360. The random ones come after them.
 EDGES = ((0, 0, 0), (1, 1, 1), (0.5, 0.5, 0.5), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 1, 1), (0, 0, 1), (1, 0, 1),
-         (0.2, 0.2, 0.7), (0.7, 0.2, 0.2), (0.3, 0.9, 0.3), (1, 1, 0.999999), (0.5, 1, 1), (0.25, 1, 0.5), (1e-9, 0, 0))
+         (0.2, 0.2, 0.7), (0.7, 0.2, 0.2), (0.3, 0.9, 0.3), (1, 1, 0.999999), (0.5, 1, 1), (0.25, 1, 0.5), (1e-9, 0, 0),
+         (1, 0, 0.005))
 OUTPUTS = {"HexOrTuple": tuple(RGBOut), "HueTriplet": tuple(HueOut)}
 RGB_OPTIONS = {"depth": (8, 10)}
 GAMUT_OPTIONS = {"depth": (8, 10), "gamut": (Gamut.CLIP, Gamut.MAP), "mapping": tuple(GamutMapping)}
@@ -76,6 +78,52 @@ BREAKPOINTS = (
     0.0078, 0.14, 0.075, 0.010591, 5.367655 * 0.010591 + 0.092809, -0.018, 95 / 1023, -0.01, -0.0075,
     (numpy.log2(65504) + 9.72) / 17.52)
 
+# The sets of options to test for each conversion of `colorimetry`, besides the output formats. The names of the
+# functions tell which colors they take.
+WHITE = (1.1, 1, 0.9)
+FROM_RGB = ({}, {"color_space": ColorSpace.ACESCCT, "depth": 10},
+            {"color_space": ColorSpace.REC_709, "adaptation": Adaptation.CAT02, "options": {"bt1886": True}})
+TO_RGB = (*({"gamut": Gamut.KEEP, **i} for i in FROM_RGB), {}, {"color_space": ColorSpace.ACESCCT, "depth": 10},
+          *({"gamut": Gamut.MAP, "mapping": i} for i in GamutMapping))
+ONE_WHITE = ({"white": WHITE}, {"white": Illuminant.A, "observer": Observer.DEG_10})
+XYZ_LAB = ({}, {"xyz_white": WHITE, "lab_white": Illuminant.D50, "adaptation": Adaptation.CAT16},
+           {"xyz_white": Illuminant.D65, "lab_white": Illuminant.D65, "observer": Observer.DEG_10})
+XYZ_LUV = tuple({i.replace("lab", "luv"): j for i, j in options.items()} for options in XYZ_LAB)
+BIG_FLOAT = ({}, {"big_float": False})
+COLORIMETRY: dict[Callable, tuple[dict, ...]] = {
+    cm.RGB_to_XYZ: (*FROM_RGB, *ONE_WHITE), cm.XYZ_to_RGB: (*TO_RGB, *ONE_WHITE, *BIG_FLOAT),
+    cm.RGB_to_RGB: tuple({"source": ColorSpace.SRGB, "target": ColorSpace.DISPLAY_P3, **i} for i in (
+        {}, {"gamut": Gamut.KEEP, "depth": 10, "target_depth": 8}, {"gamut": Gamut.MAP},
+        {"target": ColorSpace.REC_709, "source_options": {"pure_gamma": True}, "target_options": {"bt1886": True}})),
+    cm.XYZ_to_Lab: (*XYZ_LAB, *BIG_FLOAT), cm.Lab_to_XYZ: XYZ_LAB, cm.Lab_to_LChab: ({},), cm.LChab_to_Lab: ({},),
+    cm.XYZ_to_Luv: (*XYZ_LUV, *BIG_FLOAT), cm.Luv_to_XYZ: XYZ_LUV, cm.Luv_to_LChuv: ({},), cm.LChuv_to_Luv: ({},),
+    cm.get_Luv_saturation: ({},), cm.XYZ_to_Yxy: (*BIG_FLOAT, *ONE_WHITE), cm.Yxy_to_XYZ: BIG_FLOAT,
+    cm.XYZ_to_Oklab: (*BIG_FLOAT, {"xyz_white": WHITE}), cm.Oklab_to_XYZ: ({}, {"xyz_white": WHITE}),
+    cm.Oklab_to_OkLCh: ({},), cm.OkLCh_to_Oklab: ({},), cm.RGB_to_Oklab: FROM_RGB, cm.Oklab_to_RGB: TO_RGB,
+    cm.RGB_to_OkLCh: FROM_RGB, cm.OkLCh_to_RGB: TO_RGB,
+    **dict.fromkeys((cm.RGB_to_Lab, cm.RGB_to_LChab, cm.RGB_to_Luv, cm.RGB_to_LChuv, cm.RGB_to_Yxy),
+                    (*FROM_RGB, *ONE_WHITE)),
+    **dict.fromkeys((cm.Lab_to_RGB, cm.LChab_to_RGB, cm.Luv_to_RGB, cm.LChuv_to_RGB), (*TO_RGB, *ONE_WHITE)),
+    cm.Yxy_to_RGB: (*TO_RGB, *ONE_WHITE, *BIG_FLOAT)}
+
+
+def make_independent_colors(space: str) -> numpy.ndarray:
+    """Returns colors of the space that a name in `colorimetry` starts with: many inside and a few outside sRGB, black, \
+        white, grays and, where the space has them, imaginary colors"""
+    colors = numpy.concatenate([EDGES, numpy.random.default_rng(5).random((37, 3)) * 1.3 - 0.15, [(1.5, 1.4, 1.6)]])
+    if space == "RGB":
+        return colors
+    if space == "XYZ":
+        return colors * 100
+    # Calculated one at a time, with black and very dark colors, and hues outside 0-360
+    function = getattr(cm, f"RGB_to_{space}", cm.RGB_to_Lab)
+    colors = numpy.array([function(tuple(color)) for color in colors.tolist()])
+    colors[20:24] *= 0.02
+    if "LCh" in space:
+        colors[30:40, 2] += numpy.linspace(-700, 700, 10)
+        colors[40, 1] = 1e-7
+    return colors
+
 
 class TestArrays(unittest.TestCase):
     """Tests for arrays of many colors"""
@@ -116,7 +164,8 @@ class TestArrays(unittest.TestCase):
 
     def test_all_covered(self):
         """Test that the tests cover every function that takes arrays, and that each one passes all its arguments on"""
-        covered = {function.__name__ for function in (*FUNCTIONS, *SINGLE_VALUES, *TRANSFER_FUNCTIONS)}
+        covered = {function.__name__ for function in (*FUNCTIONS, *SINGLE_VALUES, *TRANSFER_FUNCTIONS, *COLORIMETRY)}
+        covered.add("apply_chromatic_adaptation")
         found = set()
         package = Path(cu.__file__).parent
         for path in package.rglob("*.py"):
@@ -195,6 +244,91 @@ class TestArrays(unittest.TestCase):
         with self.assertRaises(TypeError):
             tf.Rec709(numpy.zeros((2, 3)), LW=100)
 
+    def test_colorimetry(self):
+        """Test every conversion of `colorimetry` with every output format, for arrays of floats and of ints"""
+        for function, option_sets in COLORIMETRY.items():
+            source = function.__name__.split("_to_")[0].replace("get_Luv_saturation", "Luv")
+            floats = make_independent_colors(source)
+            ints = numpy.round(numpy.clip(floats, 0, 1) * 255 if source == "RGB" else floats).astype(int)
+            output = inspect.signature(function).parameters.get("output")
+            outputs = [{}] if output is None else [{"output": i} for i in type(output.default)]
+            for options, chosen in itertools.product(option_sets, outputs):
+                options = {**options, **chosen}
+                gamut, format_ = options.get("gamut"), chosen.get("output")
+                # KEEP raises for the rounded outputs, and MAP needs no more than one output to be compared
+                if gamut is Gamut.KEEP and format_ not in (RGBOut.NORMALIZED, RGBOut.DIRECT) or \
+                        gamut is Gamut.MAP and format_ is not RGBOut.NORMALIZED:
+                    continue
+                for colors in (floats, ints):
+                    if options.get("big_float") is False and colors is floats and source in ("XYZ", "Yxy"):
+                        colors = colors / (100, *((100, 100) if source == "XYZ" else (1, 1)))
+                    if source == "Yxy" and colors is ints:
+                        # Whole numbers give few chromaticities, and y = 0 only works for black
+                        colors = numpy.array([(0, 0, 0), (50, 0, 1), (20, 1, 1)])
+                    with self.subTest(function=function.__name__, type=colors.dtype, **options):
+                        result = function(colors.reshape(5, -1, 3) if len(colors) == 55 else colors, **options)
+                        self.assert_same(result.reshape(len(colors), *result.shape[1 + (len(colors) == 55):]),
+                                         function, colors, options)
+
+    def test_adaptation(self):
+        """Test apply_chromatic_adaptation, which takes the colors as its first of several arguments"""
+        colors = make_independent_colors("XYZ")
+        for source, target in ((Illuminant.D65, Illuminant.D50), (WHITE, Illuminant.A), (WHITE, WHITE)):
+            for values in (colors, colors.astype(int)):
+                options = {"white_src": source, "white_dst": target, "adaptation": Adaptation.CAT02}
+                result = cm.apply_chromatic_adaptation(values, **options)
+                self.assertEqual(result.dtype, "float64")
+                self.assert_same(result, cm.apply_chromatic_adaptation, values, options)
+
+    def test_wrong_colorimetry_values(self):
+        """Test the errors for colors that can't be converted, in an array and alone"""
+        for function, wrong, options in (
+                # v' = v* / (13 * L*) + the v' of the white, which is exactly 0.5 for this one
+                (cm.Luv_to_XYZ, (1, 0, -6.5), {"luv_white": (1.5, 1, 0.5)}), (cm.XYZ_to_Yxy, (50, -100, 50), {}),
+                (cm.Yxy_to_XYZ, (50, 0.3, 0), {}), (cm.Yxy_to_RGB, (50, 0.3, 0), {}),
+                (cm.LChab_to_Lab, (50, -1, 0), {}), (cm.LChuv_to_RGB, (50, -1, 0), {}), (cm.OkLCh_to_Oklab, (1, -1, 0), {}),
+                (cm.Lab_to_RGB, (50, 120, 0), {"gamut": Gamut.KEEP})):
+            with self.subTest(function=function.__name__):
+                colors = numpy.full((2, 3, 3), 0.5)
+                colors[..., 0] = 0.0 if function is cm.Yxy_to_XYZ else 0.5
+                colors[1, 2] = wrong
+                with self.assertRaises(ValueError):
+                    function(tuple(colors[1, 2].tolist()), **options)
+                with self.assertRaisesRegex(ValueError, r"\(1, 2\)"):
+                    function(colors, **options)
+
+    def test_imaginary_colors(self):
+        """Test settings.allow_imaginary_colors=False, which refuses the same colors in an array as alone"""
+        with settings(allow_imaginary_colors=False):
+            for function, wrong in (
+                    (cm.XYZ_to_Lab, (20, -1, 20)), (cm.Lab_to_XYZ, (-1, 0, 0)), (cm.Lab_to_RGB, (1, 90, 120)),
+                    (cm.LChab_to_Lab, (-1, 0, 0)), (cm.Luv_to_RGB, (-1, 0, 0)), (cm.LChuv_to_Luv, (-1, 0, 0)),
+                    (cm.get_Luv_saturation, (-1, 0, 0)), (cm.Yxy_to_XYZ, (50, 0.6, 0.6)), (cm.Yxy_to_XYZ, (50, -0.1, 0.5)),
+                    (cm.Yxy_to_XYZ, (50, 0.5, -0.1)), (cm.Yxy_to_XYZ, (50, 1.1, -0.2)), (cm.Yxy_to_XYZ, (50, -0.2, 1.1)),
+                    (cm.Yxy_to_XYZ, (-5, 0.3, 0.3)), (cm.Oklab_to_RGB, (-0.1, 0, 0)), (cm.OkLCh_to_RGB, (0.2, 0.5, 30)),
+                    (cm.RGB_to_Lab, (-2, 0, 0)), (cm.RGB_to_Oklab, (-2, 0, 0)), (cm.RGB_to_Yxy, (-2, 0, 0))):
+                with self.subTest(function=function.__name__, wrong=wrong):
+                    # A gray in every space
+                    is_lightness_first = not function.__name__.startswith(("RGB", "XYZ", "Yxy"))
+                    colors = numpy.tile([0.25, 0.0, 0.0] if is_lightness_first else [0.25] * 3, (2, 3, 1))
+                    self.assert_same(function(colors), function, colors, {})
+                    colors[1, 2] = wrong
+                    with self.assertRaises(ValueError):
+                        function(tuple(colors[1, 2].tolist()))
+                    with self.assertRaisesRegex(ValueError, r"\(1, 2\)"):
+                        function(colors)
+
+    def test_too_large(self):
+        """Test that values that are too large for the calculation raise an error, in the rounded outputs too"""
+        colors = numpy.full((2, 3, 3), 0.5)
+        colors[1, 2, 0] = 1e200
+        for function, options in (
+                (cm.Lab_to_XYZ, {}), (cm.Lab_to_RGB, {"gamut": Gamut.KEEP, "output": RGBOut.DIRECT}),
+                (cm.Oklab_to_XYZ, {}), (cm.XYZ_to_Lab, {"output": cu.LStarOut.ROUND}),
+                (cm.Lab_to_LChab, {"output": cu.LStarOut.ROUND})):
+            with self.subTest(function=function.__name__), self.assertRaisesRegex(ValueError, r"too large.*\(1, 2\)"):
+                function(colors, **options)
+
     def test_keep_gamut(self):
         """Test Gamut.KEEP: values outside 0-1 in the float outputs, and an error for the rounded ones"""
         HSI = numpy.array([[[0.1, 0.5, 0.2], [0.0, 1.0, 0.9]], [[0.3, 0.2, 0.3], [0.6, 1.0, 0.95]]])
@@ -206,6 +340,18 @@ class TestArrays(unittest.TestCase):
                 HSI_to_RGB(HSI, gamut=Gamut.KEEP, output=output)
             options = {"gamut": Gamut.KEEP, "output": output}
             self.assert_same(HSI_to_RGB(HSI[:, :1], **options), HSI_to_RGB, HSI[:, :1], options)
+        # A value that rounds to a code inside the range is clipped, and a half rounds up
+        for value, is_inside in ((255.49, True), (255.5, False), (-0.49, True), (-0.51, False)):
+            linear = numpy.full((2, 3), 0.5)
+            linear[1, 2] = value / 255
+            options = {"source": ColorSpace.SRGB_LINEAR, "target": ColorSpace.SRGB_LINEAR, "gamut": Gamut.KEEP}
+            with self.subTest(value=value):
+                if is_inside:
+                    self.assert_same(cm.RGB_to_RGB(linear, **options), cm.RGB_to_RGB, linear, options)
+                else:
+                    for color in (linear, tuple(linear[1].tolist())):
+                        with self.assertRaises(ValueError):
+                            cm.RGB_to_RGB(color, **options)
 
     def test_types(self):
         """Test the types of the results"""
@@ -266,6 +412,8 @@ class TestArrays(unittest.TestCase):
             RGB_to_HSL(numpy.array([[0, 255, 0], [256, 0, 0], [0, 300, 0]]))
         with self.assertRaisesRegex(ValueError, r"S = 101 is outside 0-100!.*\(0,\)"):
             HSL_to_RGB(numpy.array([[0, 101, 0], [0, 0, 101]]))
+        with self.assertRaisesRegex(ValueError, r"W = 1.1 is outside 0-1!.*\(1,\)"):
+            HSL_to_RGB(numpy.array([[0, 1, 1], [0, 0, 1.1]]))
 
     def test_wrong_arrays(self):
         """Test the errors for arrays that don't hold colors"""
@@ -284,7 +432,7 @@ class TestArrays(unittest.TestCase):
                 RGB_to_HSL(numpy.zeros((5, 3)), **options)
         # Arrays as separate values, and a function that takes only single colors
         for call in (lambda: RGB_to_HSL(*numpy.zeros((3, 5))), lambda: RGB_to_HSL(numpy.zeros((5, 3)), 1),
-                     lambda: RGB_to_Lab(numpy.zeros((5, 3))), lambda: cu.make_triadic_scheme(numpy.zeros((5, 3))),
+                     lambda: cu.make_triadic_scheme(numpy.zeros((5, 3))),
                      lambda: cu.Color(numpy.zeros((5, 3)), space=ColorSpace.SRGB)):
             with self.assertRaises((TypeError, ValueError)):
                 call()

@@ -5,7 +5,7 @@ from functools import cached_property, lru_cache
 from itertools import product
 from math import atan2, cos, dist, inf, isfinite, pi, sin, sqrt
 
-from numpy import array, matmul, ndarray, zeros
+from numpy import array, matmul, maximum, ndarray, zeros
 from numpy.linalg import eigvals
 
 from . import colorimetry as colorimetry_kernels
@@ -19,8 +19,8 @@ from ..types import Triplet, TupleTriplet
 
 
 class RGBGamut:
-    """### The gamut of an RGB color space, as `Gamut.CLIP` sees it, and the OkLCh conversions the gamut \
-        mapping works in
+    """### The gamut of an RGB color space, as `Gamut.CLIP` sees it, and the OkLCh conversions the \
+        gamut mapping works in
 
     Get one with `get_RGB_gamut`, which keeps them, so the matrices and the EdgeSeeker table are built once.
 
@@ -192,9 +192,9 @@ def get_RGB_gamut(
         `color_space` (ColorSpace): The color space
         `adaptation` (Adaptation): The adaptation method from the white of `color_space` to Oklab's white
         `options` (tuple): The options of the color space's transfer function, as sorted (name, value) pairs
-        `matrix_source` (MatrixSource): Picks the matrices the gamut is built from. It's an argument, not read \
-            from the settings here, so that it's part of the cache key and the cache stores one gamut for each \
-            matrix source.
+        `matrix_source` (MatrixSource): Picks the matrices the gamut is built from. It's an \
+            argument, not read from the settings here, so that it's part of the cache key and the \
+            cache stores one gamut for each matrix source.
 
     ### Returns:
         RGBGamut: The gamut
@@ -556,6 +556,11 @@ def map_gamut(
     ### References:
         - CSS Color 4, 14.2: https://www.w3.org/TR/css-color-4/#css-gamut-mapping
     """
+    if isinstance(RGB[0], ndarray):
+        # One color at a time: the mapping has no formulas for arrays
+        colors = [map_gamut(color, color_space, adaptation, mapping, matrix_source, **kwargs)
+                  for color in zip(*(i.tolist() for i in RGB))]
+        return tuple(array(colors, float).reshape(len(colors), 3).T)
     space = get_RGB_gamut(color_space, adaptation, tuple(sorted(kwargs.items())), matrix_source)
     # EdgeSeeker's table is found or built first, so a color space it can't map into raises for every color
     lut = space.edge_seeker_lut if mapping == GamutMapping.EDGE_SEEKER else None
@@ -586,14 +591,14 @@ def encode_linear_RGB(
     adaptation: Adaptation,
     matrix_source: MatrixSource,
     **kwargs) -> TupleTriplet:
-    """### Encodes linear R, G, B with the transfer function of their color space. `Gamut.CLIP` raises them to its \
-        lowest linear value first, and `Gamut.MAP` maps them into its gamut (see `map_gamut`).
+    """### Encodes linear R, G, B with the transfer function of their color space. `Gamut.CLIP` raises \
+        them to its lowest linear value first, and `Gamut.MAP` maps them into its gamut (see `map_gamut`).
 
     ### Args:
         `RGB` (Triplet): Linear R, G, B of `color_space`, possibly outside its gamut
         `color_space` (ColorSpace): The color space of the values
-        `gamut` (Gamut): What a color outside the gamut gets. The caller applies the rest of it to the encoded \
-            values, with `apply_gamut`.
+        `gamut` (Gamut): What a color outside the gamut gets. The caller applies the rest of it to \
+            the encoded values, with `apply_gamut`.
         `mapping` (GamutMapping): The algorithm of `MAP`
         `adaptation` (Adaptation): The adaptation method from the white of `color_space` to Oklab's white, for `MAP`
         `matrix_source` (MatrixSource): Where the matrices of the color space come from, for `MAP`
@@ -609,7 +614,10 @@ def encode_linear_RGB(
     # (the highlights of scene-referred spaces) are still encoded
     if gamut == Gamut.CLIP:
         lowest = CS[color_space].linear_minimum
-        RGB = [max(i, lowest) for i in RGB]
+        if isinstance(RGB[0], ndarray):
+            RGB = [maximum(i, lowest) for i in RGB]
+        else:
+            RGB = [max(i, lowest) for i in RGB]
     return CS[color_space].transfer_kernel(RGB, **kwargs)
 
 

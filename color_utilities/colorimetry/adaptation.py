@@ -1,8 +1,9 @@
 """Chromatic adaptation: the conversion of XYZ values from one white to another"""
 # pylint: disable=invalid-name
 import numpy
+from numpy import ndarray
 
-from .._internal import inputs
+from .._internal import arrays, inputs
 from .._kernels import colorimetry as colorimetry_kernels
 from ..options import Adaptation, Illuminant, Observer
 from ..types import Triplet, TupleTriplet
@@ -44,18 +45,19 @@ def get_adaptation_matrix(
 
 
 def apply_chromatic_adaptation(
-    XYZ: Triplet,
+    XYZ: Triplet | ndarray,
     white_src: Illuminant | Triplet,
     white_dst: Illuminant | Triplet,
     observer = Observer.DEG_2,
-    adaptation = Adaptation.BRADFORD) -> TupleTriplet:
+    adaptation = Adaptation.BRADFORD) -> TupleTriplet | ndarray:
     """### Applies a chromatic adaptation matrix to convert XYZ values between whites.
         It is important to recognize that color transformation results in color errors, \
         determined by how far the original white is from the target white. \
         For example, D65 to A could result in very high maximum deviance.
 
     ### Args:
-        `XYZ` (Triplet): The X, Y, Z values we want to apply the chromatic adaptation to
+        `XYZ` (Triplet | ndarray): The X, Y, Z values we want to apply the chromatic adaptation to, \
+            or a numpy array of many colors, such as an image, which gives an array of the same shape
         `white_src` (Illuminant | Triplet): The white of the XYZ color, see `Illuminant`
         `white_dst` (Illuminant | Triplet): The white we want to convert the XYZ values to
         `observer` (Observer, optional): The observer of the whites. Defaults to DEG_2.
@@ -73,12 +75,16 @@ def apply_chromatic_adaptation(
             values for the observer, or its X, Y, Z aren't 3 finite numbers above 0
 
     ### Returns:
-        TupleTriplet: The new X, Y, Z
+        TupleTriplet | ndarray: The new X, Y, Z
 
     ### References:
         - Bruce Lindbloom, the average Delta E of each illuminant conversion: \
             http://brucelindbloom.com/ChromAdaptEval.html
     """
+    if isinstance(XYZ, ndarray):
+        return arrays.convert_array(
+            apply_chromatic_adaptation, XYZ, white_src=white_src, white_dst=white_dst,
+            observer=observer, adaptation=adaptation)
     # Any scale works (0-1 or 0-100), as the adaptation is linear. Negative values are colors
     # outside the spectral locus (see check_XYZ).
     XYZ = inputs.check_numbers((XYZ,), 3, "X, Y, Z")
@@ -87,6 +93,8 @@ def apply_chromatic_adaptation(
     white_dst = colorimetry_kernels.check_colorimetry(white=white_dst, observer=observer)[0]
 
     XYZ = colorimetry_kernels.adapt_XYZ(XYZ, white_src, white_dst, observer, adaptation)
+    if isinstance(XYZ[0], ndarray):
+        return tuple(i.astype(numpy.float64) for i in XYZ)
     return tuple(float(i) for i in XYZ)
 
 

@@ -47,8 +47,8 @@ def convert_array(function: Callable, colors: numpy.ndarray, **options) -> tuple
         `options`: The other arguments of the function
 
     ### Raises:
-        ValueError: If a value is infinite, or NaN while `settings.allow_nan` is False or the results have no NaN, \
-            or as the function does, with the position of the color in the array
+        ValueError: If a value is infinite or too large for the function, or NaN while `settings.allow_nan` is \
+            False or the results have no NaN, or as the function does, with the position of the color in the array
 
     ### Returns:
         tuple | str | float | numpy.ndarray: What the function returns for a single color, or an array with a result \
@@ -112,9 +112,14 @@ def _convert_rows(function: Callable, rows: numpy.ndarray, options: dict) -> num
         # 0 is a valid value in every color space, so the function can calculate with it
         rows = numpy.where(is_nan[:, None], 0, rows)
 
-    results = function(Channels(rows.T), **options)
+    with numpy.errstate(over="ignore", invalid="ignore"):
+        results = function(Channels(rows.T), **options)
     if isinstance(results, tuple):
         results = numpy.stack(results, axis=-1)
+    # A value that's too large gives infinity or NaN, where a single color raises an OverflowError
+    if results.dtype.kind == "f" and not numpy.isfinite(results).all():
+        is_wrong = ~numpy.isfinite(results.reshape(len(rows), -1)).all(axis=1)
+        raise ArrayValueError("The values of a color are too large to convert!", int(is_wrong.argmax()))
     if is_nan is not None:
         if results.dtype.kind != "f":
             raise ArrayValueError("A color with NaN needs an output of floats!", int(is_nan.argmax()))

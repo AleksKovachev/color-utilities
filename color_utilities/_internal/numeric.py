@@ -7,6 +7,7 @@ from typing import Final
 import numpy
 from numpy import ndarray
 
+from .arrays import ArrayValueError
 from ..options import HueInterpolation
 from ..types import Triplet, TupleTriplet
 
@@ -30,8 +31,8 @@ def apply_matrix(matrix: Sequence, values: Triplet) -> TupleTriplet:
     ### Returns:
         TupleTriplet: The 3 new values
     """
-    # Written out, since numpy's product and sum() are slower for 3 values. From Python 3.12 on, sum() also adds
-    # floats more precisely, which would make the last digits depend on the Python version.
+    # Written out, since numpy's product and sum() are slower for 3 values. From Python 3.12 on, sum()
+    # also adds floats more precisely, which would make the last digits depend on the Python version.
     first, second, third = values
     return tuple([row[0] * first + row[1] * second + row[2] * third for row in matrix])
 
@@ -63,6 +64,10 @@ def rectangular_to_polar(A: float, B: float, powerless_chroma: float) -> tuple[f
         tuple[float, float]: The chroma, 0 or more, and the hue in degrees (0-360, 360 excluded)
     """
     # C = (a^2 + b^2)^(1/2) and h = arctan(b/a), where atan2 picks the quadrant from the signs of a and b
+    if isinstance(A, ndarray):
+        C = numpy.sqrt(A ** 2.0 + B ** 2.0)
+        H = wrap_hue_array(numpy.degrees(numpy.arctan2(B, A)))
+        return C, numpy.where(C > powerless_chroma, H, 0.0)
     C = sqrt(A ** 2 + B ** 2)
     return C, wrap_hue(degrees(atan2(B, A))) if C > powerless_chroma else 0.0
 
@@ -78,6 +83,9 @@ def polar_to_rectangular(C: float, H: float) -> tuple[float, float]:
         tuple[float, float]: The values on the axes of the hues 0 and 90
     """
     # a = C * cos(h) and b = C * sin(h)
+    if isinstance(C, ndarray):
+        H = numpy.radians(H)
+        return C * numpy.cos(H), C * numpy.sin(H)
     H = radians(H)
     return C * cos(H), C * sin(H)
 
@@ -85,8 +93,8 @@ def polar_to_rectangular(C: float, H: float) -> tuple[float, float]:
 def wrap_hue(H: int | float, full_turn: int | float = 360) -> int | float:
     """### Wraps a hue of any angle to [0, `full_turn`): 360 and 720 give 0, 400 gives 40, -30 gives 330
 
-    Hues are angles, so any angle is a hue. Joblove & Greenberg (SIGGRAPH 1978, eq. 2) give the hue "in \
-        revolutions modulo 1". CSS Color 4, 4.3 normalizes any hue to [0, 360).
+    Hues are angles, so any angle is a hue. Joblove & Greenberg (SIGGRAPH 1978, eq. 2) give the \
+        hue "in revolutions modulo 1". CSS Color 4, 4.3 normalizes any hue to [0, 360).
 
     ### Args:
         `H` (int | float): The hue
@@ -175,7 +183,14 @@ def round_half_up(value: int | float) -> int:
 
 
 def round_half_up_array(values: ndarray) -> ndarray:
-    """### Rounds the values of an array to int64, as `round_half_up` does"""
+    """### Rounds the values of an array to int64, as `round_half_up` does
+
+    ### Raises:
+        ArrayValueError: If int64 can't hold a value, or a value is NaN
+    """
+    fits = numpy.abs(values) < 2.0 ** 63
+    if not fits.all():
+        raise ArrayValueError("The values of a color are too large to round!", int(fits.argmin()))
     whole = numpy.floor(values)
     margin = numpy.clip(numpy.abs(values) * MARGIN_SCALE, MIN_MARGIN, MAX_MARGIN)
     return (whole + (values - whole >= 0.5 - margin)).astype(numpy.int64)

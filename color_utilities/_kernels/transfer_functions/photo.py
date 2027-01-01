@@ -54,12 +54,10 @@ def RIMM(RGB: Triplet, decode: bool = False, depth: int = 8, *, exposure: int = 
     if decode:  # Linearize / Decoding CCTF
         # Encoded values must be in range 0-1, linear values can go up to `exposure`. The conversions don't
         # know this limit, so it's checked here.
-        is_array = isinstance(RGB[0], ndarray)
-        check_limits = inputs.check_array_limits if is_array else inputs.check_limits
-        check_limits(RGB, ((0, 1),) * 3, ("R", "G", "B"))
+        inputs.check_limits(RGB, ((0, 1),) * 3, ("R", "G", "B"))
         # 0.08124794403514046 / clip = RIMM((0.018, 0.018, 0.018))[0], the encoded breakpoint
         check = 0.08124794403514046 / clip
-        if is_array:
+        if isinstance(RGB[0], ndarray):
             return curves.apply_array_curve(
                 RGB, lambda i: where(i < check, i * clip / 4.5, ((i * clip + 0.099) / 1.099) ** (1 / 0.45)))
         return tuple([i * clip / 4.5 if i < check else ((i * clip + 0.099) / 1.099) ** (1 / 0.45) for i in RGB])

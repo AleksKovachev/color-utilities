@@ -128,15 +128,15 @@ def DCDM(
             of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
         `depth` (int): The bit depth of the input and the encoded XYZ values. Defaults to 12-bit (range 0-4095)
-        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, for X', Y', Z' \
-            instead of R, G, B, with 2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: \
-            an encoded value outside 0-1 gives a value outside their range, or an error for `ROUND` with an array. \
-            Defaults to RGBOut.NORMALIZED.
+        `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, \
+            for X', Y', Z' instead of R, G, B, with 2^depth - 1 as the largest value. `ROUND` and \
+            `DIRECT` aren't clamped: an encoded value outside 0-1 gives a value outside their \
+            range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
-        ValueError: If a value is below 0, which DCDM has no codes for, or encoding to hex/hexp and an encoded \
-            value is outside 0-(2^depth - 1)
+        ValueError: If a value is below 0, which DCDM has no codes for, or encoding to hex/hexp \
+            and an encoded value is outside 0-(2^depth - 1)
 
     ### Returns:
         HexOrTuple | ndarray: When decoding, linear values as floats in range 0-52.37. \
@@ -152,8 +152,7 @@ def DCDM(
         return arrays.convert_array(DCDM, XYZ, decode=decode, depth=depth, output=output)
     XYZ = inputs.check_color(XYZ, depth=depth, normalized=True, limits=None)
     # The curve is a power without a mirrored part, and a negative base would give a complex number
-    check_limits = inputs.check_array_limits if isinstance(XYZ[0], ndarray) else inputs.check_limits
-    check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
+    inputs.check_limits(XYZ, ((0, inf),) * 3, ("X", "Y", "Z"))
     XYZ = hdr_kernels.DCDM(XYZ, decode=decode, depth=depth)
     if decode:
         return XYZ

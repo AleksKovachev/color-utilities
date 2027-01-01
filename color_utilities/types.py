@@ -17,9 +17,9 @@ HueTriplet = TupleTriplet | tuple[int, float, float]
 YxyTriplet = tuple[int, float, float] | tuple[float, ...]
 CMYKColor = tuple[int, ...] | tuple[float, ...]
 
-# An array is 1-D for a single color. The functions of `rgb`, `hue_models` and `transfer_functions`
-# also take arrays of many colors, which have two or more axes, with the values of each color on
-# the last one.
+# An array is 1-D for a single color. The functions of `rgb`, `hue_models` and `transfer_functions`,
+# and most conversions of `colorimetry`, also take arrays of many colors, which have two or more
+# axes, with the values of each color on the last one.
 AnyColor = str | int | float | Triplet | ndarray
 NumericColor = int | float | Triplet | ndarray
 ColorSeq = str | Triplet | ndarray

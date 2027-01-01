@@ -2,7 +2,9 @@
 # pylint: disable=invalid-name, unpacking-non-sequence
 from math import inf
 
-from .._internal import inputs, outputs
+from numpy import float64, ndarray
+
+from .._internal import arrays, inputs, outputs
 from .._kernels import colorimetry as colorimetry_kernels
 from .._kernels import oklab as oklab_kernels
 from .._kernels import rgb_xyz as rgb_xyz_kernels
@@ -21,7 +23,7 @@ def XYZ_to_Oklab(
     *XYZ: NumericColor,
     big_float: bool = True,
     xyz_white: Illuminant | Triplet = Illuminant.D65,
-    adaptation = Adaptation.BRADFORD) -> TupleTriplet:
+    adaptation = Adaptation.BRADFORD) -> TupleTriplet | ndarray:
     """### Takes an XYZ color and returns its Oklab values (Ottosson 2020), as CSS Color 4 computes them
 
     Oklab's white is `Illuminant.CSS_D65`, D65 from sRGB's xy (0.3127, 0.3290), which gives exactly L = 1 and \
@@ -29,7 +31,8 @@ def XYZ_to_Oklab(
 
     ### Args:
         `XYZ` (NumericColor): XYZ color in 3 consecutive int(0, 100), float(0, 100) or float(0, 1) or \
-            list/tuple containing the same
+            list/tuple containing the same, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `big_float` (bool, optional): Whether the input XYZ values are floats in range 0-100. Defaults to True.
         `xyz_white` (Illuminant | Triplet, optional): The white of the input XYZ color, see `Illuminant`. \
             Defaults to D65.
@@ -42,13 +45,16 @@ def XYZ_to_Oklab(
         ValueError: If there aren't 3 values, or a value is NaN or infinite
 
     ### Returns:
-        TupleTriplet: L, a, b as floats: L is 0 at black and 1 at white, a and b are about -0.4 to 0.4 for real \
+        TupleTriplet | ndarray: L, a, b as floats: L is 0 at black and 1 at white, a and b are about -0.4 to 0.4 for real \
             colors
 
     ### References:
         - Ottosson, "A perceptual color space for image processing", 2020: https://bottosson.github.io/posts/oklab/
         - CSS Color 4, 9.2 and the sample code of section 19: https://www.w3.org/TR/css-color-4/#ok-lab
     """
+    if len(XYZ) == 1 and isinstance(XYZ[0], ndarray):
+        return arrays.convert_array(
+            XYZ_to_Oklab, XYZ[0], big_float=big_float, xyz_white=xyz_white, adaptation=adaptation)
     xyz_white, _, _, adaptation, _ = colorimetry_kernels.check_colorimetry(
         white=xyz_white, observer=Observer.DEG_2, adaptation=adaptation)
     XYZ = inputs.check_XYZ(XYZ, normalized=True, big_float=big_float)
@@ -61,12 +67,13 @@ def Oklab_to_XYZ(
     *OKLAB: NumericColor,
     xyz_white: Illuminant | Triplet = Illuminant.D65,
     adaptation = Adaptation.BRADFORD,
-    output = ScaleOut.DIRECT) -> TupleTriplet:
+    output = ScaleOut.DIRECT) -> TupleTriplet | ndarray:
     """### Converts an Oklab color to XYZ, the inverse of `XYZ_to_Oklab`
 
     ### Args:
         `OKLAB` (NumericColor): L, a, b in 3 consecutive int or float values, or list/tuple containing the same: \
-            L 0 or more (0 at black, 1 at white; below 0 only for imaginary colors), a and b with no fixed range
+            L 0 or more (0 at black, 1 at white; below 0 only for imaginary colors), a and b with no \
+            fixed range, or a numpy array of many colors, such as an image, which gives an array of the same shape
         `xyz_white` (Illuminant | Triplet, optional): The white of the output XYZ color. The values are \
             adapted to it from Oklab's white, `Illuminant.CSS_D65`. Defaults to D65.
         `adaptation` (Adaptation, optional): The adaptation method. Defaults to BRADFORD.
@@ -79,13 +86,16 @@ def Oklab_to_XYZ(
             `settings.allow_imaginary_colors` is False
 
     ### Returns:
-        TupleTriplet: X, Y, Z on the 0-100 or 0-1 scale. Oklab values outside the colors that exist can give \
+        TupleTriplet | ndarray: X, Y, Z on the 0-100 or 0-1 scale. Oklab values outside the colors that exist can give \
             negative values.
 
     ### References:
         - Ottosson, "A perceptual color space for image processing", 2020: https://bottosson.github.io/posts/oklab/
         - CSS Color 4, 9.2 and the sample code of section 19: https://www.w3.org/TR/css-color-4/#ok-lab
     """
+    if len(OKLAB) == 1 and isinstance(OKLAB[0], ndarray):
+        return arrays.convert_array(
+            Oklab_to_XYZ, OKLAB[0], xyz_white=xyz_white, adaptation=adaptation, output=output)
     OKLAB = inputs.check_numbers(OKLAB, 3, "L, a, b")
     if not settings.allow_imaginary_colors:
         inputs.check_limits((OKLAB[0],), ((0, inf),), ("L",))
@@ -98,7 +108,7 @@ def Oklab_to_XYZ(
     return outputs.return_scale(XYZ, output)
 
 
-def Oklab_to_OkLCh(*OKLAB: NumericColor) -> TupleTriplet:
+def Oklab_to_OkLCh(*OKLAB: NumericColor) -> TupleTriplet | ndarray:
     """### Converts an Oklab color to OkLCh: lightness, chroma and hue angle
 
     A chroma of 0.000004 or less gives the hue 0: CSS Color 4 makes the hue powerless (`none`) there, with the \
@@ -106,7 +116,8 @@ def Oklab_to_OkLCh(*OKLAB: NumericColor) -> TupleTriplet:
 
     ### Args:
         `OKLAB` (NumericColor): L, a, b in 3 consecutive int or float values, or list/tuple containing the same: \
-            L 0 or more (0 at black, 1 at white; below 0 only for imaginary colors), a and b with no fixed range
+            L 0 or more (0 at black, 1 at white; below 0 only for imaginary colors), a and b with no \
+            fixed range, or a numpy array of many colors, such as an image, which gives an array of the same shape
 
     ### Raises:
         TypeError: If a value isn't a number
@@ -114,7 +125,7 @@ def Oklab_to_OkLCh(*OKLAB: NumericColor) -> TupleTriplet:
             `settings.allow_imaginary_colors` is False
 
     ### Returns:
-        TupleTriplet: L, C, h as floats: L as in the input, C 0 or more (about 0.4 at most for real colors), and \
+        TupleTriplet | ndarray: L, C, h as floats: L as in the input, C 0 or more (about 0.4 at most for real colors), and \
             h in degrees (0-360, 360 excluded)
 
     ### References:
@@ -122,21 +133,24 @@ def Oklab_to_OkLCh(*OKLAB: NumericColor) -> TupleTriplet:
         - CSS Color 4, the chroma limit in the sample code, section 19: \
             https://www.w3.org/TR/css-color-4/#color-conversion-code
     """
+    if len(OKLAB) == 1 and isinstance(OKLAB[0], ndarray):
+        return arrays.convert_array(Oklab_to_OkLCh, OKLAB[0])
     OKLAB = inputs.check_numbers(OKLAB, 3, "L, a, b")
     if not settings.allow_imaginary_colors:
         inputs.check_limits((OKLAB[0],), ((0, inf),), ("L",))
 
     L, C, H = oklab_kernels.Oklab_to_OkLCh(OKLAB)
-    return float(L), C, H
+    return L.astype(float64) if isinstance(L, ndarray) else float(L), C, H
 
 
-def OkLCh_to_Oklab(*OKLCH: NumericColor) -> TupleTriplet:
+def OkLCh_to_Oklab(*OKLCH: NumericColor) -> TupleTriplet | ndarray:
     """### Converts an OkLCh color (lightness, chroma, hue angle) to Oklab, the inverse of `Oklab_to_OkLCh`
 
     ### Args:
         `OKLCH` (NumericColor): L, C and h in 3 consecutive int or float values, or list/tuple containing the \
             same: L 0 or more (0 at black, 1 at white; below 0 only for imaginary colors), C 0 or more, and h in \
-            degrees (any angle)
+            degrees (any angle), or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
 
     ### Raises:
         TypeError: If a value isn't a number
@@ -144,18 +158,20 @@ def OkLCh_to_Oklab(*OKLCH: NumericColor) -> TupleTriplet:
             `settings.allow_imaginary_colors` is False
 
     ### Returns:
-        TupleTriplet: L, a, b as floats
+        TupleTriplet | ndarray: L, a, b as floats
 
     ### References:
         - CSS Color 4, 9.6: https://www.w3.org/TR/css-color-4/#lch-to-lab
     """
+    if len(OKLCH) == 1 and isinstance(OKLCH[0], ndarray):
+        return arrays.convert_array(OkLCh_to_Oklab, OKLCH[0])
     OKLCH = inputs.check_numbers(OKLCH, 3, "L, C, h")
     inputs.check_limits((OKLCH[1],), ((0, inf),), ("C",))
     if not settings.allow_imaginary_colors:
         inputs.check_limits((OKLCH[0],), ((0, inf),), ("L",))
 
     L, A, B = oklab_kernels.OkLCh_to_Oklab(OKLCH)
-    return float(L), A, B
+    return L.astype(float64) if isinstance(L, ndarray) else float(L), A, B
 
 
 def RGB_to_Oklab(
@@ -163,14 +179,15 @@ def RGB_to_Oklab(
     depth: int | None = None,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
-    options: dict | None = None) -> TupleTriplet:
+    options: dict | None = None) -> TupleTriplet | ndarray:
     """### Takes an RGB color in any color space and returns its Oklab values
 
     For two color forms without a function of their own, use `convert`.
 
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
-                in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
+                in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges, or a numpy array \
+                of many colors, such as an image, which gives an array of the same shape
         `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
         `adaptation` (Adaptation): The adaptation method from the color space's white to Oklab's white \
@@ -182,8 +199,12 @@ def RGB_to_Oklab(
             and any other raises a TypeError. Defaults to None.
 
     ### Returns:
-        TupleTriplet: L, a, b as floats: L is 0 at black and 1 at white. See `XYZ_to_Oklab`.
+        TupleTriplet | ndarray: L, a, b as floats: L is 0 at black and 1 at white. See `XYZ_to_Oklab`.
     """
+    if len(color) == 1 and isinstance(color[0], ndarray):
+        return arrays.convert_array(
+            RGB_to_Oklab, color[0], depth=depth, adaptation=adaptation, color_space=color_space,
+            options=options)
     _, _, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=color_space, adaptation=adaptation)
     options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None reads ints as 8-bit and leaves the transfer function its own default depth
@@ -212,14 +233,15 @@ def Oklab_to_RGB(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    options: dict | None = None) -> HexOrTuple:
+    options: dict | None = None) -> HexOrTuple | ndarray:
     """### Takes an Oklab color and returns its RGB values in any color space
 
     For two color forms without a function of their own, use `convert`.
 
     ### Args:
         `OKLAB` (NumericColor): L, a, b in 3 consecutive int or float values, or list/tuple containing the same: \
-            L 0 or more (0 at black, 1 at white), a and b with no fixed range
+            L 0 or more (0 at black, 1 at white), a and b with no \
+            fixed range, or a numpy array of many colors, such as an image, which gives an array of the same shape
         `depth` (int | None, optional): The bit depth of the output RGB values, as in `XYZ_to_RGB`. \
             None gives 8-bit output. Defaults to None.
         `adaptation` (Adaptation): The adaptation method from Oklab's white (`Illuminant.CSS_D65`) to the \
@@ -236,8 +258,12 @@ def Oklab_to_RGB(
             and any other raises a TypeError. Defaults to None.
 
     ### Returns:
-        HexOrTuple: Red, Green, Blue
+        HexOrTuple | ndarray: Red, Green, Blue
     """
+    if len(OKLAB) == 1 and isinstance(OKLAB[0], ndarray):
+        return arrays.convert_array(
+            Oklab_to_RGB, OKLAB[0], depth=depth, adaptation=adaptation, color_space=color_space,
+            gamut=gamut, mapping=mapping, output=output, options=options)
     OKLAB = inputs.check_numbers(OKLAB, 3, "L, a, b")
     if not settings.allow_imaginary_colors:
         inputs.check_limits((OKLAB[0],), ((0, inf),), ("L",))
@@ -271,14 +297,15 @@ def RGB_to_OkLCh(
     depth: int | None = None,
     adaptation = Adaptation.BRADFORD,
     color_space = ColorSpace.SRGB,
-    options: dict | None = None) -> TupleTriplet:
+    options: dict | None = None) -> TupleTriplet | ndarray:
     """### Takes an RGB color in any color space and returns its OkLCh values (lightness, chroma, hue)
 
     For two color forms without a function of their own, use `convert`.
 
     ### Args:
         `color` (AnyColor): String "dec0de", "#0ff1ce", consecutive values either \
-                in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges
+                in int range 0-255 or in float range 0-1 or a list/tuple (r, g, b) in same ranges, or a numpy array \
+                of many colors, such as an image, which gives an array of the same shape
         `depth` (int | None, optional): The bit depth of the input RGB values, as in `RGB_to_XYZ`. \
             None reads ints as 8-bit. Defaults to None.
         `adaptation` (Adaptation): The adaptation method from the color space's white to Oklab's white \
@@ -290,8 +317,12 @@ def RGB_to_OkLCh(
             and any other raises a TypeError. Defaults to None.
 
     ### Returns:
-        TupleTriplet: L, C, h as floats: L is 0 at black and 1 at white, h in degrees. See `Oklab_to_OkLCh`.
+        TupleTriplet | ndarray: L, C, h as floats: L is 0 at black and 1 at white, h in degrees. See `Oklab_to_OkLCh`.
     """
+    if len(color) == 1 and isinstance(color[0], ndarray):
+        return arrays.convert_array(
+            RGB_to_OkLCh, color[0], depth=depth, adaptation=adaptation, color_space=color_space,
+            options=options)
     _, _, color_space, adaptation, _ = colorimetry_kernels.check_colorimetry(color_space=color_space, adaptation=adaptation)
     options = dict(options or {})  # A copy, so the caller's dictionary keeps its contents
     # None reads ints as 8-bit and leaves the transfer function its own default depth
@@ -321,14 +352,15 @@ def OkLCh_to_RGB(
     gamut = Gamut.CLIP,
     mapping = GamutMapping.BINARY_SEARCH,
     output = RGBOut.ROUND,
-    options: dict | None = None) -> HexOrTuple:
+    options: dict | None = None) -> HexOrTuple | ndarray:
     """### Takes an OkLCh color and returns its RGB values in any color space
 
     For two color forms without a function of their own, use `convert`.
 
     ### Args:
         `OKLCH` (NumericColor): L, C and h in 3 consecutive int or float values, or list/tuple containing the \
-            same: L 0 or more (0 at black, 1 at white), C 0 or more, and h in degrees (any angle)
+            same: L 0 or more (0 at black, 1 at white), C 0 or more, and h in degrees (any angle), or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `depth` (int | None, optional): The bit depth of the output RGB values, as in `XYZ_to_RGB`. \
             None gives 8-bit output. Defaults to None.
         `adaptation` (Adaptation): The adaptation method from Oklab's white (`Illuminant.CSS_D65`) to the \
@@ -345,8 +377,12 @@ def OkLCh_to_RGB(
             and any other raises a TypeError. Defaults to None.
 
     ### Returns:
-        HexOrTuple: Red, Green, Blue
+        HexOrTuple | ndarray: Red, Green, Blue
     """
+    if len(OKLCH) == 1 and isinstance(OKLCH[0], ndarray):
+        return arrays.convert_array(
+            OkLCh_to_RGB, OKLCH[0], depth=depth, adaptation=adaptation, color_space=color_space,
+            gamut=gamut, mapping=mapping, output=output, options=options)
     OKLCH = inputs.check_numbers(OKLCH, 3, "L, C, h")
     inputs.check_limits((OKLCH[1],), ((0, inf),), ("C",))
     if not settings.allow_imaginary_colors:
