@@ -159,7 +159,8 @@ SPECIAL_FUNCTIONS = {
     "composite_colors": {"inputs": {"valid": ALPHA_PAIRS, "variations": ALPHA_PAIRS[:1], "invalid": (("zz", "00"),)}},
     "interpolate_color_with_alpha": {
         "inputs": {"valid": ALPHA_PAIRS, "variations": ALPHA_PAIRS[:1], "invalid": (("zz", "00"),)}},
-    "get_DeltaE2000": {"inputs": {"valid": LAB_PAIRS, "variations": LAB_PAIRS[:1], "invalid": (((1, 2), (1, 2, 3)),)}},
+    **{name: {"inputs": {"valid": LAB_PAIRS, "variations": LAB_PAIRS[:1], "invalid": (((1, 2), (1, 2, 3)),)}}
+       for name in ("get_DeltaE2000", "get_DeltaE1994", "get_DeltaE_CMC", "get_DeltaE1976")},
     "get_DeltaE_OK": {"inputs": {"valid": OKLAB_PAIRS, "variations": OKLAB_PAIRS[:1], "invalid": (((1, 2), (1, 2, 3)),)}},
     "get_max_chroma": {"inputs": {"valid": ((50, 30), (0, 0), (100, 0), (70, 250), (45.2, 264.1)),
                                   "variations": ((70, 250),), "invalid": ((-1, 0), (50, "a"))}},
@@ -217,8 +218,8 @@ METHOD_INPUTS = {
     "interpolate_color": tuple((other,) for other in COLOR_OTHERS),
     "interpolate_color_with_alpha": tuple((other,) for other in COLOR_OTHERS),
     "composite_colors": tuple((other,) for other in COLOR_OTHERS),
-    "get_DeltaE2000": tuple((other,) for other in COLOR_OTHERS),
-    "get_DeltaE_OK": tuple((other,) for other in COLOR_OTHERS),
+    **{name: tuple((other,) for other in COLOR_OTHERS)
+       for name in ("get_DeltaE2000", "get_DeltaE1994", "get_DeltaE_CMC", "get_DeltaE1976", "get_DeltaE_OK")},
     "get_gradient": (("0000ff",), ("0000ff", (10, 20, 30)), ()),
     "get_mean_color": (("0000ff",), ("0000ff", (10, 20, 30)), ()),
     "convert_to": tuple((space,) for space in (*IndependentSpace, *ColorSpace)),

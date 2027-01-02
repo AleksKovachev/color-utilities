@@ -2,11 +2,12 @@
 import math
 import unittest
 
-from color_utilities import get_DeltaE2000, get_DeltaE_OK, settings
+from color_utilities import CMCWeights, get_DeltaE2000, get_DeltaE_OK, settings
+from color_utilities.colorimetry import get_DeltaE1976, get_DeltaE1994, get_DeltaE_CMC
 
 
 class TestColorDifference(unittest.TestCase):
-    """Tests for the CIEDE2000 and deltaEOK color differences"""
+    """Tests for the color differences"""
 
     # Sharma, Wu and Dalal 2005, the test data: L*a*b* 1, L*a*b* 2 and the difference to 4 decimals:
     # https://hajim.rochester.edu/ece/sites/gsharma/ciede2000/dataNprograms/ciede2000testdata.txt
@@ -73,6 +74,51 @@ class TestColorDifference(unittest.TestCase):
                          get_DeltaE2000((40, 0, 0), (60, 0, 0)) / 2)
         self.assertLess(get_DeltaE2000((50, 20, 0), (50, 40, 0), kC=2), get_DeltaE2000((50, 20, 0), (50, 40, 0)))
 
+    def test_older_formulas(self):
+        """Test CIE 1994, CMC(l:c) and CIE 1976 against the formulas of CIE 015:2018 calculated with 50 digits, for \
+            references on both sides of the limits of CMC (an L* of 16, the hues 164 and 345) and for a gray"""
+        for reference, sample, cie_1994, acceptability, perceptibility, squared_distance in (
+                ((50, 20, 30), (55, 25, 20), 8.552709717211654, 13.155076946425835, 13.743598554436185, 150),
+                ((10, -20, -30), (12, -15, -35), 4.891924343534418, 4.883121800169668, 5.94422451669526, 54),
+                ((16, 5, -2), (15, 4, -1), 1.5429263463895326, 1.8176953762359034, 2.4846883382012757, 3),
+                ((70, -40, 20), (65, -42, 30), 7.104312589005773, 5.333601329279264, 6.311665130572141, 129),
+                ((40, 50, -10), (45, 40, 10), 12.795532227488854, 11.640644742680262, 12.482743660518823, 525),
+                ((60, 0, 0), (60, 3, 4), 5.0, 7.836990595611285, 7.836990595611285, 25),
+                ((60, 3, 4), (60, 0, 0), 4.081632653061225, 5.33395942486351, 5.33395942486351, 25)):
+            with self.subTest(reference=reference, sample=sample):
+                self.assertAlmostEqual(get_DeltaE1994(reference, sample), cie_1994, places=12)
+                self.assertAlmostEqual(get_DeltaE_CMC(reference, sample), acceptability, places=12)
+                self.assertAlmostEqual(
+                    get_DeltaE_CMC(reference, sample, weights=CMCWeights.PERCEPTIBILITY), perceptibility, places=12)
+                self.assertAlmostEqual(get_DeltaE1976(reference, sample), math.sqrt(squared_distance), places=12)
+                self.assertEqual(get_DeltaE1976(reference, sample), get_DeltaE1976(sample, reference))
+                for function in (get_DeltaE1994, get_DeltaE_CMC, get_DeltaE1976):
+                    self.assertEqual(function(reference, reference), 0.0)
+
+    def test_colour_science(self):
+        """Test CIE 1994 and CMC(l:c) against the tests of colour-science, for very saturated colors: \
+            https://github.com/colour-science/colour/blob/develop/colour/difference/tests/test_delta_e.py"""
+        reference = (100.0, 21.57210357, 272.2281935)
+        for function, sample, expected in (
+                (get_DeltaE1994, (100.0, 426.67945353, 72.39590835), 83.779225500887094),
+                (get_DeltaE1994, (100.0, 74.05216981, 276.45318193), 10.053931954553839),
+                (get_DeltaE_CMC, (100.0, 426.67945353, 72.39590835), 172.70477129),
+                (get_DeltaE_CMC, (100.0, 74.05216981, 276.45318193), 20.59732717),
+                (get_DeltaE_CMC, (100.0, 8.32281957, -73.58297716), 121.71841479)):
+            with self.subTest(function=function.__name__, sample=sample):
+                self.assertAlmostEqual(function(reference, sample), expected, places=8)
+
+    def test_weights_of_older_formulas(self):
+        """Test that the weights divide the differences in lightness, chroma and hue"""
+        gray = (50, 0, 0)
+        self.assertAlmostEqual(get_DeltaE1994(gray, (60, 0, 0), kL=2), 5, places=12)
+        self.assertAlmostEqual(get_DeltaE1994(gray, (50, 6, 8), kC=2), 5, places=12)
+        # The same chroma, so the hue is the only difference
+        self.assertAlmostEqual(get_DeltaE1994((50, 30, 40), (50, 40, 30), kH=2),
+                               get_DeltaE1994((50, 30, 40), (50, 40, 30)) / 2, places=12)
+        self.assertAlmostEqual(get_DeltaE_CMC(gray, (60, 0, 0), weights=CMCWeights.PERCEPTIBILITY),
+                               2 * get_DeltaE_CMC(gray, (60, 0, 0), weights=CMCWeights.ACCEPTABILITY), places=12)
+
     def test_delta_e_ok(self):
         """Test deltaEOK, the Euclidean distance in Oklab"""
         self.assertEqual(get_DeltaE_OK((1, 0, 0), (0, 0, 0)), 1.0)
@@ -84,6 +130,12 @@ class TestColorDifference(unittest.TestCase):
         for call, error in ((lambda: get_DeltaE2000((50, 0), (50, 0, 0)), ValueError),
                             (lambda: get_DeltaE2000((50, 0, 0), (50, 0, 0), kL=0), ValueError),
                             (lambda: get_DeltaE2000((50, 0, 0), (50, 0, 0), kH="1"), TypeError),
+                            (lambda: get_DeltaE1994((50, 0), (50, 0, 0)), ValueError),
+                            (lambda: get_DeltaE1994((50, 0, 0), (50, 0, 0), kC=-1), ValueError),
+                            (lambda: get_DeltaE1994((50, 0, 0), (50, 0, 0), kL="1"), TypeError),
+                            (lambda: get_DeltaE_CMC((50, 0, 0), (50, "0", 0)), TypeError),
+                            (lambda: get_DeltaE_CMC((50, 0, 0), (50, 0, 0), weights=(2, 1)), TypeError),
+                            (lambda: get_DeltaE1976((50, 0, 0), (50, 0)), ValueError),
                             (lambda: get_DeltaE_OK((0.5, 0, "0"), (0.5, 0, 0)), TypeError)):
             with self.subTest(call=call), self.assertRaises(error):
                 call()
@@ -91,6 +143,9 @@ class TestColorDifference(unittest.TestCase):
         self.assertTrue(math.isclose(get_DeltaE_OK((0.5, 0, 0), (-0.1, 0, 0)), 0.6, abs_tol=1e-15))
         with settings(allow_imaginary_colors=False):
             for call in (lambda: get_DeltaE2000((-1, 0, 0), (50, 0, 0)),
+                         lambda: get_DeltaE1994((50, 0, 0), (-1, 0, 0)),
+                         lambda: get_DeltaE_CMC((-1, 0, 0), (50, 0, 0)),
+                         lambda: get_DeltaE1976((50, 0, 0), (-1, 0, 0)),
                          lambda: get_DeltaE_OK((0.5, 0, 0), (-0.1, 0, 0))):
                 with self.subTest(call=call), self.assertRaises(ValueError):
                     call()

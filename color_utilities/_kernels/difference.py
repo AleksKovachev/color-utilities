@@ -3,7 +3,7 @@
 import math
 
 import numpy
-from numpy import ndarray, where
+from numpy import maximum, ndarray, where
 
 from .._internal.numeric import rectangular_to_polar
 from ..types import Triplet
@@ -89,3 +89,101 @@ def get_DeltaE2000(LAB1: Triplet, LAB2: Triplet, kL: float, kC: float, kH: float
     # l = dL' / (kL * SL), c = dC' / (kC * SC) and h = dH' / (kH * SH)
     lightness, chroma, hue = delta_L / (kL * S_L), delta_C / (kC * S_C), delta_H / (kH * S_H)
     return sqrt(lightness ** 2 + chroma ** 2 + hue ** 2 + R_T * chroma * hue)
+
+
+def get_DeltaE1994(reference: Triplet, sample: Triplet, kL: float, kC: float, kH: float) -> float | ndarray:
+    """### Returns the CIE 1994 color difference (delta E94) of two L*a*b* colors with the same white and observer
+
+    ### Args:
+        `reference` (Triplet): The L*a*b* color to compare with, or one array for each of its values, for many \
+            colors at once
+        `sample` (Triplet): The L*a*b* color that is compared, in either form too
+        `kL` (float): The weight of the lightness difference, above 0
+        `kC` (float): The same for the chroma difference
+        `kH` (float): The same for the hue difference
+
+    ### Returns:
+        float | ndarray: The difference, 0 or more
+
+    ### References:
+        - CIE 015:2018, A.5: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+    """
+    _, A, B = reference
+    # The weighting functions, with the chroma C of the reference: SL = 1, SC = 1 + 0.045 * C, SH = 1 + 0.015 * C
+    C = (A ** 2 + B ** 2) ** 0.5
+    S_C = 1 + 0.045 * C
+    S_H = 1 + 0.015 * C
+
+    # delta E94 = ((dL / (kL * SL))^2 + (dC / (kC * SC))^2 + (dH / (kH * SH))^2)^(1/2)
+    lightness, chroma, hue = _get_squared_differences(reference, sample)
+    return (lightness / kL ** 2 + chroma / (kC * S_C) ** 2 + hue / (kH * S_H) ** 2) ** 0.5
+
+
+def get_DeltaE_CMC(reference: Triplet, sample: Triplet, kL: float, kC: float) -> float | ndarray:
+    """### Returns the CMC(l:c) color difference of two L*a*b* colors with the same white and observer
+
+    ### Args:
+        `reference` (Triplet): The L*a*b* color to compare with, or one array for each of its values, for many \
+            colors at once
+        `sample` (Triplet): The L*a*b* color that is compared, in either form too
+        `kL` (float): The weight of the lightness difference, above 0, called l in CMC(l:c)
+        `kC` (float): The same for the chroma difference, called c
+
+    ### Returns:
+        float | ndarray: The difference, 0 or more
+
+    ### References:
+        - CIE 015:2018, A.6: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+    """
+    L, A, B = reference
+    C, H = rectangular_to_polar(A, B, powerless_chroma=0)
+    # The weighting functions, with the L*, the chroma C and the hue h of the reference:
+    # SL = 0.040975 * L / (1 + 0.01765 * L) for L >= 16 and 0.511 below it, SC = 0.0638 * C / (1 + 0.0131 * C) + 0.638
+    # and SH = SC * (T * f + 1 - f), with f = (C^4 / (C^4 + 1900))^(1/2) and
+    # T = 0.56 + |0.2 * cos(h + 168)| for 164 < h < 345, and 0.36 + |0.4 * cos(h + 35)| for the other hues
+    if isinstance(L, ndarray):
+        S_L = where(L < 16, 0.511, 0.040975 * L / (1 + 0.01765 * L))
+        T = where((H > 164) & (H < 345), 0.56 + abs(0.2 * numpy.cos(numpy.radians(H + 168))),
+                  0.36 + abs(0.4 * numpy.cos(numpy.radians(H + 35))))
+    else:
+        S_L = 0.511 if L < 16 else 0.040975 * L / (1 + 0.01765 * L)
+        T = (0.56 + abs(0.2 * math.cos(math.radians(H + 168))) if 164 < H < 345 else
+             0.36 + abs(0.4 * math.cos(math.radians(H + 35))))
+    S_C = 0.0638 * C / (1 + 0.0131 * C) + 0.638
+    f = (C ** 4 / (C ** 4 + 1900)) ** 0.5
+    S_H = S_C * (T * f + 1 - f)
+
+    # delta E CMC = ((dL / (l * SL))^2 + (dC / (c * SC))^2 + (dH / SH)^2)^(1/2)
+    lightness, chroma, hue = _get_squared_differences(reference, sample)
+    return (lightness / (kL * S_L) ** 2 + chroma / (kC * S_C) ** 2 + hue / S_H ** 2) ** 0.5
+
+
+def get_distance(color1: Triplet, color2: Triplet) -> float | ndarray:
+    """### Returns the distance of two colors in a color space, which is delta E76 in L*a*b* and deltaEOK in Oklab
+
+    ### Args:
+        `color1` (Triplet): The first color, or one array for each of its values, for many colors at once
+        `color2` (Triplet): The second color, in either form too
+
+    ### Returns:
+        float | ndarray: The distance, 0 or more
+
+    ### References:
+        - CIE 015:2018, 8.2.1.3: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+        - CSS Color 4, 20.3: https://www.w3.org/TR/css-color-4/#color-difference-OK
+    """
+    # The Euclidean distance, (dL^2 + da^2 + db^2)^(1/2)
+    if isinstance(color1[0], ndarray) or isinstance(color2[0], ndarray):
+        return numpy.sqrt(sum((i - j) ** 2 for i, j in zip(color1, color2)))
+    return math.dist(color1, color2)
+
+
+def _get_squared_differences(
+    reference: Triplet, sample: Triplet) -> tuple[float | ndarray, float | ndarray, float | ndarray]:
+    """### Returns the squares of the differences in lightness, chroma and hue of two L*a*b* colors"""
+    L1, A1, B1 = reference
+    L2, A2, B2 = sample
+    chroma = ((A1 ** 2 + B1 ** 2) ** 0.5 - (A2 ** 2 + B2 ** 2) ** 0.5) ** 2
+    # dH^2 = da^2 + db^2 - dC^2. For two colors of the same hue, the rounding can take it a little below 0.
+    hue = (A1 - A2) ** 2 + (B1 - B2) ** 2 - chroma
+    return (L1 - L2) ** 2, chroma, maximum(hue, 0) if isinstance(hue, ndarray) else max(hue, 0.0)

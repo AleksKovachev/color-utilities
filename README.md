@@ -138,7 +138,8 @@ for special cases when those aren't enough. The words in *italics* are explained
   "standard observer", a model of normal color vision. The 2° observer (1931) is for small spots of color seen
   in the center of vision, and the 10° observer (1964) for larger areas. RGB color spaces use the 2° observer.
 * **Delta E**: the difference between two colors, 0 for the same color. About 2 in `get_DeltaE2000`
-  and about 0.02 in `get_DeltaE_OK` is just big enough to see.
+  and about 0.02 in `get_DeltaE_OK` is just big enough to see. `colorimetry` has the older formulas too, and each
+  one gives other values, so only differences of the same formula can be compared.
 * **HDR** (high dynamic range): video with much brighter highlights than standard video. The PQ curve
   gives absolute brightness up to 10000 cd/m^2, and the HLG curve gives brightness relative to the screen.
 * **ICC profile**: a file that says what the colors of a device look like: a screen, a printer, or a press with its
@@ -314,6 +315,7 @@ Contains the enums whose members are the options of the functions.
 | `BrightnessChange` | darken or brighten, for `halve_color` and `change_color_brightness` |
 | `MixSpace` | the spaces colors are averaged or mixed in (encoded sRGB, linear sRGB, CIE Lab or Oklab) |
 | `HueInterpolation` | the ways from one hue to another (shorter, longer, increasing, decreasing), as in CSS Color 4 |
+| `CMCWeights` | the weights of `get_DeltaE_CMC`: for whether a difference can be accepted (2:1) or seen (1:1) |
 | `Gamut` | what a conversion does with a color outside the RGB range: clip it, keep its values or map it |
 | `GamutMapping` | the algorithms `Gamut.MAP` can use: binary search (the default), EdgeSeeker or Ray Trace, as in CSS Color 4 |
 | `Negatives` | how the power curves (sRGB, gamma, PQ, ...) encode values below 0: mirror, linear or clamp |
@@ -524,8 +526,8 @@ published = Color("ff8040", settings={"matrix_source": MatrixSource.PUBLISHED}) 
   `interpolate_color_with_alpha` and `map_into_gamut`. They read the values as sRGB, as the functions do.
 * The methods that take other colors take a `Color` (converted to this color's color space), or a
   hex string or values read in this color's color space and bit depth
-* For any color: `is_in_gamut`, `get_max_chroma`, `get_Luv_saturation`, `get_DCDM`, `get_DeltaE2000`
-  and `get_DeltaE_OK`
+* For any color: `is_in_gamut`, `get_max_chroma`, `get_Luv_saturation`, `get_DCDM`, `get_DeltaE2000`,
+  `get_DeltaE_OK`, and the older `get_DeltaE1994`, `get_DeltaE_CMC` and `get_DeltaE1976`
 * `alpha`: given as a 4th value, 8 hex digits or the `alpha` argument. Every method keeps it, the
   mixing methods mix it, and `get_RGB` and `get_hex` add it on request.
 * `settings`: the color's own settings, which hold instead of the library's only inside its methods,
@@ -582,6 +584,7 @@ Ray Trace.
 | **`get_working_space_matrix`** | `matrices` | Creates a matrix for converting between R, G, B and X, Y, Z colors in various color spaces and for any white. |  
 | **`get_conversion_matrix`** | `matrices` | Returns the matrix from one color space's linear R, G, B to another's, which `RGB_to_RGB` uses. |
 | **`get_DeltaE2000`** | `difference` | Returns the CIEDE2000 color difference of two CIE L*a*b* colors (CIE 015:2018). |
+| **`get_DeltaE1994`**, **`get_DeltaE_CMC`** & **`get_DeltaE1976`** | `difference` | Return the older color differences CIE 1994, CMC(l:c) and CIE 1976 of two CIE L*a*b* colors, for comparing with older results (CIE 015:2018). |
 | **`get_DeltaE_OK`** | `difference` | Returns the deltaEOK color difference of two Oklab colors (CSS Color 4). |
 | **`is_in_gamut`** | `gamut` | Checks whether an XYZ color is inside the gamut of an RGB color space. |
 | **`map_into_gamut`** | `gamut` | Maps R, G, B values outside the gamut (as `Gamut.KEEP` gives them) into it, as `Gamut.MAP` does. |

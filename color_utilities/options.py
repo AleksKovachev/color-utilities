@@ -5,12 +5,10 @@ They're in groups, from the most general ones to the ones for special conversion
 from enum import Enum
 
 __all__ = [
-    "ColorModel", "ColorSpace", "IndependentSpace",
-    "RGBOut", "HueOut", "ScaleOut", "LStarOut",
-    "BrightnessMethod", "BrightnessChange", "MixSpace", "HueInterpolation",
-    "Gamut", "GamutMapping", "Negatives",
-    "CMYKFormula", "ICCRenderingIntent", "YCbCrStandard",
-    "Illuminant", "Observer", "Adaptation", "MatrixSource"]
+    "ColorModel", "ColorSpace", "IndependentSpace", "RGBOut", "HueOut", "ScaleOut", "LStarOut",
+    "BrightnessMethod", "BrightnessChange", "MixSpace", "HueInterpolation", "CMCWeights", "Gamut",
+    "GamutMapping", "Negatives", "CMYKFormula", "ICCRenderingIntent", "YCbCrStandard", "Illuminant",
+    "Observer", "Adaptation", "MatrixSource"]
 
 
 # The spaces and models that describe a color
@@ -365,6 +363,26 @@ class HueInterpolation(Enum):
     LONGER = 1     # If 0 < h2 - h1 < 180, h1 += 360; if -180 < h2 - h1 <= 0, h2 += 360.
     INCREASING = 2 # If h2 < h1, h2 += 360.
     DECREASING = 3 # If h1 < h2, h1 += 360.
+
+
+# Color differences
+
+
+class CMCWeights(Enum):
+    """### The weights of the CMC(l:c) color difference, used by `colorimetry.get_DeltaE_CMC`
+
+    The name of the formula tells them: l is the weight of the lightness difference and c of the chroma \
+        difference. A larger weight makes its difference count less.
+
+    * `ACCEPTABILITY`  : CMC(2:1), for whether a difference is small enough to accept, as is usual for textiles
+    * `PERCEPTIBILITY` : CMC(1:1), for whether a difference can be seen
+
+    ### References:
+        - CIE 015:2018, A.6: https://law.resource.org/pub/us/cfr/ibr/inc/ansi/cie.015.2018.pdf
+        - Bruce Lindbloom, what each one is used for: http://www.brucelindbloom.com/Eqn_DeltaE_CMC.html
+    """
+    ACCEPTABILITY = (2, 1)
+    PERCEPTIBILITY = (1, 1)
 
 
 # Values outside the range

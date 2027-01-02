@@ -38,9 +38,9 @@ from ._kernels.transfer_functions import checks
 from .convert import convert
 from .data.color_spaces import COLOR_SPACES as CS
 from .data.constants import DEFAULT_CMYK_PROFILE
-from .options import (Adaptation, BrightnessChange, BrightnessMethod, CMYKFormula, ColorModel, ColorSpace, Gamut,
-                      GamutMapping, HueOut, ICCRenderingIntent, Illuminant, IndependentSpace, MixSpace, Observer,
-                      RGBOut, ScaleOut, YCbCrStandard)
+from .options import (Adaptation, BrightnessChange, BrightnessMethod, CMCWeights, CMYKFormula, ColorModel, ColorSpace,
+                      Gamut, GamutMapping, HueOut, ICCRenderingIntent, Illuminant, IndependentSpace, MixSpace,
+                      Observer, RGBOut, ScaleOut, YCbCrStandard)
 from .settings import SettingsBlock, settings as library_settings
 from .types import HexOrTuple, HueTriplet, Triplet, TupleTriplet
 
@@ -1076,6 +1076,13 @@ class Color:
         return conversion_kernels.is_printable(
             lab.values, IndependentSpace.LAB, profile, tolerance, library_settings.matrix_source)
 
+    def _get_Lab_pair(self, color) -> tuple[Triplet, Triplet]:
+        """Returns the L*a*b* values of this color and of another one, both with this color's white and observer"""
+        color = self._get_other_color(color)
+        lab1 = self.convert_to(IndependentSpace.LAB)
+        lab2 = color.convert_to(IndependentSpace.LAB, white=lab1.white, observer=lab1.observer)
+        return lab1.values, lab2.values
+
     #* The color differences take the other color as a Color, or as a hex string or values in this color's color
     #* space, with its white, observer, bit depth and transfer function options
     @_apply_own_settings
@@ -1085,10 +1092,34 @@ class Color:
 
         Both colors are taken to L*a*b* with this color's white and observer (each with its own settings).
         """
-        other = self._get_other_color(other)
-        lab1 = self.convert_to(IndependentSpace.LAB)
-        lab2 = other.convert_to(IndependentSpace.LAB, white=lab1.white, observer=lab1.observer)
-        return colorimetry.get_DeltaE2000(lab1.values, lab2.values, kL=kL, kC=kC, kH=kH)
+        return colorimetry.get_DeltaE2000(*self._get_Lab_pair(other), kL=kL, kC=kC, kH=kH)
+
+    @_apply_own_settings
+    def get_DeltaE1994(self, sample, kL: int | float = 1, kC: int | float = 1, kH: int | float = 1) -> float:
+        """### Returns the CIE 1994 difference of another color, the sample, from this one, the reference, as \
+            `colorimetry.get_DeltaE1994` does, with its arguments
+
+        Both colors are taken to L*a*b* with this color's white and observer (each with its own settings).
+        """
+        return colorimetry.get_DeltaE1994(*self._get_Lab_pair(sample), kL=kL, kC=kC, kH=kH)
+
+    @_apply_own_settings
+    def get_DeltaE_CMC(self, sample, weights = CMCWeights.ACCEPTABILITY) -> float:
+        """### Returns the CMC(l:c) difference of another color, the sample, from this one, the reference, as \
+            `colorimetry.get_DeltaE_CMC` does, with its arguments
+
+        Both colors are taken to L*a*b* with this color's white and observer (each with its own settings).
+        """
+        return colorimetry.get_DeltaE_CMC(*self._get_Lab_pair(sample), weights=weights)
+
+    @_apply_own_settings
+    def get_DeltaE1976(self, other) -> float:
+        """### Returns the CIE 1976 difference of two colors, their distance in L*a*b*, as \
+            `colorimetry.get_DeltaE1976` does
+
+        Both colors are taken to L*a*b* with this color's white and observer (each with its own settings).
+        """
+        return colorimetry.get_DeltaE1976(*self._get_Lab_pair(other))
 
     @_apply_own_settings
     def get_DeltaE_OK(self, other) -> float:

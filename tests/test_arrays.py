@@ -247,7 +247,7 @@ class TestArrays(unittest.TestCase):
         """Test that the tests cover every function that takes arrays, and that each one passes all its arguments on"""
         covered = {function.__name__ for function in (*FUNCTIONS, *SINGLE_VALUES, *TRANSFER_FUNCTIONS, *COLORIMETRY)}
         covered |= {function.__name__ for function in (*WITH_PROFILES, *OTHERS)} - {"desaturate"}   # It calls saturate
-        covered |= {"convert", "get_DeltaE2000", "get_DeltaE_OK", "interpolate_color", "interpolate_color_with_alpha",
+        covered |= {"convert", *cm.difference.__all__, "interpolate_color", "interpolate_color_with_alpha",
                     "composite_colors"}
         covered |= {"apply_chromatic_adaptation", "is_in_gamut", "map_into_gamut", "get_max_chroma"}
         found = set()
@@ -523,6 +523,11 @@ class TestArrays(unittest.TestCase):
         for function, colors, others, option_sets in (
                 (cm.get_DeltaE2000, (LAB, LAB.round().astype(int)), ((50, 10, -10), (0.0, 0.0, 0.0)),
                  ({}, {"kL": 2, "kC": 0.5, "kH": 3})),
+                (cm.get_DeltaE1994, (LAB, LAB.round().astype(int)), ((50, 10, -10), (0.0, 0.0, 0.0)),
+                 ({}, {"kL": 2, "kC": 0.5, "kH": 3})),
+                (cm.get_DeltaE_CMC, (LAB, LAB.round().astype(int)), ((50, 10, -10), (0.0, 0.0, 0.0)),
+                 tuple({"weights": i} for i in cu.CMCWeights)),
+                (cm.get_DeltaE1976, (LAB, LAB.round().astype(int)), ((50, 10, -10), (0.0, 0.0, 0.0)), ({},)),
                 (cm.get_DeltaE_OK, (OKLAB,), ((0.5, 0.1, -0.1), (1, 0, 0)), ({},)),
                 (cu.interpolate_color, (RGB, RGB_codes), singles, (*mixes, *rounded)),
                 (cu.composite_colors, (RGB, RGB_codes, RGBA, RGBA_codes), with_alpha, rounded),

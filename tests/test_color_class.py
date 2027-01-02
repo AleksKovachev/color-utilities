@@ -8,8 +8,8 @@ from pathlib import Path
 
 import numpy
 
-from color_utilities import (change_color_brightness, CMYK_to_RGB, CMYK_to_RGB_approx, Color, ColorSpace,
-                             composite_colors, desaturate, Gamut, GamutMapping, get_color_brightness,
+from color_utilities import (change_color_brightness, CMCWeights, CMYK_to_RGB, CMYK_to_RGB_approx, Color, colorimetry,
+                             ColorSpace, composite_colors, desaturate, Gamut, GamutMapping, get_color_brightness,
                              get_complementary_color, get_DeltaE2000, get_DeltaE_OK, get_gradient,
                              get_hue, get_mean_color, halve_color, HLS_to_RGB, HSI_to_RGB,
                              HSL_to_RGB, HSP_to_RGB, HSV_to_RGB, ICCRenderingIntent, Illuminant, IndependentSpace,
@@ -485,6 +485,13 @@ class TestColor(unittest.TestCase):
         self.assertAlmostEqual(color.get_DeltaE_OK(other), get_DeltaE_OK(RGB_to_Oklab("ff8040"),
                                                                           RGB_to_Oklab("ff8a40")), places=12)
         self.assertLess(color.get_DeltaE2000(color.convert_to(IndependentSpace.LUV)), 1e-9)
+        # The color itself is the reference
+        for name, options in (("get_DeltaE1994", {"kL": 2, "kC": 1.5, "kH": 3}), ("get_DeltaE1976", {}),
+                              ("get_DeltaE_CMC", {"weights": CMCWeights.PERCEPTIBILITY})):
+            with self.subTest(method=name):
+                method, function = getattr(color, name), getattr(colorimetry, name)
+                self.assertAlmostEqual(method(other), function(lab1, lab2), places=12)
+                self.assertAlmostEqual(method("ff8a40", **options), function(lab1, lab2, **options), places=12)
         green = Color(0.0, 1.0, 0.0, space=ColorSpace.REC_2020)
         self.assertFalse(green.is_in_gamut(ColorSpace.SRGB))
         self.assertTrue(green.is_in_gamut(ColorSpace.REC_2020))
