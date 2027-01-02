@@ -20,6 +20,9 @@ MIN_MARGIN:   Final[float] = 1e-11
 MARGIN_SCALE: Final[float] = 2 ** -46
 MAX_MARGIN:   Final[float] = 2 ** -14
 
+# Two hues closer than this part of a full turn are the same hue
+SAME_HUE_MARGIN: Final[float] = 1e-9
+
 
 def apply_matrix(matrix: Sequence, values: Triplet) -> TupleTriplet:
     """### Multiplies a 3x3 matrix by 3 values, taken as a column
@@ -115,45 +118,49 @@ def wrap_hue_array(H: ndarray, full_turn: int | float = 360) -> ndarray:
     return numpy.where(H < full_turn, H, H - full_turn)
 
 
-def interpolate_hue(H1: float, H2: float, factor: float, method: HueInterpolation) -> float:
-    """### Interpolates between two hues (in turns, 0-1) the way `method` says, CSS Color 4, 13.6
+def fix_hues(
+    H1: float | ndarray,
+    H2: float | ndarray,
+    method: HueInterpolation,
+    full_turn: int | float = 360) -> tuple[float | ndarray, float | ndarray]:
+    """### Adds full turns to two hues, so the straight way from one to the other is the arc `method` picks
+
+    The hues between them can then be calculated like any other value. They can be above a full turn.
 
     ### Args:
-        `H1, H2` (float): The hues in range 0-1
-        `factor` (float): How far from H1 to H2, in range 0-1
+        `H1, H2` (float | ndarray): The hues in range 0-`full_turn`, or arrays of them
         `method` (HueInterpolation): Which arc between the hues to take, see `HueInterpolation`
+        `full_turn` (int | float, optional): One full turn: 360 for degrees, 1 for normalized hues. Defaults to 360.
 
     ### Raises:
         TypeError: If `method` isn't a HueInterpolation member
 
     ### Returns:
-        float: The hue in range 0-1
+        tuple[float | ndarray, float | ndarray]: The two hues, each one up to a full turn larger
 
     ### References:
         - CSS Color 4, 13.6: https://www.w3.org/TR/css-color-4/#hue-interpolation
     """
-    if not isinstance(method, HueInterpolation):
-        raise TypeError("hue_method must be a HueInterpolation member!")
-    # The rules of 13.6.1 to 13.6.4, with half a turn for 180 degrees
-    difference = H2 - H1
+    # Two shades of one color have the same hue, except for float noise (up to about 3e-12 degrees). Without this, the
+    # noise would decide whether `INCREASING` and `DECREASING` stay at the hue or go around the whole wheel.
+    distance = abs(H2 - H1)
+    is_same = (distance < full_turn * SAME_HUE_MARGIN) | (distance > full_turn * (1 - SAME_HUE_MARGIN))
+    H2 = numpy.where(is_same, H1, H2) if isinstance(is_same, ndarray) else H1 if is_same else H2
+
+    # The rules of 13.6.1 to 13.6.4. A condition counts as 1 where it's met and as 0 elsewhere.
+    difference, half_turn = H2 - H1, full_turn / 2
     match method:
         case HueInterpolation.SHORTER: # if h2 - h1 > 180, h1 += 360; if h2 - h1 < -180, h2 += 360.
-            if difference > 0.5:
-                H1 += 1
-            elif difference < -0.5:
-                H2 += 1
+            return H1 + full_turn * (difference > half_turn), H2 + full_turn * (difference < -half_turn)
         case HueInterpolation.LONGER: # if 0 < h2 - h1 < 180, h1 += 360; if -180 < h2 - h1 <= 0, h2 += 360.
-            if 0 < difference < 0.5:
-                H1 += 1
-            elif -0.5 < difference <= 0:
-                H2 += 1
+            return (H1 + full_turn * ((difference > 0) & (difference < half_turn)),
+                    H2 + full_turn * ((difference > -half_turn) & (difference <= 0)))
         case HueInterpolation.INCREASING: # if h2 < h1, h2 += 360
-            if H2 < H1:
-                H2 += 1
+            return H1, H2 + full_turn * (difference < 0)
         case HueInterpolation.DECREASING: # if h1 < h2, h1 += 360
-            if H1 < H2:
-                H1 += 1
-    return wrap_hue(H1 + factor * (H2 - H1), 1)
+            return H1 + full_turn * (difference > 0), H2
+        case _:
+            raise TypeError("hue_method must be a HueInterpolation member!")
 
 
 def round_half_up(value: int | float) -> int:

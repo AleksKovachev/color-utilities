@@ -518,6 +518,10 @@ class TestArrays(unittest.TestCase):
         LAB, OKLAB = cm.RGB_to_Lab(RGB), cm.RGB_to_Oklab(RGB)
         singles = ("c08040", "#FF0000", (10, 20, 30), (0.5, 0.25, 1.0), numpy.array([10, 20, 30]), [0.0, 0.0, 0.0])
         mixes = tuple({"space": i, "factor": j, "output": RGBOut.NORMALIZED} for i in cu.MixSpace for j in (0.5, 0.2))
+        mixes += tuple({"space": i, "hue_method": j, "gamut": Gamut.KEEP, "output": RGBOut.NORMALIZED}
+                       for i in (cu.MixSpace.LCHAB, cu.MixSpace.OKLCH) for j in cu.HueInterpolation)
+        mixes += tuple({"space": cu.MixSpace.OKLCH, "gamut": Gamut.MAP, "mapping": i, "output": RGBOut.NORMALIZED}
+                       for i in GamutMapping)
         with_alpha = (*singles, (0.5, 0.25, 1.0, 0.0), (10, 20, 30, 51), "c0804080")
         rounded = tuple({"output": i, "depth": 8} for i in RGBOut)
         for function, colors, others, option_sets in (

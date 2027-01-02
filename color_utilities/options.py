@@ -336,6 +336,12 @@ class MixSpace(Enum):
     * `SRGB_LINEAR`: linear-light sRGB, which mixes colors as colored lights physically mix
     * `LAB`        : CIE L*a*b* with the CSS D50 white, as in CSS, for mixes that look evenly spaced
     * `OKLAB`      : Oklab, CSS's default interpolation space, more even than L*a*b* in hue and in the blues
+    * `LCHAB`      : CIE LCh(ab), L*a*b* in polar form. The mix goes around the color wheel instead of straight \
+        through the grays, so it stays colorful.
+    * `OKLCH`      : OkLCh, Oklab in polar form, which does the same with more even hues
+
+    `HueInterpolation` has the ways around the color wheel for the last two. Many of their mixes are outside the \
+        sRGB gamut, and `Gamut` has the ways to bring them back.
 
     ### References:
         - CSS Color 4, 13.3: https://www.w3.org/TR/css-color-4/#interpolation-space
@@ -344,6 +350,8 @@ class MixSpace(Enum):
     SRGB_LINEAR = 1
     LAB = 2
     OKLAB = 3
+    LCHAB = 4
+    OKLCH = 5
 
 
 class HueInterpolation(Enum):
@@ -355,6 +363,9 @@ class HueInterpolation(Enum):
     * `LONGER`    : the longer arc
     * `INCREASING`: the arc of growing angles
     * `DECREASING`: the arc of falling angles
+
+    For two equal hues, `LONGER` is a whole turn through all hues, and the others stay at the hue. So it is for a \
+        gray and a color, since a gray has no hue and takes the one of the color.
 
     ### References:
         - CSS Color 4, 13.6: https://www.w3.org/TR/css-color-4/#hue-interpolation

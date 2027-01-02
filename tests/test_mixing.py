@@ -1,4 +1,5 @@
 """Tests for the `mixing` module"""
+# pylint: disable=invalid-name
 import itertools
 import math
 import unittest
@@ -7,8 +8,11 @@ from unittest import mock
 import numpy
 
 import color_utilities as cu
-from color_utilities import HueOut, Illuminant, MatrixSource, MixSpace, Observer, RGBOut, mixing
+from color_utilities import (Gamut, GamutMapping, HueInterpolation, HueOut, Illuminant, MatrixSource, MixSpace, Observer,
+                             RGBOut, mixing)
+from color_utilities._internal import numeric
 from color_utilities._internal.inputs import check_RGBA
+from color_utilities.colorimetry import Lab_to_LChab, LChab_to_Lab
 from color_utilities.data.illuminants import ILLUMINANTS
 from color_utilities.research_models import RGB_to_HCL
 
@@ -283,3 +287,154 @@ class TestMixing(unittest.TestCase):
         for gray in cu.get_gradient('000000', 'ffffff', steps=5, space=MixSpace.OKLAB, output=RGBOut.ROUND):
             with self.subTest(gray=gray):
                 self.assertEqual(len(set(gray)), 1)
+
+
+class TestPolarMixing(unittest.TestCase):
+    """Tests for mixing in the polar spaces, LCh(ab) and OkLCh, and for the gamut of the mixes"""
+
+    red, green, blue, gray = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (0.5, 0.5, 0.5)
+    polar_spaces = (MixSpace.LCHAB, MixSpace.OKLCH)
+
+    @staticmethod
+    def to_polar(color, space):
+        """Returns the lightness, chroma and hue of a color in a polar space"""
+        if space is MixSpace.OKLCH:
+            return cu.RGB_to_OkLCh(color)
+        return Lab_to_LChab(cu.RGB_to_Lab(color, white=Illuminant.CSS_D50))
+
+    @staticmethod
+    def to_rgb(values, space, **options):
+        """Returns the normalized RGB color of a lightness, chroma and hue in a polar space"""
+        if space is MixSpace.OKLCH:
+            return cu.OkLCh_to_RGB(values, **options, output=RGBOut.NORMALIZED)
+        return cu.Lab_to_RGB(LChab_to_Lab(values), **options, white=Illuminant.CSS_D50, output=RGBOut.NORMALIZED)
+
+    def test_css_examples(self):
+        """Test the mixes that CSS Color 5, 3.3 and 3.4 calculate: teal and olive, peru and palegoldenrod, and white \
+            and blue. The sRGB matrix here has the 4-digit IEC values, so the results differ a little."""
+        for space, color1, color2, factor, expected in (
+                (MixSpace.LCHAB, "008080", "808000", 0.35, (49.4429, 40.4830, 162.5452)),
+                (MixSpace.LCHAB, "cd853f", "eee8aa", 0.6, (79.7256, 40.448, 84.771)),
+                (MixSpace.LCHAB, "ffffff", "0000ff", 0.5, (64.7841, 65.6008, 301.364)),
+                (MixSpace.OKLCH, "ffffff", "0000ff", 0.5, (0.72601, 0.15661, 264.052))):
+            with self.subTest(space=space, colors=(color1, color2)):
+                result = cu.interpolate_color(
+                    color1, color2, factor=factor, space=space, gamut=Gamut.KEEP, output=RGBOut.NORMALIZED)
+                self.assertTrue(all_close(self.to_polar(result, space), expected, 0.02), self.to_polar(result, space))
+        result = cu.interpolate_color("008080", "808000", factor=0.35, space=MixSpace.LCHAB, output=RGBOut.NORMALIZED)
+        self.assertTrue(all_close(result, (0.077377, 0.525730, 0.373213), 1e-3), result)
+
+    def test_fix_hues(self):
+        """Test the middles of two hues that CSS Color 4, 13.6 gives for each way, and two equal hues"""
+        for method, H1, H2, expected in (
+                (HueInterpolation.SHORTER, 30, 90, 60), (HueInterpolation.LONGER, 30, 90, 240),
+                (HueInterpolation.INCREASING, 30, 190, 110), (HueInterpolation.INCREASING, 30, 230, 130),
+                (HueInterpolation.DECREASING, 30, 190, 290), (HueInterpolation.DECREASING, 30, 230, 310),
+                (HueInterpolation.SHORTER, 350, 20, 5), (HueInterpolation.LONGER, 350, 20, 185),
+                (HueInterpolation.SHORTER, 20, 350, 5), (HueInterpolation.LONGER, 20, 350, 185),
+                (HueInterpolation.INCREASING, 350, 20, 5), (HueInterpolation.DECREASING, 20, 350, 5),
+                (HueInterpolation.SHORTER, 40, 40, 40), (HueInterpolation.LONGER, 40, 40, 220),
+                (HueInterpolation.INCREASING, 40, 40, 40), (HueInterpolation.DECREASING, 40, 40, 40)):
+            with self.subTest(method=method, hues=(H1, H2)):
+                self.assertEqual(sum(numeric.fix_hues(H1, H2, method)) / 2 % 360, expected)
+                turns = numeric.fix_hues(H1 / 360, H2 / 360, method, full_turn=1)
+                self.assertAlmostEqual(sum(turns) / 2 % 1 * 360, expected, places=9)
+                result = numeric.fix_hues(numpy.array((H1, 0.0)), numpy.array((H2, 0.0)), method)
+                self.assertEqual(float(sum(result)[0]) / 2 % 360, expected)
+
+    def test_shades(self):
+        """Test that the float noise in the hues of two shades of one color doesn't send the mix around the color wheel, \
+            and that `LONGER` goes around it in the same direction for both orders"""
+        ways = (HueInterpolation.SHORTER, HueInterpolation.INCREASING, HueInterpolation.DECREASING)
+        for color in itertools.product((0.0, 0.3, 1.0), repeat=3):
+            if len(set(color)) == 1:
+                continue
+            # Less of the same light
+            shade = [i * 0.2 for i in cu.transfer_functions.sRGB(color, decode=True)]
+            shade = cu.transfer_functions.sRGB(shade)
+            for pair in ((color, shade), (shade, color)):
+                with self.subTest(pair=pair):
+                    mixes = [cu.interpolate_color(*pair, space=MixSpace.OKLCH, hue_method=method, output=RGBOut.NORMALIZED)
+                             for method in ways]
+                    self.assertTrue(all(all_close(mix, mixes[0], 1e-9) for mix in mixes), mixes)
+        for H1, H2 in ((40, 40 + 1e-12), (40 + 1e-12, 40), (1e-13, 360 - 1e-13), (360 - 1e-13, 1e-13)):
+            for method, turn in ((HueInterpolation.LONGER, 360), *((method, 0) for method in ways)):
+                for hues in ((H1, H2), (numpy.array((H1,)), numpy.array((H2,)))):
+                    start, end = numeric.fix_hues(*hues, method)
+                    self.assertAlmostEqual(numpy.ravel(end - start)[0], turn, places=9)
+
+    def test_matches_conversions(self):
+        """Test the mixes against the public conversions, for every way of the hue and every gamut option"""
+        gamuts = ({"gamut": Gamut.CLIP}, {"gamut": Gamut.KEEP},
+                  *({"gamut": Gamut.MAP, "mapping": mapping} for mapping in GamutMapping))
+        colors = ((17, 170, 17), (34, 51, 255))
+        for space, method, options in itertools.product(self.polar_spaces, HueInterpolation, gamuts):
+            with self.subTest(space=space, method=method, **options):
+                (L1, C1, H1), (L2, C2, H2) = (self.to_polar(color, space) for color in colors)
+                H1, H2 = numeric.fix_hues(H1, H2, method)
+                mix = L1 * 0.75 + L2 * 0.25, C1 * 0.75 + C2 * 0.25, (H1 * 0.75 + H2 * 0.25) % 360
+                result = cu.interpolate_color(
+                    *colors, factor=0.25, space=space, hue_method=method, **options, output=RGBOut.NORMALIZED)
+                self.assertTrue(all_close(result, self.to_rgb(mix, space, **options), 1e-9), result)
+                for steps in (3, 31):
+                    gradient = cu.get_gradient(
+                        *colors, steps=steps, space=space, hue_method=method, **options, output=RGBOut.NORMALIZED)
+                    self.assertTrue(all_close(gradient[(steps + 1) // 4], result, 1e-9), gradient)
+
+    def test_grays(self):
+        """Test that a gray takes the hue of the other color, and that grays mix to grays"""
+        for space in self.polar_spaces:
+            for other in (self.red, self.green, self.blue):
+                hue = self.to_polar(other, space)[2]
+                for pair in ((self.gray, other), (other, self.gray)):
+                    with self.subTest(space=space, pair=pair):
+                        mix = cu.interpolate_color(*pair, space=space, gamut=Gamut.KEEP, output=RGBOut.NORMALIZED)
+                        self.assertAlmostEqual(self.to_polar(mix, space)[2], hue, places=6)
+                        mean = cu.get_mean_color(*pair, space=space, gamut=Gamut.KEEP, output=RGBOut.NORMALIZED)
+                        self.assertTrue(all_close(mean, mix, 1e-9), mean)
+            for color in cu.get_gradient("000000", "ffffff", steps=5, space=space, output=RGBOut.ROUND):
+                self.assertEqual(len(set(color)), 1)
+            self.assertEqual(cu.get_mean_color("000000", "808080", "ffffff", space=space, output=RGBOut.ROUND),
+                             cu.get_mean_color("000000", "808080", "ffffff", space=MixSpace.LAB if space is MixSpace.LCHAB
+                                               else MixSpace.OKLAB, output=RGBOut.ROUND))
+
+    def test_mean_hue(self):
+        """Test that the mean has the average lightness and chroma and the circular mean of the hues, in any order, \
+            across the hue 0 and with a gray, whose hue doesn't count"""
+        for space in self.polar_spaces:
+            scale = 1 if space is MixSpace.OKLCH else 100
+            values = [(L * scale, C * scale, H) for L, C, H in ((0.5, 0.05, 340), (0.6, 0.03, 10), (0.7, 0.04, 40))]
+            colors = [self.to_rgb(color, space) for color in values]
+            for order in itertools.permutations(colors):
+                with self.subTest(space=space, order=order):
+                    result = self.to_polar(cu.get_mean_color(*order, space=space, output=RGBOut.NORMALIZED), space)
+                    self.assertTrue(all_close(result, (0.6 * scale, 0.04 * scale, 10), 1e-6), result)
+            result = self.to_polar(cu.get_mean_color(*colors, self.gray, space=space, output=RGBOut.NORMALIZED), space)
+            self.assertTrue(all_close(result[1:], (0.03 * scale, 10), 1e-6), result)
+
+    def test_gamut(self):
+        """Test what a mix outside the sRGB gamut gets: clipped values, the exact ones, or an error in a code"""
+        for space in (*self.polar_spaces, MixSpace.OKLAB):
+            pair = {"color1": (17, 170, 17), "color2": (34, 51, 255), "space": space}
+            exact = cu.interpolate_color(**pair, gamut=Gamut.KEEP, output=RGBOut.NORMALIZED)
+            with self.subTest(space=space):
+                self.assertLess(min(exact), 0)
+                clipped = cu.interpolate_color(**pair, output=RGBOut.NORMALIZED)
+                self.assertTrue(all_close(clipped, [min(max(i, 0), 1) for i in exact], 1e-9), clipped)
+                for output in (RGBOut.HEX, RGBOut.HEXP, RGBOut.ROUND):
+                    with self.assertRaises(ValueError):
+                        cu.interpolate_color(**pair, gamut=Gamut.KEEP, output=output)
+                    with self.assertRaises(ValueError):
+                        cu.get_gradient(pair["color1"], pair["color2"], space=space, gamut=Gamut.KEEP, output=output)
+                    with self.assertRaises(ValueError):
+                        cu.get_mean_color(pair["color1"], pair["color2"], space=space, gamut=Gamut.KEEP, output=output)
+
+    def test_errors(self):
+        """Test that the options have to be members of their enums, also in the spaces that don't need them"""
+        for space, (name, value) in itertools.product(
+                (MixSpace.SRGB, MixSpace.OKLCH), (("hue_method", "longer"), ("gamut", "map"), ("mapping", "ray trace"))):
+            functions = (cu.interpolate_color, cu.get_gradient, *((cu.get_mean_color,) if name != "hue_method" else ()))
+            for function in functions:
+                with self.subTest(function=function.__name__, space=space, option=name), \
+                        self.assertRaisesRegex(TypeError, name):
+                    function(self.red, self.blue, space=space, **{name: value})

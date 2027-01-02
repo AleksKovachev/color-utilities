@@ -12,8 +12,8 @@ from color_utilities import (change_color_brightness, CMCWeights, CMYK_to_RGB, C
                              ColorSpace, composite_colors, desaturate, Gamut, GamutMapping, get_color_brightness,
                              get_complementary_color, get_DeltaE2000, get_DeltaE_OK, get_gradient,
                              get_hue, get_mean_color, halve_color, HLS_to_RGB, HSI_to_RGB,
-                             HSL_to_RGB, HSP_to_RGB, HSV_to_RGB, ICCRenderingIntent, Illuminant, IndependentSpace,
-                             interpolate_color, interpolate_color_with_alpha, Lab_to_RGB,
+                             HSL_to_RGB, HSP_to_RGB, HSV_to_RGB, HueInterpolation, ICCRenderingIntent, Illuminant,
+                             IndependentSpace, interpolate_color, interpolate_color_with_alpha, Lab_to_RGB,
                              make_analogous_scheme, make_monochrome_scheme, make_spaced_monochrome_scheme,
                              make_tetradic_scheme, make_triadic_scheme, MatrixSource, MixSpace,
                              Observer, Oklab_to_RGB, RGB_to_CMYK, RGB_to_CMYK_approx, RGB_to_Hex,
@@ -265,6 +265,14 @@ class TestColor(unittest.TestCase):
         self.assertEqual(color.get_gradient("0000ff")[0], color)
         self.assertEqual(color.get_mean_color("00ff00", Color("0000ff"), space=MixSpace.LAB).get_hex(pound=False),
                          get_mean_color("ff8040", "00ff00", "0000ff", space=MixSpace.LAB))
+        options = {"space": MixSpace.OKLCH, "gamut": Gamut.MAP, "mapping": GamutMapping.RAY_TRACE}
+        self.assertEqual(color.get_mean_color("00ff00", **options).get_hex(pound=False),
+                         get_mean_color("ff8040", "00ff00", **options))
+        options["hue_method"] = HueInterpolation.LONGER
+        self.assertEqual(color.interpolate_color("0000ff", 0.25, **options).get_hex(pound=False),
+                         interpolate_color("ff8040", "0000ff", 0.25, **options))
+        self.assertEqual([i.get_hex(pound=False) for i in color.get_gradient("0000ff", **options)],
+                         get_gradient("ff8040", "0000ff", **options))
         # Values are read in this color's color space and bit depth
         p3 = Color(1023, 0, 0, space=ColorSpace.DISPLAY_P3, depth=10)
         self.assertEqual(p3.interpolate_color((0, 0, 1023)).values,

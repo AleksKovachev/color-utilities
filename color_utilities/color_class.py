@@ -39,8 +39,8 @@ from .convert import convert
 from .data.color_spaces import COLOR_SPACES as CS
 from .data.constants import DEFAULT_CMYK_PROFILE
 from .options import (Adaptation, BrightnessChange, BrightnessMethod, CMCWeights, CMYKFormula, ColorModel, ColorSpace,
-                      Gamut, GamutMapping, HueOut, ICCRenderingIntent, Illuminant, IndependentSpace, MixSpace,
-                      Observer, RGBOut, ScaleOut, YCbCrStandard)
+                      Gamut, GamutMapping, HueInterpolation, HueOut, ICCRenderingIntent, Illuminant, IndependentSpace,
+                      MixSpace, Observer, RGBOut, ScaleOut, YCbCrStandard)
 from .settings import SettingsBlock, settings as library_settings
 from .types import HexOrTuple, HueTriplet, Triplet, TupleTriplet
 
@@ -879,7 +879,9 @@ class Color:
     #* Without alpha in their names, they mix the alphas the same way as the colors, which gives CSS's result
     #* when the alphas are equal.
     @_apply_own_settings
-    def interpolate_color(self, other, factor: float = 0.5, space = MixSpace.SRGB) -> "Color":
+    def interpolate_color(
+        self, other, factor: float = 0.5, space = MixSpace.SRGB, hue_method = HueInterpolation.SHORTER,
+        gamut = Gamut.CLIP, mapping = GamutMapping.BINARY_SEARCH) -> "Color":
         """### Mixes an RGB color with another color, as `mixing.interpolate_color` does, with its arguments
 
         ### References:
@@ -887,11 +889,14 @@ class Color:
         """
         self._check_RGB("interpolate_color")
         other = self._read_color(other)
-        RGB = mixing.interpolate_color(self._values, other.values, factor=factor, space=space, output=RGBOut.NORMALIZED)
+        RGB = mixing.interpolate_color(self._values, other.values, factor=factor, space=space, hue_method=hue_method,
+                                       gamut=gamut, mapping=mapping, output=RGBOut.NORMALIZED)
         return self._make_RGB(RGB, alpha=self._alpha + factor * (other.alpha - self._alpha))
 
     @_apply_own_settings
-    def get_gradient(self, *colors, steps: int = 4, space = MixSpace.SRGB) -> list:
+    def get_gradient(
+        self, *colors, steps: int = 4, space = MixSpace.SRGB, hue_method = HueInterpolation.SHORTER,
+        gamut = Gamut.CLIP, mapping = GamutMapping.BINARY_SEARCH) -> list:
         """### Returns a gradient from an RGB color through the other colors, as `mixing.get_gradient` does, \
             with its arguments
 
@@ -899,8 +904,8 @@ class Color:
         """
         self._check_RGB("get_gradient")
         stops = [self, *(self._read_color(color) for color in colors)]
-        gradient = mixing.get_gradient(*(stop.values for stop in stops), steps=steps, space=space,
-                                       output=RGBOut.NORMALIZED)
+        gradient = mixing.get_gradient(*(stop.values for stop in stops), steps=steps, space=space, hue_method=hue_method,
+                                       gamut=gamut, mapping=mapping, output=RGBOut.NORMALIZED)
         parts = steps + 1  # The new colors split the way between each pair into steps + 1 parts
         result = []
         for index, RGB in enumerate(gradient):
@@ -913,12 +918,14 @@ class Color:
         return result
 
     @_apply_own_settings
-    def get_mean_color(self, *colors, space = MixSpace.SRGB) -> "Color":
+    def get_mean_color(
+        self, *colors, space = MixSpace.SRGB, gamut = Gamut.CLIP, mapping = GamutMapping.BINARY_SEARCH) -> "Color":
         """### Returns the mean color of an RGB color and the other colors, as `mixing.get_mean_color` does, \
             with its arguments"""
         self._check_RGB("get_mean_color")
         all_colors = [self, *(self._read_color(color) for color in colors)]
-        RGB = mixing.get_mean_color(*(color.values for color in all_colors), space=space, output=RGBOut.NORMALIZED)
+        RGB = mixing.get_mean_color(*(color.values for color in all_colors), space=space, gamut=gamut, mapping=mapping,
+                                    output=RGBOut.NORMALIZED)
         return self._make_RGB(RGB, alpha=sum(color.alpha for color in all_colors) / len(all_colors))
 
     @_apply_own_settings
