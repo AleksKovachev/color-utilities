@@ -186,9 +186,9 @@ with cu.settings(allow_imaginary_colors=False):         # Only inside the block,
 * `threads`: how many threads convert an array of many colors, 1 by default
 
 ### **Many colors at once**
-The functions of `rgb`, `hue_models`, `cmyk` and `transfer_functions`, and those of `colorimetry` for the conversions,
-the gamuts and ICC profiles, also take numpy arrays of many colors, such as images. That's usually 25 to 140 times faster
-than calling them for each color, with the same results:
+Nearly all functions that convert, change, compare or measure colors also take numpy arrays of many colors, such as images.
+That's usually 25 to 140 times faster than calling them for each color, with the same results. Only `convert`, the color
+schemes, `get_gradient` and the `Color` class take single colors.
 ```python
 import numpy
 from color_utilities import HSL_to_RGB, HueOut, RGB_to_Hex, RGB_to_HSL
@@ -209,6 +209,13 @@ hexes = RGB_to_Hex(image)                           # An array of strings: (1080
   raises an error for it, as the hex formats do. `NORMALIZED` and `DIRECT` keep it.
 * `Gamut.MAP` takes longer the more colors are outside the gamut. With many of them, `GamutMapping.RAY_TRACE` is about
   3 times and `EDGE_SEEKER` about 5 times faster than the default `BINARY_SEARCH`.
+* The functions of two colors, such as `interpolate_color` and `get_DeltaE2000`, take two arrays of the same shape or an
+  array and a single color: `get_DeltaE2000(image, (50, 0, 0))` compares each color of the image with one gray.
+* `adjust`, `mixing` and `get_complementary_color` give hex strings by default, also for an array. Images need
+  `output=RGBOut.ROUND`.
+* `get_mean_color` gives one color for a whole array.
+* Images with transparency only work in `composite_colors` and `interpolate_color_with_alpha`. The other functions need
+  `image[..., :3]`.
 * `get_max_chroma` takes the lightness and the hue as two arrays, or as an array and a number.
 * For only a few colors, calling a function for each one is faster.
 

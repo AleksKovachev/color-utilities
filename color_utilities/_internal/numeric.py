@@ -109,7 +109,7 @@ def wrap_hue(H: int | float, full_turn: int | float = 360) -> int | float:
     return H if H < full_turn else H - full_turn
 
 
-def wrap_hue_array(H: ndarray, full_turn: int = 360) -> ndarray:
+def wrap_hue_array(H: ndarray, full_turn: int | float = 360) -> ndarray:
     """### Wraps the hues of an array, as `wrap_hue` does"""
     H = H % full_turn
     return numpy.where(H < full_turn, H, H - full_turn)
@@ -200,10 +200,15 @@ def bisect_largest(fits) -> float:
     """### Returns the largest value in range 0-1 for which `fits(value)` is True, assuming `fits(0)` is True
 
     ### Args:
-        `fits` (Callable[[float], bool]): True for the values up to the one searched for, False above it
+        `fits` (Callable[[float], bool]): True for the values up to the one searched for, False above it. It can \
+            also give an array with one bool for each of many searches, which then gets an array of values.
     """
     smaller, larger = 0.0, 1.0
     for _ in range(60):
         middle = (smaller + larger) / 2
-        smaller, larger = (middle, larger) if fits(middle) else (smaller, middle)
+        is_fitting = fits(middle)
+        if isinstance(is_fitting, ndarray):
+            smaller, larger = numpy.where(is_fitting, middle, smaller), numpy.where(is_fitting, larger, middle)
+        else:
+            smaller, larger = (middle, larger) if is_fitting else (smaller, middle)
     return smaller

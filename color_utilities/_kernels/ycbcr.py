@@ -1,6 +1,7 @@
 """The math of Y'CbCr on normalized floats, with no checks and no formatting
 
-The signals are E'Y in range 0-1 and E'CB, E'CR in range -0.5 to 0.5, before their quantization to code values.
+The signals are E'Y in range 0-1 and E'CB, E'CR in range -0.5 to 0.5, before their quantization to code values. The
+functions also take one array for each value of a color, for many colors at once, and return the same form.
 """
 # pylint: disable=invalid-name
 from ..data.constants import YCBCR_WEIGHTS

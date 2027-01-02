@@ -344,13 +344,14 @@ def _read_RGB_arrays(
 def check_RGBA(color: ColorSeq, depth: int = 8) -> tuple[float, float, float, float]:
     """### Checks a color with an alpha and returns R, G, B and the alpha as floats in range 0-1
 
-    The alpha is the 4th value, in the same form as R, G and B: as many more hex digits as each of R, G and B \
-        has ("ff800080" at 8 bits), an int in range 0-255 or a float in range 0-1. A color without one is \
-        fully opaque, as in CSS Color 4, 5.2.
+    The alpha is the 4th value, in the same form as R, G and B: as many more hex digits as each of \
+        R, G and B has ("ff800080" at 8 bits), an int in range 0-255 or a float in range 0-1. \
+        A color without one is fully opaque, as in CSS Color 4, 5.2.
 
     ### Args:
-        `color` (ColorSeq): String "c0ffee", "#decaff80", or a tuple/list/1-D numpy array (R, G, B) or \
-            (R, G, B, A), as `check_color` takes it
+        `color` (ColorSeq): String "c0ffee", "#decaff80", or a tuple/list/1-D numpy array (R, G, B) \
+            or (R, G, B, A), as `check_color` takes it. The `Channels` of many colors come back as \
+            one array for each value, but the alpha is the number 1 if they have none.
         `depth` (int): The bit depth of the input values, with ints in range 0-(2^depth - 1). \
             Defaults to 8-bit (range 0-255).
 
@@ -378,6 +379,10 @@ def check_RGBA(color: ColorSeq, depth: int = 8) -> tuple[float, float, float, fl
         return (*check_color(color, depth=depth, normalized=True), 1.0)
 
     R, G, B, A = check_numbers(color, 4, "R, G, B, A")
+    if isinstance(R, ndarray):
+        scale = max_value if R.dtype.kind == "i" else 1
+        check_array_limits((A,), ((0, scale),), ("A",))
+        return (*check_color(Channels((R, G, B)), depth=depth, normalized=True), A / scale)
     RGB = check_color((R, G, B), depth=depth, normalized=True)
     # The alpha has the same form as R, G and B
     if isinstance(A, int) != isinstance(R, int):
@@ -438,18 +443,22 @@ def check_HSW(vals: tuple | list, output = HueOut.ROUND) -> HueTriplet:
             case _:
                 return degrees_, S * 100, W * 100
 
-    if isinstance(H, ndarray) and output == HueOut.NORMALIZED:
-        return _read_HSW_arrays(H, S, W)
+    if isinstance(H, ndarray) and output in (HueOut.NORMALIZED, HueOut.HALF_NORMALIZED):
+        return _read_HSW_arrays(H, S, W, output)
     raise TypeError(f"H, S and W must be all ints, all floats, or an int H with float S and W, got {(H, S, W)}!")
 
 
-def _read_HSW_arrays(H: ndarray, S: ndarray, W: ndarray) -> tuple[ndarray, ndarray, ndarray]:
-    """Returns the H, S, W of many colors in range 0-1, for `check_HSW`"""
+def _read_HSW_arrays(
+    H: ndarray, S: ndarray, W: ndarray, output: HueOut) -> tuple[ndarray, ndarray, ndarray]:
+    """Returns the H, S, W of many colors in range 0-1, or H in degrees for `HALF_NORMALIZED`, for `check_HSW`"""
+    in_degrees = output == HueOut.HALF_NORMALIZED
     if H.dtype.kind == "i":
         check_array_limits((S, W), ((0, 100),) * 2, ("S", "W"))
-        return numeric.wrap_hue_array(H) / 360, S / 100, W / 100
+        H = numeric.wrap_hue_array(H)
+        return H if in_degrees else H / 360, S / 100, W / 100
     check_array_limits((S, W), ((0, 1),) * 2, ("S", "W"))
-    return numeric.wrap_hue_array(H, 1), S, W
+    H = numeric.wrap_hue_array(H, 1)
+    return H * 360 if in_degrees else H, S, W
 
 
 def check_CMYK(CMYK: tuple | list) -> CMYKColor:
@@ -590,6 +599,11 @@ def check_HCL(HCL: tuple | list, big_float: bool, depth: int) -> TupleTriplet:
     """
     H, C, L = check_numbers(HCL, 3, "H, C, L")
     max_value = (2 ** depth) - 1
+    if isinstance(H, ndarray):
+        is_int = H.dtype.kind == "i"
+        scale = max_value if is_int or big_float else 1
+        H = numeric.wrap_hue_array(H if is_int or big_float else H * 360)
+        return numpy.radians(numpy.where(H > 180, H - 360, H)), C / scale, L / scale
     if isinstance(H, int) and isinstance(C, int) and isinstance(L, int):
         C /= max_value
         L /= max_value
@@ -836,9 +850,16 @@ def check_YCbCr(YCbCr, depth: int = 8, legal: bool = True) -> TupleTriplet:
     """
     depth = check_depth(depth)
     Y, Cb, Cr = check_numbers(YCbCr, 3, "Y', Cb, Cr")
-    if all(isinstance(i, int) for i in (Y, Cb, Cr)):
+    is_array = isinstance(Y, ndarray)
+    if is_array and Y.dtype.kind == "f":
+        check_array_limits((Y, Cb, Cr), ((0, 1), (-0.5, 0.5), (-0.5, 0.5)), ("E'Y", "E'CB", "E'CR"))
+        return Y, Cb, Cr
+    if is_array or all(isinstance(i, int) for i in (Y, Cb, Cr)):
         max_value = (2 ** depth) - 1
-        if not all(0 <= i <= max_value for i in (Y, Cb, Cr)):
+        if is_array:
+            check_array_depth(depth)
+            check_array_limits((Y, Cb, Cr), ((0, max_value),) * 3, ("Y'", "Cb", "Cr"))
+        elif not all(0 <= i <= max_value for i in (Y, Cb, Cr)):
             raise ValueError(f"Int Y'CbCr values are {depth}-bit code values in range 0-{max_value}")
         # Undo the quantization of ITU-T H.273 8.3 (legal range: eq. 30 to 32, full range: eq. 36 to 38)
         if legal:

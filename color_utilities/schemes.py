@@ -3,7 +3,9 @@
 import random
 from math import inf
 
-from ._internal import inputs, numeric, outputs
+from numpy import ndarray
+
+from ._internal import arrays, inputs, numeric, outputs
 from ._kernels import filters as filter_kernels
 from ._kernels import hue_models as hue_kernels
 from .options import ColorModel, RGBOut
@@ -272,29 +274,33 @@ def make_analogous_scheme(
     return [outputs.return_RGB(i, normalized_input=True, depth=depth, output=output) for i in rgb_colors]
 
 
-def get_complementary_color(*color: AnyColor, depth: int = 8, output = RGBOut.HEX) -> HexOrTuple:
+def get_complementary_color(*color: AnyColor, depth: int = 8, output = RGBOut.HEX) -> HexOrTuple | ndarray:
     """### Create the complementary color of "color".
 
     ### Args:
-        `color` (AnyColor): String "add1c7", "#effec7", consecutive values either int in range \
-                0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values
+        `color` (AnyColor): String "add1c7", "#effec7", consecutive values either int in range 0-255 \
+                or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values, or a numpy array \
+                of many colors, such as an image, which gives an array of colors, by default of hex strings
         `depth` (int): The bit depth of the input and the output RGB values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Returns:
-        HexOrTuple: The color in one of the following formats:
+        HexOrTuple | ndarray: The color in one of the following formats:
         >>>   "dec0de" | "#0ff1ce" | (222, 192, 222) | (0.0705882, 0.94509803, 0.8078431)
 
     ### References:
         - Sass, the complement() function: https://sass-lang.com/documentation/modules/color/#complement
         - Wikipedia, Color scheme, complementary colors: https://en.wikipedia.org/wiki/Color_scheme#Complementary
     """
+    if len(color) == 1 and isinstance(color[0], ndarray):
+        return arrays.convert_array(get_complementary_color, color[0], depth=depth, output=output)
     RGB = inputs.check_color(color, normalized=True, depth=depth)
 
     # Get the color at the opposite side of the color wheel
     H, S, L = hue_kernels.RGB_to_HSL(RGB)
-    new_color = hue_kernels.HSL_to_RGB((numeric.wrap_hue(H + 0.5, 1), S, L))
+    wrap_hue = numeric.wrap_hue_array if isinstance(H, ndarray) else numeric.wrap_hue
+    new_color = hue_kernels.HSL_to_RGB((wrap_hue(H + 0.5, 1), S, L))
 
     return outputs.return_RGB(new_color, normalized_input=True, depth=depth, output=output)
 

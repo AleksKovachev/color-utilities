@@ -15,10 +15,11 @@ from unittest import mock
 import numpy
 
 import color_utilities as cu
-from color_utilities import (Adaptation, ColorSpace, Gamut, GamutMapping, Hex_to_RGB, HSI_to_RGB, HSL_to_RGB, HueOut,
-                             ICCRenderingIntent, Illuminant, Negatives, Observer, RGB_to_Hex, RGB_to_HSL, RGBOut, convert_bit_depth,
-                             convert_range, settings)
+from color_utilities import (Adaptation, ColorModel, ColorSpace, Gamut, GamutMapping, Hex_to_RGB, HSI_to_RGB,
+                             HSL_to_RGB, HueOut, ICCRenderingIntent, Illuminant, Negatives, Observer, RGB_to_Hex,
+                             RGB_to_HSL, RGBOut, convert_bit_depth, convert_range, settings)
 from color_utilities import colorimetry as cm
+from color_utilities import research_models, video
 from color_utilities import transfer_functions as tf
 from color_utilities.data.constants import DEFAULT_CMYK_PROFILE
 from color_utilities._internal import arrays
@@ -34,6 +35,7 @@ EDGES = ((0, 0, 0), (1, 1, 1), (0.5, 0.5, 0.5), (1, 0, 0), (1, 1, 0), (0, 1, 0),
          (1, 0, 0.005))
 OUTPUTS = {"HexOrTuple": tuple(RGBOut), "HueTriplet": tuple(HueOut)}
 RGB_OPTIONS = {"depth": (8, 10)}
+RGB_DEPTHS = ({}, {"depth": 10})
 GAMUT_OPTIONS = {"depth": (8, 10), "gamut": (Gamut.CLIP, Gamut.MAP), "mapping": tuple(GamutMapping)}
 
 
@@ -129,6 +131,25 @@ WITH_PROFILES: dict[Callable, tuple[str, tuple[dict, ...]]] = {
         {"target": ColorSpace.DISPLAY_P3, "target_depth": 10},
         *({"target": ColorSpace.SRGB, "output": RGBOut.NORMALIZED, **i} for i in GAMUTS))))}
 
+# The same for the other functions of one color, and what the values of each one are
+HUE_MODES = tuple({"mode": i} for i in (ColorModel.RGB, ColorModel.HSL, ColorModel.HSV, ColorModel.HSP, ColorModel.HSI))
+SATURATION = (*HUE_MODES, *({"mode": ColorModel.HSP, "value": i} for i in (-100, 300)), {"value": 1000},
+              *({"mode": ColorModel.HSI, "value": i} for i in (-3.5, 40)))
+BRIGHTNESS = tuple({"operation": i, "value": j, **mode} for i in cu.BrightnessChange for j in (5, 60) for mode in HUE_MODES)
+CODES = tuple({"standard": i, "legal": j} for i in cu.YCbCrStandard for j in (True, False))
+DEPTHS = tuple({"depth": i, "target_depth": j, "legal": k} for i, j in ((8, 10), (10, 8), (8, 6)) for k in (True, False))
+OTHERS: dict[Callable, tuple[str, tuple[dict, ...]]] = {
+    cu.change_color_brightness: ("RGB", (*BRIGHTNESS, {"depth": 10})), cu.saturate: ("RGB", (*SATURATION, {"depth": 10})),
+    cu.desaturate: ("RGB", (*HUE_MODES, {"value": 30})),
+    cu.halve_color: ("RGB", (*({"operation": i} for i in cu.BrightnessChange), {"depth": 10})),
+    cu.get_color_brightness: ("RGB", (*({"method": i} for i in cu.BrightnessMethod), {"depth": 10})),
+    cu.get_hue: ("RGB", RGB_DEPTHS), cu.get_complementary_color: ("RGB", RGB_DEPTHS),
+    research_models.RGB_to_HCL: ("RGB", ({}, {"gamma": 30, "Y0": 50, "depth": 10})),
+    research_models.HCL_to_RGB: ("HCL", ({}, {"exact": False}, {"gamma": 30, "depth": 10}, *GAMUTS)),
+    research_models.RGB_to_IHLS: ("RGB", RGB_DEPTHS), research_models.IHLS_to_RGB: ("IHLS", ({}, {"depth": 10}, *GAMUTS)),
+    video.XYZ_to_DCDM: ("XYZ", ({}, {"depth": 10})), video.DCDM_to_XYZ: ("RGB", ({}, {"absolute": True, "depth": 10})),
+    video.RGB_to_YCbCr: ("RGB", (*CODES, *DEPTHS)), video.YCbCr_to_RGB: ("YCbCr", (*CODES, *DEPTHS, *GAMUTS))}
+
 
 def make_independent_colors(space: str) -> numpy.ndarray:
     """Returns colors of the space that a name in `colorimetry` starts with: many inside and a few outside sRGB, black, \
@@ -188,7 +209,9 @@ class TestArrays(unittest.TestCase):
     def test_all_covered(self):
         """Test that the tests cover every function that takes arrays, and that each one passes all its arguments on"""
         covered = {function.__name__ for function in (*FUNCTIONS, *SINGLE_VALUES, *TRANSFER_FUNCTIONS, *COLORIMETRY)}
-        covered |= {function.__name__ for function in WITH_PROFILES}
+        covered |= {function.__name__ for function in (*WITH_PROFILES, *OTHERS)} - {"desaturate"}   # It calls saturate
+        covered |= {"get_DeltaE2000", "get_DeltaE_OK", "interpolate_color", "interpolate_color_with_alpha",
+                    "composite_colors"}
         covered |= {"apply_chromatic_adaptation", "is_in_gamut", "map_into_gamut", "get_max_chroma"}
         found = set()
         package = Path(cu.__file__).parent
@@ -198,7 +221,8 @@ class TestArrays(unittest.TestCase):
             for node in ast.parse(path.read_text(encoding="utf-8")).body:
                 calls = [i for i in ast.walk(node) if isinstance(i, ast.Call) and isinstance(i.func, ast.Attribute)
                          and i.func.attr == "convert_array"]
-                if not calls:
+                # get_mean_color gives one color for the whole array
+                if not calls or node.name == "get_mean_color":
                     continue
                 found.add(node.name)
                 with self.subTest(function=node.name):
@@ -207,7 +231,7 @@ class TestArrays(unittest.TestCase):
                     is_pair = node.name == "get_max_chroma"
                     expected = f"partial({node.name}, h=None)" if is_pair else node.name
                     self.assertEqual(ast.unparse(call.args[0]), expected)
-                    first = 0 if node.args.vararg else 2 if is_pair else 1
+                    first = 0 if node.args.vararg else 2 if is_pair else len(call.args) - 1
                     arguments = [i.arg for i in (*node.args.args[first:], *node.args.kwonlyargs)]
                     expected = {i: i for i in arguments}
                     if node.args.kwarg:     # **kwargs is a keyword without a name
@@ -319,6 +343,159 @@ class TestArrays(unittest.TestCase):
                     name = {i: j if i not in ("profile", "source") else len(j) for i, j in options.items()}
                     with self.subTest(function=function.__name__, type=colors.dtype, **name):
                         self.assert_same(function(colors, **options), function, colors, options)
+
+    def test_other_functions(self):
+        """Test the changes and the brightness of colors, the research models and the video functions, with every output \
+            format and for arrays of floats and of ints"""
+        RGB, RGB_codes = make_colors()
+        floats = {"RGB": RGB, "XYZ": RGB * 100, "IHLS": RGB[:, ::-1],
+                  "HCL": research_models.RGB_to_HCL(RGB, output=HueOut.DIRECT) + (400, 20, 10),
+                  "YCbCr": video.RGB_to_YCbCr(RGB, output=cu.ScaleOut.NORMALIZED) * (1, 0.99, 0.99)}
+        floats["HCL"][0, :2, 1:] = 0
+        ints = {i: numpy.round(j).astype(int) for i, j in floats.items()}
+        ints |= {"RGB": RGB_codes, "IHLS": RGB_codes, "YCbCr": RGB_codes}
+        for function, (space, option_sets) in OTHERS.items():
+            outputs = type(inspect.signature(function).parameters["output"].default)
+            for options, output in itertools.product(option_sets, outputs):
+                options = {**options, "output": output}
+                # KEEP raises for the rounded outputs, and MAP needs no more than one output to be compared
+                if "gamut" in options and output is not RGBOut.NORMALIZED:
+                    continue
+                for colors in (floats[space], ints[space]):
+                    # The highest code of 6 bits is 63
+                    with self.subTest(function=function.__name__, type=colors.dtype, **options):
+                        self.assert_same(function(colors, **options), function, colors, options)
+        for options in ({"big_float": False}, {"absolute": True}):
+            self.assert_same(video.XYZ_to_DCDM(RGB, **options), video.XYZ_to_DCDM, RGB, options)
+        options = {"big_float": False, "output": RGBOut.NORMALIZED}
+        self.assert_same(research_models.HCL_to_RGB(RGB, **options), research_models.HCL_to_RGB, RGB, options)
+        # The codes that are exactly halves need whole numbers
+        codes = numpy.array(list(itertools.product(range(0, 256, 15), repeat=3)))
+        for options in ({"legal": True}, {"legal": False, "target_depth": 12}):
+            self.assert_same(video.RGB_to_YCbCr(codes, **options), video.RGB_to_YCbCr, codes, options)
+        codes = numpy.array([(0, 2 ** 23, 2 ** 23 - 1), (2 ** 24 - 1, 0, 1), (1, 2 ** 24 - 1, 5), (2 ** 24 - 1,) * 3])
+        for legal in (True, False):
+            options = {"depth": 24, "target_depth": 23, "legal": legal}
+            self.assert_same(video.RGB_to_YCbCr(codes, **options), video.RGB_to_YCbCr, codes, options)
+        with self.assertRaisesRegex(ValueError, "47 bits"):
+            video.RGB_to_YCbCr(codes, depth=24)
+
+    def test_hues(self):
+        """Test hues of any angle and the ones around the ends of the sectors, in the functions that take a hue"""
+        ends = [i + j for i in range(-420, 800, 60) for j in (-0.5, 0, 0.5)]
+        degrees = numpy.array([(hue, 30, 60) for hue in (*ends, *range(-400, 800, 37))], float)
+        for function in (HSL_to_RGB, HSI_to_RGB, cu.HSP_to_RGB, cu.HSV_to_HSL, research_models.IHLS_to_RGB):
+            for colors in (degrees / (360, 100, 100), degrees.astype(int)):
+                options = {"output": type(inspect.signature(function).parameters["output"].default).NORMALIZED}
+                with self.subTest(function=function.__name__, type=colors.dtype):
+                    self.assert_same(function(colors, **options), function, colors, options)
+        for colors in (degrees, degrees.astype(int)):
+            options = {"output": RGBOut.NORMALIZED, "gamut": Gamut.KEEP}
+            result = research_models.HCL_to_RGB(colors, **options)
+            self.assert_same(result, research_models.HCL_to_RGB, colors, options)
+
+    def test_wrong_other_values(self):
+        """Test the errors of these functions, with the position of the color"""
+        for function, value, options in (
+                (video.XYZ_to_DCDM, 120.0, {}), (video.XYZ_to_DCDM, -1, {"absolute": True}), (video.DCDM_to_XYZ, 1.5, {}),
+                (video.YCbCr_to_RGB, 0.6, {}), (video.YCbCr_to_RGB, 300, {}), (cu.saturate, -0.5, {}),
+                (research_models.RGB_to_HCL, 1.0, {"gamma": 800, "Y0": 1}),
+                (research_models.HCL_to_RGB, 100.0, {"gamma": 1e5, "Y0": 1})):
+            with self.subTest(function=function.__name__, value=value):
+                colors = numpy.zeros((2, 3, 3), type(value))
+                colors[1, 2] = (value if function is research_models.RGB_to_HCL else 0, value, value)
+                with self.assertRaises(ValueError):
+                    function(tuple(colors[1, 2].tolist()), **options)
+                with self.assertRaisesRegex(ValueError, r"\(1, 2\)"):
+                    function(colors, **options)
+
+    def test_two_colors(self):
+        """Test the functions of two colors with two arrays and with an array and a single color in every form"""
+        RGB, RGB_codes = make_colors()
+        alpha = numpy.reshape(numpy.linspace(0, 1, 60), (6, 10, 1))
+        alpha[1, :5] = 0
+        RGBA, RGBA_codes = numpy.dstack([RGB, alpha]), numpy.dstack([RGB_codes, numpy.round(alpha * 255).astype(int)])
+        LAB, OKLAB = cm.RGB_to_Lab(RGB), cm.RGB_to_Oklab(RGB)
+        singles = ("c08040", "#FF0000", (10, 20, 30), (0.5, 0.25, 1.0), numpy.array([10, 20, 30]), [0.0, 0.0, 0.0])
+        mixes = tuple({"space": i, "factor": j, "output": RGBOut.NORMALIZED} for i in cu.MixSpace for j in (0.5, 0.2))
+        with_alpha = (*singles, (0.5, 0.25, 1.0, 0.0), (10, 20, 30, 51), "c0804080")
+        rounded = tuple({"output": i, "depth": 8} for i in RGBOut)
+        for function, colors, others, option_sets in (
+                (cm.get_DeltaE2000, (LAB, LAB.round().astype(int)), ((50, 10, -10), (0.0, 0.0, 0.0)),
+                 ({}, {"kL": 2, "kC": 0.5, "kH": 3})),
+                (cm.get_DeltaE_OK, (OKLAB,), ((0.5, 0.1, -0.1), (1, 0, 0)), ({},)),
+                (cu.interpolate_color, (RGB, RGB_codes), singles, (*mixes, *rounded)),
+                (cu.composite_colors, (RGB, RGB_codes, RGBA, RGBA_codes), with_alpha, rounded),
+                (cu.interpolate_color_with_alpha, (RGB, RGB_codes, RGBA, RGBA_codes), with_alpha,
+                 (*rounded, {"factor": 0.2, "output": RGBOut.DIRECT}))):
+            for options in option_sets:
+                pairs = [(i, j[::-1]) for i, j in itertools.product(colors, colors)]
+                pairs += [pair for i, j in itertools.product(colors, others) for pair in ((i, j), (j, i))]
+                for first, second in pairs:
+                    with self.subTest(function=function.__name__, **options):
+                        result = function(first, second, **options)
+                        expected = []
+                        for index in numpy.ndindex(6, 10):
+                            pair = [i[index] if isinstance(i, numpy.ndarray) and i.ndim > 1 else i for i in (first, second)]
+                            expected.append(function(*pair, **options))
+                        self.assertEqual(result.shape, (6, 10) + numpy.shape(expected[0]))
+                        result = result.reshape(-1, *result.shape[2:])
+                        if result.dtype.kind == "f":
+                            numpy.testing.assert_allclose(result, expected, rtol=1e-11, atol=1e-12)
+                        else:
+                            self.assertEqual(result.tolist(), numpy.array(expected).tolist())
+
+    def test_pairs_of_arrays(self):
+        """Test the errors, the types and the blocks of functions that take two arrays"""
+        RGB, codes = make_colors()
+        expected = cu.interpolate_color(RGB, codes)
+        for size, threads in itertools.product((1, 7, 60), (1, 3)):
+            with mock.patch.object(arrays, "BLOCK_SIZE", size), settings(threads=threads):
+                self.assertEqual(cu.interpolate_color(RGB, codes).tolist(), expected.tolist())
+        self.assertEqual(cu.interpolate_color(codes[0, 0], codes[0, 1]),
+                         cu.interpolate_color(tuple(codes[0, 0].tolist()), tuple(codes[0, 1].tolist())))
+        with self.assertRaisesRegex(ValueError, "the same shape"):
+            cu.interpolate_color(RGB, RGB[:, :5])
+        for wrong in ("xyz", (0.5, 0.5), (300, 0, 0)):
+            with self.assertRaises(ValueError):
+                cu.composite_colors(codes, wrong)
+        single = RGB.astype("float32")
+        for pair, type_ in (((single, single), "float32"), ((single, "ff0000"), "float32"), ((single, RGB), "float64"),
+                            ((single, codes), "float64")):
+            self.assertEqual(cu.interpolate_color(*pair, output=RGBOut.NORMALIZED).dtype, type_)
+        self.assertEqual(cu.composite_colors(codes, "ff0000", output=RGBOut.ROUND).dtype, "uint8")
+        other = RGB.copy()
+        RGB[1, 2, 0] = other[3, 4, 1] = numpy.nan
+        with self.assertRaisesRegex(ValueError, r"NaN.*\(1, 2\)"):
+            cu.interpolate_color(RGB, codes)
+        with settings(allow_nan=True):
+            result = cu.interpolate_color(RGB, other, output=RGBOut.NORMALIZED)
+        self.assertEqual(numpy.argwhere(numpy.isnan(result[..., 0])).tolist(), [[1, 2], [3, 4]])
+        RGB[1, 2, 0], RGB[5, 6] = 0, (0, 0, 2)
+        with self.assertRaisesRegex(ValueError, r"B = 2.0 is outside 0-1!.*\(5, 6\)"):
+            cu.interpolate_color("000000", RGB)
+
+    def test_mean_color(self):
+        """Test get_mean_color: one color for all colors of an array, which count as much as separate ones"""
+        for colors in make_colors():
+            separate = [tuple(color) for color in colors.reshape(-1, 3).tolist()]
+            for space, more in itertools.product(cu.MixSpace, ((), ("ff8000", (1.0, 0.0, 0.0)))):
+                options = {"space": space, "output": RGBOut.NORMALIZED}
+                with self.subTest(type=colors.dtype, more=more, space=space):
+                    expected = cu.get_mean_color(*separate, *more, **options)
+                    result = cu.get_mean_color(colors, *more, **options)
+                    self.assertIsInstance(result[0], float)
+                    numpy.testing.assert_allclose(result, expected, rtol=1e-12, atol=1e-12)
+                    numpy.testing.assert_allclose(cu.get_mean_color(colors[:2], *more, colors[2:], **options), expected,
+                                                  rtol=1e-12, atol=1e-12)
+            self.assertEqual(cu.get_mean_color(colors), cu.get_mean_color(*separate))
+        # The values of a float32 array aren't rounded again on the way
+        single = numpy.full((1, 2, 3), 0.1, "float32")
+        self.assertEqual(cu.get_mean_color(single, output=RGBOut.NORMALIZED)[0], cu.get_mean_color(
+            tuple(single[0, 0].tolist()), output=RGBOut.NORMALIZED)[0])
+        for wrong in (numpy.zeros((0, 3)), numpy.full((2, 3), 1.5), numpy.full((2, 3), numpy.nan), numpy.zeros((2, 4))):
+            with self.assertRaises(ValueError):
+                cu.get_mean_color(wrong)
 
     def test_printable_colors(self):
         """Test is_printable with colors for which the last steps of the search and its details decide"""

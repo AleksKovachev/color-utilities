@@ -1,8 +1,11 @@
 """Mixing of RGB colors: the mean, interpolation, gradients and alpha compositing"""
-# pylint: disable=invalid-name, unpacking-non-sequence
+# pylint: disable=invalid-name, unpacking-non-sequence, consider-using-generator, use-a-generator
 from math import inf
 
-from ._internal import inputs, numeric, outputs
+import numpy
+from numpy import ndarray, where
+
+from ._internal import arrays, inputs, numeric, outputs
 from ._kernels import cie as cie_kernels
 from ._kernels import oklab as oklab_kernels
 from ._kernels import rgb_xyz as rgb_xyz_kernels
@@ -19,13 +22,15 @@ __all__ = [
 
 
 def get_mean_color(*colors: ColorSeq, depth: int = 8, space = MixSpace.SRGB, output = RGBOut.HEX) -> HexOrTuple:
-    """### Calculates the mean (average) color of multiple sRGB colors
+    """### Calculates the mean (average) color of multiple sRGB colors, or of all colors of an image
 
     ### Args:
         `colors` (ColorSeq): One or more colors, each one as a separate argument, in any of these forms:
         *       `str`: Strings should be passed in the form of a hex color "c0ffee" or "#decaff"
         *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements \
                                 are either int in range 0-255 or float in range 0-1
+        *       `ndarray`: A numpy array of many colors, such as an image or a part of it. Each of its \
+                                colors counts as much as a separate one.
 
         `depth` (int): The bit depth of the input and the output RGB values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
@@ -53,8 +58,19 @@ def get_mean_color(*colors: ColorSeq, depth: int = 8, space = MixSpace.SRGB, out
         raise ValueError("get_mean_color needs at least one color!")
 
     # Check color integrity, and convert to the space the mean is taken in, without rounding
-    converted = [sRGB_to_space(inputs.check_color(color, depth=depth), space, depth=depth) for color in colors]
-    mean = tuple(sum(channel) / len(channel) for channel in zip(*converted))
+    if any([isinstance(color, ndarray) and color.ndim > 1 for color in colors]):
+        # A float32 array would give float32 values, which are rounded
+        colors = [color.astype(float) if getattr(color, "dtype", None) == numpy.float32 else color for color in colors]
+        checked = [
+            arrays.convert_array(inputs.check_color, color, depth=depth) if isinstance(color, ndarray)
+            else inputs.check_color(color, depth=depth) for color in colors]
+        RGB = numpy.concatenate([numpy.reshape(color, (-1, 3)) for color in checked]).T
+        if not RGB.size:
+            raise ValueError("get_mean_color needs at least one color!")
+        mean = tuple(float(channel.mean()) for channel in sRGB_to_space(tuple(RGB), space, depth=depth))
+    else:
+        converted = [sRGB_to_space(inputs.check_color(color, depth=depth), space, depth=depth) for color in colors]
+        mean = tuple(sum(channel) / len(channel) for channel in zip(*converted))
     # Unrounded: return_RGB rounds the mean for the output
     return outputs.return_RGB(space_to_sRGB(mean, space, depth=depth), depth=depth, output=output)
 
@@ -65,7 +81,7 @@ def interpolate_color(
     factor: float = 0.5,
     depth: int = 8,
     space = MixSpace.SRGB,
-    output = RGBOut.HEX) -> HexOrTuple:
+    output = RGBOut.HEX) -> HexOrTuple | ndarray:
     """### Mixes color1 and color2
 
     ### Args:
@@ -73,9 +89,13 @@ def interpolate_color(
         *       `str`: Strings should be passed in the form of a hex color "add1c7" or "#effec7"
         *       `tuple | list`: These should be passed ordered as (R, G, B) where all elements \
                                 are either int in range 0-255 or float in range 0-1
+        *       `ndarray`: A numpy array of many colors, such as an image, which gives an array of \
+                                colors, by default of hex strings. Two arrays need the same shape, \
+                                and each color is mixed with the one at its place in the other \
+                                array. A single color is mixed with each color of an array.
 
-        `factor` (float, optional): How far the mix goes from color1 to color2, in range 0-1: 0 gives \
-            color1 and 1 gives color2. Defaults to 0.5 (equal parts).
+        `factor` (float, optional): How far the mix goes from color1 to color2, in range 0-1: \
+            0 gives color1 and 1 gives color2. Defaults to 0.5 (equal parts).
         `depth` (int): The bit depth of the input and the output RGB values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `space` (MixSpace, optional): The color space the colors are mixed in, as in `get_mean_color`. \
@@ -84,16 +104,19 @@ def interpolate_color(
 
     ### Raises:
         TypeError: If `space` isn't a MixSpace member or `factor` isn't a number
-        ValueError: If `factor` is outside 0-1
+        ValueError: If `factor` is outside 0-1, or two arrays have different shapes
 
     ### Returns:
-        HexOrTuple: The mixed color in one of the following formats:
+        HexOrTuple | ndarray: The mixed color in one of the following formats:
         >>>   "dec0de" | "#0ff1ce" | (222, 192, 222) | (0.0705882, 0.94509803, 0.8078431)
 
     ### References:
         - CSS Color 4, 13 and 13.3: https://www.w3.org/TR/css-color-4/#interpolation
         - CSS Color 5, 3, the color-mix() function: https://www.w3.org/TR/css-color-5/#color-mix
     """
+    if isinstance(color1, ndarray) or isinstance(color2, ndarray):
+        return arrays.convert_array(
+            interpolate_color, color1, color2, factor=factor, depth=depth, space=space, output=output)
     factor, = inputs.check_numbers((factor,), 1, "factor")
     inputs.check_limits((factor,), ((0, 1),), ("factor",))
     depth = inputs.check_depth(depth)
@@ -168,7 +191,8 @@ def get_gradient(
     return gradient
 
 
-def composite_colors(color1: ColorSeq, color2: ColorSeq, depth: int = 8, output = RGBOut.HEX) -> HexOrTuple:
+def composite_colors(
+    color1: ColorSeq, color2: ColorSeq, depth: int = 8, output = RGBOut.HEX) -> HexOrTuple | ndarray:
     """### Places color1 over color2 (alpha compositing) and returns the resulting color with its alpha
 
     Simple alpha compositing (source-over) from W3C Compositing and Blending Level 1, 5.1.
@@ -179,6 +203,9 @@ def composite_colors(color1: ColorSeq, color2: ColorSeq, depth: int = 8, output 
         *       `str`: Strings should be passed in the form of a hex color "c0ffee" or "#decaff80"
         *       `tuple | list`: These should be passed ordered as (R, G, B, A) or (R, G, B) where all elements \
                                 are either int in range 0-255 or float in range 0-1
+        *       `ndarray`: A numpy array of many colors, such as an image, with 3 or 4 values for \
+                                each color. It gives an array of colors with their alphas, by \
+                                default of hex strings. Two arrays work as in `interpolate_color`.
 
         `depth` (int): The bit depth of the input and the output values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
@@ -186,8 +213,8 @@ def composite_colors(color1: ColorSeq, color2: ColorSeq, depth: int = 8, output 
             in the same form as R, G and B: `HEX` and `HEXP` add its hex digits at the end, "ffe1c2d6".
 
     ### Returns:
-        HexOrTuple: The resulting color with its alpha. If both alphas are 0, nothing is visible: \
-            the color is black and the alpha is 0.
+        HexOrTuple | ndarray: The resulting color with its alpha. If both alphas are 0, nothing \
+            is visible: the color is black and the alpha is 0.
         >>> composite_colors((255, 128, 0, 51), (255, 255, 255, 204), output=RGBOut.ROUND)
         (255, 225, 194, 214)
         >>> composite_colors("ff800033", "ffffffcc")
@@ -196,6 +223,8 @@ def composite_colors(color1: ColorSeq, color2: ColorSeq, depth: int = 8, output 
     ### References:
         - W3C Compositing and Blending Level 1, 5.1: https://www.w3.org/TR/compositing-1/#simplealphacompositing
     """
+    if isinstance(color1, ndarray) or isinstance(color2, ndarray):
+        return arrays.convert_array(composite_colors, color1, color2, depth=depth, output=output)
     # The formulas use normalized values (in range[0, 1]) and W3C's names:
     # alpha_s: source (color1, on top), alpha_b: backdrop (color2, below), alpha_o: output.
     *RGB_s, alpha_s = inputs.check_RGBA(color1, depth=depth)
@@ -208,7 +237,10 @@ def composite_colors(color1: ColorSeq, color2: ColorSeq, depth: int = 8, output 
     # This is the premultiplied result, and dividing it by the result's alpha gives the color itself.
     # With alpha_o 0 nothing is covered: the premultiplied value is 0 and stays as it is.
     premultiplied = [i * alpha_s + j * alpha_b * (1 - alpha_s) for i, j in zip(RGB_s, RGB_b)]
-    new_color     = [i / alpha_o for i in premultiplied] if alpha_o else premultiplied
+    if isinstance(premultiplied[0], ndarray):
+        new_color = [i / where(alpha_o == 0, 1, alpha_o) for i in premultiplied]
+    else:
+        new_color = [i / alpha_o for i in premultiplied] if alpha_o else premultiplied
 
     return outputs.return_RGBA((*new_color, alpha_o), depth=depth, output=output)
 
@@ -218,7 +250,7 @@ def interpolate_color_with_alpha(
     color2: ColorSeq,
     factor: float = 0.5,
     depth: int = 8,
-    output = RGBOut.HEX) -> HexOrTuple:
+    output = RGBOut.HEX) -> HexOrTuple | ndarray:
     """### Mixes color1 and color2, each with its alpha, and returns the resulting color with its alpha
 
     Interpolation with alpha from CSS Color 4, 13.5: each color is multiplied by its alpha (premultiplied), \
@@ -226,32 +258,36 @@ def interpolate_color_with_alpha(
         This way a fully transparent color doesn't pull the mix toward its own color.
 
     ### Args:
-        `color1, color2` (ColorSeq): The alpha (opacity) is the 4th component, in the same form as R, G and B, \
-            and a color without one is fully opaque.
+        `color1, color2` (ColorSeq): The alpha (opacity) is the 4th component, in the same form \
+            as R, G and B, and a color without one is fully opaque.
         *       `str`: Strings should be passed in the form of a hex color "c0ffee" or "#decaff80"
         *       `tuple | list`: These should be passed ordered as (R, G, B, A) or (R, G, B) where \
                                 all elements are either int in range 0-255 or float in range 0-1
+        *       `ndarray`: A numpy array of many colors, as for `composite_colors`
 
-        `factor` (float, optional): How far the mix goes from color1 to color2, in range 0-1: 0 gives \
-            color1 and 1 gives color2. Defaults to 0.5 (equal parts).
+        `factor` (float, optional): How far the mix goes from color1 to color2, in range 0-1: \
+            0 gives color1 and 1 gives color2. Defaults to 0.5 (equal parts).
         `depth` (int): The bit depth of the input and the output values, with ints in \
             range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
-        `output` (RGBOut, optional): The output format, see `RGBOut`. The alpha is the 4th component, in the \
-            same form as R, G and B: `HEX` and `HEXP` add its hex digits at the end, "bf8066ff".
+        `output` (RGBOut, optional): The output format, see `RGBOut`. The alpha is the 4th component, \
+            in the same form as R, G and B: `HEX` and `HEXP` add its hex digits at the end, "bf8066ff".
 
     ### Raises:
         TypeError: If `factor` isn't a number
-        ValueError: If `factor` is outside 0-1
+        ValueError: If `factor` is outside 0-1, or two arrays have different shapes
 
     ### Returns:
-        HexOrTuple: The resulting color with its alpha. If the mixed alpha is 0, nothing is visible: the color \
-            is black and the alpha is 0.
+        HexOrTuple | ndarray: The resulting color with its alpha. If the mixed alpha is 0, nothing is visible: \
+            the color is black and the alpha is 0.
         >>> interpolate_color_with_alpha((0.5, 0.0, 0.2), (1.0, 1.0, 0.6), output=RGBOut.NORMALIZED)
         (0.75, 0.5, 0.4, 1.0)
 
     ### References:
         - CSS Color 4, 13.5: https://www.w3.org/TR/css-color-4/#interpolation-alpha
     """
+    if isinstance(color1, ndarray) or isinstance(color2, ndarray):
+        return arrays.convert_array(
+            interpolate_color_with_alpha, color1, color2, factor=factor, depth=depth, output=output)
     *RGB1, alpha1 = inputs.check_RGBA(color1, depth=depth)
     *RGB2, alpha2 = inputs.check_RGBA(color2, depth=depth)
     factor, = inputs.check_numbers((factor,), 1, "factor")
@@ -261,7 +297,10 @@ def interpolate_color_with_alpha(
     alpha = alpha1 + factor * (alpha2 - alpha1)
     premultiplied = [i * alpha1 + factor * (j * alpha2 - i * alpha1) for i, j in zip(RGB1, RGB2)]
     # Undo the premultiplication. With alpha 0 the premultiplied value is kept as it is (it is 0).
-    new_color = [i / alpha for i in premultiplied] if alpha else premultiplied
+    if isinstance(premultiplied[0], ndarray):
+        new_color = [i / where(alpha == 0, 1, alpha) for i in premultiplied]
+    else:
+        new_color = [i / alpha for i in premultiplied] if alpha else premultiplied
 
     return outputs.return_RGBA((*new_color, alpha), depth=depth, output=output)
 
@@ -270,10 +309,11 @@ def sRGB_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet
     """### Converts sRGB values to the space a MixSpace member names: encoded sRGB, linear sRGB, CIE L*a*b* or Oklab
 
     ### Args:
-        `RGB` (Triplet): R, G, B in range 0-(2^depth - 1), as `check_color` gives them with `normalized=False`
-        `space` (MixSpace): SRGB keeps the values, SRGB_LINEAR decodes them to linear light (range 0-1), LAB \
-            converts them to CIE L*a*b* with the CSS D50 white, adapted from sRGB's D65 with Bradford as CSS \
-            Color 4 does, and OKLAB to Oklab
+        `RGB` (Triplet): R, G, B in range 0-(2^depth - 1), as `check_color` gives them with \
+            `normalized=False`, or one array for each of them
+        `space` (MixSpace): SRGB keeps the values, SRGB_LINEAR decodes them to linear light \
+            (range 0-1), LAB converts them to CIE L*a*b* with the CSS D50 white, adapted from \
+            sRGB's D65 with Bradford as CSS Color 4 does, and OKLAB to Oklab
         `depth` (int): The bit depth of the R, G, B values. Defaults to 8-bit (range 0-255).
 
     ### Raises:
@@ -291,7 +331,7 @@ def sRGB_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet
         return tuple(RGB)
 
     max_value = (2 ** depth) - 1
-    normalized = tuple(float(i / max_value) for i in RGB)
+    normalized = tuple([i / max_value for i in RGB])
     if space == MixSpace.SRGB_LINEAR:
         return display_kernels.sRGB(normalized, decode=True, negatives=Negatives.MIRROR)
 
@@ -308,7 +348,7 @@ def space_to_sRGB(values: Triplet, space: MixSpace, depth: int = 8) -> TupleTrip
     """### Converts values from `sRGB_to_space` (or a mix of them) back to sRGB
 
     ### Args:
-        `values` (Triplet): The 3 values in `space`
+        `values` (Triplet): The 3 values in `space`, or one array for each of them
         `space` (MixSpace): The space of the values
         `depth` (int): The bit depth of the result. Defaults to 8-bit (range 0-255).
 

@@ -1,6 +1,8 @@
 """Conversions between XYZ and the DCDM X'Y'Z' codes of digital cinema"""
 # pylint: disable=invalid-name, unpacking-non-sequence
-from .._internal import inputs, outputs
+from numpy import ndarray
+
+from .._internal import arrays, inputs, outputs
 from .._kernels.transfer_functions import hdr as hdr_kernels
 from ..options import RGBOut, ScaleOut
 from ..types import AnyColor, HexOrTuple, NumericColor, TupleTriplet
@@ -13,7 +15,7 @@ def XYZ_to_DCDM(
     big_float: bool = True,
     absolute: bool = False,
     depth: int = 12,
-    output = RGBOut.ROUND) -> HexOrTuple:
+    output = RGBOut.ROUND) -> HexOrTuple | ndarray:
     """### Encodes XYZ values to the DCDM X'Y'Z' values of digital cinema
 
     DCDM (Digital Cinema Distribution Master) stores CIE 1931 XYZ as it is, with no RGB primaries and no \
@@ -21,7 +23,8 @@ def XYZ_to_DCDM(
 
     ### Args:
         `XYZ` (NumericColor): X, Y, Z as 3 values or a list/tuple containing the same. Relative: as in the other \
-            XYZ functions, int(0, 100), float(0, 100) or float(0, 1). Absolute: ints or floats in cd/m^2.
+            XYZ functions, int(0, 100), float(0, 100) or float(0, 1). Absolute: ints or floats in cd/m^2. \
+            A numpy array of many colors, such as an image, gives an array of the same shape.
         `big_float` (bool, optional): Whether relative float XYZ values are in range 0-100. Defaults to True.
         `absolute` (bool, optional): False reads the values as relative, with Y = 100 (or 1) at the reference \
             white of cinema, 48 cd/m^2. True reads them in cd/m^2. Defaults to False.
@@ -36,7 +39,7 @@ def XYZ_to_DCDM(
             value the codes can hold
 
     ### Returns:
-        HexOrTuple: X', Y', Z' in the form set by `output`
+        HexOrTuple | ndarray: X', Y', Z' in the form set by `output`
         >>> XYZ_to_DCDM(100, 100, 100)
         (3960, 3960, 3960)
 
@@ -45,11 +48,14 @@ def XYZ_to_DCDM(
         - DCI Digital Cinema System Specification 1.5.1, 3.2.2.2, the 12-bit codes: \
             https://documents.dcimovies.com/DCSS/release/1.5.1/
     """
+    if len(XYZ) == 1 and isinstance(XYZ[0], ndarray):
+        return arrays.convert_array(
+            XYZ_to_DCDM, XYZ[0], big_float=big_float, absolute=absolute, depth=depth, output=output)
     depth = inputs.check_depth(depth)
 
     # Check values integrity, and get them in cd/m^2
     if absolute:
-        X, Y, Z = (float(i) for i in inputs.check_numbers(XYZ, 3, "X, Y, Z"))
+        X, Y, Z = (i / 1 for i in inputs.check_numbers(XYZ, 3, "X, Y, Z"))    # As floats
     else:
         # Relative values have 1 at the 48 cd/m^2 white
         X, Y, Z = (48 * i for i in inputs.check_XYZ(XYZ, normalized=True, big_float=big_float))
@@ -61,7 +67,11 @@ def XYZ_to_DCDM(
     return outputs.return_RGB(encoded, depth=depth, normalized_input=True, clamp=False, output=output)
 
 
-def DCDM_to_XYZ(*encoded: AnyColor, absolute: bool = False, depth: int = 12, output = ScaleOut.DIRECT) -> TupleTriplet:
+def DCDM_to_XYZ(
+    *encoded: AnyColor,
+    absolute: bool = False,
+    depth: int = 12,
+    output = ScaleOut.DIRECT) -> TupleTriplet | ndarray:
     """### Decodes the DCDM X'Y'Z' values of digital cinema to XYZ values
 
     DCDM (Digital Cinema Distribution Master) stores CIE 1931 XYZ as it is, with no RGB primaries and no \
@@ -69,7 +79,8 @@ def DCDM_to_XYZ(*encoded: AnyColor, absolute: bool = False, depth: int = 12, out
 
     ### Args:
         `encoded` (AnyColor): The encoded X', Y', Z' as a hex string, 3 values or a list/tuple containing the same: ints are \
-            codes in range 0-4095 (at 12 bits), floats are in range 0-1
+            codes in range 0-4095 (at 12 bits), floats are in range 0-1, or a numpy array \
+            of many colors, such as an image, which gives an array of the same shape
         `absolute` (bool, optional): False gives relative values, with Y = 100 (or 1) at the reference white of \
             cinema, 48 cd/m^2. True gives them in cd/m^2. Defaults to False.
         `depth` (int): The bit depth of the input codes. Defaults to 12-bit (range 0-4095), the depth \
@@ -83,13 +94,16 @@ def DCDM_to_XYZ(*encoded: AnyColor, absolute: bool = False, depth: int = 12, out
         ValueError: If a value is outside 0-4095 (at 12 bits) or 0-1
 
     ### Returns:
-        TupleTriplet: X, Y, Z. Relative values can pass 100 (or 1): the codes reach 52.37 cd/m^2.
+        TupleTriplet | ndarray: X, Y, Z. Relative values can pass 100 (or 1): the codes reach 52.37 cd/m^2.
 
     ### References:
         - ITU-T H.273, Table 3, value 17, which relates 1 to 48 cd/m^2: https://www.itu.int/rec/T-REC-H.273
         - DCI Digital Cinema System Specification 1.5.1, 3.2.2.2, the 12-bit codes: \
             https://documents.dcimovies.com/DCSS/release/1.5.1/
     """
+    if len(encoded) == 1 and isinstance(encoded[0], ndarray):
+        return arrays.convert_array(
+            DCDM_to_XYZ, encoded[0], absolute=absolute, depth=depth, output=output)
     depth = inputs.check_depth(depth)
 
     # Check values integrity

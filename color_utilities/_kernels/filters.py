@@ -12,7 +12,7 @@ def apply_color_matrix(RGB: Triplet, matrix: tuple) -> TupleTriplet:
     Filter Effects clamps the result of every filter primitive to the allowed range.
 
     ### Args:
-        `RGB` (Triplet): R, G, B in range 0-1
+        `RGB` (Triplet): R, G, B in range 0-1, or one array for each of them
         `matrix` (tuple): 3 rows of 3 coefficients
 
     ### Returns:
@@ -22,7 +22,7 @@ def apply_color_matrix(RGB: Triplet, matrix: tuple) -> TupleTriplet:
         - Filter Effects 1, the filter primitives overview: \
             https://www.w3.org/TR/filter-effects-1/#FilterPrimitivesOverviewIntro
     """
-    return tuple(min(max(channel, 0.0), 1.0) for channel in numeric.apply_matrix(matrix, RGB))
+    return numeric.clip_RGB(numeric.apply_matrix(matrix, RGB))
 
 
 def get_saturate_matrix(amount: float) -> tuple:

@@ -39,11 +39,11 @@ def format_Hex(codes: tuple[int, ...], depth: int = 8, pound: bool = True) -> st
 
 
 def format_Hex_array(codes: Sequence[ndarray], depth: int = 8, pound: bool = True) -> ndarray:
-    """### Writes the R, G, B code values of many colors, one int64 array for each of R, G and B, \
-        as an array of hex colors, as `format_Hex` does"""
+    """### Writes the R, G, B code values of many colors, and their alphas if they have them, one \
+        int64 array for each value, as an array of hex colors, as `format_Hex` does"""
     digits = len(f"{(2 ** depth) - 1:x}")
     start = 1 if pound else 0
-    characters = numpy.full((len(codes[0]), start + 3 * digits), ord("#"), numpy.uint32)
+    characters = numpy.full((len(codes[0]), start + len(codes) * digits), ord("#"), numpy.uint32)
     # A hex digit holds 4 bits
     shifts = 4 * numpy.arange(digits - 1, -1, -1)
     for channel in codes:
@@ -112,8 +112,8 @@ def return_RGB(
 
 def _return_RGB_array(
     RGB: Sequence[ndarray], output: RGBOut, depth: int, clamp: bool, normalized_input: bool) -> ndarray:
-    """Returns the R, G, B of many colors as one array with a color in each row, for `return_RGB`. `ROUND` gives the \
-        smallest type of unsigned ints that holds the depth."""
+    """Returns the R, G, B of many colors as one array with a color in each row, for `return_RGB`, or with their \
+        alphas for `return_RGBA`. `ROUND` gives the smallest type of unsigned ints that holds the depth."""
     inputs.check_array_depth(depth)
     max_value = (2 ** depth) - 1
     if clamp:
@@ -203,7 +203,8 @@ def return_RGBA(RGBA: tuple | list, output: RGBOut, depth: int = 8) -> HexOrTupl
         same form as each of R, G and B
 
     ### Args:
-        `RGBA` (tuple | list): R, G, B and the alpha in range 0-1. Values outside it are clamped.
+        `RGBA` (tuple | list): R, G, B and the alpha in range 0-1, or one array for each of them, \
+            which gives one array. Values outside the range are clamped.
         `output` (RGBOut): The output format, see `RGBOut`. `HEX` and `HEXP` add the alpha's hex \
             digits at the end, "ff800080". The others give a tuple of 4 values, the alpha in \
             range 0-255 for `ROUND` and `DIRECT` and 0-1 for `NORMALIZED`.
@@ -216,6 +217,8 @@ def return_RGBA(RGBA: tuple | list, output: RGBOut, depth: int = 8) -> HexOrTupl
         HexOrTuple: A hex string, or a tuple (R, G, B, A): ints for `ROUND`, Python floats for the others
     """
     depth = inputs.check_depth(depth)
+    if isinstance(RGBA[0], ndarray):
+        return _return_RGB_array(numpy.broadcast_arrays(*RGBA), output, depth, clamp=True, normalized_input=True)
     max_value = (2 ** depth) - 1
     color = return_RGB(RGBA[:3], output, depth=depth, normalized_input=True)
     alpha = max(min(float(RGBA[3]), 1.0), 0.0)
@@ -298,7 +301,8 @@ def return_HCL(HCL: Triplet, output: HueOut) -> TupleTriplet:
     """### Returns HCL values in the output format `output` asks for
 
     ### Args:
-        `HCL` (Triplet): H in radians, and C and L on the scale they're returned in: only `ROUND` changes them
+        `HCL` (Triplet): H in radians, and C and L on the scale they're returned in: only `ROUND` \
+            changes them. One array for each of them gives the same form.
         `output` (HueOut): The output format of H, see `HueOut`
 
     ### Raises:
@@ -310,10 +314,14 @@ def return_HCL(HCL: Triplet, output: HueOut) -> TupleTriplet:
     H, C, L = HCL
     # 0-360 degrees like the other hue outputs: red 0, yellow 60, green 120, cyan 180, blue 240,
     # magenta 300 (the paper's figure 3-d). A tiny negative angle gives 360.0, which is 0.
-    H = float(numeric.wrap_hue(degrees(H)))
+    is_array = isinstance(H, ndarray)
+    H = numeric.wrap_hue_array(numpy.degrees(H)) if is_array else float(numeric.wrap_hue(degrees(H)))
 
     match output:
         case HueOut.ROUND:
+            if is_array:
+                H, C, L = (numeric.round_half_up_array(i) for i in (H, C, L))
+                return H % 360, C, L
             return numeric.round_half_up(H) % 360, numeric.round_half_up(C), numeric.round_half_up(L)
         case HueOut.NORMALIZED:
             return H/360, C, L
@@ -327,7 +335,8 @@ def return_YCbCr(YCbCr: Triplet, output: ScaleOut, depth: int = 8, legal: bool =
     """### Returns Y'CbCr signals in the output format `output` asks for
 
     ### Args:
-        `YCbCr` (Triplet): E'Y in range 0-1 and E'CB, E'CR in range -0.5 to 0.5
+        `YCbCr` (Triplet): E'Y in range 0-1 and E'CB, E'CR in range -0.5 to 0.5. One array for each \
+            of them gives the same form.
         `output` (ScaleOut): `NORMALIZED` returns the signals, `DIRECT` the code values as floats, \
             not clipped, and `ROUND` the int code values
         `depth` (int, optional): The bit depth of the code values, already checked. Defaults to 8.
@@ -366,6 +375,8 @@ def return_YCbCr(YCbCr: Triplet, output: ScaleOut, depth: int = 8, legal: bool =
     # The standards round halves up, Round(x) = Floor(x + 0.5) (H.273 eq. 8, T.871 7, BT.601-7 2.5.3),
     # unlike Python's round(), and clip to the code range (H.273 Clip1, T.871 7): at 8 bits the full range
     # Cb and Cr reach 255.5. round_half_up also rounds up an exact half that float noise put a hair below .5.
+    if isinstance(Y, ndarray):
+        return tuple(numpy.clip(numeric.round_half_up_array(i), 0, max_value) for i in (Y, Cb, Cr))
     return tuple(min(max(numeric.round_half_up(i), 0), max_value) for i in (Y, Cb, Cr))
 
 

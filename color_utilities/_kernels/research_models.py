@@ -1,9 +1,16 @@
-"""The math of the research hue models, HCL and IHLS, with no checks and no formatting"""
+"""The math of the research hue models, HCL and IHLS, with no checks and no formatting
+
+The functions also take one array for each value of a color, for many colors at once, and return the same form.
+"""
 # pylint: disable=invalid-name
 from math import atan, atan2, copysign, cos, exp, inf, isfinite, pi, radians, sin, sqrt, tan
 from typing import Final
 
+import numpy
+from numpy import ndarray, where
+
 from .._internal import numeric
+from .._internal.arrays import ArrayValueError
 from ..data.constants import YCBCR_WEIGHTS
 from ..options import YCbCrStandard
 from ..types import Triplet
@@ -44,6 +51,8 @@ def RGB_to_HCL(RGB: Triplet, gamma: float, Y0: float) -> tuple[float, float, flo
         - The author's code: https://www.mathworks.com/matlabcentral/fileexchange/133897-rgb2hcl
     """
     R, G, B = RGB
+    if isinstance(R, ndarray):
+        return _RGB_to_HCL_arrays(RGB, gamma, Y0)
     # Equation numbers are from Sarifuddin & Missaoui (2005), linked in the docstring
     min_ = min(R, G, B)
     max_ = max(R, G, B)
@@ -90,6 +99,24 @@ def RGB_to_HCL(RGB: Triplet, gamma: float, Y0: float) -> tuple[float, float, flo
     return H, C, L
 
 
+def _RGB_to_HCL_arrays(RGB: Triplet, gamma: float, Y0: float) -> tuple[ndarray, ndarray, ndarray]:
+    """Returns the HCL values of many colors, for `RGB_to_HCL`, whose comments explain the formulas"""
+    R, G, B = RGB
+    min_, max_ = numpy.min(RGB, axis=0), numpy.max(RGB, axis=0)
+    with numpy.errstate(over="ignore", invalid="ignore"):
+        Q = numpy.exp(min_ / where(max_ == 0, 1, max_) / Y0 * gamma)
+        H = where(G == B, 0.0, numpy.copysign(pi / 2, G - B))
+        H = where(R == G, H, numpy.arctan((G - B) / where(R == G, 1, R - G)))
+        H = where(R < G, where(G < B, 2/3 * H - pi, pi + 4/3 * H), where(G < B, 4/3 * H, 2/3 * H))
+        C = Q/3 * (abs(R - G) + abs(G - B) + abs(B - R))
+        L = (Q * max_ + (Q - 1) * min_) / 2
+    is_wrong = ~numpy.isfinite(C + L)
+    if is_wrong.any():
+        raise ArrayValueError(f"gamma / Y0 = {gamma / Y0} is too large for this color: C or L overflows!",
+                              int(is_wrong.argmax()))
+    return H, C, L
+
+
 def HCL_to_RGB(
     HCL: Triplet,
     gamma: float,
@@ -116,6 +143,8 @@ def HCL_to_RGB(
         - The author's code: https://www.mathworks.com/matlabcentral/fileexchange/133902-hcl2rgb
     """
     H, C, L = HCL
+    if isinstance(H, ndarray):
+        return _HCL_to_RGB_arrays(HCL, gamma, Y0, exact)
     # Black: 3C / 4L would be 0 / 0
     if L == 0:
         return 0.0, 0.0, 0.0
@@ -169,6 +198,40 @@ def HCL_to_RGB(
     return R, G, B
 
 
+def _HCL_to_RGB_arrays(HCL: Triplet, gamma: float, Y0: float, exact: bool) -> tuple[ndarray, ...]:
+    """Returns the R, G, B values of many HCL colors, for `HCL_to_RGB`, whose comments explain the formulas"""
+    H, C, L = HCL
+    is_black = L == 0
+    L = where(is_black, 1, L)
+    # The formulas of all the sectors are calculated for every color, so they can divide by 0 for the ones of another
+    with numpy.errstate(all="ignore"):
+        Q = numpy.exp((1 - (3*C) / (4*L)) * gamma/Y0)
+        for _ in range(100 if exact else 1):
+            min_ = (4*L - 3*C) / (4*Q - 2)
+            max_ = min_ + (3*C) / (2*Q)
+            Q_next = numpy.exp(min_ / max_ * gamma/Y0)
+            is_done = abs(Q_next - Q) <= 1e-15
+            Q = where(is_done, Q, Q_next)
+            if is_done.all():
+                break
+        is_wrong = ~numpy.isfinite(Q + min_ + max_) & ~is_black
+        if is_wrong.any():
+            raise ArrayValueError(f"gamma / Y0 = {gamma / Y0} is too large for this color: Q overflows!",
+                                  int(is_wrong.argmax()))
+
+        # Six 60 degree sectors of H, in the order of `HCL_to_RGB`
+        sectors = [(H >= 0) & (H <= radians(60)), (H > radians(60)) & (H <= radians(120)), H > radians(120),
+                   (H >= radians(-60)) & (H < 0), (H >= radians(-120)) & (H < radians(-60))]
+        tan_1, tan_2, tan_3, tan_4 = [numpy.tan(i) for i in (3/2 * H, 3/4 * (H - pi), 3/4 * H, 3/2 * (H + pi))]
+        R = numpy.select(sectors, [
+            max_, (max_ * (1 + tan_2) - min_) / tan_2, min_, max_, (min_ * (1 + tan_3) - max_) / tan_3], min_)
+        G = numpy.select(sectors, [
+            (max_ * tan_1 + min_) / (1 + tan_1), max_, max_, min_, min_], (min_ * tan_4 + max_) / (1 + tan_4))
+        B = numpy.select(sectors, [
+            min_, min_, max_ * (1 + tan_2) - min_ * tan_2, min_ * (1 + tan_3) - max_ * tan_3, max_], max_)
+    return where(is_black, 0.0, R), where(is_black, 0.0, G), where(is_black, 0.0, B)
+
+
 def RGB_to_IHLS(RGB: Triplet) -> tuple[float, float, float]:
     """### Returns the IHLS values of an RGB color
 
@@ -176,8 +239,8 @@ def RGB_to_IHLS(RGB: Triplet) -> tuple[float, float, float]:
         `RGB` (Triplet): Red, Green, Blue in range 0-1
 
     ### Returns:
-        tuple[float, float, float]: Hue in radians (0 to 2 pi, 2 pi excluded), Luminance and Saturation, in \
-            range 0-1. A gray gets the hue 0.
+        tuple[float, float, float]: Hue in radians (0 to 2 pi, 2 pi excluded), Luminance and \
+            Saturation, in range 0-1. A gray gets the hue 0.
 
     ### References:
         - https://sites.google.com/site/mcvibot2011sep/Modules/IHLSNHS
@@ -187,6 +250,9 @@ def RGB_to_IHLS(RGB: Triplet) -> tuple[float, float, float]:
     Y, C1, C2 = numeric.apply_matrix(MATRIX_RGB_TO_YC1C2, RGB)
     # The same angle as the paper's arccos(C1 / C), or 2 pi minus it for C2 > 0, but arccos loses precision
     # next to the hues 0 and pi. Grays (C1 = C2 = 0) have no hue and get 0.
+    if isinstance(R, ndarray):
+        H = numeric.wrap_hue_array(numpy.arctan2(-C2, C1), 2 * pi)
+        return H, Y, numpy.max(RGB, axis=0) - numpy.min(RGB, axis=0)
     H = numeric.wrap_hue(atan2(-C2, C1), 2 * pi)
     S = max(R, G, B) - min(R, G, B)
     return H, Y, S
@@ -199,8 +265,8 @@ def IHLS_to_RGB(HYS: Triplet) -> tuple[float, float, float]:
         `HYS` (Triplet): Hue in radians (0 to 2 pi), Luminance and Saturation, in range 0-1
 
     ### Returns:
-        tuple[float, float, float]: Red, Green, Blue. Not every luminance and saturation fit every hue, so the \
-            values can be outside the RGB range.
+        tuple[float, float, float]: Red, Green, Blue. Not every luminance and saturation fit every \
+            hue, so the values can be outside the RGB range.
 
     ### References:
         - https://sites.google.com/site/mcvibot2011sep/Modules/IHLSNHS
@@ -209,6 +275,9 @@ def IHLS_to_RGB(HYS: Triplet) -> tuple[float, float, float]:
     H, Y, S = HYS
     k = H // (pi/3)
     Hs = H - k * (pi/3)
+    if isinstance(H, ndarray):
+        C = sqrt(3) * S / (2 * numpy.sin(2 * (pi/3) - Hs))
+        return numeric.apply_matrix(MATRIX_YC1C2_TO_RGB, (Y, C * numpy.cos(H), -C * numpy.sin(H)))
     C = sqrt(3) * S / (2 * sin(2 * (pi/3) - Hs))
     C1 = C * cos(H)
     C2 = -C * sin(H)

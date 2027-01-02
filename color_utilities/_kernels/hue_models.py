@@ -30,6 +30,9 @@ def get_hue(RGB: Triplet) -> float:
         - CSS Color 4, 7.2 (rgbToHsl): https://www.w3.org/TR/css-color-4/#rgb-to-hsl
     """
     R, G, B = RGB
+    if isinstance(R, ndarray):
+        Cmax, Cmin = _get_extremes(RGB)
+        return _get_hue_array(RGB, Cmax, Cmax - Cmin)
     # Get the minimum, maximum and their delta
     Cmax = max(R, G, B)
     Cmin = min(R, G, B)
@@ -536,7 +539,8 @@ def get_max_brightness(H: float, S: float, model: ColorModel) -> float:
     match model:
         case ColorModel.HSP:
             # HSP's hue and saturation are those of HSV, so the brightest color is the one with V = 1
-            return RGB_to_HSP(HSV_to_RGB((H, S, 1.0)))[2]
+            V = numpy.ones(len(H)) if isinstance(H, ndarray) else 1.0
+            return RGB_to_HSP(HSV_to_RGB((H, S, V)))[2]
         case ColorModel.HSI:
             # From HSI_to_RGB: the largest channel is I x (1 + S x (2 - Z) / (1 + Z)), and it must be at most 1
             Z = 1 - abs((H * 6) % 2 - 1)
@@ -558,11 +562,23 @@ def get_max_saturation(H: float, W: float, model: ColorModel) -> float:
     match model:
         case ColorModel.HSP:
             # The brightest P falls as S rises, so search for the S where it reaches W
+            if isinstance(H, ndarray):
+                fits = get_max_brightness(H, numpy.ones(len(H)), model) >= W
+                saturation = numpy.ones(len(H))
+                # Only the colors that need the search, since it takes many steps
+                H, W = H[~fits], W[~fits]
+                saturation[~fits] = numeric.bisect_largest(
+                    lambda S: get_max_brightness(H, numpy.broadcast_to(S, H.shape), model) >= W)
+                return saturation
             if get_max_brightness(H, 1.0, model) >= W:
                 return 1.0
             return numeric.bisect_largest(lambda saturation: get_max_brightness(H, saturation, model) >= W)
         case ColorModel.HSI:
             # The inverse of get_max_brightness: I x (1 + S x (2 - Z) / (1 + Z)) = 1, solved for S
+            if isinstance(H, ndarray):
+                Z = 1 - abs((H * 6) % 2 - 1)
+                saturation = (1 / numpy.where(W == 0, 1, W) - 1) * (1 + Z) / (2 - Z)
+                return numpy.where(W == 0, 1.0, numpy.minimum(saturation, 1.0))
             if W == 0:
                 return 1.0
             Z = 1 - abs((H * 6) % 2 - 1)
