@@ -9,12 +9,9 @@ from numpy import ndarray, where
 
 from ._internal import arrays, inputs, numeric, outputs
 from ._kernels import cie as cie_kernels
+from ._kernels import mixing as mixing_kernels
 from ._kernels import oklab as oklab_kernels
-from ._kernels import rgb_xyz as rgb_xyz_kernels
-from ._kernels.transfer_functions import display as display_kernels
-from .data.illuminants import ILLUMINANTS
-from .options import (Adaptation, ColorSpace, Gamut, GamutMapping, HueInterpolation, Illuminant, MixSpace, Negatives,
-                      Observer, RGBOut)
+from .options import Gamut, GamutMapping, HueInterpolation, MixSpace, RGBOut
 from .settings import settings
 from .types import ColorSeq, HexOrTuple, Triplet, TupleTriplet
 
@@ -398,20 +395,7 @@ def sRGB_to_space(RGB: Triplet, space: MixSpace, depth: int = 8) -> TupleTriplet
         return tuple(RGB)
 
     max_value = (2 ** depth) - 1
-    normalized = tuple([i / max_value for i in RGB])
-    if space == MixSpace.SRGB_LINEAR:
-        return display_kernels.sRGB(normalized, decode=True, negatives=Negatives.MIRROR)
-
-    # The XYZ values in between have the white of the space: CSS_D65 for Oklab and CSS_D50 for L*a*b*
-    is_Oklab = space in (MixSpace.OKLAB, MixSpace.OKLCH)
-    white = Illuminant.CSS_D65 if is_Oklab else Illuminant.CSS_D50
-    XYZ = rgb_xyz_kernels.RGB_to_XYZ(
-        normalized, ColorSpace.SRGB, white, Observer.DEG_2, Adaptation.BRADFORD, settings.matrix_source)
-    if is_Oklab:
-        OKLAB = oklab_kernels.XYZ_to_Oklab(XYZ)
-        return oklab_kernels.Oklab_to_OkLCh(OKLAB) if space == MixSpace.OKLCH else OKLAB
-    LAB = cie_kernels.XYZ_to_Lab(XYZ, ILLUMINANTS[Observer.DEG_2][white])
-    return cie_kernels.Lab_to_LChab(LAB) if space == MixSpace.LCHAB else LAB
+    return mixing_kernels.sRGB_to_space(tuple([i / max_value for i in RGB]), space, settings.matrix_source)
 
 
 def space_to_sRGB(
@@ -450,22 +434,11 @@ def space_to_sRGB(
         return tuple(values)
 
     max_value = (2 ** depth) - 1
-    if space == MixSpace.SRGB_LINEAR:
-        RGB = display_kernels.sRGB(values, negatives=Negatives.MIRROR)
-        return tuple(i * max_value for i in RGB)
-
-    # The XYZ values in between have the white of the space: CSS_D65 for Oklab and CSS_D50 for L*a*b*
-    is_Oklab = space in (MixSpace.OKLAB, MixSpace.OKLCH)
-    white = Illuminant.CSS_D65 if is_Oklab else Illuminant.CSS_D50
-    if is_Oklab:
-        OKLAB = oklab_kernels.OkLCh_to_Oklab(values) if space == MixSpace.OKLCH else values
-        XYZ = oklab_kernels.Oklab_to_XYZ(OKLAB)
-    else:
-        LAB = cie_kernels.LChab_to_Lab(values) if space == MixSpace.LCHAB else values
-        XYZ = cie_kernels.Lab_to_XYZ(LAB, ILLUMINANTS[Observer.DEG_2][white])
-    RGB = rgb_xyz_kernels.XYZ_to_RGB(
-        XYZ, ColorSpace.SRGB, white, Observer.DEG_2, Adaptation.BRADFORD, gamut, mapping, settings.matrix_source)
-    return tuple(i * max_value for i in outputs.apply_gamut(RGB, gamut, output, depth=depth))
+    RGB = mixing_kernels.space_to_sRGB(values, space, gamut, mapping, settings.matrix_source)
+    # Linear sRGB is never outside the gamut
+    if space != MixSpace.SRGB_LINEAR:
+        RGB = outputs.apply_gamut(RGB, gamut, output, depth=depth)
+    return tuple(i * max_value for i in RGB)
 
 
 def _prepare_hues(

@@ -6,8 +6,8 @@ from enum import Enum
 
 __all__ = [
     "ColorModel", "ColorSpace", "IndependentSpace", "RGBOut", "HueOut", "ScaleOut", "LStarOut",
-    "BrightnessMethod", "BrightnessChange", "MixSpace", "HueInterpolation", "CMCWeights", "Gamut",
-    "GamutMapping", "Negatives", "CMYKFormula", "ICCRenderingIntent", "YCbCrStandard", "Illuminant",
+    "BrightnessMethod", "BrightnessChange", "MixSpace", "HueInterpolation", "CMCWeights", "EdgeMode",
+    "Gamut", "GamutMapping", "Negatives", "CMYKFormula", "ICCRenderingIntent", "YCbCrStandard", "Illuminant",
     "Observer", "Adaptation", "MatrixSource"]
 
 
@@ -394,6 +394,29 @@ class CMCWeights(Enum):
     """
     ACCEPTABILITY = (2, 1)
     PERCEPTIBILITY = (1, 1)
+
+
+# Images
+
+
+class EdgeMode(Enum):
+    """### What the blurs take for the pixels beyond the edges of an image
+
+    The examples show the pixels beyond the edges of a row with the pixels a, b, c and d.
+
+    * `DUPLICATE`: the nearest pixel of the image, as the CSS function blur() does: a a a | a b c d | d d d
+    * `MIRROR`   : the image as in a mirror at its edge: c b a | a b c d | d c b
+    * `WRAP`     : the other side of the image, for images that repeat, such as textures: b c d | a b c d | a b c
+
+    ### References:
+        - Filter Effects 1, feGaussianBlur, edgeMode: \
+            https://www.w3.org/TR/filter-effects-1/#element-attrdef-fegaussianblur-edgemode
+        - SciPy, gaussian_filter, where the mirror is called reflect: \
+            https://docs.scipy.org/doc/scipy/reference/generated/scipy.ndimage.gaussian_filter.html
+    """
+    DUPLICATE = 0
+    MIRROR = 1
+    WRAP = 2
 
 
 # Values outside the range

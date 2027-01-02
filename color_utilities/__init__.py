@@ -9,7 +9,7 @@ A wrong color or argument raises a TypeError when its type is wrong, and a Value
 """
 # Reached by name, not exported. `data` needs no import here, since colorimetry loads it.
 from color_utilities import colorimetry, kernels, research_models, transfer_functions, video
-from color_utilities import (rgb, hue_models, cmyk, perceptual, measure, adjust, mixing, schemes, types,
+from color_utilities import (rgb, hue_models, cmyk, perceptual, measure, adjust, mixing, schemes, blur, types,
                              color_class)
 # Another name, so pylint doesn't take a variable named options for this module after an import *
 from color_utilities import options as options_module
@@ -24,6 +24,7 @@ from color_utilities.measure import *
 from color_utilities.adjust import *
 from color_utilities.mixing import *
 from color_utilities.schemes import *
+from color_utilities.blur import *
 from color_utilities.options import *
 from color_utilities.types import *
 from color_utilities.settings import *
@@ -32,6 +33,6 @@ from color_utilities.color_class import *
 
 __all__ = [
     *rgb.__all__, *hue_models.__all__, *cmyk.__all__, *perceptual.__all__, *measure.__all__, *adjust.__all__,
-    *mixing.__all__, *schemes.__all__, *options_module.__all__, *types.__all__, *settings_module.__all__,
-    *convert_module.__all__, *color_class.__all__]
+    *mixing.__all__, *schemes.__all__, *blur.__all__, *options_module.__all__, *types.__all__,
+    *settings_module.__all__, *convert_module.__all__, *color_class.__all__]
 del options_module, settings_module, convert_module

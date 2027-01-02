@@ -28,8 +28,8 @@ LAYERS = (
     # The rest of the math, without checks and output forms
     ("_kernels",),
     # The public functions
-    ("rgb", "hue_models", "cmyk", "perceptual", "measure", "adjust", "mixing", "schemes", "research_models",
-     "colorimetry", "video", "kernels"),
+    ("rgb", "hue_models", "cmyk", "perceptual", "measure", "adjust", "mixing", "schemes", "blur",
+     "research_models", "colorimetry", "video", "kernels"),
     # The function that converts between any two color forms
     ("convert",),
     # The Color class and the package itself

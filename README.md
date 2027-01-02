@@ -151,7 +151,7 @@ for special cases when those aren't enough. The words in *italics* are explained
 
 ### **What to import**
 The top level has what most work needs: the functions of `rgb`, `hue_models`, `cmyk`, `perceptual`, `measure`, `adjust`,
-`mixing` and `schemes`, with `convert`, the options, the types, `settings` and `Color`. The advanced functions and the data are
+`mixing`, `schemes` and `blur`, with `convert`, the options, the types, `settings` and `Color`. The advanced functions and the data are
 one import away:
 ```python
 import color_utilities as cu                              # Or: from color_utilities import *
@@ -221,6 +221,7 @@ Image.fromarray(printed).save("printed.png")
 * `adjust`, `mixing` and `get_complementary_color` give hex strings by default, also for an array. Images need
   `output=RGBOut.ROUND`.
 * `get_mean_color` gives one color for a whole array.
+* The functions of `blur` need a whole image, with the shape (rows, columns, 3), since they mix pixels with their neighbors.
 * Images with transparency only work in `composite_colors` and `interpolate_color_with_alpha`. The other functions need
   `image[..., :3]`.
 * `get_max_chroma` takes the lightness and the hue as two arrays, or as an array and a number.
@@ -316,6 +317,7 @@ Contains the enums whose members are the options of the functions.
 | `MixSpace` | the spaces colors are averaged or mixed in (encoded sRGB, linear sRGB, CIE Lab, Oklab, CIE LCh(ab) or OkLCh) |
 | `HueInterpolation` | the ways from one hue to another (shorter, longer, increasing, decreasing), as in CSS Color 4 |
 | `CMCWeights` | the weights of `get_DeltaE_CMC`: for whether a difference can be accepted (2:1) or seen (1:1) |
+| `EdgeMode` | what the blurs take for the pixels beyond the edges of an image: the nearest pixel, a mirror or the other side |
 | `Gamut` | what a conversion does with a color outside the RGB range: clip it, keep its values or map it |
 | `GamutMapping` | the algorithms `Gamut.MAP` can use: binary search (the default), EdgeSeeker or Ray Trace, as in CSS Color 4 |
 | `Negatives` | how the power curves (sRGB, gamma, PQ, ...) encode values below 0: mirror, linear or clamp |
@@ -473,6 +475,22 @@ This module consists of the functions that make a color scheme from an RGB color
 | **`get_complementary_color`** | Takes an RGB color and returns its complementary color. |
 | **`make_triadic_scheme`** | Takes an RGB color and returns two new colors forming a triad or a split complementary with the input color. |
 | **`make_tetradic_scheme`** | Takes an RGB color and returns three new colors forming a tetrad with the input color. |
+
+
+### **blur**
+Blurs for whole images, as numpy arrays. They average the encoded sRGB values by default, and `space` picks another `MixSpace`
+without a hue. Sizes and strengths can differ for the rows and the columns: `blur_box(photo, 3, 25)` blurs mostly sideways.
+`notebooks/blurring.ipynb` shows them all on a photo.
+
+| Function | Description |
+| --- | --- |
+| **`blur_box`** | The mean of a window around each pixel. With `angle`, a thin window gives the blur of a motion. |
+| **`blur_gaussian`** | A mean where nearer pixels count more, the usual soft blur ([Filter Effects](https://www.w3.org/TR/filter-effects-1/#feGaussianBlurElement)). It can be turned too. |
+| **`blur_disk`** | The mean of a circle or a turned ellipse, like a lens that is out of focus. |
+| **`blur_median`** | The middle value of a window, which removes noise and keeps edges. |
+| **`blur_bilateral`** | A mean of similar colors, which smooths surfaces and keeps edges. |
+| **`blur_kuwahara`** | The mean of the most even quarter of a window, which looks painted. |
+| **`blur_zoom`** & **`blur_spin`** | The mean along lines toward a center, or along arcs around it, like a camera that zooms or turns. |
 
 
 ### **convert**
@@ -738,6 +756,12 @@ difference from the input color, which colors can be printed, inks that a screen
 L\*a\*b\* colors, other presses and the rendering intents. Then it prints a whole photo with the same settings, and
 shows its four inks. The last part compares the library and its profile with Photoshop and PhotoCraft. The photo needs
 Pillow (`pip install pillow`).
+
+
+### **Blurring images: the notebook**
+`blurring.ipynb` shows the blurs of `blur` on a photo: the shape and the strength of each one, blurs in one direction and at an
+angle, the color spaces, the edges of the image, removing noise, and the time each one takes. It needs Pillow
+(`pip install pillow`).
 
 
 ### **The notes**

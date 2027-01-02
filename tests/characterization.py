@@ -131,7 +131,9 @@ ALTERNATIVE_VALUES = {
     "exp_min": (0.01,), "exp_max": (100,), "kL": (2,), "kC": (2,), "kH": (2,), "firmware": (2,), "EI": (160, 1600),
     "black_offset": (0,), "w": (100,), "g": (10,), "o": (0.1,), "step": (0.05,), "growth": (1.5,),
     "step_variation": (0.1,), "saturation_variation": (0,), "lightness_range": ((0.2, 0.8), (20, 60)),
-    "saturation_range": ((0.1, 0.5),), "seed": (1,), "target_depth": (10, 16), "alpha": (0.5, 0)}
+    "saturation_range": ((0.1, 0.5),), "rows": (3, 4), "columns": (1, 7),
+    "row_sigma": (1, -1), "column_sigma": (0, 1.5), "tolerance": (0.5,), "amount": (0.5,), "center_row": (0,),
+    "center_column": (1,), "seed": (1,), "target_depth": (10, 16), "alpha": (0.5, 0)}
 # The options of each call besides the ones it varies: a seed, so the random schemes repeat
 FIXED_OPTIONS = {"seed": 7}
 
@@ -149,6 +151,8 @@ WHITES = ((0.9642, 1.0, 0.8249), (95.047, 100, 108.883), (0.31271, 0.32902, 0.35
 ENUM_OPTIONS = {"white": (*Illuminant, *WHITES), "target": tuple(ColorSpace)}
 # Made ICC profiles, by the names they have in the record
 PROFILES = {"PRESS": make_press_profile(), "LINK": make_link_profile(), "SPOT": make_spot_profile()}
+# A small image, by the name it has in the record
+IMAGES = {"IMAGE": (numpy.arange(105).reshape(5, 7, 3) * 37 % 256).astype("uint8")}
 SRGB_MATRIX = ((0.4124, 0.3576, 0.1805), (0.2126, 0.7152, 0.0722), (0.0193, 0.1192, 0.9505))
 
 # The functions with inputs of their own, and the options of all their calls
@@ -197,6 +201,9 @@ SPECIAL_FUNCTIONS = {
     "convert_with_device_link": {"options": {"profile": PROFILES["LINK"]}},
     **{name: {"inputs": {"valid": ((PROFILES["SPOT"],),), "variations": ((PROFILES["SPOT"],),),
                          "invalid": ((PROFILES["PRESS"],),)}} for name in ("get_named_colors", "get_named_device_colors")},
+    **{name: {"inputs": {"valid": ((IMAGES["IMAGE"],),), "variations": ((IMAGES["IMAGE"],),), "invalid": ((5,),)}}
+       for name in ("blur_box", "blur_gaussian", "blur_disk", "blur_median", "blur_bilateral", "blur_kuwahara",
+                    "blur_zoom", "blur_spin")},
     "get_profile_info": {"inputs": {"valid": tuple((profile,) for profile in PROFILES.values()), "variations": (),
                                     "invalid": ((5,),)}}}
 
@@ -254,6 +261,8 @@ def value_text(value) -> str:
         return value.text
     if isinstance(value, bytes):
         return next(name for name, profile in PROFILES.items() if profile == value)
+    if isinstance(value, numpy.ndarray):
+        return next(name for name, image in IMAGES.items() if value is image)
     if isinstance(value, tuple):
         return "(" + ", ".join(value_text(item) for item in value) + ("," if len(value) == 1 else "") + ")"
     if isinstance(value, list):

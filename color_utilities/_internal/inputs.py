@@ -135,6 +135,26 @@ def _check_channels(channels: Channels, count: int, name: str) -> tuple[ndarray,
     return tuple(values.astype(numpy.float64 if kind == "f" else numpy.int64) for values in channels)
 
 
+def check_window_size(rows: int, columns: int | None) -> tuple[int, int]:
+    """### Checks the height and the width of a window of pixels and returns them
+
+    ### Args:
+        `rows` (int): The height
+        `columns` (int | None): The width, or None for the same as the height
+
+    ### Raises:
+        TypeError: If one isn't an int
+        ValueError: If one isn't odd or is below 1
+    """
+    size = check_numbers((rows, rows if columns is None else columns), 2, "rows, columns")
+    for name, count in zip(("rows", "columns"), size):
+        if not isinstance(count, int):
+            raise TypeError(f"{name} must be an int, got {count}!")
+        if count < 1 or count % 2 == 0:
+            raise ValueError(f"{name} must be odd and 1 or more, got {count}!")
+    return size
+
+
 def check_array_depth(depth: int) -> None:
     """### Raises a ValueError if a bit depth is too high for the code values of an array of many colors"""
     if depth > MAX_ARRAY_DEPTH:
