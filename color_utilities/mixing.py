@@ -1,6 +1,7 @@
 """Mixing of RGB colors: the mean, interpolation, gradients and alpha compositing"""
 # pylint: disable=invalid-name, unpacking-non-sequence, consider-using-generator, use-a-generator
 from math import inf
+from typing import Final
 
 import numpy
 from numpy import ndarray, where
@@ -19,6 +20,10 @@ from .types import ColorSeq, HexOrTuple, Triplet, TupleTriplet
 __all__ = [
     "get_mean_color", "interpolate_color", "get_gradient", "composite_colors",
     "interpolate_color_with_alpha"]
+
+# The number of steps from which `get_gradient` calculates the new colors of a pair as arrays. With fewer steps,
+# a loop takes less time: the two are equal at 14 to 36 steps, depending on the color space and the output.
+_MIN_ARRAY_STEPS: Final[int] = 24
 
 
 def get_mean_color(*colors: ColorSeq, depth: int = 8, space = MixSpace.SRGB, output = RGBOut.HEX) -> HexOrTuple:
@@ -177,15 +182,23 @@ def get_gradient(
     rgb_colors = [inputs.check_color(color, depth=depth) for color in colors]
     converted = [sRGB_to_space(RGB, space, depth=depth) for RGB in rgb_colors]
     parts = steps + 1  # The new colors split the way between each pair into steps + 1 parts
+    # Many steps go through the loop below once, as one array. Arrays can't hold the highest bit depths.
+    has_arrays = steps >= _MIN_ARRAY_STEPS and depth <= inputs.MAX_ARRAY_DEPTH
+    step_numbers = (numpy.arange(1, parts),) if has_arrays else range(1, parts)
 
     # The input colors as they are, without a round trip through `space`, with the new colors between them
     gradient = [outputs.return_RGB(rgb_colors[0], depth=depth, output=output)]
     for start, end, RGB_end in zip(converted, converted[1:], rgb_colors[1:]):
         # The change of each component from one color to the next
         delta = tuple((end[channel] - start[channel]) / parts for channel in range(3))
-        for step in range(1, parts):
+        for step in step_numbers:
             color = tuple(start[channel] + delta[channel] * step for channel in range(3))
-            gradient.append(outputs.return_RGB(space_to_sRGB(color, space, depth=depth), depth=depth, output=output))
+            new_color = outputs.return_RGB(space_to_sRGB(color, space, depth=depth), depth=depth, output=output)
+            if has_arrays:
+                # Hex strings, or a list for each color
+                gradient.extend(i if isinstance(i, str) else tuple(i) for i in new_color.tolist())
+            else:
+                gradient.append(new_color)
         gradient.append(outputs.return_RGB(RGB_end, depth=depth, output=output))
 
     return gradient

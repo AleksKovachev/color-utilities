@@ -1,10 +1,13 @@
 """Tests for the `mixing` module"""
+import itertools
+import math
 import unittest
+from unittest import mock
 
 import numpy
 
 import color_utilities as cu
-from color_utilities import HueOut, Illuminant, MatrixSource, MixSpace, Observer, RGBOut
+from color_utilities import HueOut, Illuminant, MatrixSource, MixSpace, Observer, RGBOut, mixing
 from color_utilities._internal.inputs import check_RGBA
 from color_utilities.data.illuminants import ILLUMINANTS
 from color_utilities.research_models import RGB_to_HCL
@@ -219,6 +222,25 @@ class TestMixing(unittest.TestCase):
                 for pair in range(3):
                     expected = cu.get_gradient(*colors[pair:pair + 2], steps=3, space=space, output=RGBOut.NORMALIZED)
                     self.assertEqual(gradient[pair * 4:pair * 4 + 5], expected)
+
+    def test_gradients_with_many_steps(self):
+        """Test that many steps, which are calculated as arrays, give the same colors and types as a loop, and that
+        only many steps in a depth that arrays can hold are"""
+        colors = ("0000ff", (1.0, 0.8, 0.0), (0.0, 0.0, 0.0), "#ffffff")
+        for space, output, depth in itertools.product(MixSpace, RGBOut, (8, 10, 54)):
+            options = {"space": space, "output": output, "depth": depth}
+            # Hex strings have 8 bits
+            stops = colors if depth == 8 else colors[1:3]
+            with self.subTest(**options):
+                with mock.patch.object(mixing, "_MIN_ARRAY_STEPS", math.inf):
+                    expected = cu.get_gradient(*stops, steps=40, **options)
+                # repr also shows the types of the values
+                self.assertEqual(repr(cu.get_gradient(*stops, steps=40, **options)), repr(expected))
+        for steps, depth, count in ((23, 8, 23), (24, 8, 1), (24, 53, 1), (24, 54, 24)):
+            with (self.subTest(steps=steps, depth=depth),
+                  mock.patch.object(mixing, "space_to_sRGB", wraps=mixing.space_to_sRGB) as convert_back):
+                self.assertEqual(len(cu.get_gradient(*colors[1:3], steps=steps, depth=depth)), steps + 2)
+                self.assertEqual(convert_back.call_count, count)
 
     def test_exact_halves(self):
         """Test that the gradient keeps exact halves: 26 + (203 - 26) * 3 / 6 = 114.5 rounds up to 115"""
