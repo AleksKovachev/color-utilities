@@ -38,6 +38,24 @@ OUTPUTS = {"HexOrTuple": tuple(RGBOut), "HueTriplet": tuple(HueOut)}
 RGB_OPTIONS = {"depth": (8, 10)}
 RGB_DEPTHS = ({}, {"depth": 10})
 GAMUT_OPTIONS = {"depth": (8, 10), "gamut": (Gamut.CLIP, Gamut.MAP), "mapping": tuple(GamutMapping)}
+# The columns of the hue and of the chroma or the saturation, in the color forms with a hue
+HUE_COLUMNS = {"HSL": (0, 1), "HLS": (0, 2), "HSV": (0, 1), "HSI": (0, 1), "HSP": (0, 1), "HCL": (0, 1),
+               "IHLS": (0, 2), "LCHAB": (2, 1), "LCHUV": (2, 1), "OKLCH": (2, 1)}
+
+
+def replace_hue(colors: numpy.ndarray, form: str, output) -> numpy.ndarray:
+    """Returns colors with the point that the hue and the chroma make in the place of the hue and the chroma or the
+    saturation. Noise moves it only a little, while it can give a gray any hue, and white or black any saturation."""
+    hue, chroma = HUE_COLUMNS[form]
+    colors = colors.astype(float)
+    angles = colors[:, hue] * (2 * numpy.pi / (1 if output is HueOut.NORMALIZED else 360))
+    radii = colors[:, chroma]
+    if form in ("HSL", "HLS", "HSV", "HSI", "HSP"):
+        # The saturation is relative to the largest chroma that the lightness or the value allows
+        lightness = colors[:, 3 - chroma] / (1 if output in (HueOut.NORMALIZED, HueOut.HALF_NORMALIZED) else 100)
+        radii = radii * (1 - abs(2 * lightness - 1) if form in ("HSL", "HLS") else lightness)
+    colors[:, hue], colors[:, chroma] = radii * numpy.cos(angles), radii * numpy.sin(angles)
+    return colors
 
 
 def make_colors() -> tuple[numpy.ndarray, numpy.ndarray]:
@@ -180,15 +198,33 @@ class TestArrays(unittest.TestCase):
         self.addCleanup(catcher.__exit__, None, None, None)
         warnings.simplefilter("error")
 
-    def assert_same(self, result: numpy.ndarray, function: Callable, colors: numpy.ndarray, options: dict) -> None:
-        """Checks that the result of an array has the values that the function gives for each of its colors"""
-        expected = [function(color, **options) for color in colors.reshape(-1, colors.shape[-1])]
-        self.assertEqual(result.shape, colors.shape[:-1] + numpy.shape(expected[0]))
-        result = result.reshape(-1, *result.shape[len(colors.shape) - 1:])
-        if result.dtype.kind == "f":
-            numpy.testing.assert_allclose(result, expected, rtol=1e-12, atol=1e-12)
-        else:
-            self.assertEqual(result.tolist(), numpy.array(expected).tolist())
+    def assert_same(self, result: numpy.ndarray, function: Callable, colors: numpy.ndarray, options: dict,
+                    tolerance: float = 1e-11) -> None:
+        """Checks that the result of an array has the values that the function gives for each of its colors
+
+        On some processors, the powers of numpy differ from the ones of Python in the last digits. In two cases that
+        makes larger differences, which mean nothing: in the hue and the saturation of a color that is nearly gray, and
+        in a value that is nearly 0 before a curve without a linear segment encodes it.
+        """
+        expected = numpy.array([function(color, **options) for color in colors.reshape(-1, colors.shape[-1])])
+        self.assertEqual(result.shape, colors.shape[:-1] + expected.shape[1:])
+        result = result.reshape(expected.shape)
+        form = options["target"].name if function is convert else function.__name__.rpartition("_to_")[2].upper()
+        if form in HUE_COLUMNS:
+            hues = result[:, HUE_COLUMNS[form][0]]
+            self.assertTrue(((hues >= 0) & (hues < (1 if options.get("output") is HueOut.NORMALIZED else 360))).all())
+            result, expected = (replace_hue(i, form, options.get("output")) for i in (result, expected))
+        if result.dtype.kind != "f":
+            self.assertEqual(result.tolist(), expected.tolist())
+            return
+        depth = options.get("target_depth") or options.get("depth") or 8
+        scale = (2 ** depth) - 1 if options.get("output") is RGBOut.DIRECT else 1
+        if any(isinstance(i, dict) and i.get("bt1886") for i in options.values()):
+            # This curve is a power of 1 / 2.4 without a linear segment
+            limit = tolerance ** (1 / 2.4) * scale
+            is_black = (abs(result) < limit) & (abs(expected) < limit)
+            result, expected = numpy.where(is_black, 0, result), numpy.where(is_black, 0, expected)
+        numpy.testing.assert_allclose(result, expected, rtol=tolerance, atol=tolerance * scale)
 
     def test_every_function(self):
         """Test every function with every output format and option, for arrays of floats and of ints"""
@@ -624,7 +660,8 @@ class TestArrays(unittest.TestCase):
                 with self.subTest(space=space, mapping=mapping):
                     chosen = {"color_space": space, "mapping": mapping, "output": RGBOut.NORMALIZED, **options}
                     result = cm.map_into_gamut(colors, **chosen)
-                    self.assert_same(result, cm.map_into_gamut, colors, chosen)
+                    # At the edge, the steps of the algorithms enlarge a difference in the last digits
+                    self.assert_same(result, cm.map_into_gamut, colors, chosen, tolerance=1e-9)
                     self.assertTrue(((result >= 0) & (result <= 1)).all())
         for output in RGBOut:
             self.assert_same(cm.map_into_gamut(colors[:, :20], output=output), cm.map_into_gamut, colors[:, :20],
@@ -704,7 +741,7 @@ class TestArrays(unittest.TestCase):
             self.assertEqual(result.tolist(), cm.get_max_chroma(*pairs).tolist())
             self.assertEqual(result.shape, (3, 20))
         self.assertEqual(cm.get_max_chroma(L.astype("float32"), 40.5).dtype, "float32")
-        self.assertEqual(cm.get_max_chroma(numpy.array([0, 1]), 40).tolist(), [0.0, 0.0])
+        numpy.testing.assert_allclose(cm.get_max_chroma(numpy.array([0, 1]), 40), 0, atol=1e-12)
         self.assertEqual(cm.get_max_chroma(numpy.empty(0), 40).shape, (0,))
         H[1, 2] = numpy.inf
         with self.assertRaisesRegex(ValueError, r"infinite.*\(1, 2\)"):

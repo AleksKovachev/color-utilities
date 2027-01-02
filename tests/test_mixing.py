@@ -234,8 +234,15 @@ class TestMixing(unittest.TestCase):
             with self.subTest(**options):
                 with mock.patch.object(mixing, "_MIN_ARRAY_STEPS", math.inf):
                     expected = cu.get_gradient(*stops, steps=40, **options)
-                # repr also shows the types of the values
-                self.assertEqual(repr(cu.get_gradient(*stops, steps=40, **options)), repr(expected))
+                result = cu.get_gradient(*stops, steps=40, **options)
+                self.assertEqual(list(map(type, result)), list(map(type, expected)))
+                if output in (RGBOut.NORMALIZED, RGBOut.DIRECT):
+                    # On some processors, the powers of numpy differ from the ones of Python in the last digits
+                    self.assertEqual({type(i) for color in result for i in color}, {float})
+                    numpy.testing.assert_allclose(result, expected, rtol=1e-11, atol=1e-11)
+                else:
+                    # repr also shows the types of the values
+                    self.assertEqual(repr(result), repr(expected))
         for steps, depth, count in ((23, 8, 23), (24, 8, 1), (24, 53, 1), (24, 54, 24)):
             with (self.subTest(steps=steps, depth=depth),
                   mock.patch.object(mixing, "space_to_sRGB", wraps=mixing.space_to_sRGB) as convert_back):
