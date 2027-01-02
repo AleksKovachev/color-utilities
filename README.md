@@ -797,6 +797,8 @@ for reference. The package doesn't import or export anything from them. They con
     * `get_RGB_with_numpy`: the matrix product of `XYZ_to_RGB` with numpy
     * `get_YCbCr_with_bit_shifts`: the integer codes of `RGB_to_YCbCr` with bit shifts
     * `get_halved_color_alternatives`: the more literal alternatives of `halve_color`
+    * `CMYK_to_RGB_with_dot_gain` and `CMYK_to_RGB_from_16_colors`: `CMYK_to_RGB_approx` with the dot gain of a press and
+      with the colors of its full inks, and how little or how much they help
     * `get_ratio_matrix`: the ratio matrix of `get_adaptation_matrix` written out
 * Alternative implementations, which give the results of a library function in another, slower way:
     * `get_gradient_alt`: `get_gradient` built from `interpolate_color` calls
