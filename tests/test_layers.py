@@ -28,7 +28,7 @@ LAYERS = (
     # The rest of the math, without checks and output forms
     ("_kernels",),
     # The public functions
-    ("rgb", "hue_models", "cmyk", "perceptual", "measure", "adjust", "mixing", "schemes", "blur",
+    ("rgb", "hue_models", "cmyk", "perceptual", "measure", "adjust", "mixing", "schemes", "blur", "lut",
      "research_models", "colorimetry", "video", "kernels"),
     # The function that converts between any two color forms
     ("convert",),

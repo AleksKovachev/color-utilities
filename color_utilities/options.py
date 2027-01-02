@@ -7,8 +7,8 @@ from enum import Enum
 __all__ = [
     "ColorModel", "ColorSpace", "IndependentSpace", "RGBOut", "HueOut", "ScaleOut", "LStarOut",
     "BrightnessMethod", "BrightnessChange", "MixSpace", "HueInterpolation", "CMCWeights", "EdgeMode",
-    "Gamut", "GamutMapping", "Negatives", "CMYKFormula", "ICCRenderingIntent", "YCbCrStandard", "Illuminant",
-    "Observer", "Adaptation", "MatrixSource"]
+    "LUTInterpolation", "Gamut", "GamutMapping", "Negatives", "CMYKFormula", "ICCRenderingIntent",
+    "YCbCrStandard", "Illuminant", "Observer", "Adaptation", "MatrixSource"]
 
 
 # The spaces and models that describe a color
@@ -417,6 +417,21 @@ class EdgeMode(Enum):
     DUPLICATE = 0
     MIRROR = 1
     WRAP = 2
+
+
+class LUTInterpolation(Enum):
+    """### How `apply_LUT` mixes a color from the points of a 3D LUT around it
+
+    * `TETRAHEDRAL`: from the 4 nearest points. It's the fastest one, and grays only depend on the grays of the LUT, \
+        so they don't get a tint. The specification of .cube files recommends it.
+    * `TRILINEAR`  : from the 8 corners of the cube around the color, for the same results as a program that does this
+
+    ### References:
+        - Adobe, Cube LUT Specification 1.0, 8: \
+            https://web.archive.org/web/2020/https://wwwimages2.adobe.com/content/dam/acom/en/products/speedgrade/cc/pdfs/cube-lut-specification-1.0.pdf
+    """
+    TETRAHEDRAL = 0
+    TRILINEAR = 1
 
 
 # Values outside the range

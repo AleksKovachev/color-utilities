@@ -151,7 +151,7 @@ for special cases when those aren't enough. The words in *italics* are explained
 
 ### **What to import**
 The top level has what most work needs: the functions of `rgb`, `hue_models`, `cmyk`, `perceptual`, `measure`, `adjust`,
-`mixing`, `schemes` and `blur`, with `convert`, the options, the types, `settings` and `Color`. The advanced functions and the data are
+`mixing`, `schemes`, `blur` and `lut`, with `convert`, the options, the types, `settings` and `Color`. The advanced functions and the data are
 one import away:
 ```python
 import color_utilities as cu                              # Or: from color_utilities import *
@@ -317,6 +317,7 @@ Contains the enums whose members are the options of the functions.
 | `MixSpace` | the spaces colors are averaged or mixed in (encoded sRGB, linear sRGB, CIE Lab, Oklab, CIE LCh(ab) or OkLCh) |
 | `HueInterpolation` | the ways from one hue to another (shorter, longer, increasing, decreasing), as in CSS Color 4 |
 | `CMCWeights` | the weights of `get_DeltaE_CMC`: for whether a difference can be accepted (2:1) or seen (1:1) |
+| `LUTInterpolation` | how a color is mixed from the points of a 3D LUT: from 4 (tetrahedral, the default) or from 8 (trilinear) |
 | `EdgeMode` | what the blurs take for the pixels beyond the edges of an image: the nearest pixel, a mirror or the other side |
 | `Gamut` | what a conversion does with a color outside the RGB range: clip it, keep its values or map it |
 | `GamutMapping` | the algorithms `Gamut.MAP` can use: binary search (the default), EdgeSeeker or Ray Trace, as in CSS Color 4 |
@@ -341,7 +342,7 @@ The default `output` depends only on the kind of result:
 
 
 ### **types**
-Contains the type aliases of the function signatures.
+Contains the type aliases of the function signatures, and the named tuple `LUT`.
 
 | type | composition |
 | - | - |
@@ -354,6 +355,7 @@ Contains the type aliases of the function signatures.
 | `NumericColor` | a color without a hex form (HSL, HSV, XYZ, L*ab, CMYK, ...): separate values, a `Triplet` or a numpy array
 | `ColorSeq` | an RGB color as one argument: a hex string, a `Triplet` or a numpy array
 | `HexOrTuple` | a hex string or a `TupleTriplet`, as the RGB functions and the transfer functions return them
+| `LUT` | the tables of a LUT as numpy arrays (`table_1D` and `table_3D`), the range of their input and the title
 
 A numpy array has one axis for a single color, and more for many colors (see [Many colors at once](#many-colors-at-once)).
 
@@ -491,6 +493,30 @@ without a hue. Sizes and strengths can differ for the rows and the columns: `blu
 | **`blur_bilateral`** | A mean of similar colors, which smooths surfaces and keeps edges. |
 | **`blur_kuwahara`** | The mean of the most even quarter of a window, which looks painted. |
 | **`blur_zoom`** & **`blur_spin`** | The mean along lines toward a center, or along arcs around it, like a camera that zooms or turns. |
+
+
+### **lut**
+LUTs (lookup tables): colors converted with a table of results, as photo and video programs do. A 1D LUT has a curve for each
+of R, G and B, and a 3D LUT the results for evenly spaced colors. A LUT only fits the kind of image that it was made for,
+such as the log footage of one camera.
+```python
+from functools import partial
+import numpy
+from PIL import Image
+from color_utilities import RGBOut, apply_LUT, make_3D_LUT, read_cube_file, write_cube_file
+from color_utilities.colorimetry import simulate_print
+
+photo = numpy.asarray(Image.open("notebooks/img/Venice.jpg"))
+preview = make_3D_LUT(partial(simulate_print, output=RGBOut.NORMALIZED), title="Print preview")
+write_cube_file("print.cube", preview)                              # For other programs
+printed = apply_LUT(photo, read_cube_file("print.cube"))            # And from them
+```
+
+| Function | Description |
+| --- | --- |
+| **`read_cube_file`** & **`write_cube_file`** | Read and write .cube files with a 1D table, a 3D table or both, as [Adobe](https://web.archive.org/web/2020/https://wwwimages2.adobe.com/content/dam/acom/en/products/speedgrade/cc/pdfs/cube-lut-specification-1.0.pdf) and DaVinci Resolve describe them. |
+| **`apply_LUT`** | Converts an image or a color with a LUT. |
+| **`make_3D_LUT`** & **`make_1D_LUT`** | Make a LUT from a function that changes colors, or from one that changes R, G and B alone, such as a transfer function. |
 
 
 ### **convert**
@@ -754,7 +780,7 @@ The Jupyter notebooks in the `notebooks` directory. They aren't part of the pack
 `printing.ipynb` shows, when its cells are run, how colors look on paper, with color swatches: the inks for a color, the simulated print and its
 difference from the input color, which colors can be printed, inks that a screen can't show, a formula against an ICC profile, the color of the paper, the details in the shadows,
 L\*a\*b\* colors, other presses and the rendering intents. Then it prints a whole photo with the same settings, and
-shows its four inks. The last part compares the library and its profile with Photoshop and PhotoCraft. The photo needs
+shows its four inks, and how close a 3D LUT comes to the real conversion. The last part compares the library and its profile with Photoshop and PhotoCraft. The photo needs
 Pillow (`pip install pillow`).
 
 

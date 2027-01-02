@@ -250,6 +250,7 @@ class TestArrays(unittest.TestCase):
         covered |= {"convert", *cm.difference.__all__, "interpolate_color", "interpolate_color_with_alpha",
                     "composite_colors"}
         covered |= {"apply_chromatic_adaptation", "is_in_gamut", "map_into_gamut", "get_max_chroma"}
+        covered |= {"apply_LUT"}    # In test_lut.py
         found = set()
         package = Path(cu.__file__).parent
         for path in package.rglob("*.py"):

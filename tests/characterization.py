@@ -43,7 +43,8 @@ except ImportError:     # `get_results_at_commit` runs this file outside its pac
 # The packages and modules with public functions the top level doesn't export
 ADVANCED_MODULES = ("colorimetry", "video", "transfer_functions", "research_models")
 # test_convert.py compares convert with the functions named after the conversions, whose results are recorded
-NOT_RECORDED = ("convert",)
+# The functions for files and the ones that take a function are in `tests/test_lut.py`.
+NOT_RECORDED = ("convert", "read_cube_file", "write_cube_file", "make_1D_LUT", "make_3D_LUT")
 # The color models the functions with a `mode` work in
 MODES = (ColorModel.RGB, ColorModel.HSL, ColorModel.HSV, ColorModel.HSP, ColorModel.HSI)
 
@@ -153,6 +154,9 @@ ENUM_OPTIONS = {"white": (*Illuminant, *WHITES), "target": tuple(ColorSpace)}
 PROFILES = {"PRESS": make_press_profile(), "LINK": make_link_profile(), "SPOT": make_spot_profile()}
 # A small image, by the name it has in the record
 IMAGES = {"IMAGE": (numpy.arange(105).reshape(5, 7, 3) * 37 % 256).astype("uint8")}
+# A LUT with both tables, by the name it has in the record
+LUTS = {"LUT": getattr(library, "LUT", lambda *tables: tables)(     # Older commits don't have LUTs
+    numpy.linspace(0, 1, 9)[:, None] ** (0.8, 1, 1.2), (numpy.arange(81).reshape(3, 3, 3, 3) * 37 % 81) / 80)}
 SRGB_MATRIX = ((0.4124, 0.3576, 0.1805), (0.2126, 0.7152, 0.0722), (0.0193, 0.1192, 0.9505))
 
 # The functions with inputs of their own, and the options of all their calls
@@ -204,6 +208,9 @@ SPECIAL_FUNCTIONS = {
     **{name: {"inputs": {"valid": ((IMAGES["IMAGE"],),), "variations": ((IMAGES["IMAGE"],),), "invalid": ((5,),)}}
        for name in ("blur_box", "blur_gaussian", "blur_disk", "blur_median", "blur_bilateral", "blur_kuwahara",
                     "blur_zoom", "blur_spin")},
+    "apply_LUT": {"inputs": {
+        "valid": ((IMAGES["IMAGE"], LUTS["LUT"]), ("ff8040", LUTS["LUT"]), ((0.2, 0.5, 0.9), LUTS["LUT"])),
+        "variations": (("ff8040", LUTS["LUT"]),), "invalid": (("ff8040", 5),)}},
     "get_profile_info": {"inputs": {"valid": tuple((profile,) for profile in PROFILES.values()), "variations": (),
                                     "invalid": ((5,),)}}}
 
@@ -263,6 +270,8 @@ def value_text(value) -> str:
         return next(name for name, profile in PROFILES.items() if profile == value)
     if isinstance(value, numpy.ndarray):
         return next(name for name, image in IMAGES.items() if value is image)
+    if any(value is lut for lut in LUTS.values()):
+        return next(name for name, lut in LUTS.items() if value is lut)
     if isinstance(value, tuple):
         return "(" + ", ".join(value_text(item) for item in value) + ("," if len(value) == 1 else "") + ")"
     if isinstance(value, list):
