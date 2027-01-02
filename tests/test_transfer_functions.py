@@ -120,12 +120,10 @@ class TestTransferFunctions(unittest.TestCase):
         for func in functions.values():
             if func is ACESproxy:  # Quantized to integer code values
                 continue
-            # D-Log's decoding constants are its encoding constants inverted and rounded to 6 digits
-            tol = 1e-6 if func is DJI_DLog else 1e-9
             for lin in (0.001, 0.005, 0.18, 0.9):
                 with self.subTest(function=repr(func), linear=lin):
                     res = func(func((lin, lin, lin)), decode=True)
-                    self.assertTrue(all_close(res, (lin, lin, lin), tol), res)
+                    self.assertTrue(all_close(res, (lin, lin, lin), 1e-9), res)
 
     def test_too_large_values(self):
         """Test that encoded values with linear values above the largest float raise a ValueError, not Python's
@@ -138,7 +136,8 @@ class TestTransferFunctions(unittest.TestCase):
         for method in (1, 2, 3):
             with self.subTest(method=method), self.assertRaises(ValueError):
                 Log3G10((0.5, 200.0, 0.5), decode=True, method=method)
-        for curve in (ECI, Rec709, Rec2020, ROMM, SMPTE_240M, sRGB, partial(gamma_function, gamma=2.2)):
+        for curve in (transfer_functions.DCDM, ECI, Rec709, Rec2020, ROMM, SMPTE_240M, sRGB,
+                      partial(gamma_function, gamma=2.2)):
             with self.subTest(curve=curve), self.assertRaises(ValueError):
                 curve((0.5, 1e200, 0.5), decode=True)
         self.assertEqual(ACEScc((200.0, 1.5, 1e200), decode=True), (65504.0,) * 3)

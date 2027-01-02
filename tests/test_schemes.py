@@ -12,7 +12,7 @@ from .helpers import all_close
 
 
 class TestMonochromeSchemeAlt(unittest.TestCase):
-    """Tests for make_monochrome_scheme_alt"""
+    """Tests for make_spaced_monochrome_scheme"""
 
     # Purple (120, 56, 213): HSL lightness (213 + 56) / 510 and chroma (213 - 56) / 255
     purple = COLORS['purple']['rgb']
@@ -21,7 +21,7 @@ class TestMonochromeSchemeAlt(unittest.TestCase):
 
     def scheme_hsl(self, color=purple, **options):
         """The HSL values (range 0-1) of the scheme, from normalized output so nothing is rounded"""
-        scheme = cu.make_monochrome_scheme_alt(color, output=RGBOut.NORMALIZED, **options)
+        scheme = cu.make_spaced_monochrome_scheme(color, output=RGBOut.NORMALIZED, **options)
         return [RGB_to_HSL(rgb, output=HueOut.NORMALIZED) for rgb in scheme]
 
     def assert_lightness(self, scheme_hsl, expected):
@@ -31,8 +31,8 @@ class TestMonochromeSchemeAlt(unittest.TestCase):
 
     def test_defaults(self):
         """Test that the default scheme is fixed, keeps the hue and spaces the lightness evenly"""
-        self.assertEqual(cu.make_monochrome_scheme_alt(self.purple), ['aa95ca', 'd3bcf4', '322446', '52209c'])
-        self.assertEqual(cu.make_monochrome_scheme_alt(self.purple), cu.make_monochrome_scheme_alt(self.purple))
+        self.assertEqual(cu.make_spaced_monochrome_scheme(self.purple), ['aa95ca', 'd3bcf4', '322446', '52209c'])
+        self.assertEqual(cu.make_spaced_monochrome_scheme(self.purple), cu.make_spaced_monochrome_scheme(self.purple))
 
         # 5 points 0.16 apart in 0.1-0.9: up from the input, then from the bottom of the range up
         L = self.purple_lightness
@@ -83,26 +83,26 @@ class TestMonochromeSchemeAlt(unittest.TestCase):
         """Test the ranges that end at 0 or 1, where a lightness can land a hair outside: it gives exact black
         or white"""
         options = {"step": 0.2, "output": RGBOut.NORMALIZED}
-        scheme = cu.make_monochrome_scheme_alt((11, 177, 132), lightness_range=(0, 0.9), **options)
+        scheme = cu.make_spaced_monochrome_scheme((11, 177, 132), lightness_range=(0, 0.9), **options)
         self.assertIn((0.0, 0.0, 0.0), scheme)
-        scheme = cu.make_monochrome_scheme_alt((18, 110, 210), lightness_range=(0.1, 1), **options)
+        scheme = cu.make_spaced_monochrome_scheme((18, 110, 210), lightness_range=(0.1, 1), **options)
         self.assertIn((1.0, 1.0, 1.0), scheme)
         # A range of one int value
         for end in (0, 1):
             with self.subTest(end=end):
-                scheme = cu.make_monochrome_scheme_alt(self.purple, step=0, lightness_range=(end, end))
+                scheme = cu.make_spaced_monochrome_scheme(self.purple, step=0, lightness_range=(end, end))
                 self.assertEqual(scheme, [("000000", "ffffff")[end]] * 4)
 
     def test_seed(self):
         """Test that a seed gives the same scheme and doesn't change the caller's random numbers"""
         options = {"step_variation": 0.05, "saturation_variation": 0.2, "seed": 5}
-        self.assertEqual(cu.make_monochrome_scheme_alt(self.purple, **options),
-                         cu.make_monochrome_scheme_alt(self.purple, **options))
+        self.assertEqual(cu.make_spaced_monochrome_scheme(self.purple, **options),
+                         cu.make_spaced_monochrome_scheme(self.purple, **options))
 
         random.seed(3)
         expected = random.random()
         random.seed(3)
-        cu.make_monochrome_scheme_alt(self.purple, step_variation=0.05, seed=None)
+        cu.make_spaced_monochrome_scheme(self.purple, step_variation=0.05, seed=None)
         self.assertEqual(random.random(), expected)
 
     def test_grays(self):
@@ -110,16 +110,16 @@ class TestMonochromeSchemeAlt(unittest.TestCase):
         for options in ({}, {"keep_chroma": True}, {"seed": None, "step_variation": 0.05}):
             for gray in ((0, 0, 0), COLORS['gray']['rgb'], (255, 255, 255)):
                 with self.subTest(gray=gray, **options):
-                    for R, G, B in cu.make_monochrome_scheme_alt(gray, output=RGBOut.ROUND, **options):
+                    for R, G, B in cu.make_spaced_monochrome_scheme(gray, output=RGBOut.ROUND, **options):
                         self.assertTrue(R == G == B, (R, G, B))
 
     def test_new_colors_and_depth(self):
         """Test the number of colors and a 10-bit input"""
-        self.assertEqual(len(cu.make_monochrome_scheme_alt(self.purple, new_colors=1)), 1)
-        self.assertEqual(len(cu.make_monochrome_scheme_alt(self.purple, new_colors=7)), 7)
+        self.assertEqual(len(cu.make_spaced_monochrome_scheme(self.purple, new_colors=1)), 1)
+        self.assertEqual(len(cu.make_spaced_monochrome_scheme(self.purple, new_colors=7)), 7)
 
-        ten_bit = cu.make_monochrome_scheme_alt((1000, 500, 10), depth=10, output=RGBOut.NORMALIZED)
-        floats = cu.make_monochrome_scheme_alt((1000 / 1023, 500 / 1023, 10 / 1023), output=RGBOut.NORMALIZED)
+        ten_bit = cu.make_spaced_monochrome_scheme((1000, 500, 10), depth=10, output=RGBOut.NORMALIZED)
+        floats = cu.make_spaced_monochrome_scheme((1000 / 1023, 500 / 1023, 10 / 1023), output=RGBOut.NORMALIZED)
         for result, expected in zip(ten_bit, floats):
             self.assertTrue(all_close(result, expected, 1e-12), (result, expected))
 
@@ -131,10 +131,10 @@ class TestMonochromeSchemeAlt(unittest.TestCase):
                         *({name: math.nan} for name in ("step", "growth", "step_variation", "saturation_variation")),
                         {"growth": math.inf}, {"lightness_range": (math.nan, 0.9)}):
             with self.subTest(**options), self.assertRaises(ValueError):
-                cu.make_monochrome_scheme_alt(self.purple, **options)
+                cu.make_spaced_monochrome_scheme(self.purple, **options)
         for options in ({"step": "a"}, {"growth": None}, {"step_variation": True}, {"lightness_range": 0.5}):
             with self.subTest(**options), self.assertRaises(TypeError):
-                cu.make_monochrome_scheme_alt(self.purple, **options)
+                cu.make_spaced_monochrome_scheme(self.purple, **options)
 
 
 class TestColorSchemes(unittest.TestCase):

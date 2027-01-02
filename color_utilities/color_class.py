@@ -256,8 +256,12 @@ class Color:
                  gamut = Gamut.CLIP, mapping = GamutMapping.BINARY_SEARCH, space = ColorSpace.SRGB,
                  depth: int | None = None, options: dict | None = None, alpha: float = 1.0,
                  settings: dict | None = None) -> "Color":
-        """### Returns an RGB color from HCL values, as `research_models.HCL_to_RGB` reads them, with its arguments"""
-        arguments = {"gamma": gamma, "Y0": Y0, "exact": exact, "gamut": gamut, "mapping": mapping}
+        """### Returns an RGB color from HCL values, as `research_models.HCL_to_RGB` reads them, with its arguments
+
+        `depth` also sets the scale of C and L: None reads them on the 8-bit one.
+        """
+        arguments = {"gamma": gamma, "Y0": Y0, "exact": exact, "depth": 8 if depth is None else depth, "gamut": gamut,
+                     "mapping": mapping}
         return cls._from_RGB_converter(research_models.HCL_to_RGB, HCL, arguments, space, depth, options, alpha, settings)
 
     @classmethod
@@ -674,9 +678,12 @@ class Color:
 
     @_apply_own_settings
     def get_HCL(self, gamma: int | float = 3, Y0: int | float = 100, output = HueOut.ROUND) -> TupleTriplet:
-        """### Returns an RGB color's HCL values, as `research_models.RGB_to_HCL` does, with its arguments"""
+        """### Returns an RGB color's HCL values, as `research_models.RGB_to_HCL` does, with its arguments
+
+        C and L are on the scale of the color's bit depth, or of 8 bits if it has none.
+        """
         self._check_RGB("get_HCL")
-        return research_models.RGB_to_HCL(self._values, gamma=gamma, Y0=Y0, output=output)
+        return research_models.RGB_to_HCL(self._values, gamma=gamma, Y0=Y0, depth=self._code_depth(), output=output)
 
     @_apply_own_settings
     def get_IHLS(self, output = HueOut.ROUND) -> HueTriplet:
@@ -815,7 +822,7 @@ class Color:
         return [self._make_RGB(RGB) for RGB in colors]
 
     @_apply_own_settings
-    def make_monochrome_scheme_alt(
+    def make_spaced_monochrome_scheme(
         self,
         new_colors: int = 4,
         step: float | None = None,
@@ -826,9 +833,9 @@ class Color:
         lightness_range: tuple = (0.1, 0.9),
         keep_chroma: bool = False) -> list:
         """### Returns colors with an RGB color's hue and HSL lightness values spaced around its own, as \
-            `schemes.make_monochrome_scheme_alt` does, with its arguments"""
-        self._check_RGB("make_monochrome_scheme_alt")
-        colors = schemes.make_monochrome_scheme_alt(
+            `schemes.make_spaced_monochrome_scheme` does, with its arguments"""
+        self._check_RGB("make_spaced_monochrome_scheme")
+        colors = schemes.make_spaced_monochrome_scheme(
             self._values, new_colors=new_colors, step=step, growth=growth, step_variation=step_variation,
             saturation_variation=saturation_variation, seed=seed, lightness_range=lightness_range,
             keep_chroma=keep_chroma, output=RGBOut.NORMALIZED)

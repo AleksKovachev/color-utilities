@@ -8,6 +8,7 @@ from functools import partial
 import color_utilities as cu
 from color_utilities import ColorSpace, RGBOut
 from color_utilities.colorimetry import RGB_to_RGB
+from color_utilities._kernels.transfer_functions.checks import SUPPORTED_DEPTHS
 
 from .helpers import all_close
 from .icc_profiles import make_press_profile
@@ -80,6 +81,22 @@ class TestDepth(unittest.TestCase):
                 result = function(*CODES[:count], depth=10, output=RGBOut.NORMALIZED, **options)
                 self.assertTrue(all_close(flatten(result), flatten(expected), 1e-9), (result, expected))
                 self.assert_rounded(function(*CODES[:count], depth=10, output=RGBOut.ROUND, **options), expected)
+
+    def test_wrong_depths(self):
+        """Test that every conversion refuses wrong depths with an error that says so"""
+        for name, function in self.conversions.items():
+            color = (0.2, 0.4, 0.6) if name.startswith("RGB_to_") else VALUES.get(name.partition("_to_")[0], (50, 30, 40))
+            options = {"source": ColorSpace.SRGB, "target": ColorSpace.DISPLAY_P3} if name == "RGB_to_RGB" else {}
+            for depth, error in ((0, ValueError), (7.5, ValueError), ("8", TypeError), (True, TypeError)):
+                with self.subTest(function=name, depth=depth), self.assertRaisesRegex(error, "bit depth"):
+                    function(color, depth=depth, **options)
+
+    def test_documented_depths(self):
+        """Test that the transfer functions that only take some depths say so in their docstrings"""
+        for name, depths in SUPPORTED_DEPTHS.items():
+            with self.subTest(function=name):
+                expected = " or ".join(", ".join(map(str, depths)).rsplit(", ", 1))
+                self.assertIn(f"`depth` isn't {expected}", getattr(cu.transfer_functions, name).__doc__)
 
 
 if __name__ == "__main__":

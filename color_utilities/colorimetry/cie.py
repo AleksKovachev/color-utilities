@@ -1111,7 +1111,7 @@ def Yxy_to_RGB(
     For two color forms without a function of their own, use `convert`.
 
     ### Args:
-        `Yxy` (NumericColor): Y as an int(0, 100), float(0, 100) or float(0, 1), and x, y in  \
+        `Yxy` (NumericColor): Y as an int(0, 100), float(0, 100) or float(0, 1), and x, y in \
             range 0-1, in 3 consecutive values or a list/tuple containing the same, or a numpy \
             array of many colors, such as an image, which gives an array of the same shape
         `big_float` (bool, optional): Whether a float Y is on the 0-100 scale (an int Y always is). Defaults to True.

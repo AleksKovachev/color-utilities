@@ -12,7 +12,7 @@ from .options import ColorModel, RGBOut
 from .types import AnyColor, HexOrTuple, Triplet, TupleTriplet
 
 __all__ = [
-    "make_monochrome_scheme", "make_monochrome_scheme_alt", "make_analogous_scheme",
+    "make_monochrome_scheme", "make_spaced_monochrome_scheme", "make_analogous_scheme",
     "get_complementary_color", "make_triadic_scheme", "make_tetradic_scheme"]
 
 
@@ -78,7 +78,7 @@ def make_monochrome_scheme(
     return [outputs.return_RGB(i, normalized_input=True, depth=depth, output=output) for i in new_rgb]
 
 
-def make_monochrome_scheme_alt(
+def make_spaced_monochrome_scheme(
     *color: AnyColor,
     depth: int = 8,
     new_colors: int = 4,
@@ -457,7 +457,7 @@ def pick_scheme_lightness(
     step_variation: float,
     lightness_range: tuple,
     rng) -> list[float]:
-    """### Returns the lightness of `count` colors spaced around `start`, for make_monochrome_scheme_alt
+    """### Returns the lightness of `count` colors spaced around `start`, for make_spaced_monochrome_scheme
 
     The gaps on each side of `start` begin at `step` and grow by `growth`. With `step_variation`, each gap \
         is random, up to +/- `step_variation` from that size, but no smaller than 0.02 (or than the gap \

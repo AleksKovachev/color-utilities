@@ -53,7 +53,7 @@ def change_color_brightness(
 
     ### References:
         - Sass, the lighten() and darken() functions (the HSL mode): \
-            https://sass-lang.com/documentation/modules/color/#lighten
+            https://sass-lang.com/documentation/breaking-changes/color-functions/#single-channel-adjustment-functions
         - Wikipedia, HSL and HSV: https://en.wikipedia.org/wiki/HSL_and_HSV
         - HSP: http://alienryderflex.com/hsp.html
     """
@@ -164,7 +164,8 @@ def saturate(
 
     ### References:
         - Filter Effects 1, the saturate() function: https://www.w3.org/TR/filter-effects-1/#funcdef-filter-saturate
-        - Sass, the saturate() function (the HSL mode): https://sass-lang.com/documentation/modules/color/#saturate
+        - Sass, the saturate() function (the HSL mode):
+            https://sass-lang.com/documentation/breaking-changes/color-functions/#single-channel-adjustment-functions
     """
     if len(color) == 1 and isinstance(color[0], ndarray):
         return arrays.convert_array(
@@ -236,7 +237,7 @@ def desaturate(
     ### References:
         - Filter Effects 1, the saturate() function: https://www.w3.org/TR/filter-effects-1/#funcdef-filter-saturate
         - Sass, the desaturate() function (the HSL mode): \
-            https://sass-lang.com/documentation/modules/color/#desaturate
+            https://sass-lang.com/documentation/breaking-changes/color-functions/#single-channel-adjustment-functions
     """
     # Checked before the minus, which turns True into -1 and numpy's unsigned 5 into 251. saturate checks the rest.
     value, = inputs.check_numbers((value,), 1, "value")

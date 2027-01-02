@@ -110,8 +110,11 @@ def SLog(
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
-        `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
-        `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
+        `reflection` (bool, optional): What linear 1 is: True makes it an ideal white that reflects all light, so \
+            a 90% reflecting white is 0.9. False makes it the 90% white itself. Defaults to True.
+        `norm_range` (bool, optional): The scale of the encoded values. True divides the code by the largest one \
+            (1023 at 10 bits). False puts 0 and 1 at the black and the white of the legal range (the codes 64 \
+            and 940 at 10 bits). Defaults to True.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -156,8 +159,11 @@ def SLog2(
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
-        `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
-        `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
+        `reflection` (bool, optional): What linear 1 is: True makes it an ideal white that reflects all light, so \
+            a 90% reflecting white is 0.9. False makes it the 90% white itself. Defaults to True.
+        `norm_range` (bool, optional): The scale of the encoded values. True divides the code by the largest one \
+            (1023 at 10 bits). False puts 0 and 1 at the black and the white of the legal range (the codes 64 \
+            and 940 at 10 bits). Defaults to True.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -202,8 +208,11 @@ def SLog3(
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
-        `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
-        `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
+        `reflection` (bool, optional): What linear 1 is: True makes it an ideal white that reflects all light, so \
+            a 90% reflecting white is 0.9. False makes it the 90% white itself. Defaults to True.
+        `norm_range` (bool, optional): The scale of the encoded values. True divides the code by the largest one \
+            (1023 at 10 bits). False puts 0 and 1 at the black and the white of the legal range (the codes 64 \
+            and 940 at 10 bits). Defaults to True.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -245,8 +254,11 @@ def VLog(
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
-        `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
-        `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
+        `reflection` (bool, optional): What linear 1 is: True makes it an ideal white that reflects all light, so \
+            a 90% reflecting white is 0.9. False makes it the 90% white itself. Defaults to True.
+        `norm_range` (bool, optional): The scale of the encoded values. True divides the code by the largest one \
+            (1023 at 10 bits). False puts 0 and 1 at the black and the white of the legal range (the codes 64 \
+            and 940 at 10 bits). Defaults to True.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -288,8 +300,11 @@ def FLog(
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
-        `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
-        `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
+        `reflection` (bool, optional): What linear 1 is: True makes it an ideal white that reflects all light, so \
+            a 90% reflecting white is 0.9. False makes it the 90% white itself. Defaults to True.
+        `norm_range` (bool, optional): The scale of the encoded values. True divides the code by the largest one \
+            (1023 at 10 bits). False puts 0 and 1 at the black and the white of the legal range (the codes 64 \
+            and 940 at 10 bits). Defaults to True.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -331,8 +346,11 @@ def NLog(
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
-        `reflection` (bool): Whether the light level to a camera is reflection. Defaults to True.
-        `norm_range` (bool, optional): Whether the RGB values are encoded as normalised code values.
+        `reflection` (bool, optional): What linear 1 is: True makes it an ideal white that reflects all light, so \
+            a 90% reflecting white is 0.9. False makes it the 90% white itself. Defaults to True.
+        `norm_range` (bool, optional): The scale of the encoded values. True divides the code by the largest one \
+            (1023 at 10 bits). False puts 0 and 1 at the black and the white of the legal range (the codes 64 \
+            and 940 at 10 bits). Defaults to True.
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
@@ -422,11 +440,8 @@ def FilmLight_TLog(
         ValueError: If `w`, `g` or `o` is outside its range, or encoding to hex/hexp and an encoded value is \
             outside 0-(2^depth - 1)
 
-    T-Log, a cineon driven log tone-curve developed by FilmLight.
-    The colour space is designed to be used as Working Colour Space.
-
-    #### I don't have an exact solution but the formula for b gives an approximation. \
-        The gradient is not g, but should be within a few percent for most sensible values of (w*g).
+    T-Log is a logarithmic curve based on Cineon, for a working color space. The formula is an approximation: the \
+        gradient at x = 0 isn't exactly `g`, but within a few percent of it for most sensible values of `w` x `g`.
 
     FilmLight publishes no document with the formula. The values match colour-science 0.4.7, which cites a \
         private discussion with FilmLight (2018).
@@ -466,7 +481,7 @@ def ARRI_LogC3(
         `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
             of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int): The bit depth of the input and the encoded RGB values [10 or 12]. Defaults to 10-bit (range 0-1023)
+        `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
@@ -513,7 +528,7 @@ def ARRI_LogC4(
         `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
             of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int): The bit depth of the input and the encoded RGB values [10 or 12]. Defaults to 12-bit (range 0-4095)
+        `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 12-bit (range 0-4095)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
@@ -676,23 +691,12 @@ def Log3G10(
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
-        ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
+        ValueError: If `method` isn't 1, 2 or 3, or encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
-    -   The *Log3G10* *v1* log encoding curve is the one used in \
-        *REDCINE-X Beta 42*. *Resolve 12.5.2* also uses the *v1* curve. *RED* \
-        is planning to use the *Log3G10* *v2* log encoding curve in the release \
-        version of the *RED SDK*.
-    -   The intent of the *Log3G10* *v1* log encoding curve is that zero maps \
-        to zero, 0.18 maps to 1/3, and 10 stops above 0.18 maps to 1.0. \
-        The name indicates this in a similar way to the naming conventions of \
-        *Sony HyperGamma* curves.
-
-        The constants used in the functions do not in fact quite hit these \
-            values, but rather than use corrected constants, the functions here \
-            use the official *RED* values, in order to match the output of the \
-            *RED SDK*.
-
-        Methods 2 and 3 usually give the same results!
+    The methods are the versions of RED's curve. Version 1 is the one of REDCINE-X PRO Beta 42 and \
+        Resolve 12.5.2. It was made to encode 0 to 0, 0.18 to 1/3, and 10 stops above 0.18 to 1, hence its name. \
+        Version 2 is moved, so that it encodes -0.01 to 0. Version 3, the one of RED's white paper, is the same with \
+        a straight line below that. The constants are RED's own, so those values are met only nearly.
 
     ### Returns:
         HexOrTuple | ndarray: When decoding, linear values as floats. They are scene-referred, \
@@ -764,7 +768,7 @@ def Protune(
         `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
             of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int): The bit depth of the input and the encoded RGB values [10 or 12]. Defaults to 10-bit (range 0-1023)
+        `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.

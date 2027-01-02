@@ -27,7 +27,8 @@ def ROMM(
         `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
             of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int): The bit depth of the input and the encoded RGB values: 8, 12 or 16. \
+            Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
@@ -36,6 +37,7 @@ def ROMM(
 
     ### Raises:
         TypeError: If `negatives` isn't a Negatives member, or encoding and `output` is not an RGBOut member
+        ValueError: If `depth` isn't 8, 12 or 16
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     ### Returns:
@@ -71,7 +73,8 @@ def ECI(
         `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
             of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int): The bit depth of the input and the encoded RGB values: 8 or 16. \
+            Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
@@ -80,6 +83,7 @@ def ECI(
 
     ### Raises:
         TypeError: If `negatives` isn't a Negatives member, or encoding and `output` is not an RGBOut member
+        ValueError: If `depth` isn't 8 or 16
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     ### Returns:
@@ -87,7 +91,7 @@ def ECI(
             When encoding, the encoded values in the form set by `output`
 
     ### References:
-        - http://www.eci.org/_media/downloads/icc_profiles_from_eci/ecirgbv20.zip
+        - The eciRGB v2 profile of the ECI: https://eci.org/doku.php?id=en:downloads
     """
     if isinstance(RGB, ndarray):
         return arrays.convert_array(ECI, RGB, decode=decode, depth=depth, output=output, negatives=negatives)
@@ -114,7 +118,8 @@ def RIMM(
         `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
             of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int): The bit depth of the input and the encoded RGB values: 8, 12 or 16. \
+            Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
@@ -122,6 +127,7 @@ def RIMM(
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
+        ValueError: If `depth` isn't 8, 12 or 16
         ValueError: If `exposure` is below 0.018 or infinite, or encoding to hex/hexp and an encoded value is \
             outside 0-(2^depth - 1)
 
@@ -160,7 +166,8 @@ def ERIMM(
         `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
             of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 8-bit (range 0-255)
+        `depth` (int): The bit depth of the input and the encoded RGB values: 8, 12 or 16. \
+            Defaults to 8-bit (range 0-255)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
@@ -169,6 +176,7 @@ def ERIMM(
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
+        ValueError: If `depth` isn't 8, 12 or 16
         ValueError: If `exp_min` isn't above 0 or `exp_max` isn't at least e times as large and finite, or encoding \
             to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 

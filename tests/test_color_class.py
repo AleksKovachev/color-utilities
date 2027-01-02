@@ -14,7 +14,7 @@ from color_utilities import (change_color_brightness, CMYK_to_RGB, CMYK_to_RGB_a
                              get_hue, get_mean_color, halve_color, HLS_to_RGB, HSI_to_RGB,
                              HSL_to_RGB, HSP_to_RGB, HSV_to_RGB, ICCRenderingIntent, Illuminant, IndependentSpace,
                              interpolate_color, interpolate_color_with_alpha, Lab_to_RGB,
-                             make_analogous_scheme, make_monochrome_scheme, make_monochrome_scheme_alt,
+                             make_analogous_scheme, make_monochrome_scheme, make_spaced_monochrome_scheme,
                              make_tetradic_scheme, make_triadic_scheme, MatrixSource, MixSpace,
                              Observer, Oklab_to_RGB, RGB_to_CMYK, RGB_to_CMYK_approx, RGB_to_Hex,
                              RGB_to_HLS, RGB_to_HSI, RGB_to_HSL, RGB_to_HSP, RGB_to_HSV, RGB_to_Lab,
@@ -247,8 +247,8 @@ class TestColor(unittest.TestCase):
         # The other color is converted to this color's space first
         p3_blue = blue.convert_to(ColorSpace.DISPLAY_P3)
         self.assertEqual(color.interpolate_color(p3_blue, 0.25).get_hex(), color.interpolate_color(blue, 0.25).get_hex())
-        self.assertEqual([i.get_hex(pound=False) for i in color.make_monochrome_scheme_alt()],
-                         make_monochrome_scheme_alt("ff8040"))
+        self.assertEqual([i.get_hex(pound=False) for i in color.make_spaced_monochrome_scheme()],
+                         make_spaced_monochrome_scheme("ff8040"))
         self.assertEqual(color.get_WebSafe_color().get_hex(pound=False), RGB_to_WebSafe("ff8040", output=RGBOut.HEX))
 
     def test_other_colors(self):
@@ -327,6 +327,11 @@ class TestColor(unittest.TestCase):
         ten_bit = Color.from_YCbCr(500, 400, 600, depth=10)
         self.assertEqual(ten_bit.values, YCbCr_to_RGB(500, 400, 600, depth=10, output=RGBOut.NORMALIZED))
         self.assertEqual(ten_bit.depth, 10)
+        # C and L of HCL are on the scale of the depth too
+        ten_bit = Color.from_HCL(28, 400, 500, depth=10)
+        self.assertEqual(ten_bit.values, HCL_to_RGB(28, 400, 500, depth=10, output=RGBOut.NORMALIZED))
+        self.assertEqual(ten_bit.get_HCL(), RGB_to_HCL(ten_bit.values, depth=10))
+        self.assertEqual(ten_bit.get_HCL(), (28, 400, 500))
         # DCDM
         color = Color("ff8040")
         XYZ = RGB_to_XYZ("ff8040", white=Illuminant.D65, output=ScaleOut.NORMALIZED)

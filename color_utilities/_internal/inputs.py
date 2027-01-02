@@ -231,7 +231,7 @@ def parse_Hex(color: str, depth: int = 8) -> list[int]:
 
     color = color.strip().strip("#").strip()
     if len(color) != digits * 3:    # 3 channels (R, G, B)
-        raise ValueError(f"Input color should be of length {digits * 3} for {depth}-bit color")
+        raise ValueError(f"Input color should be of length {digits * 3} for {depth}-bit color!")
 
     return read_Hex_digits(color, digits)
 
@@ -777,9 +777,9 @@ def check_Yxy(Yxy, big_float: bool = True) -> TupleTriplet:
         Y /= 100
     if not settings.allow_imaginary_colors and not (0 <= Y and 0 <= x <= 1 and 0 <= y <= 1 and x + y <= 1):
         raise ValueError("Y must be 0 or more, x and y in range 0-1 with x + y <= 1 (imaginary colors are "
-                         "off in settings.allow_imaginary_colors)")
+                         "off in settings.allow_imaginary_colors)!")
     if y == 0 and Y != 0:
-        raise ValueError("y can only be 0 for black (Y = 0)")
+        raise ValueError("y can only be 0 for black (Y = 0)!")
 
     return Y, x, y
 
@@ -860,7 +860,7 @@ def check_YCbCr(YCbCr, depth: int = 8, legal: bool = True) -> TupleTriplet:
             check_array_depth(depth)
             check_array_limits((Y, Cb, Cr), ((0, max_value),) * 3, ("Y'", "Cb", "Cr"))
         elif not all(0 <= i <= max_value for i in (Y, Cb, Cr)):
-            raise ValueError(f"Int Y'CbCr values are {depth}-bit code values in range 0-{max_value}")
+            raise ValueError(f"Int Y'CbCr values are {depth}-bit code values in range 0-{max_value}!")
         # Undo the quantization of ITU-T H.273 8.3 (legal range: eq. 30 to 32, full range: eq. 36 to 38)
         if legal:
             scale = 2 ** (depth - 8)
@@ -869,6 +869,6 @@ def check_YCbCr(YCbCr, depth: int = 8, legal: bool = True) -> TupleTriplet:
         return Y / max_value, (Cb - mid) / max_value, (Cr - mid) / max_value
     if all(isinstance(i, float) for i in (Y, Cb, Cr)):
         if not (0 <= Y <= 1 and -0.5 <= Cb <= 0.5 and -0.5 <= Cr <= 0.5):
-            raise ValueError("Float Y'CbCr values must be E'Y in range 0-1 and E'CB, E'CR in range -0.5 to 0.5")
+            raise ValueError("Float Y'CbCr values must be E'Y in range 0-1 and E'CB, E'CR in range -0.5 to 0.5!")
         return Y, Cb, Cr
-    raise TypeError("All Y'CbCr values must be the same type: int (code values) or float (normalized)")
+    raise TypeError("All Y'CbCr values must be the same type: int (code values) or float (normalized)!")

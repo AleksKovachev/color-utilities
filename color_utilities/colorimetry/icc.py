@@ -43,7 +43,7 @@ def Lab_to_CMYK(
             `ICCRenderingIntent`. Defaults to RELATIVE_COLORIMETRIC.
         `black_point_compensation` (bool, optional): Whether the black of the source becomes the black of the \
             target, so the details in the shadows stay. All colors change a little with it, the dark ones the most. \
-            `ABSOLUTE_COLORIMETRIC` doesn't use it. Defaults to True, as in Adobe's applications.
+            `ABSOLUTE_COLORIMETRIC` doesn't use it. Defaults to True, as in Adobe's applications. \
             Without it, a printable color keeps its exact L*, a* and b*.
         `output` (ScaleOut, optional): The output format, see `ScaleOut`. The scale is 0-100.
 
@@ -306,7 +306,8 @@ def simulate_print(
     ### References:
         - ICC.1:2022: https://www.color.org/specification/ICC.1-2022-05.pdf
         - Adobe Systems' Implementation of Black Point Compensation: https://archive.color.org/files/AdobeBPC.pdf
-        - Photoshop's proofing options: https://helpx.adobe.com/ca/photoshop/using/proofing-colors.html
+        - Photoshop's proofing options: \
+            https://web.archive.org/web/20251126153603/https://helpx.adobe.com/ca/photoshop/using/proofing-colors.html
     """
     if len(color) == 1 and isinstance(color[0], ndarray):
         return arrays.convert_array(

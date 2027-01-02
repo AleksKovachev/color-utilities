@@ -152,7 +152,8 @@ def Rec2020(
         `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
             of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int): The bit depth of the input and the encoded RGB values. Defaults to 10-bit (range 0-1023)
+        `depth` (int): The bit depth of the input and the encoded RGB values: 10 or 12. \
+            Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
             0-1 gives a value outside their range, or an error for `ROUND` with an array. Defaults to RGBOut.NORMALIZED.
@@ -171,6 +172,7 @@ def Rec2020(
     ### Raises:
         TypeError: If `negatives` isn't a Negatives member, an option isn't one of the above (or is `LW` or \
             `LB` without `bt1886`), `LW` or `LB` isn't a number, or encoding and `output` is not an RGBOut member
+        ValueError: If `depth` isn't 10 or 12
         ValueError: If `LB` is below 0 or `LW` isn't above it, or encoding to hex/hexp and an encoded value is \
             outside 0-(2^depth - 1)
 

@@ -433,7 +433,7 @@ COLOR_SPACES: Final[Mapping[ColorSpace, RGBColorSpace]] = MappingProxyType({
             to_XYZ=(( 0.60653,   0.220408,  0.123479),
                     ( 0.267989,  0.832731, -0.10072 ),
                     (-0.029442, -0.086611,  1.204861))
-        ), #+ Actual published matrix. Don't USE!
+        ), #+ Actual published matrix
         transfer_function=tf.BlackmagicFilmGen5,
         transfer_kernel=camera_kernels.BlackmagicFilmGen5
     ),

@@ -83,15 +83,8 @@ def RGB_to_HCL(RGB: Triplet, gamma: float, Y0: float) -> tuple[float, float, flo
     # which is also what the author's RGB2HCL code uses.
     L = (Q * max_ + (Q - 1) * min_) / 2
 
-    # if min_ == 0 and 0 < max_ < 256:
-        # 0 < L <= 128
-    # if max_ == 255 and 0 < min_  < 255:
-        # if gamma == 1:
-            # 128 < L <= 130
-        # elif gamma == 10:
-            # 128 < L <= 154.5
-        # elif gamma == 30:
-            # 128 < L <= 216.5
+    # The range of L at 8 bits: from 0 to 127.5 without white (Min = 0), and for Max = 255 from there
+    # up to the L of white, which is 130.1 for gamma = 1, 135.3 for 3, 154.3 for 10 and 216.7 for 30
 
     # No source limits gamma, but floats do: a gray with an infinite Q gives inf * 0 = NaN for C
     if not (isfinite(C) and isfinite(L)):
@@ -243,8 +236,8 @@ def RGB_to_IHLS(RGB: Triplet) -> tuple[float, float, float]:
             Saturation, in range 0-1. A gray gets the hue 0.
 
     ### References:
-        - https://sites.google.com/site/mcvibot2011sep/Modules/IHLSNHS
-        - https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
+        - https://web.archive.org/web/20201015162010/https://sites.google.com/site/mcvibot2011sep/Modules/IHLSNHS
+        - https://web.archive.org/web/20221015134730/https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
     """
     R, G, B = RGB
     Y, C1, C2 = numeric.apply_matrix(MATRIX_RGB_TO_YC1C2, RGB)
@@ -269,8 +262,8 @@ def IHLS_to_RGB(HYS: Triplet) -> tuple[float, float, float]:
             hue, so the values can be outside the RGB range.
 
     ### References:
-        - https://sites.google.com/site/mcvibot2011sep/Modules/IHLSNHS
-        - https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
+        - https://web.archive.org/web/20201015162010/https://sites.google.com/site/mcvibot2011sep/Modules/IHLSNHS
+        - https://web.archive.org/web/20221015134730/https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
     """
     H, Y, S = HYS
     k = H // (pi/3)

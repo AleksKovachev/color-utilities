@@ -103,7 +103,5 @@ def ERIMM(
             i > euler_min, (numpy.log(i) - exp_min) / (exp_max - exp_min),
             ((lg - exp_min) / (exp_max - exp_min)) * i / euler_min))
     RGB = [max(0., min(i, clip)) for i in RGB]
-    # ROMM RGB's encoding, not ERIMM's (see `ROMM`)
-    # RGB = [16 * i if i < 0.001953 else i ** (1/1.8) for i in RGB]
     return tuple([(log(i) - exp_min) / (exp_max - exp_min) if i > euler_min else
                   ((lg - exp_min) / (exp_max - exp_min)) * i / euler_min for i in RGB])

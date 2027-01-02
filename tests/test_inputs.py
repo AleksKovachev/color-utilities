@@ -145,7 +145,7 @@ class TestInputChecks(unittest.TestCase):
                 cu.get_gradient(black, white, steps=steps)
         # The functions with their count's name and the highest count below their limit
         for function, keyword, too_few in ((cu.make_monochrome_scheme, "new_colors", -1),
-                                           (cu.make_monochrome_scheme_alt, "new_colors", 0),
+                                           (cu.make_spaced_monochrome_scheme, "new_colors", 0),
                                            (cu.make_analogous_scheme, "output_colors", 0)):
             for count, error in ((2.5, TypeError), ("3", TypeError), (too_few, ValueError)):
                 with self.subTest(function=function.__name__, count=count), self.assertRaises(error):

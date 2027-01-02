@@ -142,12 +142,12 @@ def YCbCr_to_RGB(
             16-235 and Cb, Cr in range 16-240 at 8 bits; full range: 0-255), as floats E'Y in range 0-1 and \
             E'CB, E'CR in range -0.5 to 0.5, or a tuple/list with the same values, or a numpy array \
             of many colors, such as an image, which gives an array of the same shape
-        `legal` (bool, optional): Whether int code values are legal (studio, narrow) range or full range \
-            (JPEG with BT_601 at 8 bits). Floats are the same in both. Defaults to True.
         `standard` (YCbCrStandard, optional): The standard, which sets the luma weights. Defaults to BT_601.
         `depth` (int, optional): The bit depth of the input code values, which scales their ranges above. Defaults to 8.
         `target_depth` (int | None, optional): The bit depth of the output RGB values, for example 8 for 8-bit \
             RGB from 10-bit codes. None uses `depth`. Defaults to None.
+        `legal` (bool, optional): Whether int code values are legal (studio, narrow) range or full range \
+            (JPEG with BT_601 at 8 bits). Floats are the same in both. Defaults to True.
         `gamut` (Gamut, optional): What to do with a combination outside the RGB range, see `Gamut`. Not every Cb \
             and Cr fit every Y'. `MAP` takes the values as sRGB: for the ones of another color space, use `convert` \
             with its `color_space`. Defaults to CLIP.

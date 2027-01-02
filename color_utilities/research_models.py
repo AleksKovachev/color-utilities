@@ -128,6 +128,7 @@ def HCL_to_RGB(
         return arrays.convert_array(
             HCL_to_RGB, HCL[0], gamma=gamma, Y0=Y0, exact=exact, depth=depth, big_float=big_float,
             gamut=gamut, mapping=mapping, output=output)
+    depth = inputs.check_depth(depth)
     gamma, Y0 = inputs.check_HCL_options(gamma, Y0)
     if not isinstance(mapping, GamutMapping):
         raise TypeError("mapping must be a GamutMapping member!")
@@ -161,8 +162,8 @@ def RGB_to_IHLS(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueT
         about 1.1 degrees, so the rounded values differ for most colors.
 
     ### References:
-        - https://sites.google.com/site/mcvibot2011sep/Modules/IHLSNHS
-        - https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
+        - https://web.archive.org/web/20201015162010/https://sites.google.com/site/mcvibot2011sep/Modules/IHLSNHS
+        - https://web.archive.org/web/20221015134730/https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
     """
     if len(color) == 1 and isinstance(color[0], ndarray):
         return arrays.convert_array(RGB_to_IHLS, color[0], depth=depth, output=output)
@@ -183,7 +184,7 @@ def IHLS_to_RGB(
     """### Converts IHLS (Improved HLS: Hue, Luminance, Saturation) values to RGB
 
     ### Args:
-        `HYS` (NumericColor): Hue, Luminance, Saturation in either int range H 0-360, LS range 0-100 \
+        `HYS` (NumericColor): Hue, Luminance, Saturation in either int range H 0-359, LS range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values, or a numpy array \
                                     of many colors, such as an image, which gives an array of the same shape
         `depth` (int, optional): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
@@ -194,15 +195,15 @@ def IHLS_to_RGB(
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Raises:
-        TypeError: If `mapping` isn't a GamutMapping member
+        TypeError: If `gamut` isn't a Gamut member or `mapping` isn't a GamutMapping member
         ValueError: With `Gamut.KEEP`, for a color outside the RGB range and a `HEX`, `HEXP` or `ROUND` output
 
     ### Returns:
         HexOrTuple | ndarray: Red, Green, Blue
 
     ### References:
-        - https://sites.google.com/site/mcvibot2011sep/Modules/IHLSNHS
-        - https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
+        - https://web.archive.org/web/20201015162010/https://sites.google.com/site/mcvibot2011sep/Modules/IHLSNHS
+        - https://web.archive.org/web/20221015134730/https://people.cmm.minesparis.psl.eu/users/serra/notes_internes_pdf/NI-230.pdf
     """
     if len(HYS) == 1 and isinstance(HYS[0], ndarray):
         return arrays.convert_array(

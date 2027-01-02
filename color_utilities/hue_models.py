@@ -75,7 +75,7 @@ def HLS_to_RGB(*HLS: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
     """### Converts HLS values to RGB
 
     ### Args:
-        `HLS` (NumericColor): Hue, Lightness, Saturation in either int range H 0-360, LS range 0-100 \
+        `HLS` (NumericColor): Hue, Lightness, Saturation in either int range H 0-359, LS range 0-100 \
                                     or float range 0-1 or a tuple/list with the same values, or a numpy array \
                                     of many colors, such as an image, which gives an array of the same shape
         `depth` (int): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
@@ -157,7 +157,7 @@ def HSV_to_RGB(*HSV: NumericColor, depth: int = 8, output = RGBOut.ROUND) -> Hex
     """### Converts HSV values to RGB
 
     ### Args:
-        `HSV` (NumericColor): Hue, Saturation, Value either H in int range 0-360, SV range 0-100, \
+        `HSV` (NumericColor): Hue, Saturation, Value either H in int range 0-359, SV range 0-100, \
             float range 0-1 or H in int range 0-359, SV in float range 0-1 or a tuple/list with the same values, or a numpy array \
             of many colors, such as an image, which gives an array of the same shape
         `depth` (int): The bit depth of the output RGB values. Defaults to 8-bit (range 0-255)
@@ -277,7 +277,7 @@ def HSI_to_RGB(
         `output` (RGBOut, optional): The output format, see `RGBOut`.
 
     ### Raises:
-        TypeError: If `mapping` isn't a GamutMapping member
+        TypeError: If `gamut` isn't a Gamut member or `mapping` isn't a GamutMapping member
         ValueError: With `Gamut.KEEP`, for a color outside the RGB range and a `HEX`, `HEXP` or `ROUND` output
 
     ### Returns:
@@ -306,7 +306,7 @@ def HSI_to_RGB(
 
 def RGB_to_HSP(*color: AnyColor, depth: int = 8, output = HueOut.ROUND) -> HueTriplet | ndarray:
     """### Takes an sRGB color and returns its HSP (Hue, Saturation, Perceived brightness) representation.
-    #### This is not an actual color representation! The Hue and Saturation are being calculated the same  \
+    #### This is not an actual color representation! The Hue and Saturation are being calculated the same \
             way as in HSV. The perceived brightness is being calculated using the Weighted Euclidean Norm of the R, G, B
 
     ### Args:

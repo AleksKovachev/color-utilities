@@ -363,7 +363,7 @@ def find_curvature(cusp: tuple, curve_point: tuple, white_lightness: float) -> f
     # The section is normalized into a unit square, where (0, 0) is white and (1, 1) the cusp.
     # The curvature is that of the circle through those two points and the normalized curve point.
     # x = the curve point's normalized position, y = its normalized chroma
-    x =(white_lightness - curve_point[0]) / (white_lightness - cusp[0])
+    x = (white_lightness - curve_point[0]) / (white_lightness - cusp[0])
     y = curve_point[1] / cusp[1]
     if x == y:
         return 0.0

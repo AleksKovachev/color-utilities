@@ -466,7 +466,7 @@ This module consists of the functions that make a color scheme from an RGB color
 | Function | Description |
 | --- | --- |
 | **`make_monochrome_scheme`** | Takes an RGB color and returns a desired amount of new colors with the same Hue but varying Saturation and Brightness based on a seed and mode. |
-| **`make_monochrome_scheme_alt`** | Takes an RGB color and returns new colors (4 by default) with the same Hue and lightness values spaced around the input's. The spacing and its random variation can be set. It offers a lot more parameters and is much more flexible than `make_monochrome_scheme` in creating a variety of different schemes. |
+| **`make_spaced_monochrome_scheme`** | Takes an RGB color and returns new colors (4 by default) with the same Hue and lightness values spaced around the input's. The spacing and its random variation can be set. It offers a lot more parameters and is much more flexible than `make_monochrome_scheme` in creating a variety of different schemes. |
 | **`make_analogous_scheme`** | Takes an RGB color and returns it with new colors whose hue is the same or 30 degrees away, with random saturation and brightness based on a seed and mode. |
 | **`get_complementary_color`** | Takes an RGB color and returns its complementary color. |
 | **`make_triadic_scheme`** | Takes an RGB color and returns two new colors forming a triad or a split complementary with the input color. |

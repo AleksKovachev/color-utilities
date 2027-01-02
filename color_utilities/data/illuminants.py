@@ -151,6 +151,3 @@ ILLUMINANTS: Final[Mapping[Observer, Mapping[Illuminant, tuple[float, float, flo
         Illuminant.LED_V2 :  (1.00858, 1.00000, 0.66170),
     })
 })
-
-# Monitor tristimulus values
-# DXX = (0.95105, 1.00000, 1.085480)

@@ -68,7 +68,10 @@ def DCDM(XYZ: Triplet, decode: bool = False, depth: int = 12) -> TupleTriplet:
     if decode:  # Decoding: EOTF
         if isinstance(XYZ[0], ndarray):
             return curves.apply_array_curve(XYZ, lambda i: 52.37 * i ** 2.6)
-        return tuple([52.37 * i ** 2.6 for i in XYZ])
+        try:
+            return tuple([52.37 * i ** 2.6 for i in XYZ])
+        except OverflowError:
+            raise ValueError(curves.TOO_LARGE) from None
 
     # Encoding: inverse EOTF
     # Arrays go the same way, since this can't overflow

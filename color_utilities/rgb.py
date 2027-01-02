@@ -76,7 +76,7 @@ def RGB_to_Hex(*color: AnyColor, depth: int = 8, pound: bool = True) -> str | nd
                 int in range 0-255 or float in range 0-1 or an RGB list/tuple(R, G, B) with the same values, \
                 or a numpy array of many colors, such as an image, which gives an array of strings. \
                 Floats are rounded to the nearest code value, halves up.
-        N/B: If a color is passed as a hex in a string form, the result will be the same string
+        N/B: A hex string comes back with lowercase digits, and with a pound sign as `pound` says
         `depth` (int): The bit depth of the input RGB values and the hex color, with ints \
             in range 0-(2^depth - 1). Defaults to 8-bit (range 0-255)
         `pound` (bool): Whether to return the result with a pound sign prefix "#c0ffed" instead of just "dec1de"
@@ -105,7 +105,7 @@ def RGB_to_Hex(*color: AnyColor, depth: int = 8, pound: bool = True) -> str | nd
     if isinstance(RGB[0], ndarray):
         codes = [i if i.dtype.kind == "i" else numeric.round_half_up_array(i * max_value) for i in RGB]
         return outputs.format_Hex_array(codes, depth=depth, pound=pound)
-    codes =tuple(i if isinstance(i, int) else numeric.round_half_up(i * max_value) for i in RGB)
+    codes = tuple(i if isinstance(i, int) else numeric.round_half_up(i * max_value) for i in RGB)
     return outputs.format_Hex(codes, depth=depth, pound=pound)
 
 
@@ -162,7 +162,7 @@ def convert_range(
     """### This function converts a number that's in a given range to one in a new range
 
     The ends are mapped in the order given: the first of `old_range` to the first of `new_range` \
-        and the  second to the second, so a range can be reversed: 25 in (0, 100) is 75 in (100, 0).
+        and the second to the second, so a range can be reversed: 25 in (0, 100) is 75 in (100, 0).
 
     ### Args:
         `value` (int | float | ndarray): The number to be converted from one range to another, or a numpy array of \

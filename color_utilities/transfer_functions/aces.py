@@ -97,7 +97,7 @@ def ACESproxy(
         `RGB` (Triplet | ndarray): The R, G, B values to be converted, or a numpy array \
             of many colors, such as an image, which gives an array of the same shape
         `decode` (bool, optional): Decode, convert the values to linear. Defaults to False.
-        `depth` (int): The bit depth of the input and the encoded RGB values [10 or 12].
+        `depth` (int): The bit depth of the input and the encoded RGB values: 10 or 12. \
             Defaults to 10-bit (range 0-1023)
         `output` (RGBOut, optional): Used only when encoding. The output format, see `RGBOut`, with \
             2^depth - 1 as the largest value. `ROUND` and `DIRECT` aren't clamped: an encoded value outside \
@@ -105,6 +105,7 @@ def ACESproxy(
 
     ### Raises:
         TypeError: If encoding and `output` is not an RGBOut member
+        ValueError: If `depth` isn't 10 or 12
         ValueError: If encoding to hex/hexp and an encoded value is outside 0-(2^depth - 1)
 
     ### Returns:
