@@ -1,14 +1,17 @@
-"""The math of the conversions alone, for loops over many colors that are already checked
+"""The math of the conversions alone, for loops over colors that are already checked
 
 The functions have the names of the public ones, but they don't check, round or clamp anything, \
     and they don't read the settings. A wrong input gives a wrong result or an error that doesn't \
     explain it. The only errors of their own are for values that have no result, such as an \
-    overflow in the HCL functions. For single colors, use the public functions.
+    overflow in the HCL functions. For single colors, and for arrays such as images, use the public functions: \
+    with an array, the checks take little of the time.
 
 ### Conventions:
     - Every color is one tuple of floats, in the order of the name: `RGB_to_HSL((R, G, B))`. The \
         results are tuples of unrounded floats too, so the result of one function can go straight \
         into the next. Only `get_hue` returns a single float.
+    - A tuple can also hold one numpy array for each value, such as all R, all G and all B. Then so do the \
+        results, and `get_hue` returns one array.
     - R, G, B are encoded values in range 0-1
     - The hue models have their hue in turns (0-1, where 1 is 360 degrees) and their other values in range 0-1. \
         So are C, M, Y, K. Y'CbCr is E'Y in range 0-1, and E'CB and E'CR in range -0.5 to 0.5.
@@ -22,7 +25,7 @@ The functions have the names of the public ones, but they don't check, round or 
     - The other arguments are the options of the public functions, without defaults. \
         `matrix_source` is the setting of the same name, a `MatrixSource` member.
 
-### Many colors of one color space:
+### Loops over colors of one color space:
     `RGB_to_XYZ` and `XYZ_to_RGB` find the matrix and the transfer function again for every color. A loop that \
         finds them once, as below, takes about 40% less time. `transfer_kernel` encodes linear values without \
         `decode`, and `get_working_space_matrix` gives the matrix from XYZ to RGB with `to_xyz=False`.

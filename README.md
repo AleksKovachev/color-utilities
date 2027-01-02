@@ -183,20 +183,26 @@ with cu.settings(allow_imaginary_colors=False):         # Only inside the block,
 * `allow_imaginary_colors`: whether values only colors outside the spectral locus have (negative XYZ, L*
   below 0, ...) are accepted. They are by default.
 * `allow_nan`: whether an array of many colors can hold NaN, as some HDR images do. It can't by default.
-* `threads`: how many threads convert an array of many colors, 1 by default
+* `threads`: how many threads convert an array of many colors, 1 by default. 4 threads convert a photo about twice as
+  fast.
 
 ### **Many colors at once**
-Nearly all functions that convert, change, compare or measure colors also take numpy arrays of many colors, such as images.
-That's usually 25 to 140 times faster than calling them for each color, with the same results. Only the color schemes,
-`get_gradient` and the `Color` class take single colors.
+Nearly all functions that convert, change, compare or measure colors also take numpy arrays of many
+colors, such as images. That's usually 30 to 140 times faster than calling them for each color, with
+the same results. Non-numpy calculation is still faster for up to ~30 colors. Only the color
+schemes, `get_gradient` and the `Color` class take single colors.
 ```python
 import numpy
-from color_utilities import HSL_to_RGB, HueOut, RGB_to_Hex, RGB_to_HSL
+from PIL import Image                                          # pip install pillow
+from color_utilities import HueOut, RGB_to_Hex, RGB_to_HSL, RGBOut, saturate
+from color_utilities.colorimetry import simulate_print
 
-image = numpy.zeros((1080, 1920, 3), numpy.uint8)   # Or numpy.asarray(...) of an image from Pillow
-HSL = RGB_to_HSL(image, output=HueOut.NORMALIZED)   # The same shape: (1080, 1920, 3)
-back = HSL_to_RGB(HSL)                              # uint8 again
-hexes = RGB_to_Hex(image)                           # An array of strings: (1080, 1920)
+photo = numpy.asarray(Image.open("notebooks/img/Venice.jpg"))  # uint8, with the shape (667, 1000, 3)
+HSL = RGB_to_HSL(photo, output=HueOut.NORMALIZED)              # An array of floats with the same shape
+hexes = RGB_to_Hex(photo)                                      # An array of strings: (667, 1000)
+vivid = saturate(photo, value=20, output=RGBOut.ROUND)         # uint8 again
+printed = simulate_print(vivid)                                # How the vivid photo looks on paper
+Image.fromarray(printed).save("printed.png")
 ```
 * The last axis holds the values of each color. An array with only one axis is a single color.
 * Arrays of ints hold code values and arrays of floats values in range 0-1, as for a single color. The `depth` isn't taken
@@ -218,6 +224,9 @@ hexes = RGB_to_Hex(image)                           # An array of strings: (1080
   `image[..., :3]`.
 * `get_max_chroma` takes the lightness and the hue as two arrays, or as an array and a number.
 * For only a few colors, calling a function for each one is faster.
+
+The notebook [`printing.ipynb`](#printed-colors-the-notebook) shows more with a photo: its inks, its print and the colors
+that can't be printed.
 
 ### **Printed colors**
 `RGB_to_CMYK` gives the inks for a color, and `simulate_print` shows what they look like on paper. Both need to know the
@@ -337,10 +346,12 @@ Contains the type aliases of the function signatures.
 | `HueTriplet` | a color with a hue: a `TupleTriplet`, or an int hue with 2 floats (`HueOut.HALF_NORMALIZED`)
 | `YxyTriplet` | Y, x, y: 3 floats, or an int Y with float x and y (`ScaleOut.ROUND`)
 | `CMYKColor` | C, M, Y, K: 4 ints or 4 floats in a tuple
-| `AnyColor` | an RGB color as a function takes it: a hex string, 3 separate values, a `Triplet` or a 1-D numpy array, either ints in range [0-(2^depth - 1)] or floats in range [0-1]
-| `NumericColor` | a color without a hex form (HSL, HSV, XYZ, L*ab, CMYK, ...): separate values, a `Triplet` or a 1-D numpy array
-| `ColorSeq` | an RGB color as one argument: a hex string, a `Triplet` or a 1-D numpy array
+| `AnyColor` | an RGB color as a function takes it: a hex string, 3 separate values, a `Triplet` or a numpy array, either ints in range [0-(2^depth - 1)] or floats in range [0-1]
+| `NumericColor` | a color without a hex form (HSL, HSV, XYZ, L*ab, CMYK, ...): separate values, a `Triplet` or a numpy array
+| `ColorSeq` | an RGB color as one argument: a hex string, a `Triplet` or a numpy array
 | `HexOrTuple` | a hex string or a `TupleTriplet`, as the RGB functions and the transfer functions return them
+
+A numpy array has one axis for a single color, and more for many colors (see [Many colors at once](#many-colors-at-once)).
 
 #### *Errors*
 Every function that takes a color raises the same errors for a wrong one, so not every docstring repeats them:
@@ -650,16 +661,18 @@ These modules also hold the constants of their functions:
 
 
 ### **kernels**
-The math of the conversions alone, for loops over many colors that are already checked, such as the pixels of an
-image. These functions don't check, round or clamp anything, so they're about 2 to 14 times faster than the public
-functions of the same names, but a wrong input gives a wrong result instead of a clear error. For single colors, use
-the public functions. The top level doesn't export them (`from color_utilities import kernels`).
+The math of the conversions alone, for loops over colors that are already checked. These functions don't check, round or
+clamp anything, so they're about 2 to 14 times faster than the public functions of the same names, but a wrong input gives
+a wrong result instead of a clear error. For single colors, and for arrays such as images, use the public functions: with
+an array, the checks take little of the time. The top level doesn't export the kernels
+(`from color_utilities import kernels`).
 ```python
 from color_utilities import kernels
 
 kernels.RGB_to_HSL((1.0, 0.5, 0.25))  # (0.0555..., 1.0, 0.625), with the hue in turns
 ```
-Every color is one tuple, and so are the results, so the result of one function can go straight into the next. The
+Every color is one tuple, and so are the results, so the result of one function can go straight into the next. A tuple can
+also hold an array for each value, such as all R, all G and all B, and then the result does too. The
 docstring of the module describes the ranges of the values, how to make a loop between RGB and XYZ even faster, and how to
 convert many colors to CMYK.
 
