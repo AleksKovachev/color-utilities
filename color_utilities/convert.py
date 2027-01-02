@@ -9,13 +9,16 @@ The forms make a tree, so there is one shortest way between any two of them:
     * CMYK meets L*a*b* and LCh(ab) in L*a*b* and the others in XYZ, both with the ICC D50 white, through the ICC \
         profile of its press
 """
-# pylint: disable=invalid-name, unpacking-non-sequence
+# pylint: disable=invalid-name, unpacking-non-sequence, consider-using-generator
 from collections.abc import Callable
 from enum import Enum
 from math import degrees, inf, radians
 from typing import Final
 
-from ._internal import icc_profiles, inputs, numeric, outputs
+import numpy
+from numpy import ndarray
+
+from ._internal import arrays, icc_profiles, inputs, numeric, outputs
 from ._kernels import cmyk as cmyk_kernels
 from ._kernels import colorimetry as colorimetry_kernels
 from ._kernels import convert as convert_kernels
@@ -91,7 +94,7 @@ def convert(
     big_float: bool = True,
     source_options: dict | None = None,
     target_options: dict | None = None,
-    output: RGBOut | HueOut | ScaleOut | LStarOut | None = None) -> HexOrTuple:
+    output: RGBOut | HueOut | ScaleOut | LStarOut | None = None) -> HexOrTuple | ndarray:
     """### Converts a color between any two color forms: an RGB color space (`ColorSpace`), a color model \
         (`ColorModel`) or a color space that doesn't depend on a device (`IndependentSpace`)
 
@@ -109,7 +112,8 @@ def convert(
 
     ### Args:
         `color` (AnyColor): The values of the color, consecutive or as a list/tuple, in the ranges that the \
-            functions named after the source take. RGB colors can also be a hex string.
+            functions named after the source take. RGB colors can also be a hex string. A numpy array holds the \
+            values of many colors on its last axis, such as an image, and the result has the values of the target there.
         `source` (ColorForm): The form of the input values: any member of the three enums except `ColorModel.RGB`, \
             which doesn't say which R, G, B it means. Give a `ColorSpace` instead.
         `target` (ColorForm): The form of the output values, as for `source`
@@ -159,11 +163,18 @@ def convert(
             output
 
     ### Returns:
-        HexOrTuple: The values of the color in the target's form
+        HexOrTuple | ndarray: The values of the color in the target's form
 
     ### References:
         - The references of the functions named after the conversions
     """
+    if len(color) == 1 and isinstance(color[0], ndarray):
+        return arrays.convert_array(
+            convert, color[0], source=source, target=target, depth=depth, target_depth=target_depth,
+            color_space=color_space, source_white=source_white, target_white=target_white, observer=observer,
+            adaptation=adaptation, gamut=gamut, mapping=mapping, intent=intent,
+            black_point_compensation=black_point_compensation, big_float=big_float, source_options=source_options,
+            target_options=target_options, output=output)
     _check_form(source, "source")
     _check_form(target, "target")
     default_output = _get_default_output(target)
@@ -389,7 +400,7 @@ def _read_values(
     match source:
         case ColorModel.IHLS:
             H, Y, S = inputs.check_HSW(color, output=HueOut.HALF_NORMALIZED)
-            return radians(H), Y, S
+            return numpy.radians(H) if isinstance(H, ndarray) else radians(H), Y, S
         case ColorModel.HCL:
             return inputs.check_HCL(color, big_float=big_float, depth=depth)
         case ColorModel.CMYK | ColorModel.CMYK_APPROX:
@@ -408,7 +419,8 @@ def _format_values(values: tuple, target: ColorForm, output: Enum | None, depth:
     match target:
         case ColorModel.IHLS:
             H, Y, S = values
-            return outputs.return_HSW((degrees(H), Y*100, S*100), output=output)
+            H = numpy.degrees(H) if isinstance(H, ndarray) else degrees(H)
+            return outputs.return_HSW((H, Y*100, S*100), output=output)
         case ColorModel.HCL:
             H, C, L = values
             # Only these two outputs are on the scale of the code values
@@ -426,9 +438,10 @@ def _format_values(values: tuple, target: ColorForm, output: Enum | None, depth:
     has_hue = convert_kernels.SPACES[target].has_hue
     if has_hue:
         # An input hue that comes back in the same space can be any angle
-        values = (*values[:2], numeric.wrap_hue(values[2]))
+        wrap_hue = numeric.wrap_hue_array if isinstance(values[2], ndarray) else numeric.wrap_hue
+        values = (*values[:2], wrap_hue(values[2]))
     if target in convert_kernels.OKLAB_SPACES:
-        return tuple(float(i) for i in values)
+        return tuple([i / 1 for i in values])   # As floats
     return outputs.return_LStar(values, output, has_hue=has_hue)
 
 
@@ -449,6 +462,10 @@ def _fit_model(RGB: Triplet, target: ColorModel, gamut: Gamut, depth: int) -> Tu
         round to a code inside the range are clipped."""
     try:
         return outputs.apply_gamut(RGB, gamut, RGBOut.ROUND, depth=depth)
+    except arrays.ArrayValueError as error:
+        color = tuple(float(i[error.index]) for i in RGB)
+        raise arrays.ArrayValueError(f"{color} is outside the RGB range 0-1, which {target.name} can't describe. "
+                                     "Use Gamut.CLIP or Gamut.MAP.", error.index) from None
     except ValueError:
         raise ValueError(f"{tuple(RGB)} is outside the RGB range 0-1, which {target.name} can't describe. "
                          "Use Gamut.CLIP or Gamut.MAP.") from None

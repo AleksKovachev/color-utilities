@@ -17,7 +17,7 @@ import numpy
 import color_utilities as cu
 from color_utilities import (Adaptation, ColorModel, ColorSpace, Gamut, GamutMapping, Hex_to_RGB, HSI_to_RGB,
                              HSL_to_RGB, HueOut, ICCRenderingIntent, Illuminant, Negatives, Observer, RGB_to_Hex,
-                             RGB_to_HSL, RGBOut, convert_bit_depth, convert_range, settings)
+                             RGB_to_HSL, RGBOut, convert, convert_bit_depth, convert_range, settings)
 from color_utilities import colorimetry as cm
 from color_utilities import research_models, video
 from color_utilities import transfer_functions as tf
@@ -27,6 +27,7 @@ from color_utilities._kernels import gamut as gamut_kernels
 from color_utilities._kernels.transfer_functions.checks import SUPPORTED_DEPTHS
 
 from .icc_profiles import make_link_profile, make_press_profile
+from .test_convert import FORMS, UNROUNDED, get_output_type
 
 # Colors at the edges of the formulas: black, white, grays, the corners between the regions of the hue, two and three
 # equal values, and a hue that rounds to 360. The random ones come after them.
@@ -210,7 +211,7 @@ class TestArrays(unittest.TestCase):
         """Test that the tests cover every function that takes arrays, and that each one passes all its arguments on"""
         covered = {function.__name__ for function in (*FUNCTIONS, *SINGLE_VALUES, *TRANSFER_FUNCTIONS, *COLORIMETRY)}
         covered |= {function.__name__ for function in (*WITH_PROFILES, *OTHERS)} - {"desaturate"}   # It calls saturate
-        covered |= {"get_DeltaE2000", "get_DeltaE_OK", "interpolate_color", "interpolate_color_with_alpha",
+        covered |= {"convert", "get_DeltaE2000", "get_DeltaE_OK", "interpolate_color", "interpolate_color_with_alpha",
                     "composite_colors"}
         covered |= {"apply_chromatic_adaptation", "is_in_gamut", "map_into_gamut", "get_max_chroma"}
         found = set()
@@ -393,6 +394,69 @@ class TestArrays(unittest.TestCase):
             options = {"output": RGBOut.NORMALIZED, "gamut": Gamut.KEEP}
             result = research_models.HCL_to_RGB(colors, **options)
             self.assert_same(result, research_models.HCL_to_RGB, colors, options)
+
+    def test_convert(self):
+        """Test convert between every two color forms, with the default outputs and unrounded ones"""
+        RGB = numpy.concatenate([EDGES, numpy.random.default_rng(17).random((9, 3)), [(1, 0.5, 0.2)]])
+        colors = {form: convert(RGB, source=ColorSpace.SRGB, target=form, output=UNROUNDED.get(get_output_type(form)))
+                  for form in FORMS.values()} | {ColorSpace.PROPHOTO: RGB}
+        for source, target in itertools.product(colors, repeat=2):
+            floats = colors[source]
+            # Ints on the scales of each form: code values, percentages and degrees
+            scale = {ColorModel.YCBCR: 1, cu.IndependentSpace.XYZ: 100, cu.IndependentSpace.YXY: (100, 1, 1)}.get(source, (
+                255 if isinstance(source, ColorSpace) else 100 if isinstance(source, ColorModel) else 1))
+            ints = RGB * 219 + 16 if source is ColorModel.YCBCR else floats * scale
+            if source is cu.IndependentSpace.YXY:
+                ints = numpy.array([(0, 0, 0), (50, 0, 1), (20, 1, 1)])
+            options = {"source": source, "target": target}
+            for values, chosen in ((floats, {"big_float": False, "output": UNROUNDED.get(get_output_type(target))}),
+                                   (floats, {"big_float": False}), (numpy.round(ints).astype(int), {})):
+                with self.subTest(source=source, target=target, type=values.dtype, **chosen):
+                    self.assert_same(convert(values, **options, **chosen), convert, values, {**options, **chosen})
+
+    def test_convert_options(self):
+        """Test the options of convert with arrays"""
+        LAB, XYZ, OKLCH = cu.IndependentSpace.LAB, cu.IndependentSpace.XYZ, cu.IndependentSpace.OKLCH
+        RGB = make_colors()[0]
+        wide = {"target": ColorSpace.REC_709, "output": RGBOut.NORMALIZED}
+        for options in (
+                {"source": ColorSpace.SRGB, "target": LAB, "target_white": WHITE, "adaptation": Adaptation.CAT16},
+                {"source": ColorSpace.ACESCCT, "target": XYZ, "depth": 10, "observer": Observer.DEG_10},
+                {"source": ColorSpace.REC_709, "target": ColorModel.YCBCR, "target_options": {"legal": False}, "target_depth": 10},
+                {"source": ColorSpace.SRGB, "target": ColorModel.CMYK, "target_options": {"profile": PRESS},
+                 "intent": ICCRenderingIntent.PERCEPTUAL, "black_point_compensation": False},
+                {"source": ColorModel.HSI, "target": ColorModel.HSV, "gamut": Gamut.MAP, "mapping": GamutMapping.RAY_TRACE},
+                {"source": ColorModel.HSP, "target": OKLCH, "color_space": ColorSpace.DISPLAY_P3, "gamut": Gamut.KEEP},
+                {"source": ColorSpace.PROPHOTO, "gamut": Gamut.MAP, **wide},
+                {"source": ColorSpace.PROPHOTO, "gamut": Gamut.KEEP, "target_options": {"bt1886": True}, **wide}):
+            with self.subTest(**{i: j for i, j in options.items() if "options" not in i}):
+                self.assert_same(convert(RGB, **options), convert, RGB, options)
+        # A hue that comes back in the same space, and ints that come back as floats
+        colors = numpy.array([(50, 20, -30), (40, 30, 400), (0, 0, 360)])
+        for space in (OKLCH, cu.IndependentSpace.LCHAB):
+            self.assert_same(convert(colors, source=space, target=space), convert, colors,
+                             {"source": space, "target": space})
+        self.assertEqual(convert(colors, source=OKLCH, target=OKLCH).dtype, "float64")
+
+    def test_wrong_convert_values(self):
+        """Test the errors of convert with the position of the color"""
+        LAB = cu.IndependentSpace.LAB
+        colors = numpy.zeros((2, 3, 3))
+        colors[1, 2] = (50, 120, 90)
+        options = {"source": LAB, "target": ColorModel.HSL, "gamut": Gamut.KEEP}
+        with self.assertRaisesRegex(ValueError, r"^\(1\.\d+, .*which HSL can't describe.*\(1, 2\)"):
+            convert(colors, **options)
+        self.assertEqual(convert(colors[:1], **options).shape, (1, 3, 3))
+        colors[1, 2] = (1, 90, 120)
+        for target in (ColorSpace.SRGB, ColorModel.CMYK, cu.IndependentSpace.LUV):
+            options = {"source": LAB, "target": target}
+            self.assert_same(convert(colors, **options), convert, colors, options)
+            with settings(allow_imaginary_colors=False), self.assertRaisesRegex(ValueError, r"\(1, 2\)"):
+                convert(colors, **options)
+        with self.assertRaises(TypeError):
+            convert(colors, source=LAB, target="Lab")
+        with self.assertRaises(ValueError):
+            convert(colors, source=ColorModel.CMYK, target=LAB)
 
     def test_wrong_other_values(self):
         """Test the errors of these functions, with the position of the color"""

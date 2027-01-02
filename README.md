@@ -187,8 +187,8 @@ with cu.settings(allow_imaginary_colors=False):         # Only inside the block,
 
 ### **Many colors at once**
 Nearly all functions that convert, change, compare or measure colors also take numpy arrays of many colors, such as images.
-That's usually 25 to 140 times faster than calling them for each color, with the same results. Only `convert`, the color
-schemes, `get_gradient` and the `Color` class take single colors.
+That's usually 25 to 140 times faster than calling them for each color, with the same results. Only the color schemes,
+`get_gradient` and the `Color` class take single colors.
 ```python
 import numpy
 from color_utilities import HSL_to_RGB, HueOut, RGB_to_Hex, RGB_to_HSL
